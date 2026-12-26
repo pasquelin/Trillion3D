@@ -1,5 +1,5 @@
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
-import { atOnce } from '../../../frame/scheduling.ts'
+import { atOnce } from '../../../frame/atOnce.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import {
   memberShift,

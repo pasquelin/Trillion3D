@@ -13,7 +13,7 @@ import type { DagRoot } from '../../geometry/dag/types.ts'
 import type { WorldChain } from '../../geometry/dag/worlds/worldLinks.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { atOnce } from '../scheduling.ts'
+import { atOnce } from '../atOnce.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 
