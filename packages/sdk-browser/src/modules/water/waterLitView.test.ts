@@ -1,6 +1,7 @@
 // The thin water under a view of the lit image (`BlendView.lightView`) shows the term the view shows of an opaque surface, by
 // the same rules (`../../lighting/direct/litViewWgsl.ts`): its fragment (`waterFragment`) run as its shipped text runs, its lights,
 // volume and sun stood in for and watched; the lit image as before.
+import '../../materials/graph/compilerHeld.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -17,9 +18,17 @@ import {
   watcher,
 } from '../../blend/litView.fixture.ts'
 import { blendShader } from '../../blend/shader.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 
 const WATER = blendShader(VIEW_KEY, { water: waterWgsl(VIEW_KEY) })
+
+/** The water whose graph sets the surface's specular reflectance. */
+const graph = material.graph('surface')
+graph.output('scatteringCoefficients', graph.constant(0.01, 0.02, 0.03))
+const GRAPHS = [programOf({ graph, transparent: true })].filter(isProgram)
+const GRAPH_WATER = blendShader(VIEW_KEY, { water: waterWgsl(VIEW_KEY, GRAPHS), graphs: GRAPHS })
 
 /** The walk of the lights the water ships. */
 const WALK = ['declaredLightingApart', 'sliceLightingApart']
@@ -33,14 +42,20 @@ function waterView(
     walked,
     placed = 0,
     bend = 0,
-  }: { walked?: { names: string[]; scope: object }; placed?: number; bend?: number } = {},
+    text = WATER,
+  }: {
+    walked?: { names: string[]; scope: object }
+    placed?: number
+    bend?: number
+    text?: string
+  } = {},
 ) {
   const { calls, watched, count } = watcher()
   const none = { none: true },
     noSun = { noSun: true },
     noBed = { noBed: true, bend: 0, place: [0, 0] }
   const run = shaderRun<{ waterFragment: (...args: unknown[]) => Record<string, unknown> }>(
-    WATER,
+    text,
     ['waterFragment', ...(walked?.names ?? [])],
     {
       uni: { lightView: code, roughDiffuse: 0, shadingAccurate: 0 },
@@ -214,5 +229,23 @@ test('the forward sun is lit once, in the separated target where a filter reads 
     const rest = lit(apart ? [0, 2] : [0, 1, 2]).map((c, i) => c + beside[i]!)
     close(out.color as number[], [...exposed(rest), 0], 'the colour')
     close(out.sun as number[], [...exposed([...lit(apart ? [1] : [])]), 1], 'the separated sun')
+  }
+})
+
+test('the bed is looked for under the reflectance the water’s graph gives, as its light is', () => {
+  const none = { flags: 0, scatter: NONE, absorb: NONE, refraction: 0 }
+  for (const specular of [0, 0.5, 1]) {
+    const scope = {
+      declaredLightingApart: () => ({ diffuse: NONE, specular: NONE }),
+      blendGrads: () => ({ graph: none }),
+      blendLayerBegin: () => ({ ...surface(), specular }),
+    }
+    const { calls } = waterView(0, { text: GRAPH_WATER, walked: { names: [], scope } })
+    const { f0 } = calls.waterBed[0].at(-1) as { f0: number[] }
+    close(
+      f0,
+      NONE.map(() => 0.08 * specular),
+      `specular ${specular}`,
+    )
   }
 })
