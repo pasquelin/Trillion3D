@@ -115,6 +115,16 @@ fn waterEdge(e:WaterEye,ray:WaterRay,span:vec2f,first:f32,past:f32)->f32{
 }
 `
 
+/** What the ray reads at last: where it met something, or what stands for a way that ended out of its sight. */
+const WATER_END_TEXT = ` // The rare cases read here, once out of the loop: written inside it, every pixel of the water paid for them.
+ if(missed){
+  let beside=waterBeside(e,ray,waterWay(e,ray,to),sight,lost,thick);
+  if(waterShows(beside)){return beside;}
+ }
+ return waterAt(e,ray,sight);
+}
+`
+
 const waterMetText = (
   pyramid: boolean,
 ) => `// Where the ray \`bent\` meets the scene, \`own\` what the pixel itself shows, which lies deeper than the surface.
@@ -173,14 +183,7 @@ ${WATER_SKIP_TEXT}  let next=select(to,along+step,count>1.0);
   along=next;
   place=way.offset;
  }
- // The rare cases read here, once out of the loop: written inside it, every pixel of the water paid for them.
- if(missed){
-  let beside=waterBeside(e,ray,waterWay(e,ray,to),sight,lost,thick);
-  if(waterShows(beside)){return beside;}
- }
- return waterAt(e,ray,sight);
-}
-`
+${WATER_END_TEXT}`
 
 /**
  * WHERE THE BENT RAY MEETS WHAT LIES UNDER THE WATER (`waterMet`), found on the copy of the scene's depth.
