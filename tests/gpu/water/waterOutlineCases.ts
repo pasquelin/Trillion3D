@@ -14,8 +14,9 @@ export type Bed = 'plain' | 'striped' | 'rolled' | 'rippled' | 'rushed' | 'unfol
 /** How far the head leans, and the ripples' height, as the slope of the normal. */
 export const ROLL = 0.6
 export const RIPPLES = 0.2
-/** How many times faster than the others' the ripples of the beds `rushed` and `unfollowed` run: the bed's history then slides some two
- *  rendered pixels an image, as on a display four times larger. The history of `unfollowed` follows the surface alone. */
+/** How many times faster than the others' the ripples of the beds `rushed` and `unfollowed` run: by calculation, not measured, the bed's
+ *  history then slides some two rendered pixels an image. The rejection hides most of it here: a version whose layers slid with the bed
+ *  past its tile passes too, and `outlineOverWater.test.ts` alone is red for it. The history of `unfollowed` follows the surface alone. */
 export const RUSH = 8
 
 /** A clear glass of index 1.5 over the bed, turned about its upright so that it bends what lies behind, and the pixels well within it
