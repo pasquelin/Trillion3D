@@ -24,5 +24,5 @@ export const AMBIENT_OCCLUSION_SLOT: PassSlot = {
   metric: 'ambientOcclusion',
   idleMetric: occlusionIdleMetric,
   wanted: occlusionWanted,
-  early: true,
+  early: occlusionWanted,
 }

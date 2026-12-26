@@ -56,7 +56,7 @@ const HEAD: Record<WorldName, string> = {
   high:
     'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
     'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
-    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:894788d5 composite:4bbde600 ' +
+    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:9e7981a2 composite:4bbde600 ' +
     'spatialFilter:62f7e745 spatialFilter:8e38468e spatialFilter:20331f8b convert:d3465e82 ' +
     'fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c tileClassify:d35e678 tileFinish:15c28f95 ' +
     'integrateSimple:d983bc3f integrateSampled:f4b891f2 integrateComplete:969a1f08 ' +
@@ -64,7 +64,7 @@ const HEAD: Record<WorldName, string> = {
   ultra:
     'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
     'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
-    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:894788d5 composite:4bbde600 ' +
+    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:9e7981a2 composite:4bbde600 ' +
     'spatialFilter:62f7e745 spatialFilter:8e38468e spatialFilter:20331f8b convert:d3465e82 ' +
     'fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c tileClassify:d35e678 tileFinish:15c28f95 ' +
     'integrateSimple:d983bc3f integrateSampled:f4b891f2 integrateComplete:969a1f08 ' +
@@ -72,7 +72,7 @@ const HEAD: Record<WorldName, string> = {
   cinematic:
     'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
     'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
-    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:894788d5 composite:4bbde600 ' +
+    'genRays:58ccd0c1 traceScreen:bf550b62 traceScene:9e7981a2 composite:4bbde600 ' +
     'spatialFilter:62f7e745 spatialFilter:8e38468e spatialFilter:20331f8b convert:d3465e82 ' +
     'fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c tileClassify:d35e678 tileFinish:15c28f95 ' +
     'integrateSimple:d983bc3f integrateSampled:f4b891f2 integrateComplete:969a1f08 ' +
@@ -81,7 +81,7 @@ const HEAD: Record<WorldName, string> = {
     'youngCopy:a68a3015 youngCopy:bc30c65 youngCopy:24f196c2 placeUniform:76916f03 ' +
     'adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e adaptiveNumber:392b9c5d adaptiveWrite:db3a296e ' +
     'probeArgs:eb3b0967 screenData:8a20e077 genRays:58ccd0c1 traceScreen:bf550b62 ' +
-    'traceScene:894788d5 composite:4bbde600 spatialFilter:62f7e745 spatialFilter:8e38468e ' +
+    'traceScene:9e7981a2 composite:4bbde600 spatialFilter:62f7e745 spatialFilter:8e38468e ' +
     'spatialFilter:20331f8b convert:d3465e82 fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c ' +
     'tileClassify:d35e678 tileFinish:15c28f95 integrateSimple:d983bc3f integrateSampled:f4b891f2 ' +
     'integrateComplete:969a1f08 temporal:8048b0f6 youngFilter:f7165316 youngCopy:6bf71460 ' +
@@ -94,9 +94,9 @@ const HEAD: Record<WorldName, string> = {
   cache:
     'youngCopy:f1bad023 placeUniform:76916f03 adaptiveMark:19fe4e0e adaptiveSpawn:5e87ff7e ' +
     'adaptiveNumber:392b9c5d adaptiveWrite:db3a296e probeArgs:eb3b0967 screenData:8a20e077 ' +
-    'clearLobes:8c8dee46 scatterLobes:1850475b generateLobeTiles:e171e2f2 traceTiles:1c84efef ' +
+    'clearLobes:8c8dee46 scatterLobes:1850475b generateLobeTiles:e171e2f2 traceTiles:7a219f1e ' +
     'filterMaps:eae83801 fixupMaps:5637771e genRays:1c7adb01 traceScreen:bf550b62 ' +
-    'traceScene:2844e967 composite:4bbde600 spatialFilter:62f7e745 spatialFilter:8e38468e ' +
+    'traceScene:90934e24 composite:4bbde600 spatialFilter:62f7e745 spatialFilter:8e38468e ' +
     'spatialFilter:20331f8b convert:d3465e82 fixup:54ab5e occlusion:7d2d2ae tileInit:439a338c ' +
     'tileClassify:d35e678 tileFinish:15c28f95 integrateSimple:d983bc3f integrateSampled:f4b891f2 ' +
     'integrateComplete:969a1f08 temporal:94106868 youngFilter:5a5ae102 youngCopy:195c26d9',

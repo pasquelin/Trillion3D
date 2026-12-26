@@ -19,7 +19,7 @@ export const traceMeshEntries = () => [
   computeBufferEntry(MESH_TRACE_BINDING.grid, 'read-only-storage'),
 ]
 
-/** The layout of the group 2 of the first compaction: the grid's uniform alone, the meshes' fields and the grid's lists it does not read left out. */
+/** The layout of the group 2 of the opaque surfaces' first compaction: the grid's uniform alone, the meshes' fields and the grid's lists it does not read left out. The panes' reads both and binds the trace's group (`traceMeshEntries`). */
 export const traceMeshParamsEntries = () => [
   computeUniformEntry(MESH_TRACE_BINDING.params, { minBindingSize: MESH_GRID_PARAMS_BYTES }),
 ]

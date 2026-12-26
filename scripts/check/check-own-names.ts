@@ -39,7 +39,7 @@ import {
 } from './own-names-terms.ts'
 import { ALLOWED, allow } from './own-names-allowed.ts'
 import { knownNames } from './cited-symbols.ts'
-import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
+import { foreignSymbolHits, placed, undigested, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
 
 /** A word of an identifier or of prose: an acronym, or a small-letter run after at most one
@@ -245,7 +245,7 @@ async function repositoryHits(): Promise<Hit[]> {
     if (!CONTENT_ROOT.test(file) || !CONTENT_TYPE.test(file)) continue
     if (VENDORED.test(file) || SELF.has(file)) continue
     const text = readFileSync(join(REPOSITORY_ROOT, file), 'utf8')
-    if (!text.includes('\0')) texts.set(file, text)
+    if (!text.includes('\0')) texts.set(file, undigested(file, text))
   }
   const known = knownNames(REPOSITORY_ROOT, files, texts, LIBRARY_NAMES)
   for (const [file, text] of texts) {

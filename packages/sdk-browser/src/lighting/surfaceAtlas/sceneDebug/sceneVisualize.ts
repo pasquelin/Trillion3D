@@ -23,7 +23,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { atlasEntry } from '../../bounce/atlas.ts'
 import { BOUNCE_GRID_BYTES } from '../../bounce/uniform.ts'
 import { viewProbeSettingsOf } from '../../bounce/screen/settingsOf.ts'
-import { surfaceHitEntries, surfaceHitLayoutEntries } from '../hitWgsl.ts'
+import { surfaceHitEntries, surfaceHitLayoutEntries, surfaceHitNames } from '../hitWgsl.ts'
 import { surfaceHitReads } from '../frame.ts'
 import { surfaceAtlasLightOf } from '../light.ts'
 import { probeSourceOf } from './radianceProbes.ts'
@@ -327,7 +327,6 @@ function tileGroup(
   const params = paramsBufferOf(device, kept, at)
   const held = (kept.groups[at] ??= { identity: createWebgpuBindIdentity() })
   const { next } = held.identity
-  next.length = 16
   next[0] = made.layout
   next[1] = grid
   next[2] = table
@@ -337,10 +336,9 @@ function tileGroup(
   next[6] = skyMap
   for (let k = 0; k < 4; k++) next[7 + k] = tone.resources[k]
   next[11] = sky
-  next[12] = reads.field
-  next[13] = reads.hit
-  next[14] = lights
-  next[15] = fogRead
+  next[12] = lights
+  next[13] = fogRead
+  surfaceHitNames(next, 14, reads.hit, reads.field)
   if (held.identity.moved())
     held.group = device.createBindGroup({
       layout: made.layout,
@@ -404,6 +402,18 @@ function endShared(image: SceneImage) {
   image.pass = undefined
 }
 
+/** @internal The centimetres the draw of mode `mode` traces to: the reflection view as far as a reflection's ray goes
+ *  (`reflectionMaxTraceDistance`, `ReflectionSettings.traceDistance`), so that it shows what such a ray meets — the march
+ *  ends where the field's last clipmap does in any case —; every other mode as far as the view asks (`showTraceDistanceMax`). */
+export const sceneReachOf = (
+  mode: number,
+  view: Pick<SceneImage['view'], 'sceneMaxTrace'>,
+  image: Pick<SceneImage, 'fog'>,
+) =>
+  mode === VISUALIZE_MODE.reflectionView
+    ? image.fog.traceDistance * CENTIMETRES_PER_METRE
+    : view.sceneMaxTrace
+
 /** Draws number `at` of the image, `each`: its labels, then the dedicated reflection rays, the
  *  trace through the scene's triangles or the march of the field. */
 function drawSceneTile(
@@ -437,11 +447,7 @@ function drawSceneTile(
     return
   }
   if (!visualizeTracesScene(each.mode)) return
-  // The reflection view traces as far as the reflections do.
-  const reach =
-    each.mode === VISUALIZE_MODE.reflectionView
-      ? image.settings.values.viewProbeMaxTraceDistance * CENTIMETRES_PER_METRE
-      : view.sceneMaxTrace
+  const reach = sceneReachOf(each.mode, view, image)
   if (view.sceneHardware) {
     endShared(image)
     if (

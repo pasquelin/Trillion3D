@@ -31,6 +31,7 @@ import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { Engine } from './engine/types.ts'
+import type { MeshFile } from '../lighting/meshFiles.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import { installGpuGlobals } from '../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -186,4 +187,22 @@ test('a grown cut the device refuses: its making ends, and the running cut goes 
   } finally {
     disposeWebgpuPages(rt)
   }
+})
+
+test('a mesh file refused where the page hears nothing is said in the console, once', async (t) => {
+  const warned = t.mock.method(console, 'warn', () => {})
+  const streamer = { read: async () => undefined, reserve() {} }
+  const pageSources = { indices: new Map(), streamer, pageCache: createPageCache() } as never
+  const metadata = { primitives: [] } as unknown as ClusterManifest
+  const { meshFiles } = await probeEngineContext(metadata, pageSources, { options: {} })
+  const unread = { base: 'joined/', offset: 1 } as MeshFile // No manifest: its files cannot be read.
+  for (let image = 0; image < 2; image++) {
+    meshFiles!.follow([unread])
+    await new Promise(setImmediate)
+  }
+  assert.equal(warned.mock.callCount(), 1)
+  assert.match(
+    String(warned.mock.calls[0].arguments[0]),
+    /the mesh fields and imprints of joined\//,
+  )
 })

@@ -26,6 +26,7 @@ import type {
   PassSlotCode,
   PassSlotFamily,
   SlotMetricKey,
+  ViewHolds,
 } from './passSlot.ts'
 
 /** The code of `slot` once its family arrived; none before. Read by what the family holds
@@ -148,12 +149,12 @@ export function slotsClosuresLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The code of each row fetched as the preparation of the session `rt` starts (`PassSlot.early`)
- *  that its image would draw (`PassSlot.wanted`), asked: on its way beside the preparation's steps,
+ *  that its first images would draw, asked: on its way beside the preparation's steps,
  *  where it was asked only at their end (`askPassSlots`), a round trip after them (#1677). Asked
  *  even once arrived, which costs nothing: each session that draws it asks it, as the frame census
- *  records. Nothing awaited: the preparation's end waits for it as for any row it wants. */
+ *  records. Nothing awaited: the preparation's end waits for it where the image wants its row. */
 export function fetchSlotsEarly(rt: WebgpuPagesRuntime) {
-  for (const slot of PASS_SLOTS) if (slot.early && slot.wanted(rt)) families[slot.family].get()
+  for (const slot of PASS_SLOTS) if (slot.early?.(rt)) families[slot.family].get()
 }
 
 /** The rows whose code asks the programs the next image binds (`askSlotPrograms`), by rank, read
@@ -192,6 +193,30 @@ export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparin
     if (held) track(device, family.settled(), true, CODE_LABELS[at])
     else trackSwapped(device, family.settled(), CODE_LABELS[at])
   }
+}
+
+/** Whether a row that says what it draws (`PassSlot.shows`), its code arrived, is wanted and may stand
+ *  in the boxes `holds` keeps: the session's first image waits for its programs (`../loop/firstImageWaits.ts`). */
+export function slotsInView(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
+  for (const slot of PASS_SLOTS)
+    if (families[slot.family].arrived && slot.shows?.(rt, holds) && slot.wanted(rt)) return true
+  return false
+}
+
+/** Whether the code of a row the image wants is on its way, but for a row no image waits for
+ *  (`PassSlot.ahead`), a round refused, within its pause, and a row that shows nothing in the boxes
+ *  `holds` keeps, or does not say (`PassSlot.shows`): what the session's first image waits for
+ *  (`../loop/firstImageWaits.ts`), the frames loading the rest meanwhile. Not read past it. */
+export function slotsArriving(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
+  for (const slot of PASS_SLOTS)
+    if (
+      !slot.ahead &&
+      wantedAbsent(slot, rt) &&
+      !families[slot.family].resting() &&
+      slot.shows?.(rt, holds)
+    )
+      return true
+  return false
 }
 
 /** The code of each row the active view wants, asked, and what settles once every round asked has

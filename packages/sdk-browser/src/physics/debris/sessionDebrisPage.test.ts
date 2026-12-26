@@ -3,7 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { createWorldMembers } from '../../session/world/members.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { fieldOf } from '../heightField.fixture.ts'
 import { inModule, onFloor, pebble } from './debrisWorld.fixture.ts'
@@ -173,4 +174,30 @@ test('a camera that sees without end flies them all the same', async (t) => {
   world.scene.add(ball)
   await world.frames(3)
   assert.equal(world.drawn.linked.size, 1)
+})
+
+// Mutant: `hung` still in `applyDiffs` (`../../session/world/members.ts`), red: it flies on, linked.
+test('a debris given a child in flight is handed over, its child to follow it', async (t) => {
+  const world = await onFloor(t),
+    ball = pebble(20),
+    lamp = new Group(),
+    members = createWorldMembers(world.scene, () => {}),
+    link = world.scene._link!
+  const heard = link.structure.bind(link)
+  link.structure = (parent) => {
+    heard(parent)
+    members.changed(parent as Object3D)
+  }
+  link.seatEpoch = () => members.hung
+  members.changed(world.scene)
+  world.scene.add(ball, lamp)
+  members.take()
+  await world.frames(31)
+  assert.equal(world.drawn.linked.size, 1, 'it flies on the GPU')
+  world.scene.remove(lamp)
+  ball.add(lamp)
+  members.take()
+  await world.frames(1)
+  assert.equal(world.drawn.linked.size, 0, 'the page poses it')
+  assert.ok(ball.position.y < 19.9, `${ball.position.y}`)
 })
