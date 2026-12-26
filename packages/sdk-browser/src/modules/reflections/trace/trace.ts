@@ -417,7 +417,7 @@ fn traceScene(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroup
  *    knowing the ray, the light of the surface it meets read in the surface atlas's final lighting (`../sceneTrace.ts`,
  *    `../../../lighting/surfaceAtlas/hitWgsl.ts`, never lit light by light), then, where its march left the scene, the screen's far trace and the
  *    environment, else the environment as well, the fresh texel written whole.
- * 1″. MESHES (`meshes.ts`, `meshesWgsl.ts`), where the project traces the meshes' fields (`meshFieldTrace`, `reflectionMeshFieldTrace`; the opaque surface alone): before the scene stage, the rays the screen
+ * 1″. MESHES (`meshes.ts`, `meshesWgsl.ts`), where the project traces the meshes' fields (`meshFieldTrace`, `reflectionMeshFieldTrace`; the opaque surface, and a pane near the surface behind it, `reflectionFrontMeshesOf`): before the scene stage, the rays the screen
  *    missed near the camera are listed (`compactReflectionMeshes`) and marched through the meshes of their cell of the view's grid (`traceReflectionMeshes`); a hit the fade lets through is the ray's whole answer
  *    (the scene stage then leaves it), a ray that is not answered goes on to the scene stage from where this one left it.
  * 2. RESOLVE (`../../../lighting/reflections/resolveWgsl.ts`): every pixel of a resolve tile upsamples the rays of the four texels

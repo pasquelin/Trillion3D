@@ -63,6 +63,8 @@ export interface WaterTargets {
   paramInts: Uint32Array<ArrayBuffer>
   /** The image (`WebgpuRun.frame`) the water's depth was drawn ahead of the lights for, or 0 (`encodeWaterDepth` notes it). */
   depthAheadFor: number
+  /** Whether the last image that drew water in them is a view's beside the main one. */
+  besideMain: boolean
   /** Whether the words the settings give the uniform were written, and for which separation. */
   written: boolean
   separate: boolean
@@ -123,6 +125,7 @@ function createTargets(
     paramWords,
     paramInts: new Uint32Array(paramWords.buffer),
     depthAheadFor: NEVER_SEEN,
+    besideMain: false,
     written: false,
     separate: false,
     masked: false,
@@ -215,6 +218,13 @@ export const waterSeparates = (rt: {
 }) =>
   readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') ||
   readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering')
+
+/** Whether the sun's shadow on the water is asked of the classic distance-field cascade: the scene has fields, the programs hold the
+ *  field shadow and its switch is on, each setting read alone. */
+export const waterFieldAsked = (rt: WebgpuPagesRuntime) =>
+  !!rt.distanceFields &&
+  readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') &&
+  readThinWaterSetting(rt, 'thinWaterFieldShadow')
 
 /** The water targets of the image, at the size of the scene's depth — the render targets' own, which the
  *  water's passes attach beside theirs and whose whole extent the water's depth copies (`copySceneDepth`) —,

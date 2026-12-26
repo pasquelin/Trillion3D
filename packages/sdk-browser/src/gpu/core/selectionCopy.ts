@@ -6,8 +6,9 @@ const differs = (a: number | undefined, b: number | undefined, fallback: number)
   (a ?? fallback) !== (b ?? fallback)
 
 /** Same threshold, projection and pose: the view a readback describes. The render matrices, the
- *  planes that follow their jitter and the pyramid's image are not compared: whether a cut stands
- *  across frames is no question: every dispatch cuts again. */
+ *  planes that follow their jitter, the occlusion and the pyramid's image are not compared. Whether a
+ *  cut stands for the next image asks them too (`stampMatches`, `../../geometry/dag/owner/cutOwner.ts`,
+ *  which `cutStands` reads): a readback is the view's whatever its jitter. */
 export function sameSelectionUniforms(a: SelectionUniforms, b: SelectionUniforms) {
   if (
     a.pixelError !== b.pixelError ||

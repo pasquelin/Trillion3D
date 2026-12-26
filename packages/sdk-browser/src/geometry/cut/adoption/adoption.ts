@@ -25,6 +25,8 @@ type CutMetrics = CutTotals & {
    *  moved under it, not only that the current frame held them. */
   listsRewritten: boolean
   ready: boolean
+  /** The occlusion the cut read back was made under (`SelectionUniforms.occlusion`): what its counts say was tested. */
+  occlusion: number
   /** True when this adoption took the counts of a readback, adopted or not. */
   counted: boolean
   visible: number
@@ -83,6 +85,7 @@ function countCut(metrics: CutMetrics, cut: GpuCut) {
   metrics.lodLevel = cut.result.lodLevel
   metrics.occluded = cut.result.occluded
   metrics.postHidden = cut.result.postHidden
+  metrics.occlusion = cut.uniforms.occlusion ?? 0
 }
 
 /** `shown` is a function of the drawable id sequence alone: a new shown list that republishes
@@ -174,6 +177,7 @@ export function createWebgpuCutAdopter(options: AdopterOptions) {
       posesHeld: false,
       listsRewritten: false,
       ready: false,
+      occlusion: 0,
       counted: false,
       visible: 0,
       selectedTriangles: 0,

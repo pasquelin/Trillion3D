@@ -4,13 +4,14 @@ import { createEngineCamera } from '../../camera/engineCamera.ts'
 import type { HostWorldPlacements } from '../../scene/host/world/placements.ts'
 import type { MovedNodes } from '../../scene/host/world/nodeMarks.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { stampCause, type WhyRecord } from '../../diagnostic/why/record.ts'
+import type { WhyRecord } from '../../diagnostic/why/record.ts'
 import {
   breakView,
   cutView,
   enterFrame,
   gateState,
   held,
+  resourcesChanged,
   useViewHold,
   viewChanged,
   type GateState,
@@ -88,10 +89,11 @@ export function createFrameGateCore(holdValues: number, why?: WhyRecord) {
       return core.pixelError
     },
     ...sceneSteps(core),
-    resourcesChanged(cause: number) {
-      revisions.resources++
-      stampCause(why, cause)
+    /** The changes of the resources that no ray of the bounce's probes meets (`IMAGE_CAUSES`), among all `revisions.resources` counts. */
+    get imageResources() {
+      return core.imageResources
     },
+    resourcesChanged: (cause: number) => resourcesChanged(core, cause),
     /** The drawn view's target will no longer carry its held frame, or a view drawn aside's,
      *  `hold` its own (`breakHeldFrame`): that hold alone breaks, and that view's image alone
      *  names `cause`. */

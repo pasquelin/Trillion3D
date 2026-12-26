@@ -24,7 +24,7 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
   // (`../../geometry/hlod/worldRecords.ts`).
   const scene = collectClusterPages(source, draws, metadata, indices, {
     allowMissing: true,
-    distanceFieldMeshes: distanceFieldMeshes(context.distanceFields),
+    distanceFieldMeshes: () => distanceFieldMeshes(context.distanceFields),
     runtimeDistanceFields: !!resolveSetting(
       WORLD_FIELD_RULES.runtimeMeshFields,
       context.runtimeMeshFields,

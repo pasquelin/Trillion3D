@@ -1,6 +1,6 @@
+import { viewKey } from '../backend/state/viewKey.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
-import { shadowsOn } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { slotsSettling } from '../slots/run.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { reflectionsPending } from '../../lighting/reflections/gpu.ts'
@@ -15,7 +15,8 @@ import { finishMoving } from '../../post/finish/frame.ts'
 import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
-import { litByLamps, litProbes } from '../prepare/lit.ts'
+import { castersSettling } from '../prepare/castersSettling.ts'
+import { litProbes } from '../prepare/lit.ts'
 import { layersGranting } from '../prepare/layerGrowth.ts'
 import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
@@ -35,10 +36,10 @@ export const TEXTURES_PENDING = BIT.texturesPending,
   CAMERA_MOVE_WORK = BIT.cutMoving | BIT.metricsPending | BIT.cutPending | BIT.residencyBusy,
   /** The final image of an establishment, drawn at the canonical phase of the noise before the view is held (`finalNoiseImage`). */
   NOISE_PHASE = BIT.noisePhase
-/** The bits that say the view has not loaded what its scene holds yet: the root cover, the cut's
- *  readback and the clusters' records (`viewLoading`). The finer pages the cut asks past the roots stream
+/** The bits that say the view has not loaded what its scene holds yet: the root cover and the cut's
+ *  readback (`viewLoading`, which reads the clusters' records beside them). The finer pages the cut asks past the roots stream
  *  in after, image by image, as they would once shown. */
-const LOADING = BIT.bootstrap | BIT.metricsPending | BIT.clustersOwed
+const LOADING = BIT.bootstrap | BIT.metricsPending
 /** What only lights a view, or finishes its image, which a view that draws no light (`drawsNoLight`) never waits for,
  *  though the runtime's own state says it is under way. */
 const LIT_WORK =
@@ -95,17 +96,8 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // (`shadowsUnsettled`).
   if (shadowsUnsettled(lights)) mask |= BIT.shadowsPending
   // A caster that moved stays cached as dynamic until enough still frames are drawn
-  // (`mobility.settle`): a view held before shows other shadows. The age advances in the shadows'
-  // plan, and turns a caster static only over a previous frame's maps (`acceptsInvalidations`):
-  // with none, nothing is cached and nothing waits. An image that plans no shadow, no lamp left or
-  // a view of no light, ages no caster and shows no shadow of one: nothing waits either.
-  if (
-    lights.mobility?.settling &&
-    litByLamps(rt) &&
-    shadowsOn(rt) &&
-    lights.pagedShadow?.state.cache.acceptsInvalidations()
-  )
-    mask |= BIT.casterSettling
+  // (`castersSettling`): a view held before shows other shadows.
+  if (castersSettling(rt)) mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
   // Placements placed or moved past what one flush looks at wait for the next (`FLUSH_COST`,
@@ -144,10 +136,22 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   let mask = 0
   // Closed probe series hold; a pending unrefused series still needs a frame. Switched off, or in a view that does not work them, nothing is waited for.
   const probes = litProbes(rt)
-  if (probes ? probes.working : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason)
+  const view = viewKey(rt.gpu)
+  if (
+    probes
+      ? probes.workingFor(view)
+      : bounce.wanted && !bounce.probes && bounce.pending && !bounce.reason
+  )
     mask |= BIT.bounceProbes
-  // The translucent light volume's own cache closes its series the same way.
-  if (probes && bounce.translucency?.probes?.working) mask |= BIT.bounceProbes
+  // The translucent light volume's own cache closes its series the same way, unless it rests in this view: no image of it works them. The
+  // diffuse grid's too.
+  if (
+    probes &&
+    bounce.translucency?.probes?.workingFor(view) &&
+    !rt.gpu.translucentBounce?.rest?.images
+  )
+    mask |= BIT.bounceProbes
+  if (probes && bounce.diffuseGrid?.probes?.workingFor(view)) mask |= BIT.bounceProbes
   // Deformation advances its own temporal history; its answers serve `frame`'s update alone.
   if (vis.deformation?.frame.pending(frame)) mask |= BIT.deforming
   // The fog's volume blends its history in over images: a still view draws till it is whole.
@@ -185,7 +189,8 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
     : other
 }
 /**
- * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
+ * Whether the active view still loads: one of its loading bits set (`LOADING`), a page the pool holds that its
+ * cut has not read (`clustersMissing`: not a surface written, which a scene may do at every image), a world's cell
  * wished and not visible yet — its content not loaded, its placements' roots not resident
  * (`WorldCells.shown`) —, or
  * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
@@ -193,7 +198,8 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
  * first image would show the sky's ground where it stands.
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
- * completed and what the scene held joined. The fields of the meshes made at run time, textures, shadows, the finer pages and the
+ * completed and what the scene held joined; then, a bounded time, a part the loaded
+ * view would lack (`firstImageWaits.ts`). The fields of the meshes made at run time, textures, shadows, the finer pages and the
  * temporal histories refine an image already shown, and wait for nothing here: a world of blocks showed nothing for 7 s while its
  * fields built (`../../lighting/distanceField/runtime/sessionFields.ts`).
  */
@@ -201,6 +207,7 @@ export function viewLoading(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
+    rt.services.clustersMissing() ||
     (!!world && !world.shown) ||
     rt.context.arriving?.(bandOne(rt)) === true
   )

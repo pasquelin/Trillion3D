@@ -154,6 +154,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     releasePlacements: (source) => releaseWebgpuPlacements(rt, source),
     foreseeManifest: (metadata) => foreseeWebgpuManifest(rt, metadata),
     addTextureCaches: (caches) => rt.context.textureCaches.add(caches),
+    followMeshFiles: (files) => rt.context.meshFiles?.follow(files),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
     sourcePages: (rows, row) => webgpuSourcePages(rt, rows, row),

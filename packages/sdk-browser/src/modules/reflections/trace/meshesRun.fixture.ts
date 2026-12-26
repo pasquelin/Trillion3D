@@ -1,5 +1,7 @@
 // The meshes' fields stage of the reflections run on one ray (`traceReflectionMeshes`, `meshesWgsl.ts`, the shipped program run in JavaScript by
 // `shaderRun`): the stand-ins its tests share — the pixel and the ray it casts, the view's band, the grid's uniform, the meshes its cell lists.
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { CELL_WORDS } from '../../../lighting/rays/meshTrace/layout.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
 import { REFLECTION_COUNTS } from '../../../lighting/reflections/constants.ts'
@@ -21,7 +23,12 @@ export const NEAR = 0.1
 export const MSDF = { distances: [4000, 180, 0, 0], depth: [NEAR, 0, 1, 0], limits: [0, 0, 0, 0] }
 
 /** A mesh the ray's cell lists: the centre of its box and its half side, centimetres of the world (its volume's unit). */
-export type MeshBox = { centre: readonly number[]; half: number }
+export type MeshBox = {
+  centre: readonly number[]
+  half: number
+  /** Its field at a point of the world, centimetres (`fieldDistanceToMesh`): the box's own matter by default. */
+  field?: (p: readonly number[]) => number
+}
 
 export const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
 export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]).buffer)[0]!
@@ -33,7 +40,7 @@ export const floatOf = (bits: number) => new Float32Array(new Uint32Array([bits]
  *  uniform is `msdf` (`MSDF`), the view's `view`, and `cellIndex` stands in for the cell's index, the shipped `msdfCellIndex` where left out;
  *  `stages`: the view of the stages is drawn (`REFLECTION_STAGE_VIEW`); `told`: the metres the screen told the ray at where not 2 cm, and `met`
  *  whether it met a surface there (`reflectionScreenMet`, the distance's lowest bit), under a perspective whose screen thickness is `THICKNESS`;
- *  `boxes`: the meshes its cell lists, by their boxes (`reflectionMeshBoxMet`; by default the grid's lists hold none). */
+ *  `boxes`: the meshes its cell lists, by their boxes and fields (`reflectionMeshBoxMet`, `reflectionPaneTrace`; by default the grid's lists hold none). */
 export interface MeshRay {
   R: readonly number[]
   field: { fieldVoxel: number; fieldSlope: number }
@@ -48,19 +55,52 @@ export interface MeshRay {
   told?: number
   met?: boolean
   boxes?: readonly MeshBox[]
+  /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default), and the device depth of the opaque surface behind the pixel
+   *  (`surfaceDepthAt` of the layer 0: the pixel's own `z` by default), each read of it counted in `behindReads`. */
+  layer?: number
+  behind?: number
+  gap?: number
 }
 
-/** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by the cell 0 (`MeshRay.boxes` puts every pixel in it). */
-function listed(boxes: readonly MeshBox[]) {
+/** The cells of the grid the run stands in for, past any it computes. */
+const CELLS = 1 << 20
+
+/** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by every cell, each cell whose count is read told to `read`, each read of a
+ *  mesh's field to `sampled`. */
+function listed(boxes: readonly MeshBox[], read: (cell: number) => void, sampled: () => void) {
+  const words = (at: number) => {
+    if (at >= CELLS * CELL_WORDS) return at - CELLS * CELL_WORDS
+    if (at % CELL_WORDS) return 0
+    read(at / CELL_WORDS)
+    return boxes.length
+  }
   return {
-    msdfGrid: [boxes.length, 0, ...boxes.map((_, k) => k)],
+    msdfGrid: new Proxy([] as number[], { get: (_, at) => words(Number(at)) }),
     loadFieldObjectData: (k: number) => ({
       extent: [1, 1, 1],
       volumeScale: boxes[k]!.half,
+      toWorldScale: [boxes[k]!.half, boxes[k]!.half, boxes[k]!.half],
+      surfaceBias: 0,
+      asset: k,
       box: boxes[k],
     }),
     dfWorldToVolume: (data: { box: MeshBox }, world: { hi: number[]; lo: number[] }) =>
       world.hi.map((x, k) => (x + world.lo[k]! - data.box.centre[k]!) / data.box.half),
+    // One mip, whose byte holds a millimetre.
+    dfAssetMip: (k: number) => ({
+      numMips: 1,
+      scaleBias: [25.5 / boxes[k]!.half, 0],
+      box: boxes[k],
+    }),
+    sampleSparseMeshSdf: (volume: number[], { box }: { box: MeshBox }) => {
+      sampled()
+      const p = volume.map((v, k) => box.centre[k]! + v * box.half)
+      const cube = () => {
+        const out = p.map((x, k) => Math.abs(x - box.centre[k]!) - box.half)
+        return Math.hypot(...out.map((d) => Math.max(d, 0))) + Math.min(maxOf(out), 0)
+      }
+      return (box.field ?? cube)(p) / box.half
+    },
   }
 }
 
@@ -80,60 +120,97 @@ export const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
 export const NONE = { fieldVoxel: 0, fieldSlope: 0 }
 
 /** What the stage does with the ray `ray`: the reach it is traced to and where its trace begins (centimetres from its start), the cell its
- *  meshes are read from, what it writes in the fresh grid, and its entry in the list of the rays missed after it. */
+ *  meshes are read from, what it writes in the fresh grid, its entry in the list of the rays missed after it, the reads it takes of the
+ *  meshes' fields, and for a pane's ray whether the first compaction lists it (`wanted`, `reflectionPaneWanted`). */
 export function meshRayRun(ray: MeshRay) {
   const reaches: number[] = []
   const begins: number[] = []
   const cells: number[] = []
+  let behindReads = 0
+  let fieldReads = 0
+  // A pane's ray marches the surface of the meshes it came near of: the one it meets is a mesh of the cell.
+  const met = ray.layer === 1 && ray.meets < Infinity
+  const boxes =
+    ray.boxes ?? (met ? [{ centre: ray.R.map((x) => x * (ray.meets + 5)), half: 5 }] : [])
   const stores: { radiance: number[]; distance: number }[] = []
   const [x, y] = ray.texel ?? [3, 4]
   const entries = [[x | (y << 16), ((bitsOf(ray.told ?? 0.02) & ~1) | (ray.met ? 1 : 0)) >>> 0]]
-  shaderRun<{ traceReflectionMeshes: (thread: number[], groups: number[]) => void }>(
-    MESHES_PROGRAM,
-    ['traceReflectionMeshes'],
-    {
-      REFLECTION_LAYER: 0,
-      flatIndex: () => 0,
-      meshRaysIn: { count: 1, entries: [0] },
-      pendingMesh: { entries },
-      reflectionPickedPixel: (g: number[]) => g,
-      surfaceFlagsAt: () => 0,
-      reflectingPixelAt: () => ({ P: [0, 0, 0], N: [0, 0, 1], z: ray.z ?? NEAR / 10 }),
-      reflectionStoredRay: () => ({ ray: { R: ray.R }, cone: 0.001 }),
-      reflectionView: {
-        reach: [BIAS, 0, 0, 0],
-        temporal: [0, 0, 0, 0],
-        slab: [0, 0, 0, 1],
-        thickness: THICKNESS,
-        ...ray.field,
-      },
-      reflectionFar: () => 100,
-      msdf: { ...(ray.msdf ?? MSDF), ...(ray.boxes && { limits: [8, 1, 0, 0] }) },
-      ...(ray.cellIndex && { msdfCellIndex: ray.cellIndex }),
-      ...listed(ray.boxes ?? []),
-      ...(ray.boxes && !ray.cellIndex && { msdfCellIndex: () => 0 }),
-      msdfTraceCell: (traced: { minTrace: number; maxTrace: number }, cell: number) => (
-        reaches.push(traced.maxTrace),
-        begins.push(traced.minTrace),
-        cells.push(cell),
-        { distance: Math.min(traced.maxTrace, ray.meets), object: 0 }
-      ),
-      msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
-      view: ray.view ?? { camera: [0, -10, 0, 1] },
-      interleavedGradientNoise: () => 0.5,
-      scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: ray.carded ?? true }),
-      reflectionUncardedLight: () => [0.7, 0.8, 0.9],
-      reflectionHitSpread: () => 0,
-      reflectionDone: (bit: number) =>
-        !!ray.stages || bit !== REFLECTION_COUNTS.REFLECTION_STAGE_VIEW,
-      reflectionFogged: (c: number[]) => c,
-      reflectionSkylightLeak: () => [0, 0, 0],
-      reflectionClampRay: (c: number[]) => c,
-      freshPack: (radiance: number[], distance: number) => ({ radiance, distance }),
-      traceOut: {},
-      textureStore: (_: unknown, __: number[], value: { radiance: number[]; distance: number }) =>
-        stores.push(value),
+  const given = [...entries[0]!]
+  const run = shaderRun<{
+    traceReflectionMeshes: (thread: number[], groups: number[]) => void
+    reflectionPaneWanted: (entry: number[]) => boolean
+  }>(MESHES_PROGRAM, ['traceReflectionMeshes', 'reflectionPaneWanted'], {
+    REFLECTION_LAYER: ray.layer ?? 0,
+    worldAt: () => [0, ray.gap ?? 0, 0],
+    surfaceDepthAt: (layer: number) => (
+      (behindReads += layer === 0 ? 1 : 0),
+      layer === 0 ? (ray.behind ?? ray.z ?? NEAR / 10) : (ray.z ?? NEAR / 10)
+    ),
+    flatIndex: () => 0,
+    meshRaysIn: { count: 1, entries: [0] },
+    pendingMesh: { entries },
+    reflectionPickedPixel: (g: number[]) => g,
+    surfaceFlagsAt: () => 0,
+    reflectingPixelAt: () => ({ P: [0, 0, 0], N: [0, 0, 1], z: ray.z ?? NEAR / 10 }),
+    surfacePointAt: () => [0, 0, 0],
+    reflectionStoredRay: () => ({ ray: { R: ray.R }, cone: 0.001 }),
+    reflectionView: {
+      reach: [BIAS, 0, 0, 0],
+      temporal: [0, 0, 0, 0],
+      slab: [0, 0, 0, 1],
+      thickness: THICKNESS,
+      ...ray.field,
     },
-  ).traceReflectionMeshes([0, 0, 0], [1, 1, 1])
-  return { reach: reaches[0]!, begin: begins[0]!, cell: cells[0]!, stores, entry: entries[0]! }
+    reflectionFar: () => 100,
+    msdf: { ...(ray.msdf ?? MSDF), ...(boxes.length && { limits: [8, CELLS, 0, 0] }) },
+    ...(ray.cellIndex && { msdfCellIndex: ray.cellIndex }),
+    ...listed(
+      boxes,
+      (cell) => cells.push(cell),
+      () => fieldReads++,
+    ),
+    ...(ray.boxes && !ray.cellIndex && { msdfCellIndex: () => 0 }),
+    msdfTraceCell: (traced: { minTrace: number; maxTrace: number }, cell: number) => (
+      reaches.push(traced.maxTrace),
+      begins.push(traced.minTrace),
+      cells.push(cell),
+      { distance: Math.min(traced.maxTrace, ray.meets), object: 0 }
+    ),
+    msdfTraceMesh: (
+      traced: { minTrace: number; maxTrace: number },
+      object: number,
+      hit: { distance: number; object: number },
+    ) => {
+      reaches.push(traced.maxTrace)
+      begins.push(traced.minTrace)
+      return ray.meets < hit.distance ? { distance: ray.meets, object } : hit
+    },
+    msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
+    view: ray.view ?? { camera: [0, -10, 0, 1] },
+    interleavedGradientNoise: () => 0.5,
+    scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: ray.carded ?? true }),
+    reflectionUncardedLight: () => [0.7, 0.8, 0.9],
+    reflectionHitSpread: () => 0,
+    reflectionDone: (bit: number) =>
+      !!ray.stages || bit !== REFLECTION_COUNTS.REFLECTION_STAGE_VIEW,
+    reflectionFogged: (c: number[]) => c,
+    reflectionSkylightLeak: () => [0, 0, 0],
+    reflectionClampRay: (c: number[]) => c,
+    freshPack: (radiance: number[], distance: number) => ({ radiance, distance }),
+    traceOut: {},
+    textureStore: (_: unknown, __: number[], value: { radiance: number[]; distance: number }) =>
+      stores.push(value),
+  })
+  run.traceReflectionMeshes([0, 0, 0], [1, 1, 1])
+  const traced = {
+    reach: reaches[0]!,
+    begin: begins[0]!,
+    begins,
+    cell: cells[0]!,
+    stores,
+    entry: entries[0]!,
+    behindReads,
+    fieldReads,
+  }
+  return { ...traced, wanted: ray.layer === 1 && run.reflectionPaneWanted(given) }
 }

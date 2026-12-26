@@ -89,6 +89,9 @@ const filtered = (own: Probe, moving: number, disoccluded: boolean) => {
     gatherIn: {},
     gatherOut: {},
     spProbeOrDead: probeOf,
+    // The list of the probes on a lit surface holds each at its own place (`spListedAtlas`).
+    spListed: () => true,
+    spListedAtlas: (place: number[]) => place,
     spReadProbe: probeOf,
     spProbeTile: (index: number) => [index % 5, Math.floor(index / 5)],
     blueNoiseVec2: () => [0.5, 0.5],

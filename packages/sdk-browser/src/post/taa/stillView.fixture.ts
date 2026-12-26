@@ -25,10 +25,31 @@ export function texture(width: number, height: number, fill: (x: number, y: numb
     size: [width, height],
     load: (p: number[]) => at(p),
     sample: (uv: number[]) => at([Math.floor(uv[0] * width), Math.floor(uv[1] * height)]),
+    /** The bilinear read at `uv`, the texels past the edge held to it, as the history's sampler. */
+    bilinear: (uv: number[]) => {
+      const sum = texels[0].map(() => 0)
+      for (const [x, y, weight] of bilinearTexels([uv[0] * width, uv[1] * height]))
+        at([x, y]).forEach((v, c) => (sum[c] += v * weight))
+      return sum
+    },
     store: (p: number[], value: Texel) => void (texels[p[1] * width + p[0]] = [...value]),
   }
 }
 type Texture = ReturnType<typeof texture>
+
+/** The four texels a filtering sampler reads round a coordinate, in texels (a texel's centre at its
+ *  index plus a half): each its column, its row and its weight. */
+export function bilinearTexels(at: readonly number[]) {
+  const [x, y] = [at[0] - 0.5, at[1] - 0.5]
+  const [x0, y0] = [Math.floor(x), Math.floor(y)]
+  const [fx, fy] = [x - x0, y - y0]
+  return [
+    [x0, y0, (1 - fx) * (1 - fy)],
+    [x0, y0 + 1, (1 - fx) * fy],
+    [x0 + 1, y0, fx * (1 - fy)],
+    [x0 + 1, y0 + 1, fx * fy],
+  ]
+}
 
 /** The most an image moves a still pixel between a line `dark` and a wall `lit` (linear greys), its
  *  whole history kept: an image of full alignment taken at its share (`hysteresis`), the line's tone
@@ -87,6 +108,9 @@ export interface StillRun {
   readonly images: number
   readonly first?: number
   readonly stubs?: Record<string, unknown>
+  /** Whether the history's sampler filters; else the texel a coordinate falls in, as a still view
+   *  reads it. */
+  readonly bilinear?: boolean
 }
 
 type Update = { resolve: (wg: number[], lane: number) => void }
@@ -179,7 +203,8 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],
       analysisAt: (c: number[]) => [...wordsAt(c)],
-      textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) => t.sample(uv),
+      textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) =>
+        run.bilinear ? t.bilinear(uv) : t.sample(uv),
       textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
     })
     for (const [x, y] of run.pixels) resolve([x >> 3, y >> 3, 0], laneAt[(y & 7) * 8 + (x & 7)])
