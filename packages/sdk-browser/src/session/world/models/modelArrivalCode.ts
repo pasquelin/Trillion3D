@@ -21,7 +21,7 @@ import type { EngineSceneUpdates } from '../../../placement/engineSceneUpdates.t
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { placementIndex, type LoadedModel } from './loadedModel.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
-import type { ModelDraws } from './models.ts'
+import type { ModelDraws, ModelDress } from './models.ts'
 
 /** The rows a call visits at most, and the sources it asks at most, for one model: the pages each
  *  asks are its source's. */
@@ -41,7 +41,7 @@ export type Walk = { source: number; row: number; whole: number }
 export type Walks = Map<Object3D, Walk>
 
 /**
- * Whether `model`, joined, draws whole once shown (see the module's comment): its walk, kept in
+ * Whether `model`, joined and shown in `dress`, draws whole once shown (see the module's comment): its walk, kept in
  * `walks`, goes on from where the last call left it; true once it found every source resident in a
  * row — or every page one misses given up for good (`sourcePages`): none of them ever lands —, and
  * from then on, its walk kept whole; at once on a session that cannot tell.
@@ -51,6 +51,7 @@ export function drawnWhole(
   model: LoadedModel,
   walks: Walks,
   session?: Pick<EngineSceneUpdates, 'sourceResident' | 'sourcePages'>,
+  dress?: ModelDress,
 ) {
   const resident = session?.sourceResident
   if (!resident) return true
@@ -63,8 +64,10 @@ export function drawnWhole(
   budget.visits = VISITS
   budget.asks = ASKS
   for (let step = 0; step < count && walk.whole < count; step++) {
-    const source = sources[walk.source]!,
-      row = rowOf(source, walk, from)
+    // The variant it wears in the place of its file's source, where it wears one.
+    const file = sources[walk.source]!,
+      source = dress?.get(file as ModelMeshSource) ?? file,
+      row = rowOf(file, walk, from)
     if (row === undefined) return false
     if (source.rows && row >= 0) {
       if (--budget.asks < 0) return false
