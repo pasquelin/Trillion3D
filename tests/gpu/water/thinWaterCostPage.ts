@@ -187,7 +187,7 @@ async function rested({ world }: Pool, waits = 8) {
     try {
       return await frame(world, LOOK)
     } catch (error) {
-      if (wait === waits) throw error
+      if (wait === waits || !String(error).includes('never held')) throw error
       console.log(`wait ${wait}: ${String(error)}`)
     }
 }

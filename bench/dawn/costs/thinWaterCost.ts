@@ -37,12 +37,12 @@ export function thinWaterCostOptions(args: string[]) {
   return { series, page: { size: [width, height] as [number, number], ...rest } }
 }
 
-/** The tenth percentile of the times read (not NaN), nearest rank: the time the machine's other work did not lengthen. NaN where none was. */
-export const calmest = (values: readonly number[]) =>
-  quantileOf(
-    values.filter((value) => !Number.isNaN(value)),
-    0.1,
-  ) ?? NaN
+/** The tenth percentile, nearest rank: the time the machine's other work did not lengthen. Of the times read alone (not NaN), and NaN
+ *  where fewer than half of them were: a few times read tell nothing of the rest. */
+export function calmest(values: readonly number[]) {
+  const read = values.filter((value) => !Number.isNaN(value))
+  return read.length * 2 < values.length ? NaN : (quantileOf(read, 0.1) ?? NaN)
+}
 
 /** The rows beside the passes: the whole image, and what of it no pass of the engine names (its copies among it). */
 export const IMAGE = 'whole image',
@@ -53,8 +53,8 @@ export const SPAN = ' (span)'
 
 /** The calmest time of each pass in each case, 0 where a tenth of the case's images or more run it not, with the whole image and its
  *  unnamed part. A water pass has a second row, its span, as has any pass with a share of 0 where its span is not: the device may run
- *  it whole beside another, which leaves it no share of the image. A pass no image of a case told the time of is NaN there, `null` once
- *  printed, and its time counts in what no pass names. */
+ *  it whole beside another, which leaves it no share of the image. A pass most images of a case did not tell the time of is NaN there, `null`
+ *  once printed (`unreadTable`), and its time counts in what no pass names. */
 export function costTable(taken: readonly Taken[]) {
   const cases = new Map<Taken['name'], TimedImage[]>(),
     labels = new Set<string>(),
@@ -86,6 +86,23 @@ export function costTable(taken: readonly Taken[]) {
   return table
 }
 
+/** How many images of each case did not tell the time of each pass, the passes always read left out. The whole image and its unnamed part
+ *  count every such image: its span is that of the passes read, a lower bound. */
+export function unreadTable(taken: readonly Taken[]) {
+  const table: Record<string, Record<string, number>> = {}
+  const count = (label: string, name: string) => {
+    const row = (table[label] ??= {})
+    row[name] = (row[name] ?? 0) + 1
+  }
+  for (const { name, images } of taken)
+    for (const { passes } of images) {
+      const unread = Object.keys(passes).filter((label) => Number.isNaN(passes[label]))
+      for (const label of unread) count(label, name)
+      if (unread.length) for (const label of [IMAGE, UNNAMED]) count(label, name)
+    }
+  return table
+}
+
 async function main() {
   const { series, page } = thinWaterCostOptions(process.argv.slice(2))
   await loadPage(
@@ -101,7 +118,14 @@ async function main() {
       console.log(
         `series ${one} round ${round} ${name}: ${images.length} images, ${calmest(images.map(({ imageMs }) => imageMs)).toFixed(3)} ms`,
       )
-    console.log(JSON.stringify({ series: one, size: page.size, table: costTable(taken) }))
+    console.log(
+      JSON.stringify({
+        series: one,
+        size: page.size,
+        table: costTable(taken),
+        unread: unreadTable(taken),
+      }),
+    )
   }
 }
 

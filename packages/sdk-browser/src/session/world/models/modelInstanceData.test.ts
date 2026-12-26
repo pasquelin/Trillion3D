@@ -136,6 +136,8 @@ test('a hidden copy holds its row, a destroyed one frees it: one placement or a 
     one = createWorldModels(createWorldRanks())
   const [source] = one.drawsOf(loaded).rowed,
     first = () => rowFree({ rows: source!.rows, index: 0 })
+  one.leave(loaded)
+  assert.ok(first(), 'left before its first write')
   one.pose(loaded, false)
   assert.ok(!first(), 'a placement hidden')
   one.leave(loaded)
