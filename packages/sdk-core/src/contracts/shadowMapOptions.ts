@@ -566,8 +566,9 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  cost. Takes a whole number from 0 to 16. @defaultValue 0 */
     shadowRayCountDirectional: integer('shadowRayCountDirectional', 0, [0, SHADOW_RAY_COUNT_MAX]),
     /** Steps each ray of a directional light's trace takes, from 0 to 64 (4, the default): more
-     *  catch thinner occluders, in proportion to the cost; 0, one sample. With no ray, the lines its
-     *  disk is read along and the texels of each, 4 to 8: more smooth the penumbra. From 0 to 64. @defaultValue 4 */
+     *  catch thinner occluders, in proportion to the cost; 0, one sample; with no ray, the lines
+     *  and texels its disk is read by, 4 to 8. Takes a whole number from 0 to 64. @defaultValue
+     *  4 */
     shadowSamplesPerRayDirectional: integer('shadowSamplesPerRayDirectional', 4, [0, 64]),
     /** Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0
      *  to 16 (0, the default: no ray, the shadow map read through a soft filter over its 4 by 4
