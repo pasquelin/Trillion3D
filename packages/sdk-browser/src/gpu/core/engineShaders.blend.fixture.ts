@@ -93,6 +93,11 @@ export const BLEND_SHADERS: Record<string, string> = {
     {},
     { water: waterWgsl({}, undefined, undefined, false, undefined, false, true) },
   ),
+  // And its variant whose bent ray looks at the depth pyramid.
+  BLEND_WATER_PYRAMID: blendShader(
+    {},
+    { water: waterWgsl({}, undefined, undefined, false, undefined, false, false, true) },
+  ),
   // And its variant for a world that holds an exclusion volume: the body's rank in the vertex stage's extras and the cut in the fragments.
   BLEND_WATER_EXCLUSION: blendShader(
     {},

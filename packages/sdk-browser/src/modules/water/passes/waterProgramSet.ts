@@ -2,7 +2,11 @@
 // pipelines, made where the image wants the water and told to the frame gate once. One rule for
 // each reader: a program the device refused for good leaves the set never ready, so the passes draw
 // no water and the subgroup tile list is never started, as nothing can draw the chain it belongs to.
-import { compiledOrSwapped, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  compiledOrSwapped,
+  programSwapped,
+  type LandingGate,
+} from '../../../lighting/deferred/compileLedger.ts'
 import { ProgramSet } from '../../../lighting/deferred/programSet.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
@@ -10,6 +14,19 @@ import { waterScenePipelines } from './waterSceneStages.ts'
 
 /** Each blend program's water set, with the passes' own on its device. */
 const sets = new WeakMap<WaterPipelines, ProgramSet>()
+/** Each blend program's shading that writes the separated sun, made as an image first asks it. */
+const sunSets = new WeakMap<WaterPipelines, ProgramSet>()
+
+/** Whether the shading that writes the separated sun is compiled, swapped in while it is not (`programSwapped`): the sun is lit with the
+ *  water, its shadow the water's own, until it lands. */
+export function waterSunLanded(device: GPUDevice, pipelines: WaterPipelines, gate: LandingGate) {
+  let set = sunSets.get(pipelines)
+  if (!set) {
+    set = new ProgramSet('Trillion3D water separated sun', pipelines.sunPrograms)
+    sunSets.set(pipelines, set)
+  }
+  return programSwapped(device, set, gate)
+}
 
 /**
  * Whether the water's programs on `device` — the passes' own (`waterScenePipelines`) and the blend

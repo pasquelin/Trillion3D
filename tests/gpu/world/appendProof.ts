@@ -95,10 +95,10 @@ export async function frame(world: World, look = LOOK_DOWN) {
 /** A world on the proofs' canvas and lights (none where not `lit`), at an exposure of one: the subject is the session a
  *  source joins, not the meter — an automatic exposure settles within 1/256 of a stop of the image's
  *  mean, so two worlds that reach the same mean from two sides keep exposures a hair apart and every
- *  pixel one or two steps apart. */
-export function open(lit = true) {
+ *  pixel one or two steps apart. `settings` beside, over the proofs' own. */
+export function open(lit = true, settings: WorldSettings = {}) {
   // A fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
-  const { world, close } = proofWorld({ fixedTimeStep: 1000 / 60 })
+  const { world, close } = proofWorld({ fixedTimeStep: 1000 / 60, ...settings })
   world.exposure = 1
   if (lit)
     world.scene.add(

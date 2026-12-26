@@ -13,7 +13,7 @@ import { DITHER_WGSL } from '../../../post/taa/colorSpaceWgsl.ts'
  * as a probe's depth is kept: the distance the ray went, a half float held to `probeCacheMaxHitDistance` and cut of its last
  * bit, which holds whether the surface it met is two-sided, the half's sign bit holding whether that surface faces the ray, all ones where
  * it met no surface; its high half the share of the ray that left the scene, in eight bits —, the number that dithers a light written
- * to an atlas (`cacheDither`), the nearest a probe's ray starts at (`cacheMinTrace`: its cell's diagonal), the level that covers a
+ * to an atlas (`cacheDither`), the nearest a probe's ray starts at (`cacheMinTrace`: its cell's diagonal times the cache's scale), the level that covers a
  * point (`cacheCoverage`: the first whose fade at the edge of its cube, falling to nothing half a cell inside it, is more than a number the caller draws, with the distance to trace before the cache is
  * read, `minTrace`: that start and the cell's diagonal again), and the slot of the probe a cell holds (`cacheSlotOf`: the slot plus
  * one, zero where no probe holds the cell), and the square the frame's atlases give a probe by its rank in the queue (`cacheTempTileOf`). A kernel names the levels' uniform and the cell table (`bounceBindingsWgsl`) beside this block.

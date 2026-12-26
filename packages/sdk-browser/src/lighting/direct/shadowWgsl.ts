@@ -99,6 +99,7 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
     quality = TRANSLUCENT_SHADOW_DEFAULT.quality,
     localShadows = TRANSLUCENT_SHADOW_DEFAULT.localShadows,
     classic = false,
+    kept = false,
     materials = NO_TRANSLUCENT_MATERIAL_SHADOW,
   } = options
   // The classic filter reads no edge bound.
@@ -118,11 +119,11 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
   const sun = traceOf(materials.directionalTrace, TRANSLUCENT_SHADOW_MARK.directionalTrace)
   const local = traceOf(materials.localTrace, TRANSLUCENT_SHADOW_MARK.localTrace)
   const reads = localAny ? [sun, local] : [sun]
-  const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
+  const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`}${kept ? ', kept' : ''})`
   if (!kinds) {
     return wgslBlock(
       label,
-      [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)],
+      [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked, kept)],
       '',
     )
   }
@@ -139,7 +140,7 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
       ...(samples
         ? [pagedShadowFragmentSampleWgsl(pagedShadow.pool, trace.view, kinds, 0, !traces)]
         : []),
-      shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked),
+      shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked, kept),
     ],
     '',
   )
@@ -218,9 +219,21 @@ const maskShadowWgsl = ({
   )
 }
 
+/** The \`shadowFactor\` of a program that uses one light's share twice (the water: its surface, then its volume): the read of the light whose
+ *  slice is \`shadowKeptSlice\` is kept in \`shadowKept\`, below zero while none was. */
+const KEPT_SHADOW_TEXT = `
+var<private> shadowKeptSlice:i32=-2;
+var<private> shadowKept:f32=-1.0;
+fn shadowFactor(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
+ let share=shadowFactorRead(slice,light,P,N,facing);
+ if(facing&&slice==shadowKeptSlice){shadowKept=share;}
+ return share;
+}`
+
 /** \`shadowFactor\` reading a shadowed light's share through \`read\`; with \`marks\`, the fragment's
- *  surface's marks (\`translucentShadowBits\`) its stage sets from its flags. */
-const shadowFactorWgsl = (read: string, marks = false) =>
+ *  surface's marks (\`translucentShadowBits\`) its stage sets from its flags; with \`kept\`,
+ *  \`KEPT_SHADOW_TEXT\`. */
+const shadowFactorWgsl = (read: string, marks = false, kept = false) =>
   // One name for every variant: a program holds one `shadowFactor`, and two variants listed together are refused by the assembler
   // as a name declared twice with different texts, not written twice into the module.
   wgslBlock(
@@ -235,8 +248,8 @@ var<private> shadowSkipSun:bool=false;${
  *  (\`TRANSLUCENT_SHADOW_MARK\`), set by its stage from its item's flags. */
 var<private> translucentShadowBits:u32=0u;`
         : ''
-    }
-fn shadowFactor(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
+    }${kept ? KEPT_SHADOW_TEXT : ''}
+fn ${kept ? 'shadowFactorRead' : 'shadowFactor'}(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
  if(slice<0){return 1.0;}
  if(!facing){return 0.0;}${read}
 }`,
@@ -253,6 +266,8 @@ export type TranslucentShadow = {
   localShadows: boolean
   /** The shadows are classic shadow maps (`shadowVirtualEnable` off): every light is read by the classic filter, whatever `quality` says. */
   classic?: boolean
+  /** The program uses one light's share twice and keeps it: the water's. */
+  kept?: boolean
   /** What the surfaces of the scene ask past the switches: the code the program holds. */
   materials?: TranslucentMaterialShadow
   /** The binding of the pool's edge bounds, where the programs' layout holds them (`grantsShadowEdges`,
@@ -304,7 +319,7 @@ export const TRANSLUCENT_SHADOW_DEFAULT: TranslucentShadow = {
 /** The switches as a block name reads them, empty where a program names none (the defaults). */
 export const translucentShadowLabel = (read?: TranslucentShadow) =>
   read
-    ? `, ${read.classic ? 'classic' : read.quality > 0 ? 'traced' : 'sampled'}${read.localShadows ? ', local' : ''}${read.materials ? materialsLabel(read.materials) : ''}${read.edges === undefined ? '' : `, edges ${read.edges}`}`
+    ? `${read.kept ? ', kept' : ''}, ${read.classic ? 'classic' : read.quality > 0 ? 'traced' : 'sampled'}${read.localShadows ? ', local' : ''}${read.materials ? materialsLabel(read.materials) : ''}${read.edges === undefined ? '' : `, edges ${read.edges}`}`
     : ''
 
 /** What a shadow read takes (`directShadowWgsl`): the pass kind — a mask read at the binding of the
@@ -332,6 +347,8 @@ type BlendShadowOptions = {
   localShadows?: boolean
   /** The shadows are classic shadow maps: one read, the classic filter's, for every light (`TranslucentShadow.classic`). */
   classic?: boolean
+  /** One light's share is kept for its stage to use again (`TranslucentShadow.kept`). */
+  kept?: boolean
   /** What some surface asks of its own: none unless given. */
   materials?: TranslucentMaterialShadow
   /** The binding of the pool's edge bounds the trace answers a window from (`TranslucentShadow.edges`): none unless given. */

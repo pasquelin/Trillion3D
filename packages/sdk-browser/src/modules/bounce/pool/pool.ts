@@ -401,6 +401,9 @@ interface PoolParts {
 
 /** What the pool keeps between two images. */
 interface PoolKit {
+  readonly device: GPUDevice
+  /** `tellLast`, made once. */
+  readonly tell: () => void
   readonly grid: GPUBuffer
   readonly buffers: ReturnType<typeof createPoolBuffers>
   readonly compiled: Awaited<ReturnType<typeof compilePool>>
@@ -427,6 +430,8 @@ interface PoolKit {
   readonly waits: ReturnType<typeof createPoolWaits>
   /** The frame of the pass in hand (`clear`). */
   frame: number
+  /** The frame of the last pass submitted. */
+  sent: number
   /** Whether the cache is frozen (`viewProbeCacheUpdate` off): no pass takes what is asked. */
   frozen: boolean
   /** Whether the image in hand works the probes again after a rest (`BouncePool.resume`). */
@@ -494,8 +499,14 @@ async function createPoolKit(
   // The first pass has no history: it is a full update.
   const changes = createPoolChanges(),
     waits = createPoolWaits(changes.asked)
-  const { stats, ring } = createPoolStats(device, waits.read)
-  return {
+  const { stats, ring } = createPoolStats(device, (frame, reading) => {
+    waits.read(frame, reading)
+    // The series still open, an image follows and may tell. Else none does: this read's buffer, free once it is over, carries the last pass's.
+    if (!poolWorking(kit) && waits.untold(kit.sent)) queueMicrotask(kit.tell)
+  })
+  const kit: PoolKit = {
+    device,
+    tell: () => void tellLast(kit),
     grid: parts.grid,
     buffers,
     compiled,
@@ -510,9 +521,25 @@ async function createPoolKit(
     changes,
     waits,
     frame: 0,
+    sent: 0,
     frozen: false,
     resuming: false,
   }
+  return kit
+}
+
+/** Copies the statistics of the last pass on their own, where every buffer was in flight as it was encoded and one is back. Not while the
+ *  copy of an image waits for its submit: that one will tell. Answers whether it did. */
+function tellLast({ device, buffers, ring, sent, waits }: PoolKit) {
+  if (!waits.untold(sent) || ring.pending() > 0) return false
+  const staging = ring.take(sent)
+  if (!staging) return false
+  const encoder = device.createCommandEncoder({ label: 'Trillion3D bounce pool late statistics' })
+  encoder.copyBufferToBuffer(buffers.work, 0, staging, 0, POOL_WORK.stats * 4)
+  device.queue.submit([encoder.finish()])
+  ring.submitted(staging)
+  waits.told(sent)
+  return true
 }
 
 /** The methods of the pool the bounce pass calls, in the order it calls them: the marks cleared, the pool's work, the translucent surfaces' mark, the statistics copied,
@@ -528,7 +555,10 @@ function poolPasses(kit: PoolKit) {
       kit.staging = ring.take(frame)
       encoder.clearBuffer(buffers.marks)
       const flight = kit.changes.flight()
-      commitOnSubmit(encoder, flight.submitted)
+      commitOnSubmit(encoder, () => {
+        flight.submitted()
+        kit.sent = frame
+      })
       onSettled(encoder, flight.settled)
     },
     /**
@@ -556,7 +586,12 @@ function poolPasses(kit: PoolKit) {
     submitted: () => ring.submitted(),
     /** The statistics' copies in flight, landed: what a flush waits for, so that the image after it reads those of the last one submitted
      *  (`working`) — two worlds of one scene drawn image for image read them at the same images, whatever the mappings took. */
-    settled: () => ring.settled(),
+    async settled() {
+      await ring.settled()
+      // The last pass's own copy flies in turn, made as the last read came home (`tell`) or here.
+      tellLast(kit)
+      await ring.settled()
+    },
     dispose() {
       ring.destroy()
       kit.surfaceMarks?.probeMarks.destroy()
