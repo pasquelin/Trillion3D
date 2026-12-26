@@ -43,6 +43,9 @@ export type ReflectionFrame = {
   image?: number
   /** The engine's index of the frame, which the noise of the view turns with (`ReflectionView.temporal`: `y` modulo eight, `z` as it is): zero when absent. */
   frameIndex?: number
+  /** Whether the temporal anti-aliasing averages the image: where it does not, nor either layer accumulates its rays, the noise of
+   *  `ReflectionView.temporal.y` stands still, as it would glitter. It does when absent. */
+  imageAveraged?: boolean
   /** Whether the image is still — its camera where it stood, nothing in it moved — as the velocity stage measured it (`imageStill`,
    *  `ReflectionView.temporal.w`'s lowest bit): not when absent. */
   still?: boolean
@@ -319,12 +322,13 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     traced[1] = frame.depthKept ? 1 : 0
     front[0] = frame.front ? 1 : 0
     temporal[0] = frame.turn ?? 0
-    temporal[1] = (frame.frameIndex ?? 0) % NOISE_FRAMES
     temporal[2] = frame.frameIndex ?? 0
     temporal[3] = stillnessOf(frame)
     stageJitters(staged, frame, held)
     staged[REFLECTION_VIEW_AT.taps + 3] = frame.maxRay ?? 0
     const trace = frame.settings ?? defaultReflections()
+    const averaged = frame.imageAveraged !== false || trace.temporal || trace.frontTemporal
+    temporal[1] = averaged ? (frame.frameIndex ?? 0) % NOISE_FRAMES : 0
     writeTrace(
       trace,
       frame.size,
