@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
 import { WATER_DEPTH_PASS, WATER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { waterFogWaits } from '../../frame/render/encodeClouds.ts'
+import { encodeSkyAndClouds, waterFogWaits } from '../../frame/render/encodeClouds.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import {
   FRONT,
@@ -108,8 +108,27 @@ test('the fog of the beds covers a whole copy, which a bent ray reads beyond the
     const whole = { ...frame, tiledCopy: false }
     assert.deepEqual(copyDraws({ ...whole, fogsBeds: true }), ['draw', 'draw'])
     assert.deepEqual(copyDraws({ ...whole, fogsBeds: false }), ['draw', 'drawIndirect'])
+    const halved = { ...whole, fogsBeds: false, targets: { ...frame.targets, factor: 2 } }
+    assert.deepEqual(copyDraws(halved), ['draw', 'draw'], 'a read of a smaller copy mixes tiles')
     const tiled = { ...frame, tiledCopy: true, fogsBeds: true }
     assert.deepEqual(copyDraws(tiled), ['drawIndirect', 'drawIndirect'])
+  })
+})
+
+test('the setting that fogs the beds asks for their fog in an image that lays one over the water', async () => {
+  await underAir({}, async (session) => {
+    const { rt } = session,
+      device = rt.gpu.device!
+    const beds = (asked: boolean) => {
+      write(session, { thinWaterUnderwaterFogWhenCameraIsAboveWater: asked })
+      const encoder = device.createCommandEncoder()
+      encodeSkyAndClouds(rt, device, encoder, rt.run.gate.cam!, true)
+      Object.assign(rt.gpu, { fogSphere: { plan: { count: 1 } } })
+      const { fogsBeds, fogCopy } = openWaterFrame(rt, device, encoder)!
+      return [fogsBeds, !!fogCopy]
+    }
+    assert.deepEqual(beds(true), [true, true])
+    assert.deepEqual(beds(false), [false, true], 'the sky’s alone')
   })
 })
 
