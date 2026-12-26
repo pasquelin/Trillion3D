@@ -185,7 +185,7 @@ test('a walk that throws is not taken for one that ended: the next asks of them 
 test('a stand-in reads its root: a write on the root reaches it, one on another does not', () => {
   const cell = { ...field, mesh: 7, hlodCell: true } as unknown as MeshField
   const roots = Array.from({ length: 16 }, (_, k) => rootAt(k * 100))
-  roots[6].hlod = {}
+  roots[6].hlod = { cell: 7, layer: 1 }
   delete roots[6].mesh
   const hlod = createHlodObjects([field, cell])
   const world = { draws: () => true }

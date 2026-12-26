@@ -3,7 +3,7 @@
 // the frame, the passes and the counters, per column the exponent it grows with (`lawTable.ts`).
 //   node bench/dawn/laws/sweep.ts <law>[,<law>…] [--repeat 1] [--cpu-profile]
 //     [--only <x,…>] [-- <run options for every point>]
-// Laws: world, runtime, pixels, lights, distance. Each run measures the machine once and keeps it
+// Laws: world, reach, world-hlod, runtime, pixels, lights, isolate, distance. Each run measures the machine once and keeps it
 // (`../machine/machine.ts`). Waits for the machine's bench lock. Tables land in
 // `.mesure/out/laws/`, each run's report in `.mesure/out/bench-gpu/`.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -15,8 +15,9 @@ import { LOCK_OWNER, waitBenchLock } from '../runs/lock.ts'
 import type { BenchReport } from '../report/merge.ts'
 import { stamp } from '../runs/options.ts'
 import { cookPoint } from './cook.ts'
+import { graphOf } from './graphWeight.ts'
 import { lawTable, pointRow, type PointRow } from './lawTable.ts'
-import { lawOf, type Law } from './points.ts'
+import { cookedAt, lawOf, type Law } from './points.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -37,7 +38,7 @@ const laws = (names ?? '').split(',').map((name) => {
   return { ...law, points: law.points.filter((point) => !only || only.includes(point.x)) }
 })
 for (const point of laws.flatMap((law) => law.points))
-  if (point.scene !== null) cookPoint(point.scene === 'object' ? null : point.scene)
+  if (point.scene !== null) cookPoint(point.scene)
 
 const points = laws.reduce((sum, law) => sum + law.points.length, 0)
 const release = await waitBenchLock(`laws ${names} (${points} points)`)
@@ -64,7 +65,9 @@ async function measure(law: Law) {
       failed.push(`${point.x}: ended ${child.status ?? child.signal}`)
       continue
     }
-    rows.push(pointRow(point.x, readJson(`${report}.json`) as BenchReport))
+    rows.push(
+      pointRow(point.x, readJson(`${report}.json`) as BenchReport, graphOf(cookedAt(point))),
+    )
     if (child.status !== 0) failed.push(`${point.x}: ended with errors`)
   }
   const out = measureOutput('laws')
