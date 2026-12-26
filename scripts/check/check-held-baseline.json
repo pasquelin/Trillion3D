@@ -183,5 +183,6 @@
   "packages/sdk-core/src/world/light/lightProfile.ts:read": "A `weakValues` table: its keys are the profiles' ids (strings), its values WeakRefs taken out as they are collected.",
   "packages/sdk-core/src/world/material/graph/collections.ts:channels": "Parameter collections are page-wide by name, each the page's until disposed; the graphs that read one are held through WeakRefs, each reader taken out as its graph is collected (`gone`).",
   "packages/sdk-core/src/world/material/lightPatternMaterial.ts:ALIVE": "A `weakValues` table: its keys are the materials' ids (strings), its values WeakRefs taken out as they are collected.",
-  "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world."
+  "packages/sdk-core/src/world/object/instances.ts:modelInstancing": "place is an arrow set by answerModelInstances that closes over nothing but the ModelInstances class: it names no world.",
+  "packages/sdk-core/src/world/object/object3d.ts:attaching": "The object an `attach` adds, held for the length of that one synchronous call, put back to what it was in its `finally` whatever the call throws, `null` between calls."
 }

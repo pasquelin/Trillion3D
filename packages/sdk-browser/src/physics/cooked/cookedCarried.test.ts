@@ -75,6 +75,7 @@ test('a kinematic body inside a dynamic body’s subtree follows its moving pare
     tiles,
     () => {},
     () => {},
+    scene,
   )(model)
   // The model's own bodies first (`followModel`), then the nodes bodies move (`followMove`).
   const moved = writer.take()
