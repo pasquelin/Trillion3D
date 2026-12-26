@@ -26,6 +26,7 @@ import {
   PLATES,
   RIPPLES,
   ROLL,
+  RUSH,
   type Bed,
   type Paint,
 } from './waterOutlineCases.ts'
@@ -62,7 +63,11 @@ const grey = (shade: number) => paint([shade, shade, shade])
 function laid(world: World, bed: Bed, copy: number) {
   world.temporalAntialiasing = true
   world.loadingDisplay = { loadingDither: false }
-  world.thinWater = { thinWaterReflection: 'disabled', thinWaterRefractionDownsample: copy }
+  world.thinWater = {
+    thinWaterReflection: 'disabled',
+    thinWaterRefractionDownsample: copy,
+    ...(bed === 'unfollowed' && { thinWaterVelocityOutputPass: 'none' }),
+  }
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
   world.scene.add(flat(12, 12, [0, 0, 0], grey(0.2)))
   if (bed !== 'plain')
@@ -72,7 +77,8 @@ function laid(world: World, bed: Bed, copy: number) {
       stripe.rotation.z = 0.4
       world.scene.add(stripe)
     }
-  const ripples = bed === 'rippled' ? rippledWater(RIPPLES) : undefined
+  const rushed = bed === 'rushed' || bed === 'unfollowed'
+  const ripples = rushed || bed === 'rippled' ? rippledWater(RIPPLES) : undefined
   const surface = ripples?.surface ?? waterMaterial([0, 0, 0], 1.33)
   world.scene.add(flat(10, 10, [0, DEPTH, 0], surface))
   const [down, ahead] = [Math.sin(LOOK_DOWN), Math.cos(LOOK_DOWN)]
@@ -100,7 +106,7 @@ function laid(world: World, bed: Bed, copy: number) {
   world.camera.position.set(...EYE)
   world.camera.lookAt(0, 0, 0)
   if (bed === 'rolled') world.camera.rotateZ(ROLL)
-  return ripples?.graph
+  return ripples && { graph: ripples.graph, step: rushed ? RUSH * STEP : STEP }
 }
 
 /** What the zones of `HIDDEN` show over the images `drawImage` draws: the places that alternate, and a pixel's change an image, the mean of
@@ -136,6 +142,9 @@ export async function run() {
     { bed: 'rippled', scale: 0.5 },
     { bed: 'rippled', scale: 1 },
     { bed: 'rippled', scale: 0.5, copy: 2 },
+    { bed: 'rushed', scale: 0.5 },
+    { bed: 'rushed', scale: 1 },
+    { bed: 'unfollowed', scale: 0.5 },
   ] as const
   return {
     images: await inTurn(worlds, async (seen) => {
@@ -151,7 +160,7 @@ export async function run() {
         const drawImage = async () => {
           await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
           // Still until its first image: a surface written at every image can hold that one back for good.
-          if (presented()) ripples?.set('clock', time * STEP)
+          if (presented()) ripples?.graph.set('clock', time * ripples.step)
           time++
           world.render()
         }

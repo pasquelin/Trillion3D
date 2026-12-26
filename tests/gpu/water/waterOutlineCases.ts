@@ -10,10 +10,13 @@ export const EYE = [0, 1.25, 1.4] as const
 export const LOOK_DOWN = Math.atan2(EYE[1], EYE[2])
 
 /** The bed's paint and how it is seen: plain, striped, striped by an eye that leans its head, striped under strong ripples that run. */
-export type Bed = 'plain' | 'striped' | 'rolled' | 'rippled'
+export type Bed = 'plain' | 'striped' | 'rolled' | 'rippled' | 'rushed' | 'unfollowed'
 /** How far the head leans, and the ripples' height, as the slope of the normal. */
 export const ROLL = 0.6
 export const RIPPLES = 0.2
+/** How many times faster than the others' the ripples of the beds `rushed` and `unfollowed` run: the bed's history then slides some two
+ *  rendered pixels an image, as on a display four times larger. The history of `unfollowed` follows the surface alone. */
+export const RUSH = 8
 
 /** A clear glass of index 1.5 over the bed, turned about its upright so that it bends what lies behind, and the pixels well within it
  *  (`boxOf`). */
