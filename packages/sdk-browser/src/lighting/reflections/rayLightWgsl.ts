@@ -69,8 +69,17 @@ var<private> reflectionMover:bool=false;
 /** Whether the light of a ray's answer, \`hit\` whether it met something, is a mover's (\`freshPack\`'s \`moves\`): the lit image it last
  *  took was (\`reflectionMover\`). The sky, the background and a light no lit image gave never are. */
 fn reflectionAnswerMoves(hit:bool)->bool{return hit&&reflectionMover;}
-fn reflectionEdgeNoise(coord:vec2u)->f32{
+/** The draw of the pixel \`coord\`: what shares a transition out between neighbours, so that no seam shows where one ends. It turns with
+ *  \`ReflectionView.temporal.y\`, which stands still where nothing averages the image. */
+fn reflectionPixelNoise(coord:vec2u)->f32{
  return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));
+}
+/** That draw against which a hit is taken or left whole, near the image's border or at the edge of the held thickness: the accumulation
+ *  averages it. The middle of it on a layer whose rays nothing averages, where it would show as grain (\`REFLECTION_TEMPORAL\`: the
+ *  water's, its denoising off). */
+fn reflectionEdgeNoise(coord:vec2u)->f32{
+ if(!reflectionDone(REFLECTION_TEMPORAL)){return 0.5;}
+ return reflectionPixelNoise(coord);
 }
 /** The last lit image at texel, one point of its level 0, in the units of a ray's radiance: a channel that is not finite or is negative reads as black. */
 fn reflectionLitAt(texel:vec2i)->vec3f{
@@ -169,7 +178,7 @@ fn reflectionHitSpread(cone:f32)->f32{
  * the view holds, in the units of a ray's radiance (the last image's exposure taken out), where a hit at `at`, its face turned to the ray `N`, agrees with it — the depth the image drew
  * there within `ReflectionView.light.y` of its own, its face looking at the eye within the cosine `light.z` — and, as a
  * weight, the vignette (`screenEdgeVignette`) of the hit in this image and in the last, the smaller of the two (`reflectionHitVignette`): the share of the hit's light it gives; zero
- * elsewhere. `reflectionEdgeNoise`: the interleaved gradient noise of the pixel `coord` at the frame index modulo eight, which dithers the depth a hit is told shown by. `reflectionSkylightLeak`: the sky light's diffuse light at the normal `N` of what a ray reaches — the zero vector for a ray
+ * elsewhere. `reflectionEdgeNoise`: the interleaved gradient noise of the pixel `coord` at the frame index modulo eight, which dithers the depth a hit is told shown by, a half on a layer that does not accumulate its rays. `reflectionSkylightLeak`: the sky light's diffuse light at the normal `N` of what a ray reaches — the zero vector for a ray
  * that reaches the sky, whose zero normal gives the cube's constant term — that leaks onto it whatever hides it (`ReflectionView.leak`, none by default). `reflectionSeenAt` (`reflectionSeenFrom` where the caller holds the lit image already, as the scene stage does to mark the hits to light again): what a surface
  * the march met shows — the light the surface atlas's final lighting gives it at `at`, its face `N`, and the leaking, fogged along the
  * ray from the surface it left (`reflectionOrigin`) — blended with the lit image where it agrees (`reflectionHeld`) by its weight,

@@ -4,6 +4,7 @@
 // bottom edges where they stand on the dry floor — a read that took the targets for the image would move them — and its
 // outermost rows and columns, where the targets' margin would show. So does it after a change of scale that keeps the targets,
 // under a fog, whose law gives the floor's colour, laid behind the water or not, and in targets of odd sides.
+import { createHash } from 'node:crypto'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -11,11 +12,17 @@ import { runPageProof, type PageProofResult } from '../../kit/device/enginePageP
 import { linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { edgeOf, pixelOf } from './shownWater.ts'
 import { CASES, VIEWS, TOLERANCE, floorSeen, throughAt } from './waterTargetSizeCases.ts'
+import {
+  WATER_MASK_PASS,
+  WATER_SUN_SHADOW_PASS,
+} from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import type { Shown } from './waterTargetSizePage.ts'
+import type { SunStep } from './waterSunSteps.ts'
 
 interface Result extends PageProofResult {
   dry?: Shown[]
   wet?: Shown[]
+  sun?: SunStep[]
 }
 
 /** The edges of the two bars in `shown`: the right one on the middle row, the bottom one on the middle column. */
@@ -94,7 +101,13 @@ test('thin water drawn at a size that is no multiple of eight lies on its floor 
   )
   const all = [...dry, ...wet]
   const viewOf = (name: string) => CASES[name]?.view ?? (name === 'odd' ? 'odd' : 'corner')
-  console.log(JSON.stringify(all.map(({ pixels: _, ...said }) => said)))
+  // The digests: equal from one version of the engine to the next where no pixel moved.
+  const digestOf = (pixels: number[] = []) =>
+    createHash('sha256').update(Uint8Array.from(pixels)).digest('hex')
+  console.log(
+    JSON.stringify(all.map(({ pixels, ...said }) => ({ ...said, digest: digestOf(pixels) }))),
+  )
+  console.log(result.sun?.map((step) => JSON.stringify(step)).join('\n'))
   assert.deepEqual(
     all.flatMap(({ name, errors }) => errors.map((error) => `${name}: ${error}`)),
     [],
@@ -121,4 +134,39 @@ test('thin water drawn at a size that is no multiple of eight lies on its floor 
   const shownAs = (name: string) => wet.find((shown) => shown.name === name)!
   const moved = farthest(shownAs('rescaled'), shownAs('masked'))
   assert.ok(moved <= 1, `the rescaled image is ${moved} levels off the one opened at its scale`)
+  sunHolds(result.sun ?? [])
 })
+
+/** The pixels a step may lie a display level from the world's first: a dozen, as two draws of one image do. A sun split into two
+ *  half-float targets with no filter to read it moved 3,000 by that level. */
+const STEADY_PIXELS = 60
+
+/** The steps of the separated sun and the refraction mask (`waterSunSteps.ts`): each turned on and off again gives the image the world
+ *  opened with, a filter with no shadow to lay moves none, nor the field shadow's switch where no cascade runs, and the passes
+ *  are those the settings of the step ask. */
+function sunHolds(steps: readonly SunStep[]) {
+  const of = (world: string, step: string) =>
+    steps.find((read) => read.world === world && read.step === step)!
+  assert.deepEqual(
+    steps.flatMap(({ errors }) => errors),
+    [],
+    'no device error',
+  )
+  const drew = ({ passes }: SunStep, pass: string) => passes.includes(pass)
+  assert.ok(drew(of('default', 'masked'), WATER_MASK_PASS), 'the mask drawn')
+  assert.ok(!drew(of('default', 'back'), WATER_MASK_PASS), 'and no more')
+  const filtered = of('filtered', 'on')
+  assert.ok(drew(filtered, WATER_SUN_SHADOW_PASS), 'the shadow laid on the separated sun')
+  assert.ok(filtered.pixels > 0, 'the full trace is seen')
+  for (const [world, step] of [
+    ['filtered', 'back'],
+    ['unshadowed', 'on'],
+  ] as const)
+    assert.ok(!drew(of(world, step), WATER_SUN_SHADOW_PASS), `${world} ${step}: no sun shadow`)
+  for (const read of steps)
+    if (read !== filtered)
+      assert.ok(
+        read.levels <= 1 && read.pixels <= STEADY_PIXELS,
+        `${read.world} ${read.step}: ${read.pixels} pixels ${read.levels} levels off the image it opened with`,
+      )
+}
