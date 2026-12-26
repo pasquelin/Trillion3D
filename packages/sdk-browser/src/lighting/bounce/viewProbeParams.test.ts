@@ -128,6 +128,8 @@ test('the view probes parameters are the words of the settings and the image, an
   const previousInverse = [1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
   const image = (frame: number) => ({
     frame,
+    cast: frame,
+    sequence: frame,
     history: true,
     screen: true,
     cache: true,
