@@ -235,6 +235,15 @@ export type PlacementOf = { rows: PlacementRows; index: number }
 export const rowParked = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.live[placement.index] === 0
 
+/** True when `placement` names a parked row no mesh holds: the one it drew left the scene, or none took it yet. Nothing of it shows
+ *  again but by a mesh that takes the row. A mesh only hidden holds its row still; a row a cell places (`cells`) may be held and name
+ *  no mesh, and is never said free. */
+export const rowFree = (placement: PlacementOf | undefined) =>
+  !!placement &&
+  rowParked(placement) &&
+  !placement.rows.cells &&
+  placement.rows.sources?.[placement.index] === null
+
 /** How `placement`'s row casts, as its mesh says (`nodeCasting`). */
 export const rowCasting = (placement: PlacementOf) => placement.rows.casting[placement.index]
 
