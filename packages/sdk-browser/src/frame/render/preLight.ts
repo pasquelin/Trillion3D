@@ -136,6 +136,7 @@ export const screenIndirectSource = (
   openReduction: 0,
   openBent: false,
   appliesOcclusion: false,
+  opensAmbient: true,
   preExposure: preExposureOf(rt).now,
 })
 
