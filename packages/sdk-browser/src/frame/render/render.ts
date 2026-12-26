@@ -1,3 +1,4 @@
+import { landMeshLight } from '../../lighting/meshLight.ts'
 import { arrivalShown } from './arrivalDither.ts'
 import { blueNoiseLanded } from '../../gpu/noise/blueNoiseTextures.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
@@ -39,6 +40,7 @@ import { imageEntered } from '../../lighting/deferred/compileLedger.ts'
 /** Renders one image in the context of the camera it is drawn from (`enterCameraContext`): the
  *  session's own, or its camera's post-process over it, for that image alone. */
 export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect?: number) {
+  landMeshLight(rt)
   const base = rt.context,
     context = enterCameraContext(rt, camera)
   // A pass that asks the material graph's compiler in this image asks it for this runtime, none
