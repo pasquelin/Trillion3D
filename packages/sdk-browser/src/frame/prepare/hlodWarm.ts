@@ -8,7 +8,7 @@
  * A switch asks after each actor it is about to draw (`ActorWarmth.warming`): the actors in a cell
  * turning visible, the actor of a cell turning invisible. The first ask — or one after a frame
  * passed unasked — starts the actor's count at `HlodWarmup.frames` and takes the asking
- * cell's content bounds, carried by the pose of the world DAG's instance; each frame asked after
+ * cell's content bounds, carried by the pose of the chain's instance; each frame asked after
  * counts one down — a frame asked more than once counts once —, and the switch waits while the
  * count is not zero. A frame is the main view's image (`WebgpuViews.mainImages`): the other views
  * drawn in it count none. The actor stays warming, asked or not, till it is drawn or let go
@@ -44,6 +44,8 @@ import {
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { firstBundles } from './hlodWarmBundles.ts'
 import { createViewPixels } from './hlodWarmView.ts'
+import { CELL_CLUSTER } from '../../../../sdk-core/src/manifest/worldRootsCell.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** A map of an actor's material: its atlas and its texture, its slot there read as it stands. */
 type ActorMap = { kind: 'color' | 'data'; texture: Texture }
@@ -78,17 +80,28 @@ export function settingsOf(rt: WebgpuPagesRuntime) {
 type Hold = NonNullable<WebgpuPagesRuntime['context']['worldRoots']>
 type Dag = NonNullable<Hold['dag']>
 
-/** Each cell's actor materials, by rank: the materials its clusters wear. */
-function materialsOfCells(dag: Dag) {
-  const materials = new Map<number, Set<number>>()
-  dag.pages.forEach((page, rank) => {
-    const cell = dag.hlod.cells[rank]
-    let own = materials.get(cell)
-    if (!own) materials.set(cell, (own = new Set()))
-    own.add((page as { material: number }).material)
-  })
-  return materials
+/** The word `at` (`CELL_CLUSTER`) of each cluster of cell `cell`'s actor, by its rank. */
+function clusterWords(dag: Dag, cell: number, at: number) {
+  const { count, words } = dag.recordsOf(cell).clusters
+  return Array.from({ length: count }, (_, rank) => words[CELL_CLUSTER.words * rank + at])
 }
+
+/** What `make` reads of a cell's records, kept from the cell's first ask on — with the records of
+ *  its head alone, where these come and go (`WorldDag.headIn`) —; `none` while they are out: there is
+ *  nothing to warm. */
+function byCell<T>(dag: Dag, none: T, make: (cell: number) => T) {
+  const held = new Map<number, T>(),
+    ofHead = new WeakMap<ReturnType<Dag['recordsOf']>, T>()
+  return (cell: number) => {
+    if (!dag.headIn) return entryOf(held, cell, () => make(cell))
+    return dag.headIn(cell) ? entryOf(ofHead, dag.recordsOf(cell), () => make(cell)) : none
+  }
+}
+
+const NO_MATERIAL: ReadonlySet<number> = new Set()
+/** @internal Each cell's actor materials, by rank: the materials its clusters wear (`byCell`). */
+export const createMaterialsOf = (dag: Dag) =>
+  byCell(dag, NO_MATERIAL, (cell) => new Set(clusterWords(dag, cell, CELL_CLUSTER.material)))
 
 /** @internal The textures a surface wears and the atlas each is read through: the one census of the engine (`forEachMaterialTexture`), the sheen colour among the colours. */
 export function actorMaps(surface: PageSurface): readonly ActorMap[] {
@@ -149,24 +162,18 @@ function createWarmth(
   }
 }
 
-/** Each cell's actor's ranks its warm-up asks: those of its first bundles past its root page
- *  (`firstBundles`) — the coarsest: the bundles lie coarsest first —, made at the first ask. */
-function createPrefetchOf(dag: Dag, cells: number) {
-  let prefetchRanks: number[][] | undefined
-  return (cell: number) => {
-    if (prefetchRanks) return prefetchRanks[cell]
-    const { bundleOf, pages } = dag,
-      cellOf = dag.hlod.cells
-    const streamed: number[][] = Array.from({ length: cells }, () => [])
-    bundleOf.forEach((bundle, rank) => {
-      if (bundle >= 0 && pages[rank].holder === undefined) streamed[cellOf[rank]].push(rank)
-    })
-    const bundle = (rank: number) => bundleOf[rank],
-      byBundle = (a: number, b: number) => bundle(a) - bundle(b)
-    prefetchRanks = streamed.map((ranks) => firstBundles(ranks.sort(byBundle), bundle).ranks)
-    return prefetchRanks[cell]
-  }
-}
+const NO_RANKS: readonly number[] = []
+/** @internal The ranks of a cell's actor its warm-up asks: those of its first bundles past its root page
+ *  (`firstBundles`) — the coarsest: the bundles lie coarsest first — (`byCell`). */
+export const createPrefetchOf = (dag: Dag) =>
+  byCell(dag, NO_RANKS, (cell) => {
+    const bundles = clusterWords(dag, cell, CELL_CLUSTER.bundle),
+      roots = new Set(dag.recordsOf(cell).roots)
+    const streamed = bundles
+      .flatMap((bundle, rank) => (roots.has(bundle) ? [] : [rank]))
+      .sort((a, b) => bundles[a] - bundles[b])
+    return firstBundles(streamed, (rank) => bundles[rank]).ranks
+  })
 
 /** The actor of cell slot `slot`, in view, warming as `state` stands, asks its geometry once no
  *  ask of its own runs: for as many updates as its count has left, one while it stands at zero — a
@@ -174,15 +181,14 @@ function createPrefetchOf(dag: Dag, cells: number) {
 function createPrefetch(
   rt: WebgpuPagesRuntime,
   cells: number,
-  prefetchOf: (cell: number) => number[],
+  prefetchOf: (cell: number) => readonly number[],
 ) {
   return (slot: number, state: Warming) => {
     const world = rt.run.gpuSelection?.world
     if (!world || (state.ask?.left ?? 0) > 0) return
-    const actor = slot % cells,
-      ranks = prefetchOf(actor)
-    if (!ranks.length) return
-    const base = world.pageBase((slot - actor) / cells)
+    const ranks = prefetchOf(slot % cells),
+      base = world.actorBase(slot)
+    if (!ranks.length || base < 0) return
     state.ask = rt.services.residency.prefetch(
       ranks.map((rank) => base + rank),
       Math.max(state.left, 1),
@@ -199,12 +205,12 @@ function createPrefetch(
 function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
   const hold = rt.context.worldRoots!,
     dag = hold.dag!,
-    cells = dag.hlod.parent.length
-  const materials = materialsOfCells(dag),
+    cells = dag.chain.parent.length
+  const materialsOf = createMaterialsOf(dag),
     maps = createMaps(hold),
     actors = new Map<number, Warming>(),
     warmth = createWarmth(rt, hold, cells, actors),
-    prefetch = createPrefetch(rt, cells, createPrefetchOf(dag, cells)),
+    prefetch = createPrefetch(rt, cells, createPrefetchOf(dag)),
     { seeView, pixelsOf } = createViewPixels(rt),
     sizes = new Map<number, number>()
   /** Each image: every actor warming in view asks its geometry, and every map of each material
@@ -220,10 +226,10 @@ function createWarmUp(rt: WebgpuPagesRuntime): WarmUp {
       if (!(seen > 0)) continue
       // Its geometry, when the warm-up asks it (`HlodWarmup.geometry`).
       if (settings.geometry) prefetch(slot, state)
-      const own = materials.get(slot % cells)
-      if (!settings.textures || !own) continue
+      if (!settings.textures) continue
       const pixels = Math.min(seen * settings.textureScale, settings.textureClamp)
-      for (const material of own) sizes.set(material, Math.max(sizes.get(material) ?? 0, pixels))
+      for (const material of materialsOf(slot % cells))
+        sizes.set(material, Math.max(sizes.get(material) ?? 0, pixels))
     }
     if (!streamer) return
     for (const [material, pixels] of sizes)
@@ -241,7 +247,7 @@ const NO_MAPS: readonly ActorMap[] = []
 /** `rt`'s cut's switches that draw a world HLOD actor wait on its warm-up as the session's
  *  settings stand this frame (`HlodWarmup`), the geometry and the textures of the actors warming
  *  asked; none while it is off, of no frame or asking nothing — the actors warming let go —, or
- *  for a cut that packs no world DAG. */
+ *  for a cut that follows no world HLOD. */
 export function warmWorldActors(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
   if (!world || !rt.context.worldRoots?.dag) return

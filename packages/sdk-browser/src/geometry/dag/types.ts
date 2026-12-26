@@ -8,6 +8,7 @@ import type { PlacementTree } from './placement/placementTree.ts'
 import type { PackedWorld } from './worlds/worldLinks.ts'
 import type { PlacementIndex } from '../selection/placements.ts'
 import type { createRecordTable } from './pack/packRecords.ts'
+import type { DagSlots } from './pack/packSlots.ts'
 import { CULLING_STRIDE } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
 
 /** Twenty words per node (`nodeLayout.ts`, `pack/packNodes.ts`): the manifest's box, ceiling,
@@ -16,18 +17,17 @@ import { CULLING_STRIDE } from '../../../../sdk-core/src/contracts/writtenFormat
 export const DAG_NODE_FLOATS = 20,
   /** Numbers per node of the manifest's culling hierarchy (`page-codec-wasm/src/culling.rs`). */
   CULL_STRIDE = CULLING_STRIDE
-/** A culling node's fields in its manifest row of `CULL_STRIDE` numbers: its box (min, max), its
- *  LOD sphere, its error ceiling, its least own error, its first child and child count, its first
- *  page and page count. */
-export const CULL_MIN = 0,
-  CULL_MAX = 3,
-  CULL_SPHERE = 6,
-  CULL_CEIL = 10,
-  CULL_FLOOR = 11,
-  CULL_FIRST_CHILD = 12,
-  CULL_CHILD_COUNT = 13,
-  CULL_FIRST_PAGE = 14,
-  CULL_PAGE_COUNT = 15
+export {
+  CULL_MIN,
+  CULL_MAX,
+  CULL_SPHERE,
+  CULL_CEIL,
+  CULL_FLOOR,
+  CULL_FIRST_CHILD,
+  CULL_CHILD_COUNT,
+  CULL_FIRST_PAGE,
+  CULL_PAGE_COUNT,
+} from '../../../../sdk-core/src/manifest/cullingFields.ts'
 /** Words of a placement's row of `frames`, the host's words (`frameTable.ts`): nothing is derived
  *  into it (`shader/primitiveWgsl.ts`). */
 export const FRAME_ROW_WORDS = 10
@@ -79,17 +79,22 @@ export type DagRoot = {
   localBox?: Float64Array
   /** Group links: what the cut rule's residency is derived from (`../cut/readiness.ts`). */
   structure?: ClusterStructureIndex
-  /** The world HLOD's alone (`geometry/hlod/worldHlod.ts`): each rank's HLOD cell, and each cell of the
-   *  chain's parent (-1 for a top cell), layer, actor's flags (`CHAIN_ACTOR`) and the rows its
-   *  actor places (`WorldRoots.rows`). */
-  hlod?: {
-    cells: Int32Array
-    parent: Int32Array
-    layer: Uint8Array
-    actor: Uint8Array
-    rows: Uint32Array
-  }
+  /** An HLOD actor's alone (`geometry/hlod/worldHlod.ts`): the HLOD cell of the world's chain it
+   *  stands for, and the HLOD level it draws as. Its row's index is the instance of the chain it lies
+   *  in (`worlds/worldLinks.ts`). */
+  hlod?: { cell: number; layer: number; late?: LateActor }
 }
+/** What an HLOD actor's records are to the cut: the links of its groups, and its hierarchy with the
+ *  bounds and links made once, which every reader takes. */
+export type ActorShape = {
+  structure: ClusterStructureIndex | undefined
+  culling: { nodes: Float64Array; stride: number; links: CullingLinks }
+}
+/** An HLOD actor whose records come with its cell (`../hlod/worldHeads.ts`): how many nodes they
+ *  hold, and what is `made` of them while they are in. Every placement of the actor reads it here
+ *  (`pack/packRoots.ts`, `cullingOf`, `structureOf`); its pages are records without a page till
+ *  then, as many as it has. */
+export type LateActor = { nodes: number; made?: ActorShape }
 /** What a placement's cut residency is derived from, and where its pages sit in the packing and
  *  its primitive's shared nodes in the node table (`readiness.ts`). */
 export type DagCutLinks = {
@@ -103,28 +108,27 @@ export type DagCutLinks = {
   nodeBase: number
   nodeCount: number
 }
-/** A share's first placement (`DagPackShared.firstOf`): its record base, the first of its cluster
+/** A share's first placement (`shareOf`), on the hierarchy `nodes`: its record base, the first of its cluster
  *  records (`info/clusterInfoLayout.ts`) — one for each page, shared by every placement of it —
  *  and its root-cluster count. */
-export type DagShareFirst = {
+type DagShareFirst = {
+  nodes: Float64Array
   recordBase: number
   infoBase: number
   rootClusters: number
+  /** The share of the same pages on another hierarchy. */
+  next?: DagShareFirst
 }
 
 /** What placing a root reads again for the next placement of its primitive (`pack/pack.ts`): per node
- *  array its level sizes and its pages' depths, and per page array on a node array — a share — its
- *  first placement's record base, cluster records and root-cluster count. */
+ *  array its place, and per page array its shares. */
 export type DagPackShared = {
-  levelSizesOf: Map<Float64Array, readonly number[]>
-  /** Per node array, the levels its pages need reached once resident (`pageDepths`). */
-  depthsOf: Map<Float64Array, Uint8Array>
-  /** Per page array, per node array it is placed on: one share of both, which every placement of
-   *  it reads (`PackedDag.shares`). */
-  firstOf: Map<DagRoot['pages'], Map<Float64Array, DagShareFirst>>
-  /** Per node array, where its nodes lie in the node table — one copy for every placement of
-   *  the primitive — and the node owning each of its pages there. */
-  nodeBlocks: Map<Float64Array, { nodeBase: number; nodeCount: number; owner: Uint32Array }>
+  /** Per page array, its share on the first node array it is placed on, which leads to the others
+   *  (`DagShareFirst.next`): every placement of both reads it (`PackedDag.shares`). */
+  firstOf: Map<DagRoot['pages'], DagShareFirst>
+  /** Per node array, where its nodes lie in the node table: one copy for every placement of the
+   *  primitive. */
+  nodeBlocks: Map<Float64Array, { nodeBase: number; nodeCount: number }>
   /** The unique records written, which a page array of another source of a packed primitive is
    *  looked up in: its records are an earlier placement's when their words are the same. */
   records?: ReturnType<typeof createRecordTable>
@@ -139,7 +143,7 @@ export type PackedDag = {
   coldWords: Float32Array
   worlds: Float32Array
   /** Live double-precision placements; light selection reads them before camera rebasing rounds. */
-  worldSources: readonly Pick<DagRoot, 'world'>[]
+  worldSources: readonly Pick<DagRoot, 'world' | 'hlod'>[]
   /** Root node of each primitive, from which the level descent starts; `NO_INDEX` without. */
   rootNodes: Uint32Array
   /** Root node of each primitive, parked or not: what `rootNodes` takes back when a row returns. */
@@ -208,8 +212,11 @@ export type PackedDag = {
    *  cluster records: every placement of a share reads its residency and its readiness
    *  (`readiness.ts`), held once for it. */
   shares: number[]
-  /** The world DAG, when packed: its placements, each rank's HLOD cell, each placement's link to
-   *  its HLOD 0 cell and each cell's state (`worlds/worldLinks.ts`). */
+  /** The slots the world's HLOD actors take in turn (`pack/packSlots.ts`), when the packing keeps
+   *  some: each a share, -1 in `shares` while it is empty. */
+  slots?: DagSlots
+  /** The world's HLOD switch, when the session has one: each cell's actor placements, each
+   *  placement's link to its HLOD cell and each cell's state (`worlds/worldLinks.ts`). */
   world?: PackedWorld
   /** The cells and groups above the placements (`placement/placementTree.ts`), when they take one. */
   placementTree?: PlacementTree

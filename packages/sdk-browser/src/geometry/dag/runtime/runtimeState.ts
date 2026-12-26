@@ -3,6 +3,20 @@ import { MAIN_VIEW, type CutOwner, type CutStamp } from '../owner/cutOwner.ts'
 import type { FlagShape } from '../flagSections.ts'
 import type { CutListCaps } from '../lists/cutListCaps.ts'
 
+/** What the seats ask of the growth of the slots, and hear of it. */
+type SlotNeeds = {
+  /** The slots the loaded cells' actors ask, where more are owed (`CutSeats.owed`); else 0. */
+  readonly owed: number
+  /** `owed`, a growth asking them now: a refusal is told against the memory at this call. */
+  ask(): number
+  /** How many more to make, the most first, each tried where the one before is refused. */
+  more(): number[]
+  /** The packing took more: the actors that wait take them. */
+  grown(): void
+  /** The device or the cut's share refused what `asked` slots owed, or their making failed. */
+  refuse(asked: number): void
+}
+
 /** What a camera cut's dispatches, readbacks and views aside share (`runtime.ts`). */
 export type DagRuntimeState = {
   last: GpuCut | null
@@ -59,6 +73,9 @@ export type DagRuntimeState = {
   /** The records the device or the cut's share last refused the visible list at: none asked at or
    *  past them; 0: none. */
   refusedVisible: number
+  /** The slots the world's HLOD actors take in turn (`runtimeSeats.ts`), as their growth reads them
+   *  (`../slotGrowth.ts`); none where the packing keeps none. */
+  slots?: SlotNeeds
   /** Whether the placement tree's last sync left a fit owed (`TreeFollower.stale`): the cuts until
    *  the next sync read none of its cells' boxes (`OCCLUSION_TREE_STALE`). */
   treeStale: boolean

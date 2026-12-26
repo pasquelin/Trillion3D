@@ -1,7 +1,7 @@
 //! The world DAG: the HLOD builds of `builds.rs` — per HLOD cell one actor, one mesh with its own
 //! DAG, at every layer of the chain — spliced into one DAG on one vertex buffer,
-//! the record files' order. No build reaches another: an HLOD actor is its own mesh, its own
-//! subtree of the world's culling hierarchy, and its cell's switch shows or hides it whole.
+//! the record files' order. No build reaches another: an HLOD actor is its own mesh, its cell a
+//! culling hierarchy of its own, and its cell's switch shows or hides it whole.
 use super::bundles::with_world_laying;
 use crate::compiler::hierarchy::{culling_parts, paged_order, permuted, ranks_of};
 use crate::compiler::pages::bundles::{assign_pages, Assignment};
@@ -18,9 +18,9 @@ use trillion3d_page_codec::facts::PageFacts;
 /// coordinates every actor carries. Per cluster, the rank of the actor whose flattened material it
 /// wears (`actors`); per actor, the HLOD cell whose switch shows it (`cells`, a rank of the chain,
 /// `HlodNode`; its level is that cell's `actor_level`). Once built, the clusters lie in the order their
-/// streaming pages are filled in (`assigned`, `in_culling_order`), the leaves of the world's
-/// culling hierarchy their group parts (`culling`), every node at or under an actor's subtree root
-/// that actor's alone. A voxel actor's clusters each hold a voxel page (`voxels`), their one
+/// streaming pages are filled in (`assigned`, `in_culling_order`), cell after cell, the leaves of
+/// each cell's culling hierarchy their group parts (`culling`), named by their ranks in the cell. A
+/// voxel actor's clusters each hold a voxel page (`voxels`), their one
 /// triangle on their box's corners naming the bounds the culling reads.
 #[derive(Default)]
 pub(super) struct WorldDag {
@@ -37,7 +37,8 @@ pub(super) struct WorldDag {
     pub groups: Vec<DagGroup>,
     pub actors: Vec<usize>,
     pub cells: Vec<usize>,
-    pub culling: Vec<CullingNode>,
+    /// Each HLOD cell's culling hierarchy, none for a cell of no cluster.
+    pub culling: Vec<Vec<CullingNode>>,
     /// Each cluster's voxel page, none for a cluster of triangles (`voxel::voxel_dag`).
     pub voxels: Vec<Option<crate::voxel::VoxelPage>>,
     /// Each cluster's page (`pages.rs`), in culling order once ordered.
@@ -88,8 +89,8 @@ impl WorldDag {
     }
 
     /// Assigns the world's clusters to streaming pages (`assign_pages`, by the one laying
-    /// `with_world_laying`, over the pages `encode_pages` made), builds the world's culling
-    /// hierarchy over their group parts (`actor_subtrees`), and renumbers every cluster into the
+    /// `with_world_laying`, over the pages `encode_pages` made), builds each cell's culling
+    /// hierarchy over their group parts (`cell_hierarchies`), and renumbers every cluster into the
     /// pages' fill order, its page and the groups' children and outputs with them: the rank a
     /// cluster takes is the rank every product names it by, and the leaves the runtime descends to
     /// name runs of those ranks. The assignment is kept, by rank, for `pack_world`.
@@ -101,7 +102,10 @@ impl WorldDag {
         let order = paged_order(&assigned);
         let boxes = culling_clusters(&self.decoded, &self.clusters);
         let parts = culling_parts(&self.clusters, &boxes, &order, &assigned.page_of);
-        let nodes = actor_subtrees(&parts, &|part| self.actors[order[part.first]]);
+        let nodes = cell_hierarchies(&parts, chain.0.len(), &|rank| {
+            let actor = self.actors[order[rank]];
+            (self.cells[actor], actor)
+        });
         let rank_of = ranks_of(&order);
         permuted(&mut self.clusters, &order);
         permuted(&mut self.actors, &order);
@@ -127,16 +131,35 @@ impl WorldDag {
     }
 }
 
-/// The world's culling hierarchy over its group parts `parts`, laid in rank order, `actor` naming
-/// each one's actor — an actor's parts one run, its pages its own cover's: each actor's subtree
-/// built as a primitive's (`build_culling_bvh`), and above them a tree built alike over one item
-/// per actor — its subtree root's box, ball and errors —, each of whose leaves is that actor's
-/// root, opening on its children. A node at or under an actor's root holds that actor's clusters
-/// alone, so its cell's switch closes the subtree at its root (`worldGateWgsl.ts`,
-/// `worldNodeHides`), as a scene without the actor would hold none of it. Returns the nodes: the
-/// tree's, the actors' roots among them, then each actor's other nodes, every node's children
-/// after it.
-fn actor_subtrees(
+/// The culling hierarchy of each of the `cells` cells over its group parts among `parts`, laid in
+/// rank order, cell after cell, `of` naming the cell and the actor of the cluster at a rank: its
+/// parts, their clusters counted from the cell's first, under one tree (`actor_subtrees`).
+fn cell_hierarchies(
+    parts: &[CullingPart],
+    cells: usize,
+    of: &(dyn Fn(usize) -> (usize, usize) + Sync),
+) -> Vec<Vec<CullingNode>> {
+    let mut nodes = vec![Vec::new(); cells];
+    for own in parts.chunk_by(|a, b| of(a.first).0 == of(b.first).0) {
+        let first = own[0].first;
+        let local: Vec<CullingPart> = (own.iter())
+            .map(|part| CullingPart {
+                first: part.first - first,
+                ..*part
+            })
+            .collect();
+        nodes[of(first).0] = actor_subtrees(&local, &|part| of(first + part.first).1);
+    }
+    nodes
+}
+
+/// The culling hierarchy of a cell over its group parts `parts`, laid in rank order, `actor` naming
+/// each one's actor: each run of one actor's parts a subtree built as a primitive's
+/// (`build_culling_bvh`), and above them a tree built alike over one item per run — its subtree
+/// root's box, ball and errors —, each of whose leaves is that run's root, opening on its children.
+/// Returns the nodes: the tree's, the runs' roots among them, then each run's other nodes, every
+/// node's children after it.
+pub(super) fn actor_subtrees(
     parts: &[CullingPart],
     actor: &dyn Fn(&CullingPart) -> usize,
 ) -> Vec<CullingNode> {

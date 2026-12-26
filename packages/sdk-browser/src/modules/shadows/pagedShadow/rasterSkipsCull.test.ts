@@ -101,7 +101,7 @@ test('a caster the main view’s filter leaves out casts no shadow, none where n
   // first-person one or casts while hidden, which the filter hides from the view and which casts all the same.
   assert.ok(
     pagedShadowRenderCandidatesWgsl().includes(
-      'if(!worldDraws(i,w)||(pagedShadowRenderFilteredOut(w)&&(roots.word&384u)==0u)){return;}',
+      'if(worldCovers(w)||(pagedShadowRenderFilteredOut(w)&&(roots.word&384u)==0u)){return;}',
     ),
   )
   assert.equal(

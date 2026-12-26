@@ -1,28 +1,36 @@
 /**
- * THE WORLD DAG OF A MODEL JOINS THE WEBGPU SESSION IN PLACE. A world that gains a model cut in
+ * THE WORLD'S HLOD OF A MODEL JOINS THE WEBGPU SESSION IN PLACE. A world that gains a model cut in
  * cells, cooked with its world HLOD (`geometry/hlod/worldRoots.ts`), draws that model's hidden HLOD 0 cells
- * by their HLOD actors, as a scene opened on it alone does: the DAG is the cut's one world root
- * (`prepare/worldRoot.ts`), a root per placement of its model, each posed by its placement's world
- * — a placement added later adds a root as any row grown does (`../growth/growth.ts`) —, its pages catalogued
+ * by their HLOD actors, as a scene opened on it alone does: each actor is a root of the cut
+ * (`prepare/worldRoot.ts`) per placement of its model, each posed by its placement's world
+ * — a placement added later adds a root an actor as any row grown does (`../growth/growth.ts`) —, their pages catalogued
  * behind those the session holds and laid out in the pool by the functions that take a source's
  * (`growCatalogue`, `growWebgpuPagePool`), its actors' textures taken into the atlas as a source's
  * are (`appendSurfaceTextures`), the pool's cover holding what the open's does. It joins
- * the cut as a root the running cut cannot append — its links reach every placement
+ * the cut as roots the running cut cannot append — the chain's words follow every placement's
  * (`packWorldLinks`) —: a cut is made beside it over every root (`../growth/webgpuGrowth.ts`), each placement
  * linked to the HLOD 0 cell its row lies in (`linkWorldCells`) when it is made, the roots each held
- * HLOD cell holds following the cells once it is the session's (`coverHeldRoots`). The cut draws one
- * world DAG: a session that draws one already takes no other, and the cells of that model are drawn
+ * HLOD cell holds following the cells once it is the session's (`coverHeldRoots`). The cut follows one
+ * world's chain: a session that draws one already takes no other, and the cells of that model are drawn
  * by their placements alone.
  */
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
+import { wornRoots } from '../../geometry/hlod/worldRecords.ts'
 import { collectedSink } from '../../geometry/selection/collect.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { worldDagRoots, worldFits, worldInstances } from '../../frame/prepare/worldRoot.ts'
+import {
+  actorPages,
+  worldDagRoots,
+  worldFits,
+  worldInstances,
+} from '../../frame/prepare/worldRoot.ts'
+import { followLateActors } from '../../frame/prepare/lateActors.ts'
 import { catalogueRefusal } from '../../frame/prepare/catalogueGrowth.ts'
-import { appendSurfaceTextures, closed, joinCatalogued } from './webgpuAppend.ts'
+import { appendSurfaceTextures, closed, joinCatalogued, joinCopied } from './webgpuAppend.ts'
 import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 import { shut } from '../growth/growthOf.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { prepareBlendGrowth } from '../../blend/growth.ts'
 import { graphsArriving } from '../../materials/graph/graphCompiler.ts'
 
 /** The join of a world DAG in flight on each session, settled whatever it answers: a second DAG
@@ -77,17 +85,38 @@ async function joinWorldRoots(
   if (!worldFits(dag, roots, worldInstances(hold)))
     return 'the world DAG would pass the pages a key names'
   const placed = worldDagRoots(hold, roots)
-  if (!placed.length) return undefined
+  // Actors all rows bring no root: the cells' switch joins alone.
+  if (!placed.length && dag.actors.length) return undefined
   const into = collectedSink()
   appendAll(into.roots, placed)
-  appendAll(into.allPages, placed[0].pages)
+  const worn = wornRoots(placed, hold.surfaces)
+  const drawn = [...placed, ...worn]
+  appendAll(into.allPages, actorPages(drawn))
   const full = catalogueRefusal(rt, into.allPages)
   if (full) return full
   // Its actors' flattened materials read their atlases from its model's cache, as a source's do.
   for (const surface of hold.surfaces) await appendSurfaceTextures(rt, surface)
   if (closed(rt)) return CLOSED
-  const refused = await joinCatalogued(rt, into, [])
-  // The cut that packs it links the placements to its objects, and the cells it draws far read it.
-  if (!refused) context.worldRoots = hold
-  return refused
+  return joinCopied(rt, drawn, async (copies) => {
+    const ready =
+      !copies.length || (await prepareBlendGrowth(rt, rt.gpu.device!, copies, into.allPages))
+    if (closed(rt)) return CLOSED
+    if (!ready) return 'the device refused the transparent pass'
+    // The cut its join makes packs its chain and links the placements to it (`worldChain`).
+    context.worldRoots = hold
+    let coming = true,
+      joined = false
+    const unfollow = followLateActors(rt, () => coming)
+    try {
+      const refused = await joinCatalogued(rt, into, copies)
+      joined = !refused
+      return refused
+    } finally {
+      coming = false
+      if (!joined) {
+        context.worldRoots = undefined
+        unfollow?.()
+      }
+    }
+  })
 }

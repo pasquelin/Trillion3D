@@ -34,14 +34,14 @@ export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from '
  * same world, one for each primitive of a mesh, are one for each tile), and a placement is added,
  * updated or removed as its root appears, moves, is shown or hidden, starts or stops moving, or is
  * gone. A placement is added to the atlas's meshes (`AtlasState.reference`), a mesh freed when its
- * last placement is gone. The world DAG's root places no mesh: the HLOD cells' fields are placed by
+ * last placement is gone. An HLOD actor's root places no mesh: the HLOD cells' fields are placed by
  * stand-ins for it (`hlodObjects.ts`), while the cut draws their actors.
  *
  * Each change names the region of the world it changed, for the global field to composite again
  * (`takeModified`): the box of the placement added or removed; of one that moved, the box that
  * holds both its places if they are near, else both; of one that began or stopped moving, its box
  * in both kinds of cache; of one whose instance changed — its rank among the roots, which the field's
- * object grid names it by (`instanceOf`) —, its box. A world or a box that is not exactly the one the
+ * object grid names it by (`gridInstance`) —, its box. A world or a box that is not exactly the one the
  * record last took names its regions, however small the change; a root written again unchanged names
  * none. A placement larger than the radius the scene allows, or with a scale under 0.0001, is left
  * out.

@@ -17,6 +17,7 @@ import {
   type World,
 } from './appendProof.ts'
 import { coplanarModel, crowdModel } from './generatedModels.ts'
+import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
 
 /** The row of meshes every case starts from. */
 const meshes = (world: World) => void row(world, ball, paint, -2)
@@ -28,8 +29,25 @@ const overlap = () => coplanarModel('partial-overlap')
 
 /** A crowd past a stream unit — twenty-four hundred cubes: the compiler cuts it in cells. */
 const crowd = () => crowdModel('crowd', 48, 50, [0.2, 0.55, 0.85, 1])
-/** The same crowd cooked with its world DAG (`qem-endpoints`): its far cells are drawn by super-roots. */
-const crowdDag = () => crowdModel('crowd-dag', 48, 50, [0.85, 0.3, 0.3, 1], 'qem-endpoints')
+/** The layers of a crowd with a world DAG: its objects instanced to 512 m, merged to 1024 m, each
+ *  merged actor wearing its sources' material. */
+const CROWD_HLOD: HlodOptions = {
+  layers: [
+    { name: 'near', builder: 'instanced', parent: 'far', cellSize: 256, loadingRange: 512 },
+    {
+      name: 'far',
+      builder: 'merge',
+      cellSize: 512,
+      loadingRange: 1024,
+      lodSelection: 'lowest',
+      mergeMaterials: false,
+    },
+  ],
+  default: 'near',
+}
+/** The same crowd cooked with its world DAG: its far cells are drawn by their merged actors. */
+const crowdDag = () =>
+  crowdModel('crowd-dag', 48, 50, [0.85, 0.3, 0.3, 1], 'qem-endpoints', undefined, CROWD_HLOD)
 /** A crowd the stream unit holds: one model, no cell. */
 const small = () => crowdModel('small', 6, 4, [0.85, 0.7, 0.2, 1])
 
@@ -72,17 +90,17 @@ export const runSmall = () =>
 export const runPartitioned = () =>
   joined(besideOverlay, async (world) => void (await placed(world, crowd(), 0, -9, 0.3)))
 
-/** A model cut in cells with its world DAG, so far along the camera's view that its cells are drawn
- *  by the DAG's super-roots, beside a model. */
+/** A model cut in cells with its world DAG, 750 m away on the ground along the camera's view — past
+ *  the range of its objects, within its merged actors' (`CROWD_HLOD`) —, beside a model: its actors
+ *  alone draw it, in a view narrow enough that it covers some seventy pixels of the image. */
 export const runWorldDag = () =>
   joined(
     async (world) => {
-      // The world DAG stands in for a cell where the error it adds is under the pixel's.
-      world.pixelError = 1
+      world.camera.fov = 10
       meshes(world)
       await placed(world, overlay(), -3, 1)
     },
-    async (world) => void (await placed(world, crowdDag(), 0, -1239, 0.3, -826)),
+    async (world) => void (await placed(world, crowdDag(), 0, -741, 1, -494)),
   )
 
 /** A model cut in cells, in a session that draws meshes alone. */

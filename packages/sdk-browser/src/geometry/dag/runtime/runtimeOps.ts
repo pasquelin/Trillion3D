@@ -9,6 +9,7 @@ import { MAIN_VIEW, sameCut } from '../owner/cutOwner.ts'
 import type { TreeFollower, TreeLeaves } from '../tree/treeFollow.ts'
 import type { RecordTexture } from '../../../gpu/core/recordTexture.ts'
 import type { PlacementBoxesTracker } from '../placement/placementBoxes.ts'
+import type { createSeats } from './runtimeSeats.ts'
 import type { LinkFollower } from '../worlds/worldFollow.ts'
 import type { PageResidency } from '../../../gpu/core/selection.ts'
 import type { ChangedRuns } from '../../residency/ranges.ts'
@@ -45,8 +46,10 @@ export type DagRun = ReturnType<typeof createDagDispatch> & {
   leaves: TreeLeaves | undefined
   /** The placements' world boxes (`../placement/placementBoxes.ts`). */
   boxes: PlacementBoxesTracker
-  /** The world cells' follower (`../worlds/worldFollow.ts`), none without a world DAG. */
+  /** The world cells' follower (`../worlds/worldFollow.ts`), none without a chain of cells. */
   links: LinkFollower | undefined
+  /** The world's HLOD actors in the packing's slots (`runtimeSeats.ts`), none without a slot. */
+  seats?: ReturnType<typeof createSeats>
   /** The placements a send moved, each once, increasing (`posesMoved`). */
   moves: Int32Array
   /** The placements unlinked since the last cut, their host poses not written yet
@@ -76,7 +79,7 @@ export function voidCuts(state: DagRuntimeState, withdrawn: boolean) {
 
 /** `GpuSelection.updateResidency`: the pool's residency, which the world's cells read too. */
 export function updateRuntimeResidency(
-  { resources, state, uploadResidency, links }: DagRun,
+  { resources, state, uploadResidency, links, seats }: DagRun,
   next: PageResidency,
   changes?: ResidencyChanges,
 ) {
@@ -86,6 +89,8 @@ export function updateRuntimeResidency(
   // The pages its roots hold, never more than its tables are laid out for.
   if (next.length > resources.pageCount) throw new Error('GPU_SELECTION_RESIDENCY_COUNT_CHANGED')
   const uploaded = uploadResidency(next, changes)
+  // The slots whose actor let its last page go take those waiting.
+  seats?.settle()
   if (!uploaded) return false
   voidCuts(state, uploaded === 'withdrawn')
   return true
@@ -96,7 +101,11 @@ export function updateRuntimeResidency(
 export function parkRoot({ resources, state, tree, boxes }: DagRun, w: number, parked: boolean) {
   const { packed, frames } = resources
   const node = parked ? NO_INDEX : packed.rootBases[w]
-  if (packed.rootNodes[w] === node) return
+  if (packed.rootNodes[w] === node) {
+    // An HLOD actor in no slot: its box alone follows its row (`../placement/placementBoxes.ts`).
+    if (packed.rootBases[w] === NO_INDEX) boxes.mark(w)
+    return
+  }
   packed.rootNodes[w] = node
   frames.writeWord(w, ROOT_WORD, node)
   boxes.mark(w)

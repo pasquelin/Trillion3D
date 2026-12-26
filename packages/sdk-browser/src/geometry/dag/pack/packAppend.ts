@@ -1,3 +1,4 @@
+import { atOnce } from '../../../frame/scheduling.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import { coldBase } from '../layout.ts'
@@ -5,7 +6,15 @@ import { joinPlacementTree, joinStart } from '../placement/placementTreePack.ts'
 import { laidTree, memberShift, treeAsked, treeNodeCount } from '../placement/placementTree.ts'
 import { wakeRoomTree } from './packWake.ts'
 import { deepestLevel } from '../hierarchy.ts'
-import { cullingOf, levelSizesOf, placeRoot, type Packing, type PackShared } from './packRoots.ts'
+import { linksFor } from '../../cut/links.ts'
+import {
+  cullingOf,
+  levelSizesOf,
+  placeRoot,
+  shareOf,
+  type Packing,
+  type PackShared,
+} from './packRoots.ts'
 import { countRoots } from './packCapacity.ts'
 import { takesParents } from './packParents.ts'
 import { rootParentOf } from '../../../placement/rows/rows.ts'
@@ -54,10 +63,10 @@ export function appendDagRoots(
   }
   for (const root of roots) {
     // Its records are its template's, or new ones.
-    placeRoot(p, root, live.worlds, (culling, owner, nodeBase) =>
-      shared.records!.place(root.pages, culling.nodes, owner, nodeBase),
+    placeRoot(p, root, live.worlds, (nodes, leafOf) =>
+      shared.records!.place(root.pages, nodes, leafOf),
     )
-    const sizes = levelSizesOf(cullingOf(root), shared),
+    const sizes = levelSizesOf(root),
       shift = memberShift(tree)
     for (let level = 0; level < sizes.length; level++)
       packed.levelSizes[level + shift] += sizes[level]
@@ -71,10 +80,12 @@ export function appendDagRoots(
   packed.parentNode = p.parentNode
   packed.standIn = p.standIn
   const recordsTo = shared.records!.count
-  shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks)
+  atOnce(
+    shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks),
+  )
   // Members of the tree from now on, in new groups (`joinPlacementTree`): their order words sent
   // with the tree nodes they rewrote. The tree the room woke seats every member at once.
-  if (wakes) wakeRoomTree(packed, shared)
+  if (wakes) wakeRoomTree(packed)
   const joined = tree ? joinPlacementTree(packed, tree, batch) : undefined
   return {
     pages: [from.pages, live.pages],
@@ -98,7 +109,7 @@ export function fitsDagRoots(packed: PackedDag, roots: readonly DagRoot[]) {
 /** Whether the tree asleep in `packed`'s room wakes with `count` placements more: when the
  *  placements, these with them, ask it (`treeAsked`). */
 const wakesWith = (packed: PackedDag, live: NonNullable<PackedDag['live']>, count: number) =>
-  !!packed.roomTree && treeAsked(live.worlds, live.worlds + count, packed.world?.roots.length ?? 0)
+  !!packed.roomTree && treeAsked(live.worlds, live.worlds + count)
 
 const newNodeSet = () => new Set<Float64Array>()
 
@@ -107,11 +118,12 @@ const newNodeSet = () => new Set<Float64Array>()
  *  are the same words — a source wearing another surface —; -1 when the packing holds none of
  *  them. */
 function recordsOf(root: DagRoot, shared: PackShared) {
-  const nodes = cullingOf(root).nodes,
-    first = shared.firstOf.get(root.pages)?.get(nodes)
+  const culling = cullingOf(root),
+    first = shareOf(shared, root.pages, culling.nodes)
   if (first) return first.recordBase
-  const block = shared.nodeBlocks.get(nodes)
-  return block ? (shared.records?.find(root.pages, nodes, block.owner, block.nodeBase) ?? -1) : -1
+  if (!shared.nodeBlocks.has(culling.nodes)) return -1
+  const { leafOfPage } = linksFor(culling, root.pages.length)
+  return shared.records?.find(root.pages, culling.nodes, leafOfPage) ?? -1
 }
 
 /** Whether `roots` fit the room `packed` kept: no deeper than its levels — below the tree they
@@ -124,21 +136,15 @@ function fitsRoom(
   shared: PackShared,
   wakes: boolean,
 ) {
-  // The world DAG's links are laid out over every placement at once (`packWorldLinks`): it is
-  // packed with them all, never appended.
+  // An HLOD actor is its cell's in the tables the packing lays out (`packWorldLinks`): it is packed
+  // with every other root, never appended.
   if (roots.some((root) => root.hlod)) return false
   // The leaves of a tree that named no group hold no ball (`takesParents`): packed again, wide.
   if (!takesParents(packed) && roots.some((root) => rootParentOf(root))) return false
   const live = packed.live!,
     laid = laidTree(packed),
     shift = memberShift(wakes ? laid : packed.placementTree),
-    added = countRoots(
-      roots,
-      shared,
-      () => shift,
-      (nodes) => shared.nodeBlocks.has(nodes),
-      packed.parentNodes,
-    )
+    added = countRoots(roots, shift, (nodes) => shared.nodeBlocks.has(nodes), packed.parentNodes)
   if (added.levels.length > packed.levelSizes.length) return false
   if (wakes && deepestLevel(packed.levelSizes) + shift > packed.levelSizes.length) return false
   const pages = live.pages + added.pages,
@@ -155,13 +161,13 @@ function fitsRoom(
     if (seen.has(array)) continue
     seen.add(array)
     if (recordsOf(root, shared) < 0) records += root.pages.length
-    if (!shared.firstOf.get(root.pages)?.has(array)) infos += root.pages.length
+    if (!shareOf(shared, root.pages, array)) infos += root.pages.length
   }
   // Its member slots take the batch from a new group on (`joinStart`).
   const tree = packed.placementTree
   if (tree && joinStart(tree) + roots.length > tree.capacity) return false
   return (
-    pages <= packed.pageCount &&
+    pages <= (packed.slots?.names ?? packed.pageCount) &&
     entries <= packed.entryCount - treeNodeCount(laid) &&
     live.worlds + roots.length <= packed.worldCount &&
     nodes <= packed.primitiveNodeCount &&

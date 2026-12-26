@@ -47,6 +47,8 @@ export function streamCutResidency(rt: WebgpuPagesRuntime, _gpuDevice: GPUDevice
   if (selection?.updateResidency(clusters.residency, clusters.residencyChanges))
     run.gpuMetricsReady = false
   clusters.clearResidencyChanges()
+  // The next image makes the slots owed, or puts them in place (`../../geometry/dag/slotGrowth.ts`).
+  if (selection?.seats?.owed) run.gate.resourcesChanged(CAUSE.worldCover)
   marks.residencyUploadEnd = cpuNow()
   // The world's HLOD switches wait for the actors they draw to warm: the tiles those ask are
   // served in this pass beside the feedback's (`../prepare/hlodWarm.ts`). The cell files held under

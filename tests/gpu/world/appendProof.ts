@@ -214,8 +214,9 @@ export const apartOf = async (grown: World, opened: World) =>
 
 /** A world opened on `held`, then `added` joining it while it runs, against a world opened on
  *  both — their models loaded in one burst, one session opened on them all —: the images, how far
- *  apart the two settled images lie (`apartOfImages`), and the sessions the first was opened with, before
- *  and after. The two worlds live different numbers of frames, so different times: their scenes hold
+ *  apart the two settled images lie (`apartOfImages`), how far from the fresh open's the first lay
+ *  before `added` joined it (`gone`: what a source that joined and drew nothing would give), and the
+ *  sessions the first was opened with, before and after. The two worlds live different numbers of frames, so different times: their scenes hold
  *  nothing that moves with time — no clip, no material driven by time, waves whose clock stands (no
  *  physics water sets it), the exposure fixed —: what they draw is one image whatever its time. */
 export async function joined(
@@ -228,7 +229,9 @@ export async function joined(
   try {
     await grown.world.ready
     await held(grown.world)
-    const before = await frame(grown.world)
+    // Settled as the images it is held against are.
+    const before = await changed(grown.world, ''),
+      bare = await imageOf(grown.world)
     const sessions = grown.world.diagnostic.sessions
     await added(grown.world)
     const after = await changed(grown.world, before)
@@ -236,15 +239,15 @@ export async function joined(
     try {
       await reference.world.ready
       await Promise.all([held(reference.world), added(reference.world)])
-      const opened = await changed(reference.world, '')
+      await changed(reference.world, '')
       const images = [await imageOf(grown.world), await imageOf(reference.world)] as const
       seen?.(...images)
       const apart = apartOfImages(...images)
       return {
         before,
         after,
-        opened,
         apart,
+        gone: apartOfImages(bare, images[1]),
         sessions: [sessions, grown.world.diagnostic.sessions],
         clusters: [lastFrameOf(grown.world)?.clusters, lastFrameOf(reference.world)?.clusters],
       }

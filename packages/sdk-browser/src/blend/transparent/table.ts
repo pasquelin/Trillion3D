@@ -1,3 +1,4 @@
+import { hierarchyOf } from '../../geometry/selection/actorShape.ts'
 import { alignUp, workgroupCount } from '../../../../math/src/scalar/integers.ts'
 import type { PageRec, ClusterRoot } from '../../geometry/selection/types.ts'
 
@@ -8,6 +9,7 @@ import { createPageCatalogue, type PageList } from '../../geometry/selection/cat
 import { createSparseInts } from '../../geometry/cut/sparseInts.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
+import { appendTo, entryOf } from '../../../../math/src/sequence/counts.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
@@ -40,7 +42,7 @@ const drawRank = (rec: PageRec) => rec.sourceOrder ?? rec.id
  */
 function visitOrder(root: ClusterRoot<PageRec>) {
   const order = new Int32Array(root.pages.length).fill(root.pages.length)
-  const culling = root.culling
+  const culling = hierarchyOf(root)
   if (!culling) {
     for (let i = 0; i < order.length; i++) order[i] = i
     return order
@@ -62,39 +64,68 @@ function visitOrder(root: ClusterRoot<PageRec>) {
   return order
 }
 
+/** A blended root and the packed rank of its first page. */
+type Ranked = { base: number; root: ClusterRoot<PageRec> }
+
+/** Per page list, what each surface draws of it (`surfaceOrder`): sorted once, however many times
+ *  the table is laid. */
+const orders = new WeakMap<readonly PageRec[], Map<unknown, readonly number[]>>()
+
+/** The packed ranks of the pages `root` draws in `surface`, in draw order. */
+function rootOrder({ base, root }: Ranked, surface: unknown) {
+  const known = entryOf(orders, root.pages, () => new Map<unknown, readonly number[]>()),
+    order = entryOf(known, root.mixed ? surface : undefined, () => surfaceOrder(root, surface))
+  return order.map((index) => base + index)
+}
+
+/** The pages `root` draws in `surface` — a blended root's all, a mixed root's blended ones wearing
+ *  it —, in draw order: source rank first, the cut's own walk to separate the clusters that share
+ *  one. */
+function surfaceOrder(root: ClusterRoot<PageRec>, surface: unknown): readonly number[] {
+  const { pages, mixed } = root
+  const local = pages.flatMap((page, index) =>
+    !mixed || (page.transparent && page.material === surface) ? [index] : [],
+  )
+  const visited = visitOrder(root)
+  return local.sort((a, b) => drawRank(pages[a]) - drawRank(pages[b]) || visited[a] - visited[b])
+}
+
+/** The blended roots of one world, by the surface their pages wear: a root that mixes none under
+ *  every one (`undefined`), so an item meets the roots it draws alone. */
+function rootsBySurface(ranked: readonly Ranked[]) {
+  const worn = new Map<unknown, Ranked[]>()
+  for (const one of ranked) {
+    const { pages, mixed } = one.root
+    const surfaces = mixed
+      ? new Set(pages.flatMap((page) => (page.transparent ? [page.material] : [])))
+      : [undefined]
+    for (const surface of surfaces) appendTo(worn, surface, one)
+  }
+  return worn
+}
+
 /** Each paged item's catalogue ranks in draw order, and the entries they take once each item's is
- *  aligned on `TRANSPARENT_GROUP`. `roots` are ranked from packed rank `base` on. */
+ *  aligned on `TRANSPARENT_GROUP`: the roots of its world one after the other — a world's actors by
+ *  their cell — each in its own order. `roots` are ranked from packed rank `base` on. */
 function itemOrders(
   roots: ReadonlyArray<ClusterRoot<PageRec>>,
   paged: readonly BlendGpuItem[],
   base: number,
 ) {
-  /** Where each root's pages start in the catalogue, and how the cut walks them, by the world of
-   *  their root: a paged item and the root of its placement read the same one. */
-  const rootOfPlacement = new Map<object, { base: number; root: ClusterRoot<PageRec> }>()
+  /** The blended roots of each world: a paged item and the roots of its placement read one. */
+  const rootsOf = new Map<object, Ranked[]>(),
+    wornOf = new Map<object, ReturnType<typeof rootsBySurface>>()
   for (const root of roots) {
-    if (rootBlends(root)) rootOfPlacement.set(root.world, { base, root })
+    if (rootBlends(root)) appendTo(rootsOf, root.world, { base, root })
     base += root.pages.length
   }
   const orders: number[][] = []
   let length = 0
-  for (const item of paged) {
-    const owner = rootOfPlacement.get(item.matrix)
-    const order: number[] = []
-    if (owner) {
-      const visited = visitOrder(owner.root)
-      // The pages the item wears: a blended root's all, a mixed root's blended ones of its surface.
-      const { pages, mixed } = owner.root
-      const local = pages.flatMap((page, index) =>
-        !mixed || (page.transparent && page.material === item.surface) ? [index] : [],
-      )
-      // Source rank first, the cut's own walk to separate the clusters that share one.
-      local.sort(
-        (a, b) =>
-          drawRank(owner.root.pages[a]) - drawRank(owner.root.pages[b]) || visited[a] - visited[b],
-      )
-      for (const index of local) order.push(owner.base + index)
-    }
+  for (const { matrix, surface } of paged) {
+    const worn = entryOf(wornOf, matrix, () => rootsBySurface(rootsOf.get(matrix) ?? []))
+    const order = (worn.get(surface) ?? worn.get(undefined) ?? []).flatMap((one) =>
+      rootOrder(one, surface),
+    )
     orders.push(order)
     length += alignUp(order.length, TRANSPARENT_GROUP)
   }
@@ -168,6 +199,16 @@ function transparentTable(recordOf: (packed: number) => PageRec | undefined) {
       items: readonly BlendGpuItem[],
     ): void {
       appendItems(table, recordOf, entryPlus, roots, base, items)
+    },
+    /** The items it holds, in their order, over the pages `roots` have now — an HLOD actor's came
+     *  with its cell's records, or went with them —: the table an open of them makes. */
+    lay(roots: ReadonlyArray<ClusterRoot<PageRec>>): void {
+      const items = table.pagedItems.splice(0)
+      clearEntries(table, 0, table.length)
+      entryPlus.clear()
+      table.length = table.volumeReaders = 0
+      appendItems(table, recordOf, entryPlus, roots, 0, items)
+      for (const item of items) if (item.retired && readsVolume(item)) table.volumeReaders--
     },
     /** The items `items` keeps (`../../placement/ranks/rankMap.ts`), their pages at the packed
      *  ranks `packed` gives them: the table an open of them makes, made in place

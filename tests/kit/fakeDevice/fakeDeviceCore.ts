@@ -1,6 +1,5 @@
 import { bytesOf, installGpuGlobals } from './globals.ts'
 import {
-  copyOf,
   numbersOf,
   windowOf,
   type FakeDeviceOptions,
@@ -11,7 +10,7 @@ import {
 import { bundleMaker } from './fakeBundles.ts'
 import { deviceLimits } from './limitRules.ts'
 import { asWebgpuDevice, type ErrorScope } from './fakeWebgpuDevice.ts'
-import { refusing, texture, withGroups, writeTexels } from './fakeResources.ts'
+import { refusing, texture, textureWindow, withGroups, writeTexels } from './fakeResources.ts'
 import { fakeBuffers } from './fakeBuffers.ts'
 import { createFakeCommandEncoderFactory, type EncoderRecords } from './fakeEncoder.ts'
 import '../../../packages/sdk-browser/src/gpu/noise/blueNoise.fixture.ts'
@@ -166,7 +165,8 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
       ) {
         // The device's own copies: the queue takes its arguments at the call (`validation.ts`).
         const source = ArrayBuffer.isView(data) ? data.buffer : data
-        textureWrites.push({ destination, layout, size, data: copyOf(data), source, seq: seq++ })
+        const sent = textureWindow(destination.texture, data, layout, size)
+        textureWrites.push({ destination, ...sent, size, source, seq: seq++ })
         writeTexels(destination, data, layout, size)
       },
       copyExternalImageToTexture: (_source: unknown, destination: GPUCopyExternalImageDestInfo) =>

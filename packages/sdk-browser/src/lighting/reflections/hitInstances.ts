@@ -9,14 +9,14 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
  * rank of the root it stands for, whose poses a hit on it moves by (`scHitPose`), `NO_PLACEMENT` for one the roots do not hold.
  *
  * An object of the grid is named by the instance of its record (`ObjectSource.instance`): the rank of its root
- * among the roots the field's scene placed, or, for the stand-in of an HLOD cell's actors, its own id with
+ * among the roots the field's scene placed, or, for the stand-in of an HLOD actor, its own id with
  * `STAND_IN_OBJECT` set (`TrackedRoot.standIn`, `../distanceField/hlodObjects.ts`), which the rows streaming before it never move.
  * The cache follows those very roots (`placements.ts`), so a placement's instance is read off its roots: every root
  * that stands as it does, one for each primitive of a mesh, is told its placement, so that a hit of the scene's
  * triangles, which names the root of the primitive it met (`../rays/sceneTrace/`: its rank among the cut's roots, which
  * lead the list the cache follows, in order), finds the imprints as a hit of the field does. A stand-in is told by its
  * rank too: a hit of the scene's triangles on its cell's actor names that (`StHit.object`). Its id alone was not told
- * before: the field named every stand-in by the world DAG's root, which several placements answered to, so a field's hit on
+ * before: the field named every stand-in by the root it stands for, which several placements answered to, so a field's hit on
  * any merged cell found no imprints and took the light a surface no imprint lights is taken to give, flat and pale.
  * A rank or an id that several placements answer to is told no placement.
  */

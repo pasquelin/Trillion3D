@@ -15,7 +15,12 @@ const isTestCode = (pattern: string) =>
 const base = config as Exclude<KnipConfig, (...args: never[]) => unknown>
 const root = base.workspaces!['.']
 
+/** Which pages of a world's index its sources reach, ahead of the session that will open them by it
+ *  (#1486): it leaves this list with the import that wires it. */
+const AHEAD = ['packages/sdk-browser/src/geometry/hlod/hlodIndex.ts']
+
 const entries = [
+  ...AHEAD,
   ...(root.entry as string[]).filter((pattern) => !isTestCode(pattern)),
   'bench/**/*.{ts,mts}',
   'scripts/**/*.{ts,mts}',

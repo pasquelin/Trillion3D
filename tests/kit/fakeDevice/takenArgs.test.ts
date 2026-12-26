@@ -237,6 +237,28 @@ test('a queue write reads a SharedArrayBuffer and a DataView by their bytes, a w
       [7, 0, 0, 0, 9, 0, 0, 0],
     ],
   )
+  // A piece of a table handed over whole: the write keeps the rows it sends, never the table.
+  const table = Uint32Array.from({ length: 1 << 16 }, (_, i) => i),
+    tall = device.createTexture({ size: [2, 3], format: 'r32uint', usage })
+  device.queue.writeTexture({ texture: tall }, table, { offset: 1024, bytesPerRow: 256 }, [2, 3])
+  const { data, layout, source } = kit.textureWrites.at(-1)!
+  assert.deepEqual([data.length, data[0], layout], [130, 256, { offset: 0, bytesPerRow: 256 }])
+  assert.equal(source, table.buffer)
+  assert.deepEqual([...(tall as unknown as FakeTexture).words!], [256, 257, 320, 321, 384, 385])
+  // A compressed format's rows are of blocks of four texels: two rows of two blocks, sixteen bytes
+  // each, a layer.
+  const blocks = Uint8Array.from({ length: 4096 }, (_, i) => i),
+    packed = device.createTexture({ size: [8, 8, 2], format: 'bc7-rgba-unorm', usage })
+  const at = { offset: 512, bytesPerRow: 256, rowsPerImage: 2 }
+  device.queue.writeTexture({ texture: packed }, blocks, { ...at }, [8, 8])
+  device.queue.writeTexture({ texture: packed }, blocks, { ...at }, [8, 8, 2])
+  assert.deepEqual(
+    kit.textureWrites.slice(-2).map((write) => [write.data.length, write.layout.offset]),
+    [
+      [256 + 32, 0],
+      [3 * 256 + 32, 0],
+    ],
+  )
 })
 
 // The compile-time witnesses: each line below is a mistake in WebGPU's typing as the kit writes it

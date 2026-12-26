@@ -1,10 +1,17 @@
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { createGpuDagSelection } from '../../geometry/dag/selection/selection.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { packSteps } from '../../geometry/dag/pack/pack.ts'
+import type { PackedDag } from '../../geometry/dag/types.ts'
+import { atOnce, runInSlices } from '../scheduling.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
-import { linkWorldCells } from './worldRoot.ts'
-import { openCapacity, type DagCapacity } from '../../geometry/dag/pack/packCapacity.ts'
+import { linkWorldCells, worldChain } from './worldRoot.ts'
+import { seatHeldCells, worldSlots } from './worldSeats.ts'
+import {
+  dagRootCounts,
+  openCapacity,
+  type DagCapacity,
+} from '../../geometry/dag/pack/packCapacity.ts'
 import { growing } from '../../placement/growth/growthOf.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
@@ -77,7 +84,7 @@ export async function createSessionCut(
     : undefined
   progress?.('pack, at 0.0 s')
   const packStart = cpuNow()
-  const packed = packDagSelection(roots, capacity)
+  const packed = await packCut(rt, roots, capacity, opening)
   const pack = { step: 'pack', ms: Math.round(msSince(packStart)) }
   const cut = await createGpuDagSelection(gpuDevice, packed, {
     diagnosticGpuVariant: rt.context.diagnosticGpuVariant,
@@ -101,6 +108,28 @@ export async function createSessionCut(
       rt.diag.engineDiagnostic('gpu-cut-lists', message, { kind: 'warning', ...details }),
   })
   return { cut, refused }
+}
+
+/** `roots` packed at `capacity`, with slots for the world's actors where they take less than all of
+ *  them (`worldSlots`); beside a running cut, in slices between its images (`runInSlices`). Its
+ *  adoption makes its state from the rows as they are then (`adoptCut`), whatever moved meanwhile. */
+async function packCut(
+  rt: WebgpuPagesRuntime,
+  roots: readonly ClusterRoot<PageRec>[],
+  capacity: DagCapacity | undefined,
+  opening: boolean,
+) {
+  let packed: PackedDag | undefined
+  const steps = (function* () {
+    const chain = worldChain(rt.context, roots),
+      slots = yield* worldSlots(rt.context, roots, chain, !!capacity && capacity.ahead !== false),
+      // Slots are written after the packing: into its room, exact where none is asked.
+      asked = capacity ?? (slots && dagRootCounts(roots))
+    packed = yield* packSteps(roots, asked, chain, slots)
+  })()
+  if (opening) atOnce(steps)
+  else await runInSlices(steps)
+  return packed!
 }
 
 /** A cut's making slower than a second is a wait a page notices: the console names what each
@@ -135,7 +164,9 @@ function reportCutSteps(
  * made reached the running cut alone —, and the pool's residency, the pages given up for good with
  * it (`flaggedPages`), the finer pages the running cut named and nothing took (`finer`): at open, packed from the rows in this very step on a pool none of its pages
  * reached, it holds them already. All of it before the frame encodes its first dispatch. Each
- * placement lies in the HLOD 0 cell its row lies in now (`linkWorldCells`). The old cut is let go,
+ * placement lies in the HLOD 0 cell its row lies in now (`linkWorldCells`), and the actors the loaded
+ * cells hold take its slots (`seatHeldCells`), all but those of the cells that moved since it was made
+ * seated by then (`../../placement/growth/grownCutStart.ts`). The old cut is let go,
  * and the cut stamped at the rows' epoch (`stampEpoch`). Cost, at the adoption alone: a GPU copy a
  * run of ranks kept, O(placements) worlds and words compared, those that differ sent; none in a
  * frame.
@@ -150,6 +181,7 @@ export function adoptCut(
     old = run.gpuSelection,
     roots = layout.selectionRoots
   linkWorldCells(cut, roots)
+  seatHeldCells(rt.context, cut)
   const kept = old ? cut.takeWorldsOf(old, ranks) : 0
   if (old) cut.keepPosesOf(old, ranks)
   old?.dispose()

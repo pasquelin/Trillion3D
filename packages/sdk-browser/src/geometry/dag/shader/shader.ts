@@ -73,7 +73,7 @@ ${DAG_PRIMITIVE_READS}fn clusterInView(r:u32,w:u32,cluster:Cluster)->bool{
  *  of one is made where it is read (\`primitiveWgsl.ts\`), and nothing is tested here — a thread
  *  writes its slot alone, no counter is contended for while thread 0 resets them.
  *  Without a placement tree, one thread per placement, its root to be tested (\`openRoot\`). With
- *  one, the tree's top nodes and the world DAG's root alone (\`prepareTreeRoots\`): a member is its
+ *  one, the tree's top nodes and the members drawn whatever the view alone (\`prepareTreeRoots\`): a member is its
  *  kept group's to deposit. */
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn dagPrepare(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){

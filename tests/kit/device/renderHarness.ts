@@ -11,6 +11,7 @@ import { manifestUrlOf } from '../scenes/caches.ts'
 import { installProofGpu } from './onDawn.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import type { HlodOptions } from '../../../packages/sdk-core/src/contracts/hlodOptions.ts'
+import type { JobOptions } from '../../../packages/sdk-core/src/contracts/jobOptions.ts'
 
 /** The measurement SDK the proofs open their worlds with, imported once Dawn is installed: its
  *  modules read the WebGPU globals as they load. */
@@ -45,6 +46,7 @@ export const threeStackCache = (out: string) => coplanarCache(out, 'three-stack'
 export type CompileOptions = {
   simplification?: 'none' | 'qem-endpoints'
   hlod?: HlodOptions
+  partitionGrid?: JobOptions['partitionGrid']
   meshBuild?: { distanceField: boolean }
 }
 

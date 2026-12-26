@@ -12,6 +12,7 @@ import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { worldChain } from './runtimeParts.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
 /** A session that records the modes put on it and refuses the ones in `refused`. */
 function session(refused: string[] = []) {
@@ -202,12 +203,6 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     actorLevel: Uint16Array.of(1, 2),
     actor: Uint8Array.of(1, 1),
   }
-  const objects = {
-    nodeStart: Uint32Array.of(0, 0, 0),
-    nodes: Uint32Array.of(),
-    actorStart: Uint32Array.of(0, 1, 1),
-    actors: Uint32Array.of(0),
-  }
   const drawn: { hold?: WorldRootsHold } = {}
   const { handle } = worldDiagnostic(
     () => null,
@@ -216,7 +211,7 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     () => ({ models: [], chain: () => drawn.hold, assemblyOf: () => null }),
   )
   assert.equal(handle.hlodChain, false, 'no session: no chain')
-  drawn.hold = { dag: {}, table: { chain, objects, worldActors: ['house'] } } as never
+  drawn.hold = { dag: {}, table: { chain }, pouredBy: async () => [0] } as never
   assert.equal(handle.hlodChain, true)
   // Its HLOD 0 cell at level 0 — its own rows — and at its actor's, and the cell above.
   assert.deepEqual(await handle.hlodCellsOf('house'), [
@@ -225,6 +220,27 @@ test('the HLOD chain is the one the world’s session draws, read in O(1); its c
     { cell: 1, level: 2 },
   ])
   assert.deepEqual((await handle.hlodCellInfo(1))?.leaves, [0])
+})
+
+test('a world closed while an actor’s cells are read answers none', { timeout: 5000 }, async () => {
+  // No session ever comes to read them: the hold answers its asker's end alone.
+  const reading = createDeferred<void>()
+  const pouredBy = (_: string, signal?: AbortSignal) =>
+    new Promise<number[]>((_, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason))
+      reading.resolve()
+    })
+  const chain = () => ({ dag: {}, table: { chain: {} }, pouredBy }) as never
+  const { handle, close } = worldDiagnostic(
+    () => null,
+    false,
+    () => {},
+    () => ({ models: [], chain, assemblyOf: () => null }),
+  )
+  const asked = handle.hlodCellsOf('house')
+  await reading.promise
+  close()
+  assert.deepEqual(await asked, [])
 })
 
 test('the chain a world reads follows the models its scene holds while a session runs, read again once its shape moved', () => {

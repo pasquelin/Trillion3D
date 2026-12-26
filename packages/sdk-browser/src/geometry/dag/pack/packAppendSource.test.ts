@@ -71,15 +71,11 @@ test('a source whose records differ from the primitive’s is not appended: it n
   assert.equal(grown.live!.worlds, 3, 'nothing moved')
 })
 
-test('a world DAG is never appended: its links reach every placement, a cut is packed with it', () => {
+test('an HLOD actor is never appended: the chain follows every placement, a cut is packed with it', () => {
   const { roots, capacity } = scene()
   const grown = packDagSelection(roots.slice(0, 3), capacity)
-  const cells = new Int32Array(roots[3].pages.length)
-  const world = {
-    ...roots[3],
-    hlod: { cells, parent: Int32Array.of(-1), layer: Uint8Array.of(0), actor: Uint8Array.of(1) },
-  }
-  assert.equal(appendDagRoots(grown, [world as DagRoot]), undefined)
+  const actor: DagRoot = { ...roots[3], hlod: { cell: 0, layer: 1 } }
+  assert.equal(appendDagRoots(grown, [actor]), undefined)
   assert.equal(grown.live!.worlds, 3, 'nothing moved')
 })
 

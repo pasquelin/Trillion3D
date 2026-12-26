@@ -22,14 +22,14 @@ import type { PlacementOf } from '../../placement/rows/rows.ts'
 /** What the tracker reads of a cut's root. */
 export interface TrackedRoot {
   readonly mesh?: number
-  /** Set on the world DAG's root, which places no mesh itself (`hlodObjects.ts`). */
-  readonly hlod?: unknown
-  /** A stand-in for it (`hlodObjects.ts`): the field of an HLOD cell's actors it places, the instance
-   *  of the world DAG it lies in and the rank of the cut's root it stands for. */
+  /** An HLOD actor's cell (`DagRoot.hlod`): it places no mesh itself (`hlodObjects.ts`). */
+  readonly hlod?: { readonly cell: number; readonly layer: number }
+  /** A stand-in for it (`hlodObjects.ts`): the field of its HLOD cell it places, the instance
+   *  of the world's chain it lies in and the rank of its cell's actor's root, which it stands for. */
   readonly field?: MeshField
   readonly instance?: number
   readonly standsFor?: number
-  /** Its own id among the world DAG's stand-ins: the instance of the world and the cell's field, numbered once (`hlodObjects.ts`). */
+  /** Its own id among the HLOD actors' stand-ins: the instance of the chain and the cell's field, numbered once (`hlodObjects.ts`). */
   readonly standIn?: number
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`), and the tree its triangles are walked by: a field is built over them
    *  where none was compiled (`runtime/runtimeFields.ts`). */
@@ -44,7 +44,7 @@ export interface TrackedRoot {
   /** Set on a generation a class move replaced (`ClusterRoot.retired`): parked for good beside the
    *  live one, which places the same mesh at the same world — it places nothing. */
   readonly retired?: boolean
-  /** The root's mark (`MARK_BITS`): how it casts, whether it is the world DAG's. */
+  /** The root's mark (`MARK_BITS`): how it casts, whether it is an HLOD actor. */
   readonly mark?: number
   /** The distances it is drawn at, as its records take them (`ObjectSource.drawDistance`). */
   readonly drawDistance?: ObjectSource['drawDistance']
@@ -57,7 +57,7 @@ export interface TrackedRoot {
 export interface TrackedObject {
   root: TrackedRoot
   rank: number
-  /** The instance its records name (`ObjectSource.instance`, `instanceOf`), as they last took it: the
+  /** The instance its records name (`ObjectSource.instance`, `gridInstance`), as they last took it: the
    *  object grid of the global field names the placement by it. */
   instance: number
   readonly field: MeshField
@@ -93,9 +93,9 @@ const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
- *  the stand-in of an HLOD cell's actors its own id (`STAND_IN_OBJECT`): one the streaming of the rows
+ *  the stand-in of an HLOD actor its own id (`STAND_IN_OBJECT`): one the streaming of the rows
  *  before it never moves, and that no other stand-in shares. */
-const instanceOf = (root: TrackedRoot, rank: number) =>
+const gridInstance = (root: TrackedRoot, rank: number) =>
   root.standIn === undefined ? rank : STAND_IN_OBJECT | root.standIn
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
@@ -206,7 +206,7 @@ export function addObject(
   const entry: TrackedObject = {
     root,
     rank,
-    instance: instanceOf(root, rank),
+    instance: gridInstance(root, rank),
     field,
     box,
     moving,
@@ -281,7 +281,7 @@ export function updateObject(
   if (!measureInto(measured, root, entry.field, maxRadius)) return false
   const visible = rootVisible(root)
   const parked = !!root.parked
-  const instance = instanceOf(root, rank)
+  const instance = gridInstance(root, rank)
   noteChange(table, entry, measured, visible, parked, moving, instance)
   entry.world.set(root.world.elements)
   entry.box.set(measured)

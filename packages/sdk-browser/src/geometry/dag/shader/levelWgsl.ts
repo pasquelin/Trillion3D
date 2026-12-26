@@ -62,8 +62,7 @@ import { DAG_HELD_WORDS_WGSL } from './heldWordsWgsl.ts'
 export const LEVEL_QUEUES = 3
 
 /** Placement `w`'s root mark (`PackedDag.mark`), the word behind its record shift, in the frame
- *  words its host binds as `frames`: the descent's, and the world's switch a pass beside it reads
- *  (`worldGateWgsl.ts`). */
+ *  words its host binds as `frames`: the descent's, and a pass's beside it. */
 export const DAG_MARK_OF_WGSL = wgslFn(
   'markOf',
   [],
@@ -71,7 +70,7 @@ export const DAG_MARK_OF_WGSL = wgslFn(
 )
 /** Placement `w`'s first page, its shared nodes counting their pages from it, in the frame words
  *  its host binds as `frames` (`DAG_MARK_OF_WGSL`). */
-export const DAG_PAGE_BASE_OF_WGSL = wgslFn(
+const DAG_PAGE_BASE_OF_WGSL = wgslFn(
   'pageBaseOf',
   [],
   `fn pageBaseOf(w:u32)->u32{return framesWord(w,${PAGE_BASE_WORD}u);}`,
@@ -201,17 +200,14 @@ ${cameraCut(shape, 'open keep: if(node.childCount==0xffffffffu&&w==index){atomic
 /** A node tested, and held for the post pass where the previous pyramid alone hides it
  *  (`testNode`). */
 const levelNodeWgsl = (shape: DescentShape) =>
-  `/** Node \`c\` of placement \`w\`: not a world actor's its cell does not draw (\`worldNodeHides\`), not
+  `/** Node \`c\` of placement \`w\`: not
  *  behind the view's clip plane (\`outsideClipPlane\`), in the frustum, its subtree needed — the
  *  error it replaces seen at the threshold (\`subtreeNeeded\`) —, a leaf not too coarse — its floor within the threshold, unless it is open
  *  (\`floorPrunes\`) —, then under the pyramid: seen, it is accepted. Whether the previous pyramid
  *  alone hides it and it waits for the post pass (\`heldBack\`). The trunk-reject count moves for the
- *  frustum and the ceiling, never for the floor nor an actor not drawn. Its record is asked before
- *  the gate, a read whatever the gate answers: the two are in flight together, where the record
- *  waited behind the gate's own reads of a world placement's words. */
+ *  frustum and the ceiling, never for the floor. */
 fn testNode(dst:u32,c:u32,w:u32)->bool{
  let node=nodeAt(c);
- if(worldNodeHides(c,w)){return false;}
  if(outsideClipPlane(w,node.minimum,node.maximum)){return false;}
 ${beginLine(shape)} if(outsideFrustum(w,node.minimum,node.maximum)){atomicAdd(&out.frustumRejected,1u);return false;}
 ${shape.views ? '' : ' let e=viewWorld(w);\n'} if(!${shape.subtreeNeeded}){atomicAdd(&out.frustumRejected,1u);return false;}

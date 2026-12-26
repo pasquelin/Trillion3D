@@ -4,8 +4,8 @@
  *
  * Every leaf the cut keeps and sees — in the frustum, needed at the threshold, not too coarse,
  * under neither pyramid — is asked for once, in the order the threads won the counter
- * (`../shader/levelWgsl.ts`, `depositLeaf`) — no node of a world actor whose cell does not draw it
- * is kept (`worldNodeHides`) —; a leaf hidden by the pyramids asks for nothing. A leaf is the
+ * (`../shader/levelWgsl.ts`, `depositLeaf`) — none of a placement the world's switch closes
+ * (`worldCovers`) —; a leaf hidden by the pyramids asks for nothing. A leaf is the
  * clusters of one group, a run of consecutive packed pages that may lie in more than one streaming
  * page, so a request is three words, at the same rank of three lists (`../readoutWords.ts`): the first packed page — a
  * whole word, any packed instance (placement x page) of an open world —, how many pages follow it,

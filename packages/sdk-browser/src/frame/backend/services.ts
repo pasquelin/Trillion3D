@@ -11,7 +11,8 @@ import { createPageSource } from './readPage.ts'
 import { awaitsPageBytes, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
 import { createBootstrapFor, createClusterSyncFor, createResidencyFor } from './serviceParts.ts'
-import { coverHeldRoots } from '../prepare/worldRoot.ts'
+import { coverHeldRoots } from '../prepare/heldCover.ts'
+import { followHeldCells } from '../prepare/worldSeats.ts'
 import { arenaInts } from '../../wasm/arenaInts.ts'
 import { holdRanks } from '../../placement/ranks/rankMap.ts'
 import {
@@ -93,6 +94,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   // The roots the world's held cells add to the cover — those of a bundle refused for good given
   // up —, followed for the backend's life.
   coverHeldRoots(rt, residencySets, residency)
+  followHeldCells(rt)
   const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
   holdServiceRanks(rt, residencySets)

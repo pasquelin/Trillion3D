@@ -31,7 +31,7 @@ export const makeDagBuffer = (make: (d: GPUBufferDescriptor) => GPUBuffer, row: 
  * (`flagSections.ts`). Its other tables are record tables (`cut/cutTables.ts`), but for the list of
  * visible clusters, at the room it starts with (`visible/layout.ts`), and the clusters' records
  * (`info/clusterInfoLayout.ts`), one for each page of each distinct page array the packing holds
- * room for.
+ * room for, both copied into wider ones as the packing takes more slots (`slotGrowth.ts`).
  */
 export function cameraCutBuffers(
   packed: Parameters<typeof dagFlagShape>[0] &
@@ -57,6 +57,7 @@ export function cameraCutBuffers(
           CLUSTER_INFO_BYTES,
           (packed.infoCount ?? packed.pageCount) * CLUSTER_INFO_BYTES,
         ),
+        copySource: true,
       },
       edges: {
         label: 'Trillion3D DAG cluster edges',
@@ -64,6 +65,7 @@ export function cameraCutBuffers(
           CLUSTER_EDGE_BYTES,
           (packed.infoCount ?? packed.pageCount) * CLUSTER_EDGE_BYTES,
         ),
+        copySource: true,
       },
     } satisfies Record<string, DagBufferRow>,
   }

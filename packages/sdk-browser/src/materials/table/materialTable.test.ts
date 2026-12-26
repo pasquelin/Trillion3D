@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMaterialTable, materialWord } from './materialTable.ts'
-import { F, layers, lit, sentWords } from './materialTable.fixture.ts'
+import { F, layers, lit, sentFloats, sentWords } from './materialTable.fixture.ts'
 import { MATERIAL_FLAG, MATERIAL_RECORD_TEXELS, MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import { LOBE_RECORD_TEXELS } from './lobeRecord.ts'
 import { materialTableWgsl } from './materialWgsl.ts'
@@ -184,7 +184,7 @@ test('a surface whose version and atlas held is not written again; a new one is'
   surface.version = 4
   table.surface(surface, l)
   assert.equal(sent(), 1)
-  assert.equal(new Float32Array(textureWrites.at(-1)!.data.buffer)[F.roughness], 0.5)
+  assert.equal(sentFloats(textureWrites)[F.roughness], 0.5)
   // A slot that moved under the same count is read again once the atlas says so (`forget`).
   const map = { channel: 0 } as Texture
   surface.map = map

@@ -1,4 +1,3 @@
-import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import type { ClusterManifest, Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { sourceSurface, type PageSurface } from '../pages/surface.ts'
 import { spriteMark } from '../../visibility/shader/spriteWgsl.ts'
@@ -57,7 +56,6 @@ function rootsOf(drawn: Drawn, placed: readonly Placed[], roots: ClusterRoot<Pag
       pages,
       // Nodes and their links are the primitive's, shared by all its placements.
       culling: sharedCulling,
-      worldBox: new Float64Array(BOX_VALUES),
       localBox: shape.local,
       structure,
       // Every record has the manifest's `min` and `max` (the page contract): none is checked.

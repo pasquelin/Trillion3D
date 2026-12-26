@@ -20,6 +20,7 @@ import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts
 import type { CellLink, WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import type { PlacementBoxes } from '../../geometry/dag/placement/placementBoxes.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
+import type { CutSeats } from '../../geometry/dag/runtime/runtimeSeats.ts'
 import type { CutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import type { SelectionUniforms } from './selectionUniforms.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -128,13 +129,19 @@ export type GpuSelection = JoinedObject & {
    *  the first as pages land (`../../geometry/cluster/clusterResidency.ts`), the GPU the second. */
   readonly info: GPUBuffer
   readonly edges: GPUBuffer
+  /** Told the cluster records the host wrote, `count` from `first` on: those the cut makes wider
+   *  meanwhile take them too (`../../geometry/dag/slotGrowth.ts`). */
+  infoWritten?(first: number, count: number): void
   /** What a packed page's index adds to reach its cluster record, by placement (`PackedDag.infoShift`). */
   readonly infoShift: Uint32Array
+  /** The world's HLOD actors in the slots its packing keeps for them, which the loaded cells' take
+   *  (`../../geometry/dag/runtime/runtimeSeats.ts`); none where it holds every actor, or no world. */
+  readonly seats?: CutSeats
   /** The pages its roots hold, the ones appended included (`appendRoots`). */
   readonly pageCount: number
   /** The placements its tables are laid out for: `updateWorlds` takes sixteen floats each. */
   readonly worldCapacity: number
-  /** The world's chain of HLOD cells, when it packs the world DAG (`../../geometry/dag/worlds/worldFollow.ts`): which
+  /** The world's chain of HLOD cells, when it follows one (`../../geometry/dag/worlds/worldFollow.ts`): which
    *  the partition shows, and what draws each now. */
   readonly world?: WorldCells
   /** Where the cut's cold words (`view`) hold the world's HLOD cell states (`CELL_DRAW`), `cells`
@@ -143,7 +150,7 @@ export type GpuSelection = JoinedObject & {
    *  item by its file and cell as the descent does (`../../blend/verdict/verdictWgsl.ts`), or every
    *  page by the descent's own gate from the word its placements' links start at, `links`
    *  (`../../geometry/dag/shader/worldGateWgsl.ts`: the shadow casters). `instances` is how many
-   *  instances of the world DAG the cut packs: a row of an instance past them has no state word. */
+   *  instances of the chain the cut follows: a row of an instance past them has no state word. */
   readonly cellStates?: Readonly<{
     view: GPUTextureView
     base: number

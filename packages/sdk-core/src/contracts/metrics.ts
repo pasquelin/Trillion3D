@@ -229,6 +229,13 @@ export interface FrameMetrics
   /** Bytes of GPU memory. */ vramBytes: number | null
   /** Pages loaded so far. */ pageLoads: number
   /** Page bytes read so far. */ pageBytesRead: number
+  /** Bytes of the world HLOD's records the session's actors stand for: its cells, bundles, clusters,
+   *  groups and culling nodes as the cache writes them, never their geometry nor the memory the actors
+   *  take, for the file is let go once they are made; 0 for a scene without one. */
+  worldGraphBytes?: number | null
+  /** Bytes of those records read before the first image: a cell's read later, as it comes near,
+   *  never adds to them. */
+  worldGraphReadBytes?: number | null
   /** Pages asked for. */ pagesRequested?: number | null
   /** Pages on their way. */ pagesLoading?: number | null
   /** The requests the geometry streaming's last update walked for priorities: those whose closure

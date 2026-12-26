@@ -14,15 +14,14 @@ import {
   RECORD_DRAWABLE,
   RECORD_ROTATION,
   RECORD_SPRITE_FIXED,
-  RECORD_WORDS,
 } from './rayRecords.ts'
+import type { RecordWords } from './recordWords.ts'
 
 type Sprite = { rotation: number; sizeAttenuation: boolean }
 
-const flags = (words: Uint32Array, r: number) => words[r * RECORD_WORDS + 1]!
+const flags = (words: RecordWords, r: number) => words.word(r, 1)
 /** Record `r`'s rotation, read back as the float it was written. */
-const rotation = (words: Uint32Array, r: number) =>
-  fromF32Bits(words[r * RECORD_WORDS + RECORD_ROTATION]!)
+const rotation = (words: RecordWords, r: number) => fromF32Bits(words.word(r, RECORD_ROTATION))
 
 // Two sprites of one geometry share its pages' residency, each wearing its own surface: the rasters
 // read each one's rule from its own cluster records (`infoShift`), and so does a ray.
@@ -64,8 +63,8 @@ test("placements of one geometry wearing other sprite surfaces each have a recor
   slots.set('quad', 80)
   records.moved(0)
   records.moved(1)
-  assert.equal(records.words[0], 81, 'the first reads the new slot')
-  assert.equal(records.words[RECORD_WORDS], 81, 'and so does the second, which shares it')
+  assert.equal(records.words.word(0, 0), 81, 'the first reads the new slot')
+  assert.equal(records.words.word(1, 0), 81, 'and so does the second, which shares it')
   records.dispose()
 })
 
@@ -98,7 +97,7 @@ test('a page moved under fifty surfaces rewrites each record once', () => {
   slots.set('quad', 80)
   for (const k of ranks) records.moved(k)
   assert.ok(writes <= 2 * SHARES, `${writes} record writes for ${SHARES} shares`)
-  for (const k of ranks) assert.equal(records.words[k * RECORD_WORDS], 81, `record ${k} moved`)
+  for (const k of ranks) assert.equal(records.words.word(k, 0), 81, `record ${k} moved`)
   records.dispose()
 })
 
@@ -155,7 +154,7 @@ test('a page the residency log moves under three surfaces reaches every record t
   rt.layout.recordOf = (page: number) => (writes++, read(page))
   slots.set('quad', 80)
   follower.sync()
-  for (const r of [0, 1, 2]) assert.equal(records.words[r * RECORD_WORDS], 81, `record ${r} moved`)
+  for (const r of [0, 1, 2]) assert.equal(records.words.word(r, 0), 81, `record ${r} moved`)
   assert.ok(writes <= 2 * 3, `${writes} record writes for three shares`)
   records.dispose()
 })

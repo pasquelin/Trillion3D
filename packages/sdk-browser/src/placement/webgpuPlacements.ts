@@ -1,7 +1,7 @@
 import { noteCopyMoved } from './copyMoves.ts'
 import { moveRootRows } from '../frame/render/movedRoot.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { followPlacementRows, MOVE_NONE, rootRankOfRow, rowRoots } from './update.ts'
+import { eachRankOfRow, followPlacementRows, MOVE_NONE, rootRankOfRow } from './update.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { takeCellsMoved } from '../geometry/partition/rowCells.ts'
 import { rootParentOf, standInOf, type PlacementOf, type PlacementRows } from './rows/rows.ts'
@@ -189,7 +189,7 @@ function arrives(rt: WebgpuPagesRuntime, rank: number, weak: boolean) {
  * Rows `moves[2i]` of `rows` hold, since the last send, the instance row `moves[2i + 1]` of `from`
  * held — `rows` themselves, or the rows a mesh handed over left (`../session/world/seats.ts`); -1,
  * one new to its slot (`../session/world/poses/poseSlots.ts`) —, `count` pairs: each pair's
- * placements, the ranks of the roots that read the rows (`rowRoots`), handed to the cut's kept
+ * placements, the ranks of the roots that read the rows (`eachRankOfRow`), handed to the cut's kept
  * poses (`GpuSelection.followPoses`), which give each the pose the other held at the last drawn
  * frame. A row no root reads — a blended surface's, one not joined yet — follows nothing; one whose
  * former row no root reads is a newcomer.
@@ -203,17 +203,23 @@ export function followWebgpuPlacements(
 ) {
   const selection = rt.run.gpuSelection
   if (!selection || count <= 0) return
-  const read = rowRoots(rt.layout.selectionRoots, rows),
-    left = from === rows ? read : rowRoots(rt.layout.selectionRoots, from)
-  followed = resized(followed, count * 2)
-  let n = 0
+  const roots = rt.layout.selectionRoots
+  let n = 0,
+    paired = 0
+  const now = (rank: number) => {
+    followed = resized(followed, 2 * n + 2)
+    followed[2 * n] = rank
+    followed[2 * n++ + 1] = -1
+  }
+  // The actors a row poses, each with its own at the former row: laid in the same order.
+  const before = (rank: number) => {
+    if (paired < n) followed[2 * paired++ + 1] = rank
+  }
   for (let i = 0; i < count; i++) {
-    const to = read[moves[2 * i]]?.rank
-    if (to === undefined) continue
     const was = moves[2 * i + 1]
-    followed[2 * n] = to
-    followed[2 * n + 1] = was < 0 ? -1 : (left[was]?.rank ?? -1)
-    n++
+    paired = n
+    eachRankOfRow(roots, rows, moves[2 * i], now)
+    if (was >= 0) eachRankOfRow(roots, from, was, before)
   }
   if (n) selection.followPoses(followed, n)
 }

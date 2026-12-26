@@ -24,7 +24,6 @@ import {
   SCENE_CULL_UNDRAWN,
   SCENE_TRACE_CELL_DRAWN,
   SCENE_TRACE_PARAMS,
-  SCENE_TRACE_WORLD_BIT,
   sceneTraceBindEntries,
   sceneTraceLayoutEntries,
 } from './sceneTraceWgsl.ts'
@@ -184,12 +183,30 @@ test('a ray that passes the movers by (ST_SKIP_MOVING) is not met by a placement
   assert.equal(entryOf(SCENE_CULL_UNDRAWN | SCENE_CULL_MOVED, culled), passed, 'undrawn')
 })
 
-test('the trace tries the world DAG past the tree and loads a node in two parts', () => {
-  // a tree holds no placement of the world DAG: a ray tries them past it, what the tree met bounding them
+test('an instance’s directory is entered whatever box its carrier has, but one parked, kept from rays, or moved where the ray passes the movers by', () => {
+  const skip = flagOf('ST_SKIP_MOVING')
+  /** Whether placement 0 of the culling's `word`, its box `half` wide, carries for a ray of `flags`. */
+  const carries = (word: number, flags: number, half = 1) =>
+    shaderRun<{ stCarries(w: number): boolean }>(SCENE_TRACE_PROBE, ['stCarries'], {
+      stParams: { placements: 1, cullWord: 0 },
+      stTable: [word, ...[-half, -half, -half, half, half, half].map(f32Bits)],
+      stRay: { flags, tMin: 0 },
+    }).stCarries(0)
+  assert.equal(carries(0, 0), true)
+  // Past its own draw distance, or its cell drawn by its placements: the other cells of the instance are met.
+  assert.equal(carries(1, 0), true, 'culled')
+  assert.equal(carries(SCENE_CULL_UNDRAWN, 0), true, 'its own actor not drawn')
+  assert.equal(carries(SCENE_CULL_UNDRAWN, 0, 0), false, 'parked')
+  assert.equal(carries(SCENE_CULL_MOVED, 0), true)
+  assert.equal(carries(SCENE_CULL_MOVED, skip), false, 'a mover passed by')
+})
+
+test('the trace enters the world’s directory past the tree and loads a node in two parts', () => {
+  // the actors' placements have no record: a ray enters the directory once an instance, tree or not
   {
     assert.match(
       SCENE_TRACE_PROBE,
-      /if\(stParams\.treeRoot!=NO_INDEX\)\{\n {2}for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {3}let w=stTable\[stParams\.worldWord\+i\];\n {3}if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}/,
+      /\n for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {2}let w=stTable\[stParams\.worldWord\+i\];\n {2}if\(stCarries\(w\)\)\{best=stEnterRecord\(w,stParams\.worldRecord,stParams\.cellsWord\+i\*stParams\.cells,best\);\}/,
     )
   }
   // the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u
@@ -226,17 +243,16 @@ test('the parameters end with the two distances a ray that passes near hits by r
   assert.match(P.wgsl, /viewDistanceScale:f32,skipsTranslucentSections:u32,/)
 })
 
-test('a placement of the world DAG enters the world’s directory, which enters the actors whose cell the cut draws', () => {
+test('an instance of the world’s HLOD enters the directory, which enters the actors whose cell the cut draws', () => {
   const constant = (name: string, value: number) =>
     assert.match(SCENE_TRACE_PROBE, new RegExp(`const ${name}:u32=${value}u;`))
-  constant('ST_WORLD_BIT', SCENE_TRACE_WORLD_BIT)
   constant('ST_CELL_DRAWN', SCENE_TRACE_CELL_DRAWN)
   constant('ST_OBJECT_MASK', 0x7fffffff)
-  // The table's word is the directory by its bit, its instance under it; its cells' words start at the parameters'.
-  assert.match(SCENE_TRACE_PROBE, /let record=select\(slot,stParams\.worldRecord,world\);/)
+  // The directory is entered where the words of an instance's cells are named; a placement's own record names none.
+  assert.match(SCENE_TRACE_PROBE, /let world=cells!=NO_INDEX;/)
   assert.match(
     SCENE_TRACE_PROBE,
-    /let cells=select\(NO_INDEX,stParams\.cellsWord\+\(slot&~ST_WORLD_BIT\)\*stParams\.cells,world\);/,
+    /stEnterRecord\(w,stTable\[stParams\.placementWord\+w\],NO_INDEX,best\)/,
   )
   assert.match(
     SCENE_TRACE_PROBE,

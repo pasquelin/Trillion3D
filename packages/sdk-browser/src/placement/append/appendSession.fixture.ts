@@ -84,7 +84,7 @@ export const keepTextures =
 
 /** A session over a world of `placements` of one primitive worn with `surface` on a mocked device,
  *  and what one source of `count` placements costs it to join: the bytes written. `before` sets its
- *  device up ahead of the open. */
+ *  device up ahead of the open; `context` joins what the session opens on. */
 export async function session(
   placements: number,
   before?: (device: GPUDevice) => void,

@@ -48,16 +48,17 @@ test('a model with its world DAG joins the session in place: its far cells are d
     'appendModels',
     'runWorldDag',
   )) as PageProofResult & {
-    before: string
-    after: string
-    opened: string
+    apart?: Apart
+    gone?: Apart
     sessions: number[]
     clusters: number[]
   }
-  assert.notEqual(result.after, result.before, 'the crowd appeared')
   assert.deepEqual(result.sessions, [1, 1], 'the session was never opened again')
-  assert.equal(result.after, result.opened, 'the image is the fresh open’s')
-  // Two thousand four hundred objects drawn each by its own clusters would be at least that many:
-  // the cells are held far, drawn by the world DAG, in the session that joined as in the one opened.
+  // The image is the fresh open's within the bounds of the noise its feedback leaves, and the crowd
+  // lies beyond them: a joined session that did not draw it, or in another place, would not pass.
+  assertApart(result.apart)
+  assert.throws(() => assertApart(result.gone), 'the crowd joining lies beyond the bounds')
+  // Its objects lie past their range: the world DAG alone draws it. Two thousand four hundred
+  // objects drawn each by its own clusters would be at least that many.
   for (const drawn of result.clusters) assert.ok(drawn < 2400, `${result.clusters} clusters`)
 })

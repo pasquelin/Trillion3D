@@ -122,9 +122,16 @@ const WORLD_OWN = [
   'loadingIndicator',
 ] as const satisfies readonly Exclude<keyof WorldOptions, keyof MeasuredWorldOptions>[]
 
+/** The settings of the measured worlds' tests, no page's: a script that names one is not heard. */
+const TEST_ONLY = ['slotFloor'] as const satisfies readonly (keyof MeasuredWorldOptions)[]
+
 /** The page's options a session is not handed as the page gave them: the explorer's own
- *  (`EXPLORER_ONLY_OPTIONS`) and the world's. */
-const HELD_BACK: ReadonlySet<string> = new Set([...EXPLORER_ONLY_OPTIONS, ...WORLD_OWN])
+ *  (`EXPLORER_ONLY_OPTIONS`), the world's and the tests'. */
+const HELD_BACK: ReadonlySet<string> = new Set([
+  ...EXPLORER_ONLY_OPTIONS,
+  ...WORLD_OWN,
+  ...TEST_ONLY,
+])
 
 /**
  * The options of every session a world opens: what the page set at creation — every option but

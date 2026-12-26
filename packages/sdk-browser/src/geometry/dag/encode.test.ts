@@ -104,17 +104,16 @@ function groupsOf(cut: ReturnType<typeof cutResources>) {
   return (kernel: string) => dispatches.filter((l) => l.kernel === kernel).map((l) => l.groups)
 }
 
-test('with a placement tree, prepare and pass 0 run over its top and the world DAG, not the world', () => {
-  // 100,000 placements, the world DAG among them: the tree's one top node and that root, never a
+test('with a placement tree, prepare and pass 0 run over its top and the members drawn always, not the world', () => {
+  // 100,000 placements, one drawn whatever the view: the tree's one top node and that root, never a
   // thread per placement, in one dispatch each whatever the world's size.
   const base = cutResources(2)
   const packed = {
-    placementTree: { levels: [{ count: 1 }], always: { set: { count: 0 } } },
-    world: { root: 70_000 },
+    placementTree: { levels: [{ count: 1 }], always: { set: { count: 1 } } },
   }
   const cut = { ...base, blockCount: 1, worldCount: 100_000, packed } as unknown as typeof base
   const of = groupsOf(cut)
-  assert.deepEqual(of('dagPrepare'), [1], 'its top node and the world DAG root')
+  assert.deepEqual(of('dagPrepare'), [1], 'its top node and the member drawn always')
   assert.deepEqual(of('dagLevel0'), [1], 'pass 0 reads those two entries')
 })
 

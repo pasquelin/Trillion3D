@@ -118,7 +118,7 @@ function firstChild(packed: Descended, nodeInts: Uint32Array, n: number) {
 type Covers = (w: number) => boolean
 
 /** The placement a member entry (`nodeCount + k`, member `k` of the tree's order) names, and the
- *  root it opens, or none: parked, or drawn by the world DAG — or drawn whatever the view, which
+ *  root it opens, or none: parked, or covered (`Covers`) — or drawn whatever the view, which
  *  queue 0 opens (`drawnAlways`). */
 function memberRoot(packed: Descended, k: number, covers: Covers) {
   const w = packed.placementTree!.order[k]
@@ -126,7 +126,7 @@ function memberRoot(packed: Descended, k: number, covers: Covers) {
   return { w, root: w === 0xffffffff || always ? -1 : placementRoot(packed, w, covers) }
 }
 
-/** The root placement `w` opens, or none: parked, or drawn by the world DAG. */
+/** The root placement `w` opens, or none: parked, or covered (`Covers`). */
 function placementRoot(packed: Descended, w: number, covers: Covers) {
   const root = packed.rootNodes[w]
   return root === 0xffffffff || covers(w) ? -1 : root
@@ -139,9 +139,8 @@ function placementRoot(packed: Descended, w: number, covers: Covers) {
  * A rejected node yields nothing, and a never-reached leaf stays rejected. The flags carry each
  * (placement, node) verdict — non-zero means « the camera does not descend here » —, and only kept
  * leaves fall back to zero: they alone are what clusters consult next. With a placement tree, the
- * descent starts at its top nodes and the members drawn whatever the view — the world DAG's
- * placements among them (`always`); a placement the world DAG draws in its place (`covers`) opens
- * nothing.
+ * descent starts at its top nodes and the members drawn whatever the view
+ * (`always`); a placement whose cell draws another representation (`covers`) opens nothing.
  *
  * Top-down pruning drops a leaf whose least own error is above the threshold, unless the leaf is
  * open — it holds the nearest resident ancestor of something missing (`../shader/floorWgsl.ts`):
@@ -178,7 +177,7 @@ export function dagOracleDescent(
   const top = tree?.levels[0]
   for (let c = 0; c < (top?.count ?? 0); c++) frontier.push(tree!.cellBase + top!.base + c, 0, 0)
   // The entries each level's queue holds, as the kernel counts them: queue 0 a slot a root (a
-  // placement's without a tree, the top nodes and the world DAG's with one), then the rows asking.
+  // placement's without a tree, the top nodes and the members drawn always with one), then the rows asking.
   const work = {
     levels: [(tree ? (top?.count ?? 0) + always.length : packed.worldCount) + asking.length / 2],
   }

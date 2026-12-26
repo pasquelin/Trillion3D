@@ -12,7 +12,7 @@ import {
   rowPlacement,
   type RowCell,
 } from '../../geometry/partition/rowCells.ts'
-import { isWorldRoot } from '../../frame/prepare/worldRoot.ts'
+import { isWorldRoot } from '../../geometry/dag/worlds/worldLinks.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { createRayQuery, type RayQuery } from './rayQuery.ts'
 import { RAY_QUERY_PASS } from './rayQueryPass.ts'
@@ -86,25 +86,16 @@ function intersectionOf(rt: WebgpuPagesRuntime, ask: Ask, hit: ReturnType<typeof
     placement: rowPlacement(root.placement),
     // A cell's row stands for no graph node but its source's: none for an HLOD actor's.
     source: cell ? (cell.source ?? -1) : undefined,
-    hlod: hlodOf(root, cell, hit.page),
+    hlod: hlodOf(root, cell),
   } satisfies EngineHit
 }
 
-/** The HLOD cell a hit on page `page` of `root` lies in and the level it draws as (`HlodHit`): a
- *  world actor's page its chain cell and its actor's level (`PageRec.hlodLayer`, what the HLOD
- *  view paints it), never its cell's, which names the level of the actors in it; a row a
+/** The HLOD cell a hit on `root` lies in and the level it draws as (`HlodHit`): an HLOD actor its
+ *  chain cell and its own level (what the HLOD view paints it), never its cell's, which names the level of the actors in it; a row a
  *  partition placed its HLOD 0 cell — an actor's instanced row its own cell — and the level the
  *  row draws as (`rowDrawnAs`); none for a row in no HLOD cell, or a root no world draws. */
-function hlodOf(
-  root: ClusterRoot<PageRec>,
-  cell: RowCell | undefined,
-  page: number,
-): HlodHit | undefined {
-  if (isWorldRoot(root)) {
-    const rank = page - (root.packedBase ?? 0),
-      at = root.hlod.cells[rank]
-    return at === undefined || at < 0 ? undefined : { cell: at, level: root.pages[rank].hlodLayer! }
-  }
+function hlodOf(root: ClusterRoot<PageRec>, cell: RowCell | undefined): HlodHit | undefined {
+  if (isWorldRoot(root)) return { cell: root.hlod.cell, level: root.hlod.layer }
   return cell && cell.hlod >= 0 ? { cell: cell.hlod, level: rowDrawnAs(cell) } : undefined
 }
 

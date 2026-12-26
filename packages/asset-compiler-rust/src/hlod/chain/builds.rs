@@ -55,7 +55,8 @@ mod stored;
 #[cfg(test)]
 mod tests;
 use built::build;
-pub(super) use instanced::{lay_rows, ActorRow};
+pub(crate) use instanced::ROW_BYTES;
+pub(super) use instanced::{row_bytes, ActorRow};
 pub(crate) use keys::Sources;
 pub(crate) use plan::Prepared;
 pub(super) use schedule::world_dag;

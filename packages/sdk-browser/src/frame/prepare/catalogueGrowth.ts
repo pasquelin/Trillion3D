@@ -83,12 +83,15 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   // The surfaces they wear counted by the census from now on: the classes they draw under are the
   // session's, never let go while a record wears them (`ShadeCensus.count`).
   rt.vis.shadeCensus?.count(allPages, 1)
-  // What the pool lays out: the streaming pages the records add, and their widths.
-  const { census } = setup
+  // What the pool lays out: the streaming pages of the records it holds no home of, and their
+  // widths. Asked of the pool, not of the census: a page another join brought may have no home yet,
+  // and never one, that join's growth of the pool failing.
+  const { census } = setup,
+    { cache } = rt.gpu
   const fresh = new Set<string>()
   for (const page of allPages) {
     const { unit } = pageUnit(page)
-    if (!census.unitWidths.has(unit)) fresh.add(unit)
+    if (!(cache ? cache.housed(unit) : census.unitWidths.has(unit))) fresh.add(unit)
   }
   // The draw batches hold the widest page from now on (`drawCorners`): the bins made again for it.
   describePageSlots(allPages, census)
@@ -102,7 +105,7 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
     added += width
   }
   setup.pageBytes = Math.max(setup.pageBytes, census.pageBytes)
-  const cover = growCover(setup, roots)
+  const cover = growCover(rt, roots)
   // The retained ranks' tables, by rank and by page: the cover's rows its new pages included.
   setup.hostRanks.grow(urls.length, allPages)
   followShape(rt, widths, added)
@@ -186,25 +189,39 @@ export function leaveCatalogue(rt: WebgpuPagesRuntime, pages: Iterable<PageRec>)
   leaves++
 }
 
+/** The pages of `cover` no holder keeps yet: one another join listed is held once that join has its
+ *  pool, and never where that join is refused. A page given up, which the host could not read at the
+ *  opening (`leaveRootCover`), has no holder either and is not asked again. */
+export const unheldCover = ({ setup, services }: WebgpuPagesRuntime, cover: readonly PageRec[]) =>
+  cover.filter(
+    (page) =>
+      !setup.bootstrapKey.holders[setup.tracking.keyOf(page)] && !services.residency.refused(page),
+  )
+
 /** The cover the roots added hold whatever the view, listed by the catalogue: the pool holds it
- *  beside its streaming slots. Their root pages join the catalogue's (`addRootUrls`). */
-function growCover(setup: WebgpuPagesRuntime['setup'], roots: readonly ClusterRoot<PageRec>[]) {
-  const covered = coverPagesOf(roots).filter((page) => !setup.coverUrls.has(pageAddress(page)))
-  for (const page of covered) {
+ *  beside its streaming slots. Their root pages join the catalogue's (`addRootUrls`). Returns the
+ *  pages of it held by none yet (`unheldCover`), those another join on its way listed included. */
+function growCover(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[]) {
+  const { setup } = rt,
+    cover = coverPagesOf(roots)
+  for (const page of cover) {
     const address = pageAddress(page)
+    if (setup.coverUrls.has(address)) continue
     setup.coverUrls.add(address)
     setup.rootUrls.add(address)
     setup.rootTally.cover(address)
     setup.bootstrap.push(page)
   }
   addRootUrls(roots, setup.rootUrls, setup.rootTally.root)
-  return covered
+  return unheldCover(rt, cover)
 }
 
-/** The session holds `cover`, loaded before any other page as the open's cover is. */
+/** The session holds `cover`, loaded before any other page as the open's cover is: one holder a
+ *  page, none where another join gave it meanwhile (`unheldCover`). */
 export function holdCatalogueCover(rt: WebgpuPagesRuntime, cover: readonly PageRec[]) {
-  if (!cover.length) return
-  rt.services.residencySets.holdCover(cover, true)
+  const unheld = unheldCover(rt, cover)
+  if (!unheld.length) return
+  rt.services.residencySets.holdCover(unheld, true)
   rt.run.gate.resourcesChanged(CAUSE.catalogueCover)
 }
 

@@ -65,7 +65,7 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
      fixed room, a light's at least, then twice the peak it reads back, its pages drawn again;
      past `cutMaxNodes` it says so.
    - Candidates (`render/renderCandidatesWgsl.ts`) keep what may cast: cut tables, the HLOD
-     switch (`geometry/dag/shader/worldGateWgsl.ts`, `worldDraws`: an HLOD actor or cell objects
+     switch (`geometry/dag/shader/worldGateWgsl.ts`, `worldCovers`: an HLOD actor or cell objects
      the view does not draw cast nothing), the main view's filter, draw distances. The decode
      makes their pages (`casters/casterFeed.ts`, `visibility/decode/`), and the casters a
      deformation moves are deformed right after it, in the same pass, to this image's pose

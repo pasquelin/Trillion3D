@@ -1,10 +1,48 @@
 // The creations of `fakeDevice()` beside its buffers (`fakeBuffers.ts`): a texture as the device
 // makes it, a pipeline's group layouts, and the refusal a test asks of an allocation.
 import { textureExtent } from '../../../packages/sdk-browser/src/gpu/core/textureExtent.ts'
-import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
-import { hideBacking, type FakeDeviceOptions, type FakeTexture } from './fakeRecords.ts'
+import {
+  formatTexelCost,
+  texelBytesOf,
+} from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
+import {
+  hideBacking,
+  numbersOf,
+  type FakeDeviceOptions,
+  type FakeTexture,
+  type Numbers,
+} from './fakeRecords.ts'
 import { raiseOutOfMemory, untag, type ErrorScope } from './fakeWebgpuDevice.ts'
 import { bytesOf } from './globals.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
+
+/** What a `writeTexture` of `size` to `texture` sends out of `data`, copied, and its layout there:
+ *  from its offset to its last row's last texel, a compressed format's rows those of its blocks. A
+ *  table written piece by piece is handed over whole at each piece: a copy of it all a piece would
+ *  hold gigabytes for a world of a few thousand actors. */
+export function textureWindow(
+  { format }: GPUTexture,
+  data: GPUAllowSharedBufferSource,
+  layout: GPUTexelCopyBufferLayout,
+  size: GPUExtent3D,
+) {
+  const held = numbersOf(data),
+    { BYTES_PER_ELEMENT: width } = held,
+    [across, height, layers] = textureExtent(size),
+    // Every compressed format the ledger counts has blocks of 4 × 4 texels; one it does not count is
+    // copied by whole rows.
+    side = formatTexelCost(format) && !texelBytesOf(format) ? 4 : 1,
+    rows = ceilDiv(height, side),
+    { offset = 0, bytesPerRow, rowsPerImage = rows } = layout
+  const row = ceilDiv(across, side) * formatTexelCost(format) * side * side || bytesPerRow,
+    before = ((layers - 1) * rowsPerImage + rows - 1) * (bytesPerRow ?? 0),
+    first = Math.floor(offset / width),
+    end = row === undefined ? undefined : ceilDiv(offset + before + row, width)
+  return {
+    data: held.slice(first, end) as Numbers,
+    layout: first ? { ...layout, offset: offset - first * width } : layout,
+  }
+}
 
 /** What a creation that refuses leaves, by `refuse`: a throw, or an out-of-memory error in the
  *  innermost scope open. */
@@ -44,7 +82,8 @@ export function writeTexels(
   if (!RECORD_FORMATS.has(texture.format)) return
   const channels = channelsOf(texture),
     held = textureWords(texture)
-  const bytes = bytesOf(data)
+  const bytes = bytesOf(data),
+    into = new Uint8Array(held.buffer, held.byteOffset, held.byteLength)
   const [x, y, z] = originOf(destination.origin)
   const [width, rows, layers] = textureExtent(size)
   const rowBytes = layout.bytesPerRow ?? width * channels * 4,
@@ -53,8 +92,7 @@ export function writeTexels(
     for (let row = 0; row < rows; row++) {
       const from = (layout.offset ?? 0) + (layer * imageRows + row) * rowBytes,
         to = (((z + layer) * texture.height + y + row) * texture.width + x) * channels
-      const words = new Uint32Array(bytes.slice(from, from + width * channels * 4).buffer)
-      held.set(words, to)
+      into.set(bytes.subarray(from, from + width * channels * 4), to * 4)
     }
 }
 

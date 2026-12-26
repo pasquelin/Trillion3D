@@ -235,6 +235,7 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 | Bundles HLOD cells hold         | `partition/cellHolds.ts`                                          |
 | HLOD cell wished, held, told    | `hlod/hlodCells.ts`, `dag/worlds/worldFollow.ts`                  |
 | Instanced HLOD actor placements | `hlod/hlodRows.ts`, `partition/placements.ts:placeActor`          |
+| HLOD actor records, by cell     | `hlod/worldHeadReads.ts`, `frame/prepare/lateActors.ts`           |
 
 - Error target never shortens reach: a cell left unread would be missing, not coarser.
 - A cell's HLOD actor stays drawn until its replacement is ready (`dag/worlds/worldFollow.ts`).

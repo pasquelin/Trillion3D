@@ -44,6 +44,10 @@ async function heldAt(t: TestContext, first: number, transfers?: number, dag?: D
   return { roots, queue, ranges: world.ranges, table: world.table, land }
 }
 
+/** Cell 1's HLOD 1 root, the page of bundle 2. */
+const rootPage = (roots: Awaited<ReturnType<typeof heldAt>>['roots']) =>
+  roots.dag!.pagesOf(roots.dag!.actors[1].hlod).find((page) => page.holder === 2)!
+
 test("a cell's bundles contiguous in the binary are one ranged read", async (t) => {
   const { manifest, ranges, table } = served(t)
   const { roots } = await opened(t, manifest)
@@ -122,7 +126,7 @@ test('a bundle read for one page request alone, refused for good, is refused at 
   const { clusters, groups, culling } = worldRootsDag()
   const world = refusing(t, 2, 404, { dag: { clusters, groups, culling } })
   const { roots, queue } = await opened(t, world.manifest)
-  const far = roots.dag!.pages.find((page) => page.holder === 2)! // cell 1's HLOD 1 root
+  const far = rootPage(roots) // cell 1's HLOD 1 root
   await assert.rejects(queue.readBytes(far.url, queue.signal), /PAGE_STREAM_FAILED/)
   const asked = world.ranges.length
   await assert.rejects(queue.readBytes(far.url, queue.signal), /PAGE_STREAM_FAILED/)
@@ -159,17 +163,17 @@ test('a table whose bundle holds pages it does not name is refused at open, nami
 
 test('a page asked while its bundle transfers holds the bundle: its cell leaving stops nothing', async (t) => {
   const { roots, queue, ranges, land } = await heldAt(t, 2, undefined, worldRootsDag())
-  const far = roots.dag!.pages.find((page) => page.holder === 2)! // cell 1's HLOD 1 root
+  const far = rootPage(roots) // cell 1's HLOD 1 root
   const leaving = new AbortController()
-  const left = roots.hold(1, { signal: leaving.signal }) // bundles 2 and 3, one read
-  await eventually(() => ranges.length === 1) // under way
+  const left = roots.hold(1, { signal: leaving.signal }) // bundle 2, then its level 0 page’s
+  await eventually(() => ranges.length > 0) // under way
   const page = queue.readBytes(far.url, queue.signal)
   leaving.abort()
   await assert.rejects(left, { name: 'AbortError' })
   roots.release(1) // the cell left
   land()
   assert.ok((await page).byteLength > 0, 'the page lands')
-  assert.deepEqual([ranges.length, heldBy(roots)], [1, []], 'its bundle read once, then let go')
+  assert.deepEqual([ranges.length, heldBy(roots)], [2, []], 'each bundle read once, then let go')
 })
 
 test('a cell held before its world is bound waits for the bind, then reads', async (t) => {

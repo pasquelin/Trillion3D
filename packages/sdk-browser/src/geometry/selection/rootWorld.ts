@@ -17,7 +17,7 @@
  * one the root leaves. A memo never taken holds nothing: a root made is taken at its first read,
  * its maker calls nothing.
  */
-import { boxTransform } from '../../../../math/src/geometry/box.ts'
+import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
 import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import { rootWritten } from './rootsRevision.ts'
@@ -48,10 +48,11 @@ export const worldVersion = (root: Pick<WorldMemo, 'worldAt'>) => root.worldAt ?
 const holds = (root: WorldMemo, at: number | undefined) => at === worldVersion(root)
 
 /** `root`'s world box, its local box at its world, taken now when its world moved since; none
- *  without one. The array is the root's own: read, never kept past the next move. */
+ *  without one. The array is the root's own, made at its first read: read, never kept past the
+ *  next move. */
 export function rootWorldBox(root: WorldMemo) {
-  const box = root.worldBox
-  if (!box || !root.localBox || holds(root, root.boxAt)) return box
+  if (!root.localBox || holds(root, root.boxAt)) return root.worldBox
+  const box = (root.worldBox ??= new Float64Array(BOX_VALUES))
   boxTransform(box, 0, root.localBox, 0, root.world.elements)
   root.boxAt = worldVersion(root)
   return box

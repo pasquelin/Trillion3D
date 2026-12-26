@@ -4,7 +4,13 @@ import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { awaitsPageBytes } from '../rows/page/pageSlots.ts'
 import { rowHasGeometry } from '../rows/page/pageRow.ts'
 import { castsIntoMaps, drawsIntoImprints } from '../../materials/surface/transparentShadow.ts'
-import { infoOfPacked, rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
+import {
+  infoOfPacked,
+  rootOfPacked,
+  UNSEATED,
+  type PlacementIndex,
+} from '../selection/placements.ts'
+import type { CutSeats } from '../dag/runtime/runtimeSeats.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
 import { noteClass, type PresentClasses } from '../../gpu/core/presentClasses.ts'
 import {
@@ -24,14 +30,21 @@ import { MAPS, VIEWS, createShownPrimitives, type ShownRoot } from './shownPrimi
  *  tables, none before the cut exists (`GpuSelection.cutTables`, `GpuSelection.info`). */
 export type InfoTarget = {
   device: GPUDevice
-  /** The records' buffer (`../dag/info/clusterInfoLayout.ts`): another once the cut is made again. */
+  /** The records' buffer (`../dag/info/clusterInfoLayout.ts`): another once the cut is made again, or
+   *  its slots grow (`../dag/slotGrowth.ts`). */
   buffer: GPUBuffer
   /** What a packed page's index adds to reach its record, and the packing's placements. */
   infoShift: Uint32Array
   placement: PlacementIndex
+  /** The HLOD actors in the cut's slots (`GpuSelection.seats`): a page of one that has none, or
+   *  leaves it, is resident nowhere, and has no record. */
+  seats?: Pick<CutSeats, 'seated' | 'moved' | 'takeMoved'>
   /** The records of the clusters never measured, told to the GPU's measure (`../dag/info/measureWgsl.ts`)
    *  once written. */
   measure(records: Uint32Array, count: number): void
+  /** Told the records written, `count` from `first` on, as wider ones may be made beside them
+   *  (`GpuSelection.infoWritten`). */
+  wrote?(first: number, count: number): void
 }
 
 /** What the pass keeps per cluster record that is written: a page that names it (plus one), the
@@ -67,6 +80,8 @@ interface Records {
   baseOf: (rank: number) => number
   crossed: (base: number, length: number) => void
   bufferHeld: GPUBuffer | undefined
+  /** The shifts of the packing the records are written for: another cut's are its own. */
+  shiftHeld: Uint32Array | undefined
   epochHeld: number
   stage: ReturnType<typeof createInfoStage> | undefined
   follower: { sync(): void; dirty: boolean }
@@ -204,6 +219,7 @@ const expireArrivals = (r: Records, target: InfoTarget) => {
       n * CLUSTER_INFO_BYTES + CLUSTER_INFO.at.arrival * 4,
       NO_ARRIVAL,
     )
+    target.wrote?.(n, 1)
   }
 }
 
@@ -233,11 +249,40 @@ const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) 
   if (castsIntoMaps(rec)) clusters.casterCount += resident ? 1 : -1
 }
 
+/** Whether the placement of packed page `page` may read it resident: an HLOD actor's while it is in a
+ *  slot (`InfoTarget.seats`), any other's always. */
+const seatedAt = ({ seats, placement }: InfoTarget, page: number) =>
+  !seats || seats.seated(rootOfPacked(placement, page))
+
+/** The placements that took a slot or left one since the last pass: their pages are read again, as
+ *  the cache's named ones are, and their records counted where they lie now. A page flagged before
+ *  its placement took the slot is entered anew: the cut read nothing of it there. A cut made again
+ *  (`rebuilt`) read every flag as it was made, and its records are counted whole. */
+function followSeats(r: Records, target: InfoTarget, rebuilt: boolean) {
+  const { clusters } = r,
+    { seats, placement } = target
+  if (!seats?.moved) return
+  seats.takeMoved((w, was) => {
+    const base = placement.baseOfRoot[w],
+      { length } = r.roots[w].pages
+    clusters.placementInfo.mark(w)
+    if (!rebuilt) r.shown.move(w, (base + was) >>> 0, baseOf(target, w))
+    for (let page = base; page < base + length; page++) {
+      const rec = r.recordOf(page)
+      if (!rebuilt && rec && was === UNSEATED) {
+        setResident(r, page, rec, false)
+        followRefusal(r, page, rec, false)
+      }
+      clusters.touchPage(page)
+    }
+  })
+}
+
 /** Page `page`'s refusal as `refused` has it — given up for good, or taken back —: its flag, which
  *  the cut reads beside its residency (`PageResidency.refused`), noted and told when it moved. */
-const followRefusal = (r: Records, page: number, rec: PageRec) => {
+const followRefusal = (r: Records, page: number, rec: PageRec, seated: boolean) => {
   const { clusters } = r,
-    value = r.refused?.(rec) ? 1 : 0
+    value = seated && r.refused?.(rec) ? 1 : 0
   if (clusters.refusedFlag(page) === value) return
   clusters.setRefusedFlag(page, value)
   clusters.noteResidencyChange(page)
@@ -246,7 +291,9 @@ const followRefusal = (r: Records, page: number, rec: PageRec) => {
 
 /** The cut was made anew: its packing may rank the records otherwise, and its buffer holds none.
  *  Every record held is let go and every resident page walked, so each cluster in the pool has
- *  its record written in the new buffer — none of a page left (`PageRec.left`). */
+ *  its record written in the new buffer — none of a page left (`PageRec.left`). The pages of an actor
+ *  in a slot of the old packing and in none of this one read resident, or given up, no more: no
+ *  cell waits on a flag its cut draws nothing of. */
 const rebuild = (r: Records, target: InfoTarget) => {
   const { clusters } = r
   for (const [classes, of] of [
@@ -262,10 +309,15 @@ const rebuild = (r: Records, target: InfoTarget) => {
   for (const map of [r.pageOf, r.slotOf, r.epochOf, r.clocksOf]) map.clear()
   r.stamped.clear()
   clusters.surfaces.clear()
-  const { pages, count } = clusters.residentPages()
+  const { pages, count } = clusters.flaggedPages()
   for (let i = 0; i < count; i++) {
     const page = pages[i],
       rec = r.recordOf(page)
+    if (rec && !seatedAt(target, page)) {
+      setResident(r, page, rec, false)
+      followRefusal(r, page, rec, false)
+      continue
+    }
     if (!rec || !drawsFromRecord(rec) || rec.left) continue
     const offset = clusters.offsetOf(page),
       n = infoOf(target, page)
@@ -297,7 +349,8 @@ const followTouched = (r: Records, target: InfoTarget) => {
       rec = r.recordOf(page)
     if (!rec) continue
     const offset = clusters.offsetOf(page),
-      resident = offset >= 0 && !awaitsPageBytes(rec) && !rec.left
+      seated = seatedAt(target, page),
+      resident = offset >= 0 && !awaitsPageBytes(rec) && !rec.left && seated
     // A page that draws from no cluster record of its own, or that no placement holds, keeps none.
     const n = drawsFromRecord(rec) ? infoOf(target, page) : -1
     const wasResident = clusters.residentFlag(page) === 1
@@ -309,7 +362,7 @@ const followTouched = (r: Records, target: InfoTarget) => {
     setResident(r, page, rec, resident)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.
     if (resident && wasResident) r.onResidenceChange(rec, page)
-    followRefusal(r, page, rec)
+    followRefusal(r, page, rec, seated)
   }
 }
 
@@ -323,9 +376,15 @@ const syncRecords = (r: Records) => {
   r.at = target
   clusters.clearResidencyChanges()
   follower.sync()
-  const rebuilt = target.buffer !== r.bufferHeld
+  const rebuilt = target.infoShift !== r.shiftHeld
+  if (target.buffer !== r.bufferHeld) {
+    // Another cut's, or this one's made wider (`../dag/slotGrowth.ts`), which holds the records written.
+    r.bufferHeld = target.buffer
+    r.stage = createInfoStage(target.device, target.buffer, CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS)
+  }
   // A cut made again writes every record anew, unstamped (`rebuild`).
   if (!rebuilt) expireArrivals(r, target)
+  followSeats(r, target, rebuilt)
   // What the placements show, read before a record is counted under it: a cut made again moved
   // every primitive's first record, and its records are all counted anew below.
   if (r.shown.follow(r.roots, r.baseOf, rebuilt, r.crossed) && !rebuilt) countAllShown(r, target)
@@ -333,14 +392,13 @@ const syncRecords = (r: Records) => {
     return false
   follower.dirty = false
   if (rebuilt) {
-    r.bufferHeld = target.buffer
-    r.stage = createInfoStage(target.device, target.buffer, CLUSTER_INFO_BYTES, CLUSTER_INFO_WORDS)
+    r.shiftHeld = target.infoShift
     rebuild(r, target)
   }
   followTouched(r, target)
   if (!rebuilt && r.epochHeld !== clusters.infoEpoch) rewriteAll(r)
   r.epochHeld = clusters.infoEpoch
-  r.stage!.flush(target.measure)
+  r.stage!.flush(target.measure, target.wrote)
   clusters.clearTouched()
   return true
 }
@@ -405,7 +463,7 @@ export interface ClusterResidencyOptions {
  * held it, or once its source let it go for good (`PageRec.left`), the page named by that source
  * (`../../placement/append/classMoveParked.ts`): its classes leave every count, though its slot
  * stays for the source that shares it. Written in runs, one `writeBuffer` for every record that
- * touches the next (`./infoStage.ts`). A cut made again (another buffer) has every record of the pool written anew.
+ * touches the next (`./infoStage.ts`). A cut made again (`infoShift`, its own) has every record of the pool written anew.
  * The classes the records wear are counted for the material pass (`PresentClasses`), apart those a capture
  * of the imprints shades, the blended clusters the imprints draw among them (`drawsIntoImprints`), and apart the
  * classes of those the tessellation takes — displaced, and none a line, a sprite or a voxel brick
@@ -441,6 +499,7 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
     baseOf: (rank) => baseOf(r.at!, rank),
     crossed: (base, length) => crossedAt(r, base, length),
     bufferHeld: undefined,
+    shiftHeld: undefined,
     epochHeld: 0,
     stage: undefined,
     stamped: new Map(),
@@ -452,7 +511,8 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
      *  unpaged surfaces alone —: the cut made once one joins has every record written anew. */
     get owed() {
       if (!r.target()) return false
-      return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch
+      const seats = r.target()?.seats
+      return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch || !!seats?.moved
     },
     /** Whether the cut under way was taken without a page the pool holds: one the cache moved since, or all of
      *  them, no record written yet. A cut taken again into another buffer lacks nothing, and the surfaces' epoch is

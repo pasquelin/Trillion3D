@@ -17,7 +17,9 @@ import { forgetRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
-import { coverHeldRoots, isWorldRoot } from '../frame/prepare/worldRoot.ts'
+import { coverHeldRoots } from '../frame/prepare/heldCover.ts'
+import { followHeldCells } from '../frame/prepare/worldSeats.ts'
+import { settleLateActors } from '../frame/prepare/lateActors.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
 import { compactSession } from './ranks/compactSession.ts'
@@ -50,6 +52,7 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (rt.run.gpuSelection?.commitGrownTables()) rt.run.gate.resourcesChanged(CAUSE.cutAdopted)
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
+  settleLateActors(rt)
 }
 
 /** Whether the cut `growth` holds ready can be adopted now: it holds the session's roots it keeps
@@ -97,10 +100,14 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   joinAdded(rt, added, first, firstRank, ready.cut.worldCapacity)
   // Taken in place, the running cut already holds them; else the cut made over them replaces it,
   // the poses it keeps of the running one each at its new rank.
+  const followed = !!rt.run.gpuSelection?.world
   if (!ready.inPlace) swapCut(rt, ready.cut, ready.map?.roots)
-  // A world DAG among them is the session's (`append/webgpuAppendWorld.ts`): the roots its held cells add
-  // follow the cells, as at the open.
-  if (added.some(isWorldRoot)) coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
+  // A world that joined with them is the session's (`append/webgpuAppendWorld.ts`): the roots its held
+  // cells add follow the cells, as at the open.
+  if (!followed && ready.cut.world) {
+    coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
+    followHeldCells(rt)
+  }
   // The generations they replace leave in this very step, before any row follows again.
   if (landed) settleClassMoves(rt, landed, added, firstRank)
   // The new rows as their owner wrote them meanwhile: parked or taken, posed, casting or not.

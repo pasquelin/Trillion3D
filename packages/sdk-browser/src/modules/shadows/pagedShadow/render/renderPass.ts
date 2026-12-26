@@ -126,7 +126,7 @@ export interface PagedShadowRenderScene {
   pageGroup: GPUBindGroup
   camera: PagedShadowRenderCamera
   /** The camera cut's tables, which the candidates judge a cluster by as its descent does
-   *  (`../../../../geometry/dag/shader/worldGateWgsl.ts`, `worldDraws`): its cold words and its
+   *  (`../../../../geometry/dag/shader/worldGateWgsl.ts`, `worldCovers`): its cold words and its
    *  frame words, its clusters' hot records and its placements' worlds, and the cold word its
    *  placements' links start at — zero for a cut that follows no world, which then has the frame
    *  words alone, for the draw distances (`drawDistance`). */

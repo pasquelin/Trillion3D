@@ -3,7 +3,7 @@ import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracing
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { DEG2RAD, FLOAT32_MAX, NO_INDEX } from '../../../../../math/src/constants.ts'
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
-import { isWorldRoot } from '../../distanceField/hlodObjects.ts'
+import { instanceOf, isWorldRoot } from '../../../geometry/dag/worlds/worldLinks.ts'
 import {
   askedKey,
   ensureSet,
@@ -31,12 +31,7 @@ import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { copiesWriter } from './sceneCopyWords.ts'
-import {
-  SCENE_CULL_WORDS,
-  SCENE_TRACE_CELL_DRAWN,
-  SCENE_TRACE_PARAMS,
-  SCENE_TRACE_WORLD_BIT,
-} from './sceneTraceWgsl.ts'
+import { SCENE_CULL_WORDS, SCENE_TRACE_CELL_DRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 
 /** The scene trace's label: its buffers. */
 const SCENE_TRACE_LABEL = 'Trillion3D scene trace'
@@ -79,13 +74,14 @@ interface SceneTraceView {
 }
 
 /** What the table from a placement to its record reads of a root: the primitive it places, the
- *  mesh and the primitive's number in it (`ClusterRoot`), or, for a placement of the world DAG, the
- *  table of its cells (`hlod`, `WorldHeld`); of a root that stands for an HLOD cell's actors
- *  (`hlodObjects.ts`), the instance of the world DAG and the cell (`field.mesh`) it stands for. */
+ *  mesh and the primitive's number in it (`ClusterRoot`), or, for an HLOD actor, its cell
+ *  (`hlod`) and the row that places it; of a root that stands for an HLOD cell's actors
+ *  (`hlodObjects.ts`), the instance of the chain and the cell (`field.mesh`) it stands for. */
 interface TracedRoot {
   readonly mesh?: number
   readonly primitive?: number
-  readonly hlod?: unknown
+  readonly hlod?: { readonly cell: number; readonly layer: number }
+  readonly placement?: { readonly index: number }
   readonly standsFor?: number
   readonly instance?: number
   readonly field?: { readonly mesh: number }
@@ -94,9 +90,9 @@ interface TracedRoot {
 }
 
 /** What the trace reads of the cut's world DAG: which HLOD actors the cut draws this frame
- *  (`WorldCells.draws`), and how many cells and instances of the world it packs
- *  (`GpuSelection.cellStates`). */
-export type TracedWorld = Pick<GpuSelection, 'world' | 'cellStates'>
+ *  (`WorldCells.draws`), how many cells and instances of the world it packs
+ *  (`GpuSelection.cellStates`), and which of its actors its slots hold (`GpuSelection.seats`). */
+export type TracedWorld = Pick<GpuSelection, 'world' | 'cellStates' | 'seats'>
 
 /** How the table is laid out past the file's records: the placements it has room for, then a word for each of `cells`
  *  HLOD cells of each of `instances` instances of the world DAG (`cellWordsWriter`), and the placements it holds copy words
@@ -111,7 +107,7 @@ interface TableShape {
 /** The words of the scene trace's two storage buffers, each of which must fit one binding (`maxStorageBufferBindingSize`, which `tracedRaysFit` checks before the trace is made: a scene whose buffers do not fit leaves its rays to the distance field): the geometry — the file's nodes, then its triangles, each part on a `vec4u`, in one buffer so that a pass binds the trace in few storage buffers (a stage holds eight) — and the table — the file's records, then what the file alone sizes: the attributes of the triangles' corners and the cutout coordinates of the corners of the masked primitives, which a hit
  *  reads word by word, and `TRACED_MATERIAL_WORDS` for each material the HLOD actors wear (`RayTracing.actorRanks`); then what the cut's growth resizes, so that it moves
  *  none of the former: a word for each placement the table has room for, the cells' words, `SCENE_CULL_WORDS` for each placement (whether the image's culling left it out and its world box,
- *  `SceneTrace.cullPlacements`), a word for each instance of the world DAG (its placement's rank), `TRACED_MATERIAL_WORDS` for each placement: its material, and last, where the session draws copies of models' instances, `SCENE_COPY_WORDS` for each placement (`sceneCopies.ts`). The corners weigh as much as the triangles do (48 bytes a triangle, 16 a corner), so the two buffers
+ *  `SceneTrace.cullPlacements`), a word for each instance of the world's HLOD (the rank of the placement that carries it), `TRACED_MATERIAL_WORDS` for each placement: its material, and last, where the session draws copies of models' instances, `SCENE_COPY_WORDS` for each placement (`sceneCopies.ts`). The corners weigh as much as the triangles do (48 bytes a triangle, 16 a corner), so the two buffers
  *  are about as large as each other, the nodes' share in the geometry. */
 export interface SceneTraceWords {
   readonly geometry: number
@@ -402,24 +398,24 @@ function materialsWriter(
   }
 }
 
-/** The record of each of `roots` in `file`, written into `record` (left `NO_INDEX` for one the file holds none of): a placement of
- *  the world DAG is the world's record by its bit, its instance — the world DAG's placements in the cut's order — under it, one the
- *  table has no room for in its cells' words left out. Returns the ranks of the world DAG's placements written. */
+/** The record of each of `roots` in `file`, written into `record` (left `NO_INDEX` for one the file holds none of, and for an HLOD
+ *  actor, met through the world's directory). Returns, instance by instance, the rank of the first actor placed in it, which carries
+ *  the directory at its pose — `NO_INDEX` for an instance without any —, an instance the table has no room for in its cells' words
+ *  left out. */
 function placementRecords(
   file: RayTracing,
   shape: TableShape,
   roots: readonly TracedRoot[],
   record: Uint32Array,
 ) {
-  let instance = 0
-  const worldRanks: number[] = []
+  const carriers = new Uint32Array(shape.instances).fill(NO_INDEX)
+  let instances = 0
   roots.forEach((root, rank) => {
     if (isWorldRoot(root)) {
-      if (file.world !== undefined && instance < shape.instances) {
-        record[rank] = (SCENE_TRACE_WORLD_BIT | instance) >>> 0
-        worldRanks.push(rank)
-      }
-      instance++
+      const instance = instanceOf(root)
+      if (file.world === undefined || instance >= shape.instances) return
+      if (carriers[instance] === NO_INDEX) carriers[instance] = rank
+      instances = Math.max(instances, instance + 1)
       return
     }
     const held =
@@ -428,25 +424,28 @@ function placementRecords(
         : file.byPrimitive.get(root.mesh)?.get(root.primitive)
     if (held !== undefined) record[rank] = held
   })
-  return worldRanks
+  return carriers.subarray(0, instances)
 }
 
-/** The records of `roots` (`placementRecords`) written into `table` from `record` at `at.placementWord`, and the ranks of the
- *  world DAG's placements at `at.worldWord`. Returns how many those are. */
-function writePlacementRecords(
-  device: GPUDevice,
-  file: RayTracing,
-  table: GPUBuffer,
-  shape: TableShape,
-  at: { readonly placementWord: number; readonly worldWord: number },
-  roots: readonly TracedRoot[],
-  record: Uint32Array<ArrayBuffer>,
-) {
-  const worldRanks = placementRecords(file, shape, roots, record)
-  device.queue.writeBuffer(table, at.placementWord * 4, record)
-  if (worldRanks.length > 0)
-    device.queue.writeBuffer(table, at.worldWord * 4, new Uint32Array(worldRanks))
-  return worldRanks.length
+/** The writer, at word `at` of `table`, of the placement that carries each instance of the world's HLOD: the `first` of its
+ *  actors (`placementRecords`), or, where the cut's slots hold them in turn (`TracedWorld.seats`), one in a slot — a placement in
+ *  none is met by no ray, and no actor of the instance with it. Written again as `first` changes, or as an actor takes or leaves
+ *  a slot. */
+function carriersWriter(device: GPUDevice, table: GPUBuffer, at: number) {
+  let last: Uint32Array | undefined,
+    lastSeats: TracedWorld['seats'],
+    revision = 0
+  return (first: Uint32Array, seats: TracedWorld['seats']) => {
+    if (first === last && seats === lastSeats && (seats?.revision ?? 0) === revision) return
+    last = first
+    lastSeats = seats
+    revision = seats?.revision ?? 0
+    const carriers = Uint32Array.from(first, (rank, instance) => {
+      const seated = seats?.carrier(instance) ?? -1
+      return seated < 0 ? rank : seated
+    })
+    if (carriers.length > 0) device.queue.writeBuffer(table, at * 4, carriers)
+  }
 }
 
 /** What the any-hit test and the path tracer read beside each placement, written into `table` from the words `at` names: the
@@ -484,6 +483,14 @@ function cutoutWriters(
   }
 }
 
+/** Refuses `placements` past the `room` a table was made for. */
+function refusePast(room: number, placements: number) {
+  if (placements > room)
+    throw new Error(
+      `${SCENE_TRACE_LABEL}: ${placements} placements past the table's room for ${room}`,
+    )
+}
+
 /** The table from a placement to its record, in `table` after what the file sizes, with room for `shape.placements`
  *  placements, then the cells' words: `sync` brings them level with the cut's roots and its world, `placements` is the count
  *  it was last written for. What the rays read beside each placement is written with it (`cutoutWriters`). */
@@ -491,9 +498,10 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
   const words = tableAt(file, shape)
   const { placementWord, cellsWord, cullWord, worldWord, materialWord } = words
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
-  const cutouts = cutoutWriters(device, file, table, shape, words)
+  const cutouts = cutoutWriters(device, file, table, shape, words),
+    writeCarriers = carriersWriter(device, table, worldWord)
   let synced = 0,
-    worlds = 0,
+    carriers = new Uint32Array(0),
     rootsAt = 0,
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
@@ -512,9 +520,9 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     get placements() {
       return synced
     },
-    /** The placements of the world DAG the table lists at `worldWord`, which a placement tree does not hold. */
+    /** The instances of the world's HLOD whose carriers the table lists at `worldWord`. */
     get worlds() {
-      return worlds
+      return carriers.length
     },
     sync<Root extends TracedRoot, Actor extends TracedRoot = Root>(
       roots: readonly Root[],
@@ -530,18 +538,18 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       // The cut's roots grow by appending, each with its mesh and primitive fixed: the list, its length and the roots its ranks
       // name (`index`) name the table. Ranks naming other roots — a compaction of the ranks — are placements the rays meet
       // otherwise: what an accumulation over the traced image restarts at (`moved`).
-      if (roots === lastRoots && roots.length === synced && index === rootsAt) return
+      if (roots === lastRoots && roots.length === synced && index === rootsAt)
+        return writeCarriers(carriers, world?.seats)
       if (lastRoots && index !== rootsAt) cutouts.moved()
       rootsAt = index
-      if (roots.length > shape.placements)
-        throw new Error(
-          `${SCENE_TRACE_LABEL}: ${roots.length} placements past the table's room for ${shape.placements}`,
-        )
+      refusePast(shape.placements, roots.length)
       lastRoots = roots
       synced = roots.length
       if (scratch.length < synced) scratch = new Uint32Array(synced)
       const record = scratch.subarray(0, synced).fill(NO_INDEX)
-      worlds = writePlacementRecords(device, file, table, shape, words, roots, record)
+      carriers = placementRecords(file, shape, roots, record)
+      device.queue.writeBuffer(table, placementWord * 4, record)
+      writeCarriers(carriers, world?.seats)
     },
   }
 }
@@ -628,8 +636,8 @@ function uploadFile(
  * and its primitive by the root's mesh and its number in the mesh (`ClusterRoot.mesh`,
  * `ClusterRoot.primitive`), the two numbers the file's records are named by. A root that places no
  * primitive of the file — one of another model, a primitive that built no structure — has the record `NO_INDEX`, and
- * the trace passes it by. A placement of the world DAG (`hlod`) is the file's directory of the HLOD actors
- * (`RayTracing.world`) at its instance: the trace enters the actors whose cell the cut draws as its actor
+ * the trace passes it by. An HLOD actor (`hlod`) has none either: the first one placed in an instance carries the file's directory
+ * of the actors (`RayTracing.world`) at its pose. The trace enters the actors whose cell the cut draws as its actor
  * (`WorldCells.draws`, read each time the table is synced), the placements of a cell the cut draws as its placements
  * being roots of their own. */
 function makeSceneTrace(
