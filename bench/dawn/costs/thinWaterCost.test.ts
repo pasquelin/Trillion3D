@@ -53,6 +53,20 @@ test('a pass beside another, its share 0 where its span is not, has its span tol
   assert.deepEqual(table[beside + SPAN], { none: 1, whole: 2 })
 })
 
+test('a pass whose time was not read is no time of 0, and leaves its image’s other passes their own', () => {
+  const image = (blend: number) => {
+      const passes = { blend, bounce: 2 }
+      return { imageMs: 5, passes, spans: passes }
+    },
+    table = costTable([
+      { name: 'none', images: [image(1), image(Number.NaN)] },
+      { name: 'whole', images: [image(Number.NaN)] },
+    ])
+  assert.deepEqual(table.blend, { none: 1, whole: Number.NaN })
+  assert.deepEqual(table.bounce, { none: 2, whole: 2 })
+  assert.deepEqual(table[UNNAMED], { none: 2, whole: 3 })
+})
+
 test('a case with no timed image is refused, never told as a time', () => {
   assert.throws(() => costTable([{ name: 'whole', images: [] }]), /whole: no image was timed/)
 })
