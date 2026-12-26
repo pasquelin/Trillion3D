@@ -233,7 +233,7 @@ fn spreadTile(base:vec2u,at:vec2u,local:vec2u,trace:u32,lane:u32,seen:vec3f,word
 /**
  * THE TRACE OF THE TILES of the probes' maps (`generateTiles`): a workgroup a tile, a thread a ray. A ray leaves its probe's
  * centre along the direction of its texel of the tile's level (`equalAreaDecode` over the level's side), from the nearest a
- * probe's ray starts at (`cacheMinTrace`: the diagonal of the probe's cell, so that no ray finds what the probe stands in), and is
+ * probe's ray starts at (`cacheMinTrace`: the diagonal of the probe's cell times the cache's scale; at one, no ray finds what the probe stands in), and is
  * cast as the probes' own rays are (`probeRay`: the light of the first surface it meets the surface atlas's, nothing where it starts
  * inside a surface, the sky for what leaves the scene), as far as the reach of the probes.
  * The light it finds and the distance it went — from the probe —, with whether it met a surface and which side of it, are the texel's words of the
