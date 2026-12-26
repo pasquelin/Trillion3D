@@ -63,7 +63,7 @@ import {
   waterExclusionVolumes,
   waterRipplesOn,
   ripplesFit,
-  waterSeparates,
+  waterKeepsSun,
   waterTraces,
 } from '../../modules/water/engine.ts'
 import { waterCausticsOn } from '../../modules/water/caustics/engine.ts'
@@ -229,7 +229,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     radianceMark:
       readViewProbeSetting(rt, 'viewProbeTranslucencyReflectionsProbeCache') ||
       marksVolumeVoxels(rt),
-    waterSeparate: waterSeparates(rt),
+    waterSeparate: () => waterKeepsSun(rt),
     waterSunTrace: readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering'),
   }
 }

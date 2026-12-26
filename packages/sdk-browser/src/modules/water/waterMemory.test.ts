@@ -159,6 +159,9 @@ test('the bytes told follow each setting that moves them, whatever it is turned 
       const { rt, rules } = session
       for (const [name, value] of [
         ['thinWaterRefractionDownsample', 2],
+        ['thinWaterRefractionCulling', true],
+        ['thinWaterRefractionDepthCulling', 3],
+        ['thinWaterRefractionCulling', false],
         ['thinWaterCaustics', false],
         ['thinWaterRipples', false],
         ['thinWaterRipples', true],
@@ -166,7 +169,7 @@ test('the bytes told follow each setting that moves them, whatever it is turned 
         rules.setThinWater(name, value)
         const follows = () =>
           waterBytes(rt, ...rt.gpu.allocatedSize) === targetsHeld(session) &&
-          causticsHeld(session) > 0 === (name === 'thinWaterRefractionDownsample')
+          causticsHeld(session) > 0 === name.startsWith('thinWaterRefraction')
         await drawnUntil(session, follows, 60)
         assert.ok(follows(), `${name} ${value}`)
       }

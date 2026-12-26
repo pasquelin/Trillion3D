@@ -14,7 +14,8 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
-5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag);
+5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag), where a
+   culling holds a range (`waterMasks`): no target is made for it else;
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
    coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the scene, `waterMet`; sun = forward directional light), fog;
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
@@ -22,8 +23,10 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
    default 32 colour bytes a sample);
 7. water velocity (`waterVelocity`, `csWaterIds`), then, where a temporal pass draws a display larger than the image, the bed's
    own over it (`encodeBedMotion`, `waterBedMotionWgsl.ts`), on the listed tiles;
-8. where `thinWaterShadersSupportPagedShadowFiltering` holds, sun kept apart (`waterSunSplit`: written
-   to a fifth target, in-scattering too);
+8. where a filter lays a shadow on it (`waterKeepsSun`), sun kept apart: the walk of the lights leaves it out
+   of its sum (`declaredLightingApart`, `sunApart`), lit once, and the shading writes it to a fifth target,
+   in-scattering too. No other image has that target, nor the pipelines that write it, compiled when a
+   filter first asks and the sun lit with the water meanwhile;
 9. where `thinWaterPagedShadowFiltering` is on, sun shadow (`encodeSunShadow`, input `water` of
    `waterSunProjection.ts`, then `fsWaterSunShadow` multiplies the separated sun by the forward
    sun's mask layer, `Zero, Src`);
@@ -33,8 +36,9 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
 `thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` places at most (12): a level bed whose shift is under a
-stride takes one read. Where the ray comes out a little behind what a place shows, it met that thing or passed behind it, close to
-its edge: up to four more reads, once a ray, tell which and where (`waterEdge`). A way of more than three strides first looks at the depth pyramid once (one to four cells of its
+stride takes one read. On the image the way is a line: a place whose four depths all lie behind the ray, by more
+than three quarters of what it sinks up to the next place, is gone by on them alone (`waterFree`), without the surface's depth there nor the weights; the first place that is not so and the end are read whole. Where the ray comes out a little behind what a place shows, it met that thing or passed behind it, close to
+its edge: up to four more reads, once a ray, tell which and where (`waterEdge`). A way of more than eight strides, or of more than the places it may read, first looks at the depth pyramid once (one to four cells of its
 nearest depths, `waterClear`) and goes at once as far as nothing can stand before the ray: the pyramid holds this image's
 opaque scene, without the water; one that folds the see-through surfaces in (`hizFoldTransparents`), or a device that does not
 grant it to the forward programs, leaves the ray followed place after place. So does a way that crosses the screen rectangle of hair

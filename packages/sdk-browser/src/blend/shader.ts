@@ -318,7 +318,8 @@ export const blendShader = (
       reads,
       fogSphere,
       offsets,
-      translucentShadow,
+      // The water's surface and its volume are lit by one read of the sun's shadow.
+      translucentShadow: water ? { ...translucentShadow, kept: true } : translucentShadow,
       volume: translucentLightVolume,
       sampledFront: !!scene.sampledFront,
       rectPictures,

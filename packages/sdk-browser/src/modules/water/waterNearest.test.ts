@@ -20,11 +20,10 @@ const { waterNearest } = shaderRun<{
   textureLoad: (_: unknown, [x, y]: number[]) => [x, y, 0, 1],
 })
 const ALL = [0.25, 0.25, 0.25, 0.25]
-const WHOLE = [1, 1, 1, 1]
-const read = (at: number[], weights = ALL, mask = WHOLE) =>
+const read = (at: number[], weights = ALL) =>
   waterNearest(
     at.map((v, axis) => v / SIZE[axis]!),
-    { depth: 1, weights, mask },
+    { depth: 1, weights, found: true },
   )
 
 test('the nearest texel is read alone, and says how far off the place its centre lies', () => {
@@ -60,10 +59,10 @@ test('a texel the read leaves out is not read, and the mask takes its share', ()
       ).found,
       `slot ${slot} left out`,
     )
+    // The weights hold each texel's share of the refraction: what the four read between them let through.
     const { color } = read(
       at,
-      ALL,
-      only.map((v) => v * 0.5),
+      ALL.map((v) => v * 0.5),
     )
     assert.deepEqual(color.slice(0, 2), [Math.floor(at[0]!) / 2, Math.floor(at[1]!) / 2])
   })
