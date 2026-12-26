@@ -12,7 +12,7 @@ const SIGNATURE_SLOT = {
 /**
  * What decides the pixels of a frame, in seven numbers: the clusters' records, the pages resident
  * and the draws they feed — one indirect draw a pass and material, whatever the
- * verdicts.
+ * verdicts, the cut's post pass left out (`postDrawCalls`): one occlusion pass or two draw one image.
  *
  * Two consecutive frames whose three revisions and these numbers match draw the same image. That
  * covers states that converge without being written — pages landing or leaving after a cut read
@@ -34,6 +34,8 @@ export function sampleWebgpuFrame(rt: WebgpuPagesRuntime, into: Float64Array) {
   into[2] = layout.packedPages.length
   into[3] = run.gpuSelection?.visibleCap ?? 0
   into[4] = run.pageArrayEpoch
-  into[SIGNATURE_SLOT.gpuDrawCalls] = run.gpuDrawCalls
+  // The slots drawn, once each: a cut in two passes draws them again in its post pass (`postDrawCalls`), a cut in one pass — a still
+  // view's at rest (`../render/cutRest.ts`) — in its first alone, the same image.
+  into[SIGNATURE_SLOT.gpuDrawCalls] = run.gpuDrawCalls - run.postDrawCalls
   into[SIGNATURE_SLOT.blendDrawCalls] = run.blendDrawCalls
 }

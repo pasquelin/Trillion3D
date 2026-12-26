@@ -19,7 +19,7 @@ import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { hangsUnder } from '../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { extentOf, reachOf, worldPoseOf } from './bodyFrame.ts'
 import { centreOf } from './shapeCentre.ts'
-import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
+import { assertDirectChild, hasBody, misplaced, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
 import type { Pace } from '../step/stepClock.ts'
@@ -323,13 +323,14 @@ function remakeBody(
 }
 
 /**
- * Brings the bodies in line with the scene, once per frame that changed it: a body whose mesh
- * left the scene, whose `physics` was replaced or whose shape or matter changed (`stale`) is
- * removed; a mesh under the scene with physics and no body gets one. Which meshes are read: every
- * one of the scene where `arrived` is none — a session's first reconcile —, else those refused
- * before, the stale ones and those that came into the scene since (`arrived`), never by a walk of the scene. A request past a
- * budget is refused and handed to `refused`, the other bodies proceed; it is tried again at each
- * reconcile while it stands in the scene (`waiting`).
+ * Brings the bodies in line with the scene, once per frame that changed it: a body whose mesh left
+ * the scene, whose `physics` was replaced, whose shape or matter changed (`stale`) or that stands
+ * where none may (`misplaced`) is removed; a mesh under the scene with physics and no body gets
+ * one. Which meshes are read: every one of the scene where `arrived` is none — a session's first
+ * reconcile —, else those refused before, the stale ones and those that came into the scene since
+ * (`arrived`), never by a walk of the scene. A request past a budget is refused and handed to
+ * `refused`, the other bodies proceed; it is tried again at each reconcile while it stands in the
+ * scene (`waiting`).
  */
 function reconcileBodies(
   root: Object3D,
@@ -344,8 +345,9 @@ function reconcileBodies(
   const { stale, arrived } = changed
   for (let i = 0; i < meshes.length; i++) {
     const mesh = meshes[i]
-    if (mesh && (!mesh._link || mesh.physics !== physicsAt(i) || stale.has(mesh)))
-      edit.removeAt(i, true)
+    if (!mesh) continue
+    const kept = mesh._link && mesh.physics === physicsAt(i) && !stale.has(mesh)
+    if (!kept || misplaced(mesh, root)) edit.removeAt(i, true)
   }
   const add = (node: Object3D) => {
     // One that holds its body, asks none or was taken out waits for nothing.

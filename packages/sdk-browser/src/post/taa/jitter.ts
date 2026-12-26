@@ -12,6 +12,7 @@
 import { halton } from '../../../../math/src/sequence/halton.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { clipWindowMatrix4 } from '../../../../math/src/projection/clip.ts'
+import { frustumPlanesFromMatrix } from '../../../../math/src/geometry/frustum/frustum.ts'
 
 /** The jitter positions of a frame drawn at the display's size, before the prime: eight. */
 const NATIVE_POSITIONS = 8
@@ -88,4 +89,24 @@ export function jitterViewProjection(
   height: number,
 ) {
   return clipWindowMatrix4(out, matrix, 1, 1, (2 * jx) / width, (2 * jy) / height)
+}
+
+/** The matrix under `jitteredFrustumPlanes`. */
+const WIDENED = /* @__PURE__ */ new Float64Array(16)
+
+/**
+ * `out` = the six planes of `matrix`'s frustum, half a pixel of a frame of `size` wider on each side: what holds
+ * every image a jitter of half a pixel at most (`taaJitter`) draws of it. The same for each of them, so that what is
+ * judged by the planes stands still as the camera does.
+ */
+export function jitteredFrustumPlanes(
+  out: Float64Array,
+  matrix: ArrayLike<number>,
+  size: ArrayLike<number>,
+) {
+  const width = size[0]!,
+    height = size[1]!
+  clipWindowMatrix4(WIDENED, matrix, width / (width + 1), height / (height + 1), 0, 0)
+  frustumPlanesFromMatrix(out, WIDENED)
+  return out
 }

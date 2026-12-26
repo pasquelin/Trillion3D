@@ -43,18 +43,20 @@ import { NOT_IN_RENDERER } from '../build/not-in-renderer.ts'
  *  scene's contents the handles read. Lowered to 415 000 the same day, the core at 412 101 once out
  *  of it: the run-time assemblies, a family fetched by the first mesh that may join one (16.5 kB
  *  minified), and the view probes' and the reflections' resolution, which the renderer alone reads
- *  (`viewProbeResolve.ts`, `reflectionResolve.ts`). The levers
- *  left, a lot of their own: the rest of the scene's contents — its cuts, materials, batches,
- *  poses and model joins, about 59 kB minified — behind the session's family, the catalogue's
- *  sentences apart from its rows, and the smaller settings' resolutions still beside their rules
- *  (ambient occlusion, subsurface scattering, the field's sky occlusion, the mesh field trace,
- *  the screen tracing: a few kB minified). Raised to 432 000 on the boss's word to turn the CI
+ *  (`viewProbeResolve.ts`, `reflectionResolve.ts`). Raised to 432 000 on the boss's word to turn the CI
  *  green again (#1648), the core at 429 658 on the CI's Node 26 — past 415 000 since the first
  *  release (423 642 at 1.0.0) —; brought back to 415 000 by #1652. Raised to 450 000 on the
  *  boss's word on 2026-12-18 (#1682), the core at 436 571 on the CI's Node 26: the grass varieties'
  *  defaults, its pushers and the ground grid's look, which the public API reads without fetching a
- *  family. A Mac's zlib measures the same core about 2 kB smaller. */
-const CORE_BUDGET_BYTES = 450_000
+ *  family. Lowered to 415 000 by #1652, the core at
+ *  413 855 on the CI's Node 26: the
+ *  bundle writes a shared name once (`../build/bundle-names.ts`), the renamed names are packed
+ *  (`../build/bundle-tables.ts`), and what a world's scene draws is the session family's code but
+ *  for its cuts, asked before that code arrives
+ *  (`sdk-browser/src/session/world/contentsHeld.ts`). The levers left: the catalogue's sentences
+ *  apart from its rows, and the smaller settings' resolutions still beside their rules (ambient
+ *  occlusion, subsurface scattering, the screen tracing: a few kB). A Mac's zlib measures the same core about 2 kB smaller. */
+const CORE_BUDGET_BYTES = 415_000
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */
 const STATIC_IMPORT = /(?:\bfrom\s*|\bimport\s*)(["'])(\.\/[^"']+)\1/g

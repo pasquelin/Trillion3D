@@ -128,6 +128,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Image and time',
     "The image shown: its number in the world, and its time since the world started (minutes:seconds.milliseconds). A screenshot of the page carries it: the image's record in the data is found by it.",
   ),
+  'summary.camera': word(
+    'Camera',
+    "Where the camera the image is seen through stands, x y z in metres, as the page sets it; the panel's JSON and its snaps keep every digit.",
+  ),
+  'summary.rotation': word(
+    'Rotation',
+    "How the camera is turned, x y z in radians, as the page sets it, its order said beside when not XYZ; the panel's JSON and its snaps keep every digit.",
+  ),
   'row.max': word('max', 'The highest value in the last second.'),
   'row.reached': word(
     '{n} ≥ {target} ✓',

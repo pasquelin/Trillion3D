@@ -2,7 +2,8 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createRequestLoop } from './requestLoop.ts'
 import { drawnFrom } from './drawnFrom.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { createWorldContents } from './contents.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { worldContents } from './contentsAhead.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { createWorldLights } from './lights.ts'
 import { createWorldVolumes } from './volumes.ts'
@@ -23,10 +24,14 @@ import {
   type ImageWait,
 } from './readiness.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
+import { pageFrames } from './frames/pageFrames.ts'
 import { askedRender, worldFrame } from './frames/worldFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import {
+  askContents,
+  contentsArrived,
+  cutsAhead,
   offered,
   seatLanded,
   startingRuntimeState,
@@ -54,7 +59,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     invalidate()
   }
   // The world's cells merge ahead of the camera it draws from (`assemblies/ahead.ts`).
-  const { contents, lights, volumes, decals, background } = worldServices(inputs, {
+  const { contents, code, lights, volumes, decals, background } = worldServices(inputs, {
     wake,
     named: inputs.named,
     camera,
@@ -74,15 +79,16 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const led = inputs.options().interactive === false
   const parts: WorldRuntimeParts = {
     ...{ inputs, state, contents, lights, volumes, decals, background, track, led, placeCamera },
-    moveNamed,
+    ...{ moveNamed, code },
     // The scene's resolutions: one pass at a time, a burst one pass (`worldResolution`).
     resolves: createRequestLoop(() => resolution()),
     invalidate,
   }
   const reopens = createRequestLoop(worldOpening(parts))
+  const cutBurst = cutsAhead(parts)
   const apply = worldApply(parts, reopens)
   const resolution = worldResolution(parts, reopens, apply)
-  const schedule = () => parts.resolves.request()
+  const schedule = () => (cutBurst.schedule(), parts.resolves.request())
   // A model destroyed is forgotten by the next reconcile, asked now.
   contents.watch.asked = schedule
   const frame = worldFrame(parts, apply)
@@ -94,7 +100,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   })
   // What the world draws now (`drawnOf`), beside what it reads of its runtime.
   const handle = runtimeHandle(parts, reopens, frame, { relight, unwatch })
-  return Object.assign(handle, drawnOf(contents))
+  return Object.assign(handle, drawnOf(contents), { lightsAhead: lights.ahead })
 }
 
 /** A scene holding something that has drawn nothing says what it waits for, or that nothing is on
@@ -122,15 +128,15 @@ function watchDrawn(parts: WorldRuntimeParts, reopens: WorldReopens) {
  *  the session and is shown (`ModelJoins.shown`). */
 const drawnOf = (contents: WorldRuntimeParts['contents']) => ({
   drawnFrom: (mesh: Mesh) => drawnFrom(contents.seats, mesh),
-  leftBehind: contents.leftBehind,
-  modelDrawn: contents.modelDrawn,
+  leftBehind: () => contents.leftBehind(),
+  modelDrawn: (model: object) => contents.modelDrawn(model),
 })
 
 /** The scene's contents, lights, volumes, decals and background, each fed by the one scene; its
  *  assemblies ask the runtime by `hooks`. */
 function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
   const { scene } = inputs
-  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
+  const { contents, code } = worldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
     lights = createWorldLights(scene, () => inputs.modules.sky),
     volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
       noticeRefused(
@@ -147,7 +153,7 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
       ),
     ),
     background = createWorldBackground(scene)
-  return { contents, lights, volumes, decals, background }
+  return { contents, code, lights, volumes, decals, background }
 }
 
 /** A pass of the scene's resolution, at once (#1677): no cut reads the device, nor waits for the
@@ -181,6 +187,8 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
     if (!offered(inputs) && (await refused(inputs))) return
     // One turn first: the meshes a page adds in one run of its code are read by one pass.
     await null
+    askContents(parts, counted)
+    if (state.disposed || !(await contentsArrived(parts))) return
     try {
       while (!state.disposed) {
         if (await contents.resolve(landed, counted)) state.lightsChanged = true
@@ -204,6 +212,20 @@ const refused = (inputs: WorldRuntimeParts['inputs']) =>
     () => true,
   )
 
+/** What a world reads of the scene its runtime draws. */
+const sceneReads = ({ contents, state, led }: WorldRuntimeParts) => ({
+  /** The chain its session draws, read from its models at each read (`worldChain`). */
+  chain: worldChain(contents, () => state.explorer !== null),
+  /** Whether the page leads the world's frames (`interactive: false`). */
+  led,
+  /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
+  models: contents.loaded,
+  /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
+  meshes: contents.meshes,
+  /** The run-time assembly `object` is placed in now (`assemblies/assemblyOf.ts`), or `null`. */
+  assemblyOf: (object: Object3D) => contents.assemblies.of(object),
+})
+
 /** What a world reads of its runtime. */
 function runtimeHandle(
   parts: WorldRuntimeParts,
@@ -211,7 +233,7 @@ function runtimeHandle(
   { beforeFrame, afterDraw, draw }: ReturnType<typeof worldFrame>,
   { relight, unwatch }: { relight: () => void; unwatch: () => void },
 ) {
-  const { state, contents, track } = parts
+  const { state, track } = parts
   return joined({
     beforeFrame,
     afterDraw,
@@ -243,14 +265,7 @@ function runtimeHandle(
     get explorer() {
       return state.explorer
     },
-    /** The chain its session draws, read from its models at each read (`worldChain`). */
-    chain: worldChain(contents, () => state.explorer !== null),
-    /** The loaded models the scene holds now (`world.raycast` names a placement's node by them). */
-    models: contents.loaded,
-    /** The meshes the scene draws now (the grass's undersides read them, `worldParts.ts`). */
-    meshes: contents.meshes,
-    /** The run-time assembly `object` is placed in now (`assemblies/assemblyOf.ts`), or `null`. */
-    assemblyOf: contents.assemblies.of,
+    ...sceneReads(parts),
     /** Settles once the session reflects every change made so far. */
     settled: () => settledOf(parts, reopens),
     /** Whether the world holds a live session once its opening is through (`openedOf`). */
@@ -261,7 +276,7 @@ function runtimeHandle(
     /** Whether `wait`, its view's pages drawn, still waits on a mesh's hand-over (`handingOf`). */
     handing: (wait: ImageWait) => handingOf(parts, wait),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
-    render: askedRender(parts, reopens, draw),
+    ...pageFrames(askedRender(parts, reopens, draw)),
     dispose: () => (unwatch(), disposeRuntime(parts)),
   })
 }

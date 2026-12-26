@@ -1,4 +1,4 @@
-import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
@@ -8,7 +8,7 @@ import {
   INTEGRATE_TILE_MODE_COUNT,
   PDF_LOBE_WORDS,
   SCENE_RAY_WORDS,
-  VIEW_PROBE_ARGS,
+  viewProbeArgsWords,
   VIEW_PROBE_FORMATS as F,
   VIEW_PROBE_PARAMS_BYTES,
   type ViewProbeGeometry,
@@ -31,14 +31,17 @@ function irradianceSize(geometry: ViewProbeGeometry, bordered: boolean): [number
 
 /** The settings that shape the probes' textures: the irradiance's format, the texture of the extra ambient occlusion and the levels of detail the gather
  *  holds. */
-type ProbeSettings = Pick<ViewProbeSettings, 'irradianceFormat' | 'extraAo' | 'gatherMips'>
+type ProbeSettings = Pick<
+  ViewProbeSettings,
+  'irradianceFormat' | 'extraAo' | 'gatherMips' | 'tracePeriod'
+>
 
 /** The textures of the probes: their records (this image's and the last's, whose depths and light the importance
  *  sampling reads), the rays, the trace's radiance and ends (read and written in place, stage after stage), the
  *  gathered radiance — the composite's and the spatial filter's passes taking turns, the last image's final one kept for the importance
  *  sampling —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha
  *  where the probes keep one), and, where the settings ask it, the extra ambient occlusion by direction (the filter's passes taking turns).
- *  What a setting leaves off is a texel. */
+ *  What a setting leaves off is a texel, or, the light and the occlusion before the filter that reused probes read, no texture. */
 function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
   const traced: [number, number] = [g.tilesX * g.tracing, g.rows * g.tracing]
@@ -54,6 +57,14 @@ function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: Pro
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
     gather: pair((side) => a.texture(`gather ${side}`, gathered, F.gather)),
+    // The composite's own, before the filter, where probes reuse the last image's light: what they reuse is filtered once an image, never again
+    // at each (`gatheredFirst`).
+    unfiltered:
+      settings.tracePeriod > 1 ? a.texture('gather unfiltered', gathered, F.gather) : undefined,
+    unfilteredAo:
+      settings.tracePeriod > 1 && settings.extraAo
+        ? a.texture('extra ambient occlusion unfiltered', gathered, F.extraAo)
+        : undefined,
     extraAo: pair((side) =>
       a.texture(`extra ambient occlusion ${side}`, where(settings.extraAo, gathered), F.extraAo),
     ),
@@ -192,11 +203,32 @@ function closureTextures(
   }
 }
 
+/** The words of each half of the placement's mask for `tiles` tiles (`spHeaderAt`): a multiple of 64, so that the second half starts where a
+ *  storage binding may (256 bytes, WebGPU's alignment of a binding's offset). */
+const headerWords = (tiles: number) => alignUp(tiles, 64)
+
+/** The lists the placement fills from the depth pyramid, which the kernels past it run over. */
+function placedLists(a: ResourceAllocator, capacity: ViewProbeGeometry, settings: PixelSettings) {
+  return {
+    // The tiles whose adaptive samples may stand on a surface, which the adaptive placement runs over (`spTileHasContent`).
+    tiles: a.buffer('content tiles', listBytes(capacity.tilesX * capacity.tilesY, 1) / 4, 'list'),
+    // The tiles of pixels that showed a surface in this image or the two before, which the pixels' passes run over, then each one's memory
+    // of its surfaces in the second half of the entries (`spListPixelTiles`), which the head's reset leaves be.
+    pixelList: a.buffer('pixel tiles', listBytes(2 * pixelTiles(capacity), 1) / 4, 'list'),
+    // The tiles of the near occlusion that hold a surface or have one within a texel of their edge (`spListOcclusionTiles`).
+    occlusionList: a.buffer(
+      'occlusion tiles',
+      listBytes(pixelTiles(capacity, settings.occlusionDownsample), 1) / 4,
+      'list',
+    ),
+  }
+}
+
 /**
  * What a view's view probes keep, at the sizes of `capacity` (`viewProbeGeometry`, of the size the view's targets are made at):
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
  * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
- * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
+ * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded (and whether a pixel of it is young, `YOUNG_PIXELS_BIT`), its share of
  * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that empties it),
  * the indirect arguments of the kernels over the probes in use and the tiles of pixels each integration is dispatched over (and their
  * arguments). All written by compute passes, so every texture is a storage texture and a sampled one.
@@ -226,11 +258,13 @@ export function createViewProbeResources(
     brdf: storage('cosine lobes', maxProbes * PDF_LOBE_WORDS),
     disocclusion: storage('disocclusion', maxProbes),
     moving: storage('probe moving', maxProbes),
-    mask: storage('placement mask', tilesX * tilesY),
-    header: storage('tile kept ranks', tilesX * tilesY),
+    // Each tile's marks, then from a multiple of 64 words its kept ranks (`spHeaderAt`), which the integration binds alone (`headerBinding`).
+    mask: storage('placement mask and kept ranks', 2 * headerWords(tilesX * tilesY)),
     indices: storage('tile probe numbers', tilesX * tilesY * samplesX * samplesY),
-    counts: a.buffer('adaptive count', 1, 'counter'),
-    args: a.buffer('arguments', VIEW_PROBE_ARGS.words, 'args'),
+    // The adaptive probes placed, the probes on a lit surface listed, then their list (`spWriteProbe`).
+    counts: a.buffer('probe counts and list', 2 + maxProbes, 'counter'),
+    args: a.buffer('arguments', viewProbeArgsWords(settings.gatherMips), 'args'),
+    ...placedLists(a, capacity, settings),
     // The lists of the integration's tiles, one for each mode, and their arguments: a word each where the tiles are not classified. The closures past the first list the tiles of
     // their pixels by the closure tiles' side (`integrateTiles` at no reduction), which is what their lists hold at most, whatever the integration's reduction.
     tileList: storage(

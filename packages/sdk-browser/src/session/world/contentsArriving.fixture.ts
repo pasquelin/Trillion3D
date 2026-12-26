@@ -2,7 +2,7 @@
 // `contentsArrivingRounds.test.ts`) read: a flight, a world's parts, a mesh at a place, a world
 // whose resolution runs, and the view band 1 they test against.
 import assert from 'node:assert/strict'
-import type { contentsArriving } from './runtimeParts.ts'
+import type { contentsArriving } from './contentsArriving.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 

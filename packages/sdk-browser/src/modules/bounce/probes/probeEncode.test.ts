@@ -23,6 +23,7 @@ function rig(options: Parameters<typeof viewProbeSettings>[0]) {
       discard: () => calls.push('pool.discard'),
       restart() {},
       working: false,
+      freeze() {},
     },
     cache: {
       undecided: (_now: unknown, hit: unknown) => hit === undefined && state.wanted,

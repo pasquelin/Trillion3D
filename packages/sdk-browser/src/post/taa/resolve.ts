@@ -69,6 +69,7 @@ function makeUpdate(
           viewed,
           wave: run.wave,
           precision,
+          oneTap: run.oneTap,
         }),
       }),
       'resolve',
@@ -116,10 +117,17 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
 function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
   if (execution.half)
     return {
-      execution: taaExecutionOf(device, !!execution.wave, execution.wave?.lanes ?? 0, false),
+      execution: taaExecutionOf(
+        device,
+        !!execution.wave,
+        execution.wave?.lanes ?? 0,
+        false,
+        execution.oneTap,
+      ),
       formats,
     }
-  if (execution.wave) return { execution: taaExecutionOf(device, false, 0, false), formats }
+  if (execution.wave)
+    return { execution: taaExecutionOf(device, false, 0, false, execution.oneTap), formats }
   refusePackedFormats(device.features)
   const core = historyFormatsOf(device.features, false)
   return core === formats ? undefined : { execution, formats: core }

@@ -3,7 +3,7 @@
 // again, new at every round, behind the view, or asked and landed between two calls (#1677).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contentsArriving } from './runtimeParts.ts'
+import { contentsArriving } from './contentsArriving.ts'
 import { aheadOnly, flight, meshAt, resolvingWorld, turn } from './contentsArriving.fixture.ts'
 
 // a-meadow-in-the-wind (#1677): the round under way when the session first asked read 9 meshes
@@ -161,4 +161,31 @@ test('a mesh asked ahead, read and landed between two calls, holds the first ima
   world.state.seatWanted = false
   world.state.seats++
   assert.equal(arriving(aheadOnly), false, 'seated')
+})
+
+// The rest of a view may load at any moment of a join, and the session asks for the first time then (#1745): water added once the
+// session drew was in no image first shown. Mutants: `nextSeat` without the seat asked, the joins in flight unread; each red.
+test('a first ask made at any step of a mesh’s way to the session holds the first image', () => {
+  const water = meshAt(0, -10)
+  type World = ReturnType<typeof resolvingWorld>
+  const steps: Record<string, (world: World) => void> = {
+    'asked for the next round': ({ lists }) => lists.asked.add(water),
+    'read by the round': ({ lists }) => lists.read.add(water),
+    'landed, its seat asked': ({ world }) => void (world.state.seatWanted = true),
+    'landed, the pass over': ({ world }) => {
+      Object.assign(world.state, { seatWanted: true, rounds: 2 })
+      world.resolves.running = null
+    },
+    'seated, its join in flight': ({ world }) => {
+      Object.assign(world.state, { seats: 3, rounds: 2 })
+      world.resolves.running = null
+      world.flights.add(flight().done)
+    },
+  }
+  for (const [step, take] of Object.entries(steps)) {
+    const made = resolvingWorld()
+    Object.assign(made.world.state, { rounds: 1, seats: 2 })
+    take(made)
+    assert.equal(contentsArriving(made.parts)(aheadOnly), true, step)
+  }
 })

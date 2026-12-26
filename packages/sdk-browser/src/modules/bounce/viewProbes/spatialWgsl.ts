@@ -47,6 +47,11 @@ const SP_NEIGHBOURS = wgslBlock(
  vec2i(-2,0),vec2i(2,0),vec2i(0,-2),vec2i(0,2),vec2i(-1,1),vec2i(1,1),vec2i(-1,-1),vec2i(1,-1));`,
 )
 
+/** Whether the probe `index` is flagged disoccluded, in WGSL: its word, or its lowest bit where the word also flags its young pixels
+ *  (`YOUNG_PIXELS_BIT`, the probes traced a share an image). */
+const disoccluded = (amortized: boolean) =>
+  amortized ? '(disocclusion[index]&1u)!=0u' : 'disocclusion[index]!=0u'
+
 /** The declarations of the spatial filter: the probes' pixels, the disocclusion, the motion, the gathered radiance in and out, and the extra occlusion where it is kept. */
 const spatialDeclarations = (
   extraAo: boolean,
@@ -105,10 +110,18 @@ fn spPairWeight(own:SpProbe,pixel:vec2u,probe:SpProbe,to:vec2u,relax:bool,surfac
  }
  return position*angleWeight;
 }
-/** What the probe at \`atlas\` and its neighbour \`k\` (\`SP_NEIGHBOUR_OFFSETS\`) give each other, the same for every texel: the neighbour's point and
- *  its weight (\`spPairWeight\`), none where there is no such neighbour — off the grid, or past the four a probe that does not move reads. */
-fn spPairOf(atlas:vec2u,k:u32)->vec4f{
- if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return vec4f(0.0);}
+`
+
+/** The pair of a probe and its neighbour (`spPairOf`), the filter's word of a disoccluded probe read by `disoccluded`. */
+const spPairOfWgsl = (
+  amortized: boolean,
+) => `/** What the probe at the place \`place\` of the list of those on a lit surface (\`spListedAtlas\`) and its neighbour \`k\` (\`SP_NEIGHBOUR_OFFSETS\`)
+ *  give each other, the same for every texel: the neighbour's point and its weight (\`spPairWeight\`), none where there is no such neighbour —
+ *  off the grid, or past the four a probe that does not move reads — or no such place. A neighbour on no lit surface weighs nothing
+ *  (\`spFilterPosition\`): its texels, which no kernel wrote this image, are never read. */
+fn spPairOf(place:vec2u,k:u32)->vec4f{
+ if(!spListed(place)){return vec4f(0.0);}
+ let atlas=spListedAtlas(place);
  let own=spProbeOrDead(atlas);
  if(!(own.depth>0.0)){return vec4f(0.0);}
  let index=spIndexOf(atlas);
@@ -118,15 +131,16 @@ fn spPairOf(atlas:vec2u,k:u32)->vec4f{
  if(any(tile<vec2i(0))||any(tile>=vec2i(sp.grid.xy))){return vec4f(0.0);}
  let neighbour=vec2u(tile);
  let probe=spReadProbe(neighbour);
- let relax=disocclusion[index]!=0u||moving;
+ let relax=${disoccluded(amortized)}||moving;
  return vec4f(probe.P,spPairWeight(own,spPixelOf(atlas),probe,spPixelOf(neighbour),relax,moving&&!own.foliage));
 }
 `
 
 /** What a neighbour's probe gives a texel (`spGatherNeighbour`): by the angle to its hit beside
  *  the pair's weight, and its extra ambient occlusion where the probes keep one (`extraAo`). */
-const spGatherNeighbourWgsl = (extraAo: boolean) =>
-  `/** What a neighbour gives a texel: its weighted light, its weight in \`light.w\`, and its weighted extra ambient occlusion. */
+const spGatherNeighbourWgsl = (
+  extraAo: boolean,
+) => `/** What a neighbour gives a texel: its weighted light, its weight in \`light.w\`, and its weighted extra ambient occlusion. */
 struct SpNeighbour{light:vec4f,ao:f32,}
 /** The weighted light of texel \`t\` of the probe of tile \`tile\` for the probe \`own\` (\`hit\` its own hit distance there), what the pair \`pair\`
  *  of the two probes gives (\`spPairOf\`: the neighbour's point, its weight), none for a neighbour that gives none: by the angle to the neighbour's
@@ -151,9 +165,10 @@ fn spGatherNeighbour(tile:vec2i,t:vec2u,own:SpProbe,direction:vec3f,hit:f32,rela
 
 /** What a neighbour's probe gives a texel, weighed by its depth and by the angle to the texel's hit, or, relaxed for a probe that moves, by
  *  how far it stands on the probe's own surface. */
-const spatialNeighbour = (extraAo: boolean) => SP_NEIGHBOUR_PAIRS + spGatherNeighbourWgsl(extraAo)
+const spatialNeighbour = (extraAo: boolean, amortized: boolean) =>
+  SP_NEIGHBOUR_PAIRS + spPairOfWgsl(amortized) + spGatherNeighbourWgsl(extraAo)
 
-/** The probes of the atlas the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
+/** The places of the list of the probes (`spListedAtlas`) the workgroup `wg`'s eight by eight texels lie in (`spGroupProbes`): the first, and how many along each axis —
  *  `groupSpan(SP_GATHER)` at most. What the spatial filter makes once a probe of its workgroup read (its pairs, `spFillPairs`). */
 const SP_GROUP_PROBES = wgslBlock(
   'SP_GROUP_PROBES',
@@ -169,6 +184,7 @@ fn spGroupProbes(wg:vec2u)->SpGroupProbes{
  *  summed, quantized with a dither (\`spFilterTexel\`). */
 const spatialKernel = (
   extraAo: boolean,
+  amortized: boolean,
 ) => `/** The pairs of the probes the workgroup holds (\`spPairOf\`), each probe's \`SP_NEIGHBOUR_COUNT\` in a row, the probes row by row from the first. */
 var<workgroup> spPairs:array<vec4f,SP_GROUP_PAIRS>;
 const SP_NEIGHBOUR_COUNT:u32=12u;
@@ -180,11 +196,14 @@ fn spFillPairs(wg:vec2u,lane:u32){
   spPairs[pair]=spPairOf(probes.first+vec2u(p%probes.span.x,p/probes.span.x),pair%SP_NEIGHBOUR_COUNT);
  }
 }
-/** The texel \`id\` of the workgroup \`wg\` filtered, its probe's pairs made. */
-fn spFilterTexel(id:vec2u,wg:vec2u){
- let atlas=id/SP_GATHER;
- if(atlas.x>=sp.grid.x||atlas.y>=sp.grid.z){return;}
- let t=id%SP_GATHER;
+/** The texel \`texel\` of the workgroup \`wg\`, of the probe at the place \`texel / SP_GATHER\` of the list (\`spListedAtlas\`), filtered, its
+ *  probe's pairs made: written at the probe's own texel of the atlas. */
+fn spFilterTexel(texel:vec2u,wg:vec2u){
+ let place=texel/SP_GATHER;
+ if(!spListed(place)){return;}
+ let atlas=spListedAtlas(place);
+ let t=texel%SP_GATHER;
+ let id=atlas*SP_GATHER+t;
  let index=spIndexOf(atlas);
  let own=textureLoad(gatherIn,vec2i(id),0);
  let probe=spProbeOrDead(atlas);
@@ -195,10 +214,10 @@ fn spFilterTexel(id:vec2u,wg:vec2u){
   let tile=spProbeTile(index,probePixels[index]);
   let direction=equalAreaDecode((vec2f(t)+blueNoiseVec2(tile,sp.mode.w))/f32(SP_GATHER));
   let moving=probeMoving[index]>0.01;
-  let relax=disocclusion[index]!=0u||moving;
+  let relax=${disoccluded(amortized)}||moving;
   // A probe that moves takes its neighbours whatever their hits' angle, eight more of them, but on its own surface alone (\`spPairWeight\`).
   let probes=spGroupProbes(wg);
-  let row=((atlas.y-probes.first.y)*probes.span.x+atlas.x-probes.first.x)*SP_NEIGHBOUR_COUNT;
+  let row=((place.y-probes.first.y)*probes.span.x+place.x-probes.first.x)*SP_NEIGHBOUR_COUNT;
   var total=select(vec4f(0.0),vec4f(own.rgb,1.0),ownHit>=0.0);
   var totalAo=${extraAo ? 'select(0.0,textureLoad(aoIn,vec2i(id),0).r,ownHit>=0.0)' : '0.0'};
   for(var k=0u;k<select(4u,12u,moving);k++){
@@ -246,11 +265,15 @@ fn spatialFilter(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) 
  * ambient occlusion the same weights average it (`aoIn`, `aoOut`): `ao` is the weighted occlusion of the neighbour, its weight in `w` of the
  * light's.
  */
-const spSpatial = (extraAo: boolean) =>
+const spSpatial = (extraAo: boolean, amortized: boolean) =>
   wgslBlock(
-    `SP_SPATIAL(${extraAo})`,
+    `SP_SPATIAL(${extraAo}${amortized ? ', amortized' : ''})`,
     [SP_NEIGHBOURS, SP_QUANTIZE, fastAcos, edgeWeight, spWay, SP_GROUP_PROBES],
-    [spatialDeclarations(extraAo), spatialNeighbour(extraAo), spatialKernel(extraAo)].join('\n'),
+    [
+      spatialDeclarations(extraAo),
+      spatialNeighbour(extraAo, amortized),
+      spatialKernel(extraAo, amortized),
+    ].join('\n'),
   )
 
 /** @internal The most probes of the atlas along an axis the eight texels of a workgroup's side lie in, for probes of `gather` texels a side: one
@@ -268,6 +291,7 @@ export const spatialFilterShader = (
   gather: number,
   samples: readonly [number, number],
   extraAo = false,
+  amortized = false,
 ) =>
   wgslProgram(
     `${spParams(B.params)}
@@ -276,6 +300,6 @@ ${wgslConsts({ SP_GATHER: gather, SP_GROUP_PAIRS: groupSpan(gather) ** 2 * 12 })
       spCommon(samples),
       spProbes(B.info, B.normal, B.counts),
       blueNoiseWgsl(0, B.blue),
-      spSpatial(extraAo),
+      spSpatial(extraAo, amortized),
     ],
   )

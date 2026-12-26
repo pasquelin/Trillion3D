@@ -23,16 +23,16 @@ import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
  *  (`sceneColorAt`), with the reprojection's word beside them (`sceneWordAt`, `SCENE_TEXEL_WORDS`),
  *  the history's read and weight laws (`historyWgsl.ts`), the reprojection vector's decoding and the
  *  anti-aliaser's offset (`spatialAntiAliasingWgsl.ts`), and the layers' bindings (`layers.ts`). */
-export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
+export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION, oneTap = false) =>
   wgslBlock(
-    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''})`,
+    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''}${oneTap ? ', one tap' : ''})`,
     [
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,
       colorSpacesWgsl(p),
       DITHER_INTO_FLOAT_WGSL,
       sceneColorWgsl(shape.color),
-      historyReadWgsl(p),
+      historyReadWgsl(p, oneTap),
       HISTORY_WEIGHTS_WGSL,
       historyWeightsWgsl(p),
       REPROJECTION_VECTOR_WGSL,

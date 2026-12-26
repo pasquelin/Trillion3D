@@ -149,7 +149,8 @@ const ensure = (
 ) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
-  if (held === offset && r.epochOf.get(n) === clusters.infoEpoch) return
+  const rewritten = clusters.rewritten.has(rec)
+  if (held === offset && r.epochOf.get(n) === clusters.infoEpoch && !rewritten) return
   const written = r.write(rec, offset)
   // A row moved in its slot, or written at another epoch, while its dither runs keeps its stamp,
   // at its first time: written without it, it would show whole at once.
@@ -452,6 +453,13 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
     get owed() {
       if (!r.target()) return false
       return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch
+    },
+    /** Whether the cut under way was taken without a page the pool holds: one the cache moved since, or all of
+     *  them, no record written yet. A cut taken again into another buffer lacks nothing, and the surfaces' epoch is
+     *  not of it either: the same image writes those records before its cut. */
+    get missing() {
+      if (!r.target()) return false
+      return clusters.touched.count > 0 || r.bufferHeld === undefined
     },
     /** Whether a record's stamp is held: a row's dither still runs, and the view draws on till it
      *  is cleared (`arrivalDither`, `../../frame/loop/everyImage.ts`). */

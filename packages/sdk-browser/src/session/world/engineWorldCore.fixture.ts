@@ -21,6 +21,7 @@ import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
 import { stepUntil } from '../../../../../tests/kit/turns.ts'
+import './sessionCode.fixture.ts'
 
 /** A canvas of `width` × `height` pixels shown at `css`, whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or an avatar listens

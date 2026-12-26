@@ -35,6 +35,8 @@ export interface CaptureHeld {
   layer: number
   /** The cube of the layer holds this capture's key. */
   done: boolean
+  /** Whether that cube holds the capture's diffuse light in its smallest mips: told as it is made, true until another replaces it. */
+  diffuse: boolean
   /** A change of the scene reached it since it was last drawn: it is drawn again, a face per image. */
   stale: boolean
   /** The look of the scene (`markReached`'s `look`) it turned stale at, the oldest redone first, and
@@ -52,10 +54,13 @@ export interface CaptureHeld {
   unseen?: Touched
   carried?: Touched
   drawing: number
+  /** How many times the host asked it again (`recaptureAll`): a drawing under way at an ask shows the scene before it, so it leaves the
+   *  capture due. */
+  asks: number
 }
 
 /** What a capture no change reached holds. */
-const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0 }
+const UNTOUCHED = { stale: false, staleSince: 0, touchedAt: 0, seenAsked: 0, drawing: 0, asks: 0 }
 
 /** The point a capture is captured from, metres. */
 export const captureEye = (capture: ResolvedCubeCapture): readonly [number, number, number] =>
@@ -101,7 +106,7 @@ export function lookAtCaptures(
       while (used.has(layer)) layer++
       if (layer >= capacity) continue
       used.add(layer)
-      held.set(capture.id, (at = { key: '', layer, done: false, ...UNTOUCHED }))
+      held.set(capture.id, (at = { key: '', layer, done: false, diffuse: false, ...UNTOUCHED }))
     }
     if (at.key !== key) due.push(capture)
   }
@@ -122,7 +127,10 @@ const firstDue = (
 
 /** The host asks every capture again. */
 export function recaptureAll(held: Map<string, CaptureHeld>) {
-  for (const h of held.values()) h.key = ''
+  for (const h of held.values()) {
+    h.key = ''
+    h.asks++
+  }
 }
 
 /** The change `t`, seen at look `look`, reached each held capture of `captures` it may show in
