@@ -587,8 +587,10 @@ function poolPasses(kit: PoolKit) {
     /** The statistics' copies in flight, landed: what a flush waits for, so that the image after it reads those of the last one submitted
      *  (`working`) — two worlds of one scene drawn image for image read them at the same images, whatever the mappings took. */
     async settled() {
-      do await ring.settled()
-      while (tellLast(kit))
+      await ring.settled()
+      // The last pass's own copy flies in turn, made as the last read came home (`tell`) or here.
+      tellLast(kit)
+      await ring.settled()
     },
     dispose() {
       ring.destroy()
