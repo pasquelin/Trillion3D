@@ -264,13 +264,17 @@ function indirectMainWgsl(
       : skyShadowing
         ? INDIRECT_TERMS.skyShadowed
         : INDIRECT_TERMS.direct
+  // The ambient light's occlusion: in the program that reads the gathered light, no more than the share its rays left open (`screenAmbientOpen`).
+  const open = bounce ? 'ambientOpen' : 'occlusion.sky'
   const sky = skyShadowing
-    ? `environmentLightingOccluded(${diffuse},N,occlusion.sky,skyVis)`
+    ? `environmentLightingOccluded(${diffuse},N,${open},skyVis)`
     : sharesPlainVisibility(bounce, skyShadowing, cut)
-      ? `environmentLightingWith(${diffuse},N,occlusion.sky,PI*skyLightDiffuseOccluded(skyVis))`
-      : `environmentLighting(${diffuse},N,occlusion.sky)`
-  const environment = captured ? `capturedAmbient(${sky},${diffuse},N,occlusion.both)` : sky
-  const lightmap = `bakedLightVolumeLighting(coord,${diffuse},occlusion.sky)`
+      ? `environmentLightingWith(${diffuse},N,${open},PI*skyLightDiffuseOccluded(skyVis))`
+      : `environmentLighting(${diffuse},N,${open})`
+  const environment = captured
+    ? `capturedAmbient(${sky},${diffuse},N,${bounce ? `min(occlusion.both,${open})` : 'occlusion.both'})`
+    : sky
+  const lightmap = `bakedLightVolumeLighting(coord,${diffuse},${open})`
   const reflection = diffuseView ? 'vec3f(0.0)' : cubed ? '(indirect[1]+cube[1])' : 'indirect[1]'
   // The statements after the pixel is read: one closure's, or, for a view whose pixels hold several, those of each closure the record holds, summed by coverage.
   const body = (done: (light: string) => string) => `${
@@ -299,7 +303,7 @@ function indirectMainWgsl(
      : ''
  }
  if(lightView==1u){return vec4f(preExposed(${reflection}${capsule ? '*capsuleFactor' : ''}),0.0);}
- let bounceLight=indirect[0]*occlusion.bounce;
+ let bounceLight=indirect[0]*occlusion.bounce;${bounce ? '\n let ambientOpen=screenAmbientOpen(coord,occlusion.sky);' : ''}
  let ambientLight=${environment}+${lightmap}${cubed ? '+cube[0]' : ''};${
    cut.models
      ? `

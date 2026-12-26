@@ -10,7 +10,11 @@ import { DEFERRED_BINDINGS } from '../../deferred/bindings.ts'
 import { VIEW_WGSL } from '../../deferred/worldAtWgsl.ts'
 import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
-import { SCREEN_CLOSURES_GATHERED, VIEW_PROBE_FORMATS as F } from './viewProbeLayout.ts'
+import {
+  SCREEN_CLOSURES_GATHERED,
+  SCREEN_RAYS_OPENNESS,
+  VIEW_PROBE_FORMATS as F,
+} from './viewProbeLayout.ts'
 
 /** The occlusion an albedo makes of an occlusion `ao` (`bouncedOcclusion`): a surface lit by the light that bounced off the occluders. */
 export const BOUNCED_OCCLUSION = wgslBlock(
@@ -134,7 +138,15 @@ ${specularOcclusionText('screenSpecularOcclusion(coord:vec2i', ' let word=screen
 fn screenOcclusionOnly()->bool{return (u32(view.viewProbes.w)&1u)!=0u;}
 /** Whether the probes gathered the light at the back of a thin surface (\`viewProbes.w\` bit 1 clear). */
 fn screenBackGathered()->bool{return (u32(view.viewProbes.w)&2u)==0u;}
-${APPLIED_IN_INTEGRATION}/** Whether the probes' reading \`seen\` lights the pixel: they left one, and the view's mode is their light. */
+${APPLIED_IN_INTEGRATION}/** The occlusion the ambient light (the lights of every direction, a function of the normal alone) goes under at a pixel, \`ao\` the surface's and the
+ *  image's: no more than the share of the gathering rays that met no surface, where the view's words hold it (\`viewProbes.w\` bit 4). Each direction
+ *  gives one light, the surface's its ray met or the ambient beyond. A pixel no ray left from is under \`ao\` alone. */
+fn screenAmbientOpen(coord:vec2i,ao:f32)->f32{
+ if((u32(view.viewProbes.w)&${SCREEN_RAYS_OPENNESS}u)==0u){return ao;}
+ let word=screenWordsAt(coord);
+ return select(ao,min(ao,screenOcclusionOf(word)),word.w!=0u);
+}
+/** Whether the probes' reading \`seen\` lights the pixel: they left one, and the view's mode is their light. */
 fn screenLights(seen:vec4f)->bool{return seen.a>0.0&&!screenOcclusionOnly();}
 /** The albedo the multi-bounce reads: the surface's base colour, capped. */
 fn screenAlbedo(base:vec3f)->vec3f{return min(base,vec3f(view.viewProbes.y));}

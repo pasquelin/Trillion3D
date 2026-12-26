@@ -15,6 +15,7 @@ import {
 import { heldIndirectWords } from './indirectWordsHeld.ts'
 import { viewProbeSettingsOf } from './settingsOf.ts'
 import { viewProbesCut } from './cast.ts'
+import { SCREEN_RAYS_OPENNESS } from './viewProbeLayout.ts'
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
@@ -75,7 +76,14 @@ export interface IndirectSource {
   preExposure: number
   /** Whether the lighting applies the occlusion the words hold (the field's near occlusion), else it finds it applied already (the screen's own light). */
   appliesOcclusion: boolean
+  /** Whether the openness is the share of the light's own rays that met no surface, the one the ambient light comes through (`screenAmbientOpen`). */
+  opensAmbient?: boolean
 }
+
+/** @internal The mode the words of `source` tell the lighting. Exported for ambientOpen.test.ts. */
+export const wordsMode = (source: Pick<IndirectSource, 'appliesOcclusion' | 'opensAmbient'>) =>
+  (source.appliesOcclusion ? WORDS_MODE_OCCLUDING : WORDS_MODE) +
+  (source.opensAmbient ? SCREEN_RAYS_OPENNESS : 0)
 
 /** The writer's kernels for a device, with an amount or with the bent normal's word as the openness: started off the frame, swapped in by
  *  the images that write (`writeIndirectWords`), none until compiled. */
@@ -180,11 +188,6 @@ export function writeIndirectWords(
   dispatchOn(pass, kernel.stage, state.group, ceilDiv(state.size[0], 8), ceilDiv(state.size[1], 8))
   pass.end()
   state.frame = rt.run.frame
-  if (rt.gpu.deferred)
-    tellLighting(
-      rt.gpu.deferred,
-      viewProbeSettingsOf(rt),
-      source.appliesOcclusion ? WORDS_MODE_OCCLUDING : WORDS_MODE,
-    )
+  if (rt.gpu.deferred) tellLighting(rt.gpu.deferred, viewProbeSettingsOf(rt), wordsMode(source))
   return true
 }
