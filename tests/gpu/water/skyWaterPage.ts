@@ -2,11 +2,11 @@
 // air (`skyWaterCases.ts`), and the same water over a floor as the witness.
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { compiledFrame } from '../../kit/device/frame.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, imageOf, type World } from '../world/appendProof.ts'
-import { settleBy } from '../world/proofWorld.ts'
-import { AIRS, CANVAS, LAYER, LOOK, WATERS } from './skyWaterCases.ts'
+import { AIRS, CANVAS, LAYER, LOOK, PATCHES, WATERS, apart, meanOf } from './skyWaterCases.ts'
 import { flat, waterMaterial } from './waterTargetSizePage.ts'
 
 type Air = keyof typeof AIRS
@@ -23,43 +23,77 @@ function absorbing(layered: boolean) {
   return material.meshStandard({ graph: g })
 }
 
-function build(world: World, air: Air, water: Water, floor: boolean) {
-  world.exposure = 1
-  world.scene.sky = { sun: { intensity: 4 }, ...AIRS[air] }
-  if (air === 'marchedHaze') world.skyQuality = { aerialFastOnOpaque: false }
+/** One view of an air's world: its water, and whether a floor stands under it. */
+type Case = readonly [Water, boolean?]
+
+/** What the view stands in the scene, taken out of it before the next one. */
+function stand(world: World, air: Air, [water, floor]: Case) {
   const grey = () => material.meshBasic({ color: 0x808080 })
-  if (floor) world.scene.add(flat(60, 60, [0, -1, 0], grey()))
+  const stood = []
+  if (floor) stood.push(flat(60, 60, [0, -1, 0], grey()))
   // An image with no opaque surface at all draws no cloud: one tile, beside the patches read.
-  else if (air === 'clouds') world.scene.add(flat(1, 1, [-4, 1, 6], grey()))
-  if (water === 'none') return
+  else if (air === 'clouds') stood.push(flat(1, 1, [-4, 1, 6], grey()))
   const clear = water === 'clear' || water === 'upright'
-  if (clear) world.thinWater = { thinWaterReflection: 'disabled' }
-  const paint = clear ? waterMaterial([0, 0, 0], 1) : absorbing(water === 'layer')
-  const mesh = flat(20, 20, [0, water === 'upright' ? 12 : 0, 0], paint)
-  if (water === 'upright') mesh.rotation.x = 0
-  world.scene.add(mesh)
+  world.thinWater = { thinWaterReflection: clear ? 'disabled' : null }
+  if (water !== 'none') {
+    const paint = clear ? waterMaterial([0, 0, 0], 1) : absorbing(water === 'layer')
+    const mesh = flat(20, 20, [0, water === 'upright' ? 12 : 0, 0], paint)
+    if (water === 'upright') mesh.rotation.x = 0
+    stood.push(mesh)
+  }
+  for (const mesh of stood) world.scene.add(mesh)
+  return () => {
+    for (const mesh of stood) world.scene.remove(mesh)
+  }
 }
 
-/** The image of the world, held or — the clouds go on gathering — once enough of its images are drawn. */
-async function show([air, water, floor = false]: readonly [Air, Water, boolean?]) {
+/** The images drawn between two looks at a view, those a view gets to be steady, and the most, of 255, a steady patch moves. */
+const BATCH = 64,
+  BATCHES = 30,
+  STEADY = 0.5
+
+/** The image of a view once steady: `BATCH` images on, no patch has moved. The programs in flight are waited for before each image, and
+ *  the sky, which lands between two images (`landSky`), is there. */
+async function steady(world: World) {
+  const patches = Object.values(PATCHES)
+  let last: number[][] | undefined
+  for (let batch = 1; batch <= BATCHES; batch++) {
+    for (let i = 0; i < BATCH; i++) {
+      await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+      world.render()
+    }
+    const image = await imageOf(world)
+    const now = patches.map((patch) => meanOf(image, patch))
+    const lit = apart(meanOf(image, PATCHES.sky), [0, 0, 0]) > 1
+    if (lit && last?.every((mean, i) => apart(mean, now[i]!) <= STEADY))
+      return { image, frames: batch * BATCH }
+    last = now
+  }
+  throw new Error(`no steady image within ${BATCHES * BATCH} images`)
+}
+
+/** The views of one air, in one world: its sky and its programs are made once. */
+async function show([air, views]: readonly [Air, readonly Case[]]) {
   const { world, canvas, ready } = flatWorld('#000000', { freezeTemporalSequences: true }, CANVAS)
+  const shown = []
   try {
     await ready
-    build(world, air, water, floor)
-    await world.awaitPages()
+    world.exposure = 1
+    world.scene.sky = { sun: { intensity: 4 }, ...AIRS[air] }
+    if (air === 'marchedHaze') world.skyQuality = { aerialFastOnOpaque: false }
     world.camera.position.set(LOOK.eye[0]!, LOOK.eye[1]!, LOOK.eye[2]!)
     world.camera.lookAt(LOOK.at[0]!, LOOK.at[1]!, LOOK.at[2]!)
     world.camera.updateMatrixWorld(true)
-    const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-    // Over again: the sky's code and programs land between two images, the clouds' last (`landSky`).
-    for (let round = 0; round < (air === 'clouds' ? 20 : 3); round++) {
-      await settleBy(device, () => {
-        world.render()
-        return lastFrameOf(world)
-      })
-      await new Promise((resolve) => setTimeout(resolve, 200))
+    for (const view of views) {
+      const from = performance.now()
+      const clear = stand(world, air, view)
+      await world.awaitPages()
+      const { image, frames } = await steady(world)
+      const name = `${air}-${view[0]}${view[1] ? '-floor' : ''}`
+      shown.push({ name, image, frames, ms: Math.round(performance.now() - from) })
+      clear()
     }
-    return { name: `${air}-${water}${floor ? '-floor' : ''}`, image: await imageOf(world) }
+    return shown
   } finally {
     world.dispose()
     canvas.remove()
@@ -68,17 +102,18 @@ async function show([air, water, floor = false]: readonly [Air, Water, boolean?]
 
 export async function run() {
   const watch = watchDevices(() => false)
-  const airs = Object.keys(AIRS) as Air[]
-  const cases = airs.flatMap((air) => WATERS.map((water) => [air, water] as const))
-  const shown = await inTurn(
-    [
-      ...cases,
-      ['sky', 'upright'] as const,
-      ...WATERS.map((water) => ['sky', water, true] as const),
-      ['marchedHaze', 'none', true] as const,
-      ['marchedHaze', 'pure', true] as const,
+  const bare = WATERS.map((water): Case => [water])
+  const more: Partial<Record<Air, Case[]>> = {
+    sky: [['upright'], ...WATERS.map((water): Case => [water, true])],
+    marchedHaze: [
+      ['none', true],
+      ['pure', true],
     ],
+  }
+  const airs = Object.keys(AIRS) as Air[]
+  const shown = await inTurn(
+    airs.map((air) => [air, [...bare, ...(more[air] ?? [])]] as const),
     show,
   )
-  return { shown, errors: watch.take().errors }
+  return { shown: shown.flat(), errors: watch.take().errors }
 }

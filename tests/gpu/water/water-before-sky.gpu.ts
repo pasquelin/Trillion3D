@@ -7,22 +7,9 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { soundPageProof } from '../../kit/device/enginePageProof.ts'
-import type { Image } from '../world/appendProof.ts'
-import { AIRS, PATCHES } from './skyWaterCases.ts'
+import { AIRS, PATCHES, apart, meanOf } from './skyWaterCases.ts'
 import type { run } from './skyWaterPage.ts'
-
-/** The mean colour of a patch of `image`, 0 to 255: its rows are held from the bottom. */
-function meanOf({ body, w, h }: Image, [x, y, width, height]: readonly number[]) {
-  const sum = [0, 0, 0]
-  for (let j = 0; j < height!; j++)
-    for (let i = 0; i < width!; i++)
-      for (let c = 0; c < 3; c++) sum[c]! += body[((h - 1 - y! - j) * w + x! + i) * 4 + c]!
-  return sum.map((value) => Math.round((value / (width! * height!)) * 10) / 10)
-}
-
-const apart = (a: number[], b: number[]) => maxOf(a.map((value, c) => Math.abs(value - b[c]!)))
 
 /** The levels, of 255, a surface that shows is at least from the view without it, and two views of one thing are at most apart. */
 const SEEN = 12,
@@ -40,6 +27,7 @@ test('water in front of the sky alone keeps its surface and its opaque layer, an
     for (const { name, image } of shown)
       writeFileSync(join(folder, `${name}.png`), encodePng(image.w, image.h, image.body, true))
   }
+  console.log(shown.map(({ name, ms, frames }) => `${name} ${ms} ms ${frames} images`).join('\n'))
   const read = Object.fromEntries(
     shown.map(({ name, image }) => [
       name,
