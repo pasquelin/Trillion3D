@@ -6,6 +6,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { SEPARATE_COMPOSE_ENTRY, separateComposeWgsl } from '../../lighting/fog/separateWgsl.ts'
 import { SKY_SHARE_WGSL } from '../../lighting/fog/scatterShareWgsl.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { seen } from './waterRefraction.fixture.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 import { WATER_FOG_COPY_ENTRY, waterFogCopyShader } from './passes/waterFogCopyWgsl.ts'
 
@@ -195,4 +196,12 @@ test('the clouds before the water dim its sky and the sky’s share alike, ahead
   assert.ok(
     code.indexOf('skyShare*=cloudFogLayer(in).a;') < code.indexOf('skySharePack(f0,skyShare)'),
   )
+})
+
+test('clear water says how much of its colour is the sky: all of it with no bed, none over a bed nor in water that lets nothing through', () => {
+  const bare = { depth: 0.5, pitch: 45, bedFrom: 1000 }
+  const open = seen(bare)
+  for (const share of open.skyShare) assert.ok(Math.abs(share - 1) < 1e-6, `a share of ${share}`)
+  assert.deepEqual(seen({ ...bare, absorbs: 0.01 }).skyShare, [0, 0, 0])
+  assert.deepEqual(seen({ depth: 0.5, pitch: 45 }).skyShare, [0, 0, 0], 'a bed: no fog of the sky')
 })

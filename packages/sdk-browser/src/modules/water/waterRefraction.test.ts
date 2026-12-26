@@ -151,14 +151,6 @@ test('water with no bed behind the pixel shows the pixel itself, by one read, th
   }
 })
 
-test('clear water says how much of its colour is the sky: all of it with no bed, none over a bed nor in water that lets nothing through', () => {
-  const bare = { depth: 0.5, pitch: 45, bedFrom: 1000 }
-  const open = seen(bare)
-  for (const share of open.skyShare) assert.ok(Math.abs(share - 1) < 1e-6, `a share of ${share}`)
-  assert.deepEqual(seen({ ...bare, absorbs: 0.01 }).skyShare, [0, 0, 0])
-  assert.deepEqual(seen({ depth: 0.5, pitch: 45 }).skyShare, [0, 0, 0], 'a bed: no fog of the sky')
-})
-
 test('a bed ever deeper is read ever nearer one place, with no jump', () => {
   let before: readonly number[] | undefined
   for (let depth = 100; depth < 1e7; depth *= 1.5) {
