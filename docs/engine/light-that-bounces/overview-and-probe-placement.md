@@ -212,7 +212,8 @@ nothing yet (`liveProbes`, `unfilledProbes`).
 
 Probe ray cut at `viewProbeMaxTraceDistance` (200 m default, the one distance probes and surface
 atlas lighting trace to; a reflected ray has its own, `reflectionMaxTraceDistance`), past which sky answers. It leaves the probe centre, at nearest
-probe ray start = diagonal of probe cell, and marches the world field (`gdfTrace`,
+probe ray start = diagonal of probe cell times its cache's scale (1 for the view probes' cache, which march
+the near light themselves; 0.1 for the diffuse grid's, whose pixels march nothing), and marches the world field (`gdfTrace`,
 [Distance fields](../distance-fields.md#distance-fields)): at most 256 steps per clipmap, surface
 expanded by largest distance march read, ray stopped on a sample no mesh covers by noise; a ray
 starting inside a surface brings back no light. Hit light read in surface atlas at march end point
