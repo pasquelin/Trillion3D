@@ -18,7 +18,7 @@ function closedPool() {
     if (!wanted) return
     waits.wanted()
     const flight = changes.flight()
-    waits.encoded(++frame, changes.take(waits.drawn), true)
+    waits.encoded(++frame, changes.take(waits.drawn))
     if (left) waits.viewLeft(view)
     if (lost) flight.settled()
     else flight.submitted()
@@ -153,4 +153,18 @@ test('the waits keep nothing of a view let go whose move no pass is to take', ()
   read(Infinity, 0, 6)
   assert.equal(held(), 0)
   assert.equal(waits.waits(lost), true, 'the move is still owed')
+})
+
+// Mutant: the cells given since the last statistics claimed for the last view drawn alone, or not at all (`claimCells`), red.
+test('a still view asks no image for its statistics alone, and is woken by those that come late', () => {
+  const { waits, image, read } = closedPool()
+  const view = {}
+  image(view, true)
+  read(Infinity, 0, 6)
+  for (let k = 0; k < 2; k++) {
+    image(view, false)
+    assert.equal(waits.waits(view), false, 'not read yet: nothing is owed for it')
+  }
+  read(1, 1, 7)
+  assert.equal(waits.waits(view), true, 'the cell its passes opened holds nothing')
 })
