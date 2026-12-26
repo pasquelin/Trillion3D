@@ -67,7 +67,7 @@ export async function dressedWorld({ cells = false } = {}) {
       world.scene.updateMatrixWorld(true)
       world.models.pose(model, true)
     },
-    ...{ keeps: () => false, fresh: () => false, hold: () => {} },
+    ...{ keeps: () => false, unseen: new Set() },
     refused: (what, reason) => world.said.push([what, reason]),
     notDrawn: (what, reason) => notices.push(`${what}: ${reason}`),
   })

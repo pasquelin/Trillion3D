@@ -263,7 +263,8 @@ function worldBatches(
     materials,
     ranks,
     letGone,
-  }: Pick<ContentsState, 'poses' | 'materials' | 'ranks' | 'letGone'>,
+    unseen,
+  }: Pick<ContentsState, 'poses' | 'materials' | 'ranks' | 'letGone' | 'unseen'>,
   refused: (what: string, reason: string) => void,
   hooks: AssemblyHooks,
   keeps: (mesh: Mesh) => boolean,
@@ -280,21 +281,21 @@ function worldBatches(
     },
     (seat) => void letGone.push(seat),
     keeps,
+    unseen,
   )
 }
 
 /** The models of a world's contents: their graphs and rows, the watch on their destroy, their
  *  joins to the session and the materials their placements wear. */
 function contentsModels(
-  { scene, notices }: HeldContents,
+  { scene, notices, unseen }: HeldContents,
   {
     ranks,
     poses,
     materials,
     refused,
     keeps,
-    hidden,
-  }: Pick<ContentsState, 'ranks' | 'poses' | 'materials' | 'hidden'> & {
+  }: Pick<ContentsState, 'ranks' | 'poses' | 'materials'> & {
     refused: (what: string, reason: string) => void
     keeps: (model: LoadedModel) => boolean
   },
@@ -306,13 +307,7 @@ function contentsModels(
     write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
     keeps,
-    fresh: (model) => hidden.has(model),
-    hold: (model) => {
-      if (hidden.has(model) || joins.shown(model)) return
-      hidden.add(model)
-      // The rows its join wrote already.
-      poses.writeModel(worldModels, model, false)
-    },
+    unseen,
   })
   return { worldModels, joins, dressing }
 }
@@ -321,7 +316,7 @@ function contentsModels(
  *  and joins built over them, on what the world held of its scene till now; its assemblies ask the
  *  runtime by `hooks`. */
 function newContentsState(held: HeldContents): ContentsState {
-  const { scene, notices, clock, hooks, hidden, members, cuts } = held
+  const { scene, notices, clock, hooks, hidden, unseen, members, cuts } = held
   const keeps = (node: Object3D) => stays(held, node)
   const materials = materialsTelling(notices),
     poses = createWorldPoses({
@@ -332,10 +327,10 @@ function newContentsState(held: HeldContents): ContentsState {
     })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
-  const parts = { ranks, poses, materials, refused, keeps, hidden }
+  const parts = { ranks, poses, materials, refused, keeps }
   const { worldModels, joins, dressing } = contentsModels(held, parts)
   const letGone: Seat[] = []
-  const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks, keeps)
+  const batches = worldBatches({ poses, materials, ranks, letGone, unseen }, refused, hooks, keeps)
   const state: ContentsState = Object.assign(held, {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: worldAssemblies({
@@ -583,7 +578,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   // Those the hand-overs and the leavers let go, before any source of theirs is.
   tellLetGone(state, session)
   if (leaving || state.hidden.size) holdCopies(state)
-  if (session && state.batches.unseen.size) holdUnseen(state)
+  if (state.unseen.size) holdUnseen(state, session)
   // A session that cannot let go of a source keeps them all until the next opening (`plan`).
   if (session?.releasePlacements && state.batches.emptied) letGoEmptied(state, session)
   state.handed = moving || dressing || leaving ? t : undefined
@@ -659,28 +654,36 @@ function holdCopies(state: ContentsState) {
 /** Whether `node`, which no image drew, waits to be drawn in the last material it was given. */
 const dresses = (state: ContentsState, node: Object3D) =>
   isLoadedModel<LoadedModel>(node)
-    ? state.dressing.dressing(node)
+    ? state.members.models.has(node) && state.dressing.dressing(node)
     : state.batches.dressing(node as Mesh) || asksAnother(state, node as Mesh)
 
 /** Whether `mesh`, which no image drew, was given another material than the row it is seated on
  *  wears, not read yet or not seated. */
 function asksAnother(state: ContentsState, mesh: Mesh) {
   const { batches, stale, reading, unseated, materials } = state
-  if (!batches.unseen.has(mesh)) return false
+  if (!state.unseen.has(mesh)) return false
   if (!stale.has(mesh) && !reading?.has(mesh) && !unseated.has(mesh)) return false
   const worn = firstMaterial(mesh.material)
   return !!worn && materials.entryOf(worn) !== batches.seats.get(mesh)!.batch.entry
 }
 
-/** The meshes no image drew yet, before one: those given another material meanwhile held hidden
- *  till it draws (`unseen.ts`). */
-function holdUnseen(state: ContentsState) {
-  state.batches.settleUnseen(
-    (mesh) => state.hidden.has(mesh),
-    (mesh) => dresses(state, mesh),
-    (mesh) => flip(state, mesh, true),
-  )
+/** The nodes no image drew yet, before one (`unseen.ts`): each given another material meanwhile
+ *  held hidden till it draws, each other this image draws unseen no more. */
+function holdUnseen(state: ContentsState, session?: ModelSession) {
+  for (const node of state.unseen)
+    if (session && dresses(state, node)) flip(state, node, true)
+    else if (!state.hidden.has(node) && settled(state, node, session)) state.unseen.delete(node)
 }
+
+/** Whether what `node` is drawn from joined the session, or never will, or the scene lost it. */
+const settled = (
+  { members, joins, batches }: ContentsState,
+  node: Object3D,
+  session?: ModelSession,
+) =>
+  isLoadedModel<LoadedModel>(node)
+    ? !members.models.has(node) || joins.settled(node)
+    : !!session && batches.settled(node as Mesh)
 
 /** `node` held hidden, `on`, or no more: its rows written again where the session draws it, its
  *  merged cell undone or made again (`assemblies/`). A node destroyed is never written again: a
