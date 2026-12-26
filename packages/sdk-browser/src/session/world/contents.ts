@@ -308,6 +308,7 @@ function contentsModels(
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
     keeps,
     unseen,
+    settled: joins.settled,
   })
   return { worldModels, joins, dressing }
 }
@@ -578,7 +579,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   // Those the hand-overs and the leavers let go, before any source of theirs is.
   tellLetGone(state, session)
   if (leaving || state.hidden.size) holdCopies(state)
-  if (state.unseen.size) holdUnseen(state, session)
+  if (session && state.unseen.size) holdUnseen(state)
   // A session that cannot let go of a source keeps them all until the next opening (`plan`).
   if (session?.releasePlacements && state.batches.emptied) letGoEmptied(state, session)
   state.handed = moving || dressing || leaving ? t : undefined
@@ -607,15 +608,15 @@ function tellLetGone({ letGone }: ContentsState, session?: ModelSession) {
  *  call a frame `dt` long on its frames' clock. True while a set still waits. */
 function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) {
   const resident = session?.sourceResident
-  const arrival = (node: Object3D, walks: Walks): Arrival => {
-    const far = isLoadedModel<LoadedModel>(node)
-      ? state.joins.arrival(node, walks, session)
-      : state.resolved.get(node as Mesh) === null
-        ? 'whole'
-        : state.batches.arrival(node as Mesh, resident)
+  const arrival = (node: Object3D, walks: Walks): Arrival =>
     // Asked in another material, it is not there yet, and is walked anew once dressed in it.
-    return dresses(state, node) ? (walks.delete(node), 'coming') : far
-  }
+    dresses(state, node)
+      ? (walks.delete(node), 'coming')
+      : isLoadedModel<LoadedModel>(node)
+        ? state.joins.arrival(node, walks, session)
+        : state.resolved.get(node as Mesh) === null
+          ? 'whole'
+          : state.batches.arrival(node as Mesh, resident)
   let told = false
   for (const node of settle(state.leavings, arrival, dt)) told = letGo(state, node, session) || told
   // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
@@ -654,7 +655,7 @@ function holdCopies(state: ContentsState) {
 /** Whether `node`, which no image drew, waits to be drawn in the last material it was given. */
 const dresses = (state: ContentsState, node: Object3D) =>
   isLoadedModel<LoadedModel>(node)
-    ? state.members.models.has(node) && state.dressing.dressing(node)
+    ? state.dressing.dressing(node)
     : state.batches.dressing(node as Mesh) || asksAnother(state, node as Mesh)
 
 /** Whether `mesh`, which no image drew, was given another material than the row it is seated on
@@ -669,21 +670,15 @@ function asksAnother(state: ContentsState, mesh: Mesh) {
 
 /** The nodes no image drew yet, before one (`unseen.ts`): each given another material meanwhile
  *  held hidden till it draws, each other this image draws unseen no more. */
-function holdUnseen(state: ContentsState, session?: ModelSession) {
+function holdUnseen(state: ContentsState) {
   for (const node of state.unseen)
-    if (session && dresses(state, node)) flip(state, node, true)
-    else if (!state.hidden.has(node) && settled(state, node, session)) state.unseen.delete(node)
+    if (dresses(state, node)) flip(state, node, true)
+    else if (!state.hidden.has(node) && settled(state, node)) state.unseen.delete(node)
 }
 
-/** Whether what `node` is drawn from joined the session, or never will, or the scene lost it. */
-const settled = (
-  { members, joins, batches }: ContentsState,
-  node: Object3D,
-  session?: ModelSession,
-) =>
-  isLoadedModel<LoadedModel>(node)
-    ? !members.models.has(node) || joins.settled(node)
-    : !!session && batches.settled(node as Mesh)
+/** Whether what `node` is drawn from joined the session, or never will. */
+const settled = ({ joins, batches }: ContentsState, node: Object3D) =>
+  isLoadedModel<LoadedModel>(node) ? joins.settled(node) : batches.settled(node as Mesh)
 
 /** `node` held hidden, `on`, or no more: its rows written again where the session draws it, its
  *  merged cell undone or made again (`assemblies/`). A node destroyed is never written again: a
