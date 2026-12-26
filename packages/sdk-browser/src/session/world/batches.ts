@@ -100,7 +100,7 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
 
 /** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
 const newBatchState = (
-  ...[touched, wear, ranks, refused, landed, hidden, released, keeps, unseen]: Parameters<
+  ...[touched, wear, ranks, refused, landed, hidden, released, keeps]: Parameters<
     typeof createWorldBatches
   >
 ): BatchState => ({
@@ -117,7 +117,7 @@ const newBatchState = (
     batches: new Map(),
     seats: new Map(),
   },
-  unseen: unseen ?? new Set(),
+  unseen: new Set(),
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
@@ -136,17 +136,8 @@ export function createWorldBatches(
   keeps?: (mesh: Mesh) => boolean,
   unseen?: Set<Object3D>,
 ) {
-  const state = newBatchState(
-    touched,
-    wear,
-    ranks,
-    refused,
-    landed,
-    hidden,
-    released,
-    keeps,
-    unseen,
-  )
+  const state = newBatchState(touched, wear, ranks, refused, landed, hidden, released, keeps)
+  if (unseen) state.unseen = unseen
   return joined(
     {
       seats: state.seats,
@@ -187,8 +178,6 @@ export function createWorldBatches(
       },
       /** The meshes moving to a row that waits on its pages (`seats.ts`, `waitsOnHandOver`). */
       handing: () => [...state.next.keys()].filter((mesh) => waitsOnHandOver(state, mesh)),
-      /** Whether `mesh` moves to a row that waits on its pages. */
-      waitsOnHandOver: (mesh: Mesh) => waitsOnHandOver(state, mesh),
       reopen: () => reopenBatches(state),
       /** The material entries the batches in the table are worn with. */
       entries: () => new Set(allBatches(state).map((batch) => batch.entry)),
@@ -202,6 +191,8 @@ export function createWorldBatches(
 function batchJoins(state: BatchState) {
   const { flights } = state
   return {
+    /** Whether `mesh` moves to a row that waits on its pages. */
+    waitsOnHandOver: (mesh: Mesh) => waitsOnHandOver(state, mesh),
     /** Whether `mesh`, which no image drew, moves to a row worn in the last material it was given
      *  (`unseen.ts`). */
     dressing: (mesh: Mesh) => dressing(state, mesh),
