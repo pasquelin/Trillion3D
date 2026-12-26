@@ -1,0 +1,181 @@
+// The fog behind thin water (#1819): the sky the water shows takes the fog without end once, the fog up to the water being laid over the
+// water after it, whether the image blends its fog at once or draws it into textures of its own.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
+import { SEPARATE_COMPOSE_ENTRY, separateComposeWgsl } from '../../lighting/fog/separateWgsl.ts'
+import { SKY_SHARE_WGSL } from '../../lighting/fog/scatterShareWgsl.ts'
+import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { WATER_FOG_COPY_ENTRY, waterFogCopyShader } from './passes/waterFogCopyWgsl.ts'
+
+type Four = [number, number, number, number]
+const SKY = 2,
+  WHOLE: Four = [0.5, 0.5, 0.5, 0.2],
+  FRONT: Four = [0.3, 0.3, 0.3, 0.5]
+const SCATTER = [0.6, 1]
+const near = (got: number, want: number, what = '') =>
+  assert.ok(Math.abs(got - want) < 1e-5, `${what} ${got} for ${want}`)
+/** What the fog of its own textures leaves of the image under a fog letting \`a\` through. */
+const left = (a: number) => a * (1 - (1 - a) * SCATTER[0]!)
+
+/** What a pixel of the scene's copy takes: \`fogs\` the water's word, the scene behind it and what is laid over the water. */
+function copied({
+  fogs = [1, 0, 0, 1],
+  linear = 1e30,
+  shaft = 1,
+  haze = [0, 0, 0, 1] as Four,
+  mist = 0,
+  covered = true,
+}) {
+  let laid = 0
+  const words = {},
+    waterDepth = {}
+  const run = shaderRun<Record<string, (pixel: number[]) => number[] | undefined>>(
+    // A discarded pixel is one that returns nothing.
+    waterFogCopyShader(false).replaceAll('discard;', 'return;'),
+    [WATER_FOG_COPY_ENTRY],
+    {
+      water: { fogs },
+      view: {
+        viewport: [8, 8, 0, 0],
+        camera: [0, 0, 0, 1],
+        display: [1, 0, 0, 0],
+        preExposure: [1, 1, 0, 0],
+        views: [0, 0, 0, 0],
+        viewProjection: {},
+      },
+      ...{ words, waterDepth, sceneLinear: 'linear' },
+      directLights: {
+        atmosphere: [[1, 0, 0, 0]],
+        atmosphereView: Array(64).fill([4, 4, 4, 4]),
+        fogView: Array(64).fill([0, 0, 0, 0]),
+      },
+      textureDimensions: () => [8, 8],
+      textureLoad: (of: unknown) =>
+        of === waterDepth ? (covered ? 0.5 : 0) : of === 'linear' ? [linear] : [linear < 9 ? 1 : 0],
+      worldAt: () => [0, 0, 1],
+      depthRow: () => [0, 0, 0, 10],
+      lightShaftMask: () => shaft,
+      fogBeyondWith: () => WHOLE,
+      fogOpaque: () => (laid++, FRONT),
+      opaqueHazeMarched: () => haze[3] < 1,
+      aerialPerspective: () => haze,
+      fogHeld: (over: Four) => over,
+      loadingMistAt: () => mist,
+    },
+  )
+  return { out: run[WATER_FOG_COPY_ENTRY]!([4, 4, 0, 1]), laid }
+}
+/** The sky under what the copy takes, then under the fog and the haze laid after the water, and the mist. */
+const shown = (out: number[], haze: Four = [0, 0, 0, 1], mist = 0) => {
+  const copy = out[0]! + (1 - out[3]!) * SKY
+  const fogged = 4 * mist + (FRONT[0] + FRONT[3] * copy) * (1 - mist)
+  return haze[0] + haze[3] * fogged
+}
+
+test('the sky behind the water, under the fog up to it, is the fog without end over the sky, once', () => {
+  const want = WHOLE[0] + WHOLE[3] * SKY
+  near(shown(copied({}).out!), want, 'the fog')
+  const haze: Four = [0.2, 0.2, 0.2, 0.8]
+  near(shown(copied({ haze }).out!, haze), want, 'the haze the sky already holds')
+  near(shown(copied({ mist: 0.35 }).out!, undefined, 0.35), want, 'the loading mist')
+  const { out } = copied({ covered: false })
+  near(out![0]! + (1 - out![3]!) * SKY, want, 'no water there: nothing to take out')
+})
+
+test('the light shafts mask the light of the fog behind the water, as they do the sky beside it', () => {
+  near(shown(copied({ shaft: 0.3 }).out!), WHOLE[0] * 0.3 + WHOLE[3] * SKY)
+})
+
+test('a copy that asks no fog under the sky, or none over the surfaces, keeps it and works none out', () => {
+  assert.deepEqual(copied({ fogs: [0, 1, 0, 1] }), { out: undefined, laid: 0 }, 'the sky')
+  assert.deepEqual(copied({ linear: 5 }), { out: undefined, laid: 0 }, 'a bed')
+  assert.deepEqual(copied({ linear: 5, fogs: [0, 1, 0, 1] }).out!.map(Math.fround), [
+    ...[0.3, 0.3, 0.3, 0.5].map(Math.fround),
+  ])
+})
+
+test('the sky’s share of a water pixel is read back beside its reflectance, a grey one or a metal’s', () => {
+  const run = shaderRun<{
+    skySharePack: (f0: number[], share: number[]) => number[]
+    skyShareRough: (f0: number[], rough: number) => number
+    skyShareOf: (surface: number[], rough: number) => number[]
+    skyShareReflectance: (surface: number[], rough: number) => number[]
+  }>(
+    wgslModule(SKY_SHARE_WGSL),
+    ['skySharePack', 'skyShareRough', 'skyShareOf', 'skyShareReflectance'],
+    {},
+  )
+  for (const [f0, share] of [
+    [
+      [0.04, 0.04, 0.04],
+      [1, 0.5, 0.25],
+    ],
+    [
+      [0.04, 0.04, 0.04],
+      [0, 0, 1],
+    ],
+    [
+      [0.9, 0.5, 0.1],
+      [0.5, 0.5, 0.5],
+    ],
+  ] as const) {
+    const packed = run.skySharePack([...f0], [...share]),
+      rough = run.skyShareRough([...f0], 0)
+    run
+      .skyShareOf(packed, rough)
+      .forEach((got, c) => assert.ok(Math.abs(got - share[c]!) < 1 / 250, `${got}`))
+    run
+      .skyShareReflectance(packed, rough)
+      .forEach((got, c) => assert.ok(Math.abs(got - f0[c]!) < 1 / 500, `${got}`))
+    assert.ok(packed[3]! >= 128, 'the flag that it is water stays')
+  }
+  assert.deepEqual([...run.skyShareOf([10, 10, 10, 255], 0.2)], [0, 0, 0], 'water with no sky')
+})
+
+test('the fog’s own textures hold at clear water what they hold at the sky beside it, and the image ends the same', () => {
+  const compose = (depth: number, scene: number, copy: number) => {
+    const depthTexture = {}
+    const loaded: Record<string, number[]> = {
+      scene: [scene, scene, scene, 1],
+      surface: [10, 255, 255, 254],
+      normals: [0, 1, 0, -0.1],
+      copy: [copy, copy, copy, 1],
+    }
+    const run = shaderRun<Record<string, (pixel: number[]) => { fog: number[]; side: number[] }>>(
+      wgslModule(separateComposeWgsl(false)),
+      [SEPARATE_COMPOSE_ENTRY],
+      {
+        view: {
+          viewport: [8, 8, 0, 0],
+          camera: [0, 0, 0, 1],
+          display: [1, 0, 0, 0],
+          preExposure: [1, 1, 0, 0],
+          views: [0, 0, 0, 0],
+          reflection: [1, 1, 2, 0],
+          background: [0.5, 0.5, 0.5, 1],
+          viewProjection: {},
+        },
+        textureDimensions: () => [8, 8],
+        textureLoad: (of: unknown) =>
+          of === depthTexture ? depth : (loaded[of as string] ?? [0, 0, 0, 0]),
+        ...{ words: {}, depth: depthTexture, sceneColor: 'scene', scatter: [...SCATTER, 0, 0] },
+        ...{ waterSurface: 'surface', waterNormals: 'normals', waterCopy: 'copy' },
+        directLights: { atmosphere: [[1, 0, 0, 0]] },
+        worldAt: () => [0, 0, 1],
+        depthRow: () => [0, 0, 0, 10],
+        fogBeyondAt: () => WHOLE,
+        fogOpaque: () => FRONT,
+      },
+    )
+    return run[SEPARATE_COMPOSE_ENTRY]!([4, 4, 0, 1])
+  }
+  const taken = copied({ fogs: [2, 0, ...SCATTER] }).out!
+  const copy = taken[0]! + (1 - taken[3]!) * SKY
+  near(copy, (SKY * left(WHOLE[3])) / left(FRONT[3]), 'what is left of the sky')
+  const sky = compose(0, SKY, 0),
+    water = compose(0.5, copy, copy)
+  near(water.fog[0]!, sky.fog[0]!, 'the light the blur mixes')
+  near(water.side[0]! / sky.side[0]!, 1, 'its spread')
+  near(water.fog[0]! + water.side[1]! * copy, sky.fog[0]! + sky.side[1]! * SKY, 'the image')
+})

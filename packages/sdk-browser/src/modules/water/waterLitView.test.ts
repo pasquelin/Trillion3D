@@ -31,7 +31,12 @@ function waterView(code: number) {
     ['waterFragment'],
     {
       uni: { lightView: code, roughDiffuse: 0, shadingAccurate: 0 },
-      water: { depthRow: [0, 0, 0, 1], filters: [0, 0, 0, 0], modes: [0, 0, 0, 0] },
+      water: {
+        depthRow: [0, 0, 0, 1],
+        filters: [0, 0, 0, 0],
+        fogs: [0, 0, 0, 1],
+        modes: [0, 0, 0, 0],
+      },
       discard: undefined,
       surfaceModel: 0,
       WATER_NONE: none,

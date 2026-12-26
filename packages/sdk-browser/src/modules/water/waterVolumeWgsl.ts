@@ -31,7 +31,7 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
  *    transmittance: the light reflected is not let in.
  * `luminance` is the visibility times the in-scattering plus the transmittance times what lies
  * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
- * that and the one toward the light, `sky` what lies behind and `skyShare` its share of the luminance where that is the sky.
+ * that and the one toward the light, `skyShare` the share of the luminance what lies behind has where that is the sky, none over a bed.
  */
 export const WATER_VOLUME_WGSL = wgslBlock(
   'WATER_VOLUME_WGSL',
@@ -39,7 +39,7 @@ export const WATER_VOLUME_WGSL = wgslBlock(
   `// The least part of a ray that goes along the view: one nearly across it would have a path without end.
 const WATER_SLANT=0.05;
 struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
-struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,sky:vec3f,skyShare:vec3f,}
+struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,skyShare:vec3f,}
 // The depth from which nothing lies behind the water, in metres: under it by far is the least share a texel with no surface (\`WATER_FAR\`) weighs in a read.
 const WATER_NO_BED=1e20;
 // The bent ray \`r\` as far as the bed the eye's own ray meets a metre past the surface. No longer than the most slanted one under still water.
@@ -71,7 +71,7 @@ fn waterBeside(uv:vec2f,held:vec2f,surfaceDepth:f32,slope:f32)->vec2f{
  return select(held*free,back,any(waterBehind(uv+back,surfaceDepth,slope).weights!=vec4f(0.0)));
 }
 fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
- var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0),vec3f(0.0),vec3f(0.0));
+ var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0),vec3f(0.0));
  if(visibility<=0.0){return out;}
  let size=uni.viewport;
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
@@ -129,8 +129,7 @@ fn waterVolume(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,
  let scattered=incoming*share*(vec3f(1.0)-fresnel);
  out.luminance=visibility*(scattered+transmittance*(behindLuminance*scaleBehind));
  // A read is as deep as the share of its texels with no surface: the sky's in the luminance.
- out.sky=behindLuminance;
- out.skyShare=visibility*transmittance*scaleBehind*saturate(behindDepth/WATER_FAR);
+ out.skyShare=visibility*transmittance*scaleBehind*select(0.0,saturate(behindDepth/WATER_FAR),behindDepth>=WATER_NO_BED);
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.

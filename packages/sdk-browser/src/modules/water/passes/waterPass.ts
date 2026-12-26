@@ -7,7 +7,6 @@ import {
   encodeColourCopy,
   encodeComposite,
   encodeCloudsBehindWater,
-  encodeFogBehindWater,
   encodeDepthPrepass,
   encodeRefractionMask,
   encodeSceneDepth,
@@ -32,7 +31,8 @@ import {
  *     with subgroup operations where `thinWaterWaveOps` and the device allow;
  *  4. the scene's colour (`WATER_COPY_PASS`): over the target, or the listed tiles alone where the
  *     refraction mask limits what is read, undownsampled;
- *  4b. the height fog on that copy (`encodeFogBehindWater`, `thinWaterUnderwaterFogWhenCameraIsAboveWater`, off by default);
+ *  4b. in the same pass, the fog that lies behind the water on that copy (`fsWaterFogCopy`): the fog without end under the sky, less the one up
+ *     to the water, and, with `thinWaterUnderwaterFogWhenCameraIsAboveWater` (off by default), the height fog over the surfaces;
  *  4c. the clouds on that copy (`encodeCloudsBehindWater`), for a camera that may intersect the water without being under it;
  *  5. the mask of the refraction (`WATER_MASK_PASS`) where a culling asks for it;
  *  6. the water shaded over the scene (`WATER_PASS`, `fsWater`): volume and lights, no blend, its
@@ -62,7 +62,6 @@ export function encodeWater(
     encodeSceneDepth(frame) +
     encodeTileList(frame) +
     encodeColourCopy(frame) +
-    encodeFogBehindWater(frame) +
     encodeCloudsBehindWater(frame) +
     encodeRefractionMask(frame) +
     encodeShading(frame) +

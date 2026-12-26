@@ -1,6 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
-import { DEPTH_ROW_WGSL } from '../../camera/depthRow.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { FOG_FREE_SURFACE_FLAG } from '../../materials/surface/surfaceModel.ts'
@@ -48,9 +47,6 @@ export const FOG_PASS_BINDINGS = (fogSphere: boolean): FogResourceBindings => ({
 /** The fog pass's entry point. */
 export const HEIGHT_FOG_ENTRY = 'heightFogMain'
 
-/** The fog behind the water's entry point. */
-export const FOG_BEHIND_WATER_ENTRY = 'fogBehindWaterMain'
-
 /** What a program that lays the fog over a point of the scene is made of (`fogOpaque`, `preExposed`, `worldAt`, the view and the fog's
  *  resources, in the fog pass's group 0): the fog pass's own, and a pass that fogs a layer it draws itself reads the same. */
 export const fogOverModules = (fogSphere: boolean) => [
@@ -64,16 +60,21 @@ export const fogOverModules = (fogSphere: boolean) => [
   fogBlockOf(FOG_PASS_BINDINGS(fogSphere)),
 ]
 
-const heightFogBody = (fogSphere: boolean, behindWater: boolean, mist = false) =>
-  wgslBlock(
-    `heightFogWgsl(${fogSphere},${behindWater},${mist})`,
-    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX, ...(behindWater ? [DEPTH_ROW_WGSL] : [])],
-    behindWater ? behindWaterText : `${fogOverText}${mist ? loadingMistText : heightFogText}`,
-  )
+/** The fog of a pixel no surface drew: whether one lies there — the sky's where an atmosphere is shown, else the background's where the fog
+ *  shows over it —, and the fog, for the eye at `eye`. */
+export const fogOverBareText = `
+fn fogsBare()->bool{return (${AIR_SHOWN})||(view.camera.w!=0.0&&fogsBackground());}
+fn fogOverBare(pixel:vec4f,eye:vec3f)->vec4f{
+ // The ray of the pixel: from the eye, or, in an orthographic view, parallel to the others, as the
+ // sky lies under it (airRay).
+ var dir=normalize(worldAt(pixel.xy,0.5)-eye);
+ if(view.camera.w==0.0){dir=normalize(worldAt(pixel.xy,0.5)-worldAt(pixel.xy,1.0));}
+ return fogBeyondAt(dir,eye,pixel.xy);
+}`
 
 /** The fog of a pixel: the light it scatters toward the eye and, in the alpha, the transmittance of the
  *  way; a pixel the fog leaves is discarded. */
-export const fogOverText = `
+export const fogOverText = `${fogOverBareText}
 // Whether nothing was drawn on the pixel: no surface, nor the thin water shaded since (\`view.reflection.z\`), which leaves its depth alone.
 fn fogBare(flag:u32,coord:vec2i)->bool{return flag==0u&&(view.reflection.z==${wgslF32(WATER_LAID.none)}||textureLoad(depth,coord,0)<=0.0);}
 fn fogOverPixel(pixel:vec4f)->vec4f{
@@ -82,15 +83,9 @@ fn fogOverPixel(pixel:vec4f)->vec4f{
  let eye=view.display.yzw;
  var over=vec4f(0.0,0.0,0.0,1.0);
  if(fogBare(flag,coord)){
-  // A pixel no surface drew: the sky's where an atmosphere is shown, else the background's where the
-  // fog shows over it; the raw output of a diagnostic view leaves it empty.
-  if(view.viewport.z!=0.0){discard;}
-  if(!(${AIR_SHOWN})&&(view.camera.w==0.0||!fogsBackground())){discard;}
-  // The ray of the pixel: from the eye, or, in an orthographic view, parallel to the others, as the
-  // sky lies under it (airRay).
-  var dir=normalize(worldAt(pixel.xy,0.5)-eye);
-  if(view.camera.w==0.0){dir=normalize(worldAt(pixel.xy,0.5)-worldAt(pixel.xy,1.0));}
-  over=fogBeyondAt(dir,eye,pixel.xy);
+  // The raw output of a diagnostic view leaves a pixel no surface drew empty.
+  if(view.viewport.z!=0.0||!fogsBare()){discard;}
+  over=fogOverBare(pixel,eye);
  }else{
   if(flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u){discard;}
   // A view of one lighting term shows it unfogged.
@@ -106,6 +101,18 @@ const heightFogText = `
  return vec4f(preExposed(over.rgb),1.0-over.a);
 }`
 
+/** The loading mist: its opacity over the point `P` and the fog `over`, unexposed, with a mist of the opacity `m` over it, exposed. */
+export const loadingMistOverText = `
+fn loadingMistAt(P:vec3f)->f32{
+ let m=directLights.fogView[${FOG_VIEW_SLOT.mist}];
+ return m.z*clamp((length(P-view.display.yzw)-m.x)/max(m.y-m.x,1e-3),0.0,1.0);
+}
+fn loadingMistOver(over:vec4f,m:f32)->vec4f{
+ let sky=preExposed(directLights.atmosphereView[${VIEW_SLOT.haze}].xyz);
+ let colour=select(directLights.fogView[${FOG_VIEW_SLOT.mistColour}].rgb,sky,${AIR_SHOWN});
+ return vec4f(colour*m+preExposed(over.rgb)*(1.0-m),over.a*(1.0-m));
+}`
+
 /**
  * The fog pass while the world loads (`../../frame/render/loadingMist.ts`): the fog of a pixel, and
  * over it the loading mist, which hides a surface the more the farther it lies past the mist's start
@@ -113,47 +120,21 @@ const heightFogText = `
  * shown, else in the view's background (`FOG_VIEW_SLOT.mistColour`). A pixel no surface drew keeps
  * its fog alone. Its own program: the one bound once the world has loaded reads nothing of it.
  */
-const loadingMistText = `
-fn loadingMistAt(pixel:vec4f)->f32{
- let coord=vec2i(pixel.xy);
- let flag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r&${SURFACE_MODEL_MASK}u;
- if(fogBare(flag,coord)){return 0.0;}
- let m=directLights.fogView[${FOG_VIEW_SLOT.mist}];
- let d=length(worldAt(pixel.xy,textureLoad(depth,coord,0))-view.display.yzw);
- return m.z*clamp((d-m.x)/max(m.y-m.x,1e-3),0.0,1.0);
-}
+const loadingMistText = `${loadingMistOverText}
 @fragment fn ${HEIGHT_FOG_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let over=fogOverPixel(pixel);
- let m=loadingMistAt(pixel);
- let sky=preExposed(directLights.atmosphereView[${VIEW_SLOT.haze}].xyz);
- let colour=select(directLights.fogView[${FOG_VIEW_SLOT.mistColour}].rgb,sky,${AIR_SHOWN});
- return vec4f(colour*m+preExposed(over.rgb)*(1.0-m),1.0-over.a*(1.0-m));
-}`
-
-/** The scene without the water, fogged: the copy's pixel (a block of the view's `factor` by `factor`, `factor` the ratio of the render targets' size to the copy's, rounded up as the copy's size is)
- *  holds the surface at the depth along the view (`depthRow`) `waterLinearDepth` reads; its point is where its ray crosses that depth, and the fog along the way from the
- *  eye to it is laid as the pass lays it on the image. A pixel no surface drew (the depth at its furthest), whose fog the water lays itself
- *  (`waterSkyFogged`), one shown as it is and one that opts out of the fog are left. */
-const behindWaterText = `
-@group(0) @binding(${DEFERRED_BINDINGS.waterLinearDepth}) var waterLinearDepth:texture_2d<f32>;
-@fragment fn ${FOG_BEHIND_WATER_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let coord=vec2i(pixel.xy);
- let factor=ceil(f32(textureDimensions(words).x)/f32(textureDimensions(waterLinearDepth).x));
- let full=min((pixel.xy+0.5)*factor,view.viewport.xy)-0.5;
- let surfaceFlag=textureLoad(words,vec2i(full),${SURFACE_WORDS.flags},0).r;let flag=surfaceFlag&${SURFACE_MODEL_MASK}u;
- let linear=textureLoad(waterLinearDepth,coord,0).r;
- if(flag==0u||flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u||linear>=1e29){discard;}
- let eye=view.display.yzw;
- let a=worldAt(full,1.0);
- let b=worldAt(full,0.5);
- let row=depthRow(view.viewProjection);
- let clipA=dot(row,vec4f(a,1.0));
- let slope=dot(row.xyz,b-a);
- let over=fogOpaque(a+(b-a)*((linear-clipA)/select(slope,1e-12,abs(slope)<1e-12)),eye,full);
- return vec4f(preExposed(over.rgb),1.0-over.a);
+ let flag=textureLoad(words,coord,${SURFACE_WORDS.flags},0).r&${SURFACE_MODEL_MASK}u;
+ var m=0.0;
+ if(!fogBare(flag,coord)){m=loadingMistAt(worldAt(pixel.xy,textureLoad(depth,coord,0)));}
+ let laid=loadingMistOver(over,m);
+ return vec4f(laid.rgb,1.0-laid.a);
 }`
 
 /** The fog pass's program. */
 export const heightFogWgsl = (fogSphere: boolean, mist = false) =>
-  heightFogBody(fogSphere, false, mist)
-export const fogBehindWaterWgsl = (fogSphere: boolean) => heightFogBody(fogSphere, true)
+  wgslBlock(
+    `heightFogWgsl(${fogSphere},${mist})`,
+    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX],
+    `${fogOverText}${mist ? loadingMistText : heightFogText}`,
+  )

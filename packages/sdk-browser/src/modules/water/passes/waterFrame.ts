@@ -3,11 +3,10 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
+import { waterFogCopy, waterFogsOf } from './waterFogCopy.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
-import { litImageShown } from '../../../frame/prepare/lit.ts'
-import { waterViewOf } from '../waterView.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
 import {
   waterFiltersField,
@@ -61,6 +60,8 @@ export interface WaterFrame {
   height: number
   copyWidth: number
   copyHeight: number
+  /** The fog that lies behind the water, laid on the copy of the scene; none where the image lays none after the water. */
+  fogCopy: ReturnType<typeof waterFogCopy>
   /** The water's depth is drawn before the shading (`thinWaterDepthPrepass`). */
   prepass: boolean
   /** The reflection composite is drawn: the water reflects something. */
@@ -141,15 +142,8 @@ function writeWaterSun(
     layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
     projected: sunLayer >= 0,
   }
-  return writeWaterParams(rt, device, targets, settings, separated, sun, fogAfterWater(rt))
+  return writeWaterParams(rt, device, targets, settings, separated, sun, waterFogsOf(rt, settings))
 }
-
-/** Whether the image lays a fog over the water once it is shaded: a height or distance fog, or a fog sphere, in a lit image whose
- *  camera is not under the water, whose fog is laid before it. */
-export const fogAfterWater = (rt: WebgpuPagesRuntime) =>
-  waterViewOf(rt).stage === 'after' &&
-  litImageShown(rt) &&
-  (!!rt.lights.store.environment?.fog || (rt.gpu.fogSphere?.plan.count ?? 0) > 0)
 
 /** The targets a view beside the main one drew water in, for as long as the view lives: let go, it leaves them to the main one. */
 const drawnBeside = viewState<WaterTargets>((targets) => {
@@ -158,13 +152,14 @@ const drawnBeside = viewState<WaterTargets>((targets) => {
 
 /** Keeps ready what the image the water enters in reads, none of it in view now: its targets, kept or made at this size — the
  *  session's one set, left at the size of the view that draws the water: a view beside the main one makes none, nor the main one while
- *  a view beside it was the last to draw there —, and the programs of the
+ *  a view beside it was the last to draw there —, the programs of the fog behind the water and those of the
  *  sun's shadow on it, which start only as an image asks for that shadow; the field shadow's mask goes as soon as none is asked.
  *  Nothing is encoded. */
 function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { waterTargets } = rt.blendState
   if (!waterTargets || (rt.views.active === rt.views.main && !waterTargets.besideMain))
     waterTargetsOf(rt, device)
+  waterFogCopy(rt, device)
   const shadows = shadowsCode()
   // Each setting read alone: the targets' own watch (`WaterTargets.watch`) tells its moves to the next image drawn.
   if (
@@ -222,6 +217,9 @@ function waterFrameOf(
   const masked = writeWaterSun(rt, device, targets, settings, separated)
   const { sunLayer, fieldSunLayer, fieldSun } = waterSun
   const [width, height] = rt.gpu.targetSize
+  // Its programs are asked with the water's own, whether a fog shows or not.
+  const fogCopy = waterFogCopy(rt, device)
+  const words = waterFogsOf(rt, settings)
   const reflects = settings.thinWaterReflection !== 'disabled'
   const tiling = tilingOf(
     settings,
@@ -243,6 +241,7 @@ function waterFrameOf(
     stages: waterScenePipelines(device),
     scene: waterSceneGroups(device, targets, hdrView, depthView),
     settings,
+    fogCopy: words[0] || words[1] ? fogCopy : undefined,
     width,
     height,
     copyWidth: ceilDiv(width, targets.factor),

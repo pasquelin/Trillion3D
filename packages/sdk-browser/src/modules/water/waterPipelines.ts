@@ -8,7 +8,7 @@ import { cullOf } from '../../blend/plan/planCull.ts'
 import { emptyLayout } from '../../blend/transmission/distortionGroups.ts'
 import { waterRipplesLayout } from './ripples/ripplesLent.ts'
 import { waterExclusionEntry, waterTableLayout } from './waterExclusionTable.ts'
-import { waterBlendLayout, waterFogFits, type WaterBlendPass } from './waterBlendGroups.ts'
+import { waterBlendLayout, type WaterBlendPass } from './waterBlendGroups.ts'
 import { PLAIN_VARIANT, type BlendVariant } from '../../blend/variant.ts'
 import {
   STAGE,
@@ -207,15 +207,14 @@ export function createWaterPipelines(
   const colour = waterShadeTargets(feedback, separate)
   // The shading on the part of the blend group it reads (`waterBlendLayout`), the reflection's group and its part of the water's.
   const shadeBlend = waterBlendLayout(device, layout, 'shade')
-  const entry = waterFogFits(device, layout) ? 'fsWaterFogged' : 'fsWater'
   const groups = [
     ...reflectedGroups(device),
     waterGroupLayout(device, 'shade', exclusion),
     ...(ripples ? [waterRipplesLayout(device)] : []),
   ]
   const shade = [
-    prepared(entry, colour, false, shadeBlend, groups),
-    prepared(entry, colour, true, shadeBlend, groups),
+    prepared('fsWater', colour, false, shadeBlend, groups),
+    prepared('fsWater', colour, true, shadeBlend, groups),
   ]
   const composite = compositePipelines(device, module, layout)
   const programs = [...depth, ...shade.flat(), ...composite]
