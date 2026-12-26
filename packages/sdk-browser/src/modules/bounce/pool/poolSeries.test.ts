@@ -4,13 +4,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createBouncePool } from './pool.ts'
-import { POOL_PARAMS } from '../../../lighting/bounce/pool/poolLayout.ts'
+import { POOL_PARAMS, POOL_WORK } from '../../../lighting/bounce/pool/poolLayout.ts'
 import { poolParts } from './poolParts.fixture.ts'
 import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
 
 /** A pool on a fake device, and one image of it — the marks cleared, the pass, the statistics copied —, submitted. */
 async function poolImages() {
-  const { device, buffers } = fakeDevice()
+  const { device, buffers, submits } = fakeDevice()
   const { parts, cascades } = poolParts(device, false)
   const pool = await createBouncePool(device, cascades, parts)
   const work = {
@@ -34,14 +34,17 @@ async function poolImages() {
     pool.copy(encoder)
     return encoder
   }
-  const image = async () => {
-    const encoder = encode()
+  const draw = () => submit(encode())
+  const submit = (encoder: GPUCommandEncoder) => {
     device.queue.submit([encoder.finish()])
     commitSubmitted(encoder)
     pool.submitted()
+  }
+  const image = async () => {
+    draw()
     await pool.settled()
   }
-  return { device, pool, buffers, image, encode }
+  return { pool, buffers, submits, draw, submit, image, encode }
 }
 
 // Mutant: the pass that took the inputs not counted till its statistics are read (`encoded` raising nothing for `inputs`), red.
@@ -158,24 +161,80 @@ test('inputs that settle by themselves have every pass trace the probes again, a
   pool.dispose()
 })
 
-// Mutant: no copy made once a buffer is back (`tellLast`), red: the passes drawn while all were in flight are never told of.
-test('the last pass drawn while every buffer was in flight is told of with no image more', async () => {
-  const { device, pool, buffers, encode } = await poolImages()
-  const staging = () =>
-    buffers.filter((buffer) => /pool statistics readback/.test(buffer.label ?? ''))
+/** The staging buffers of the statistics made so far. */
+const staging = <T extends { label?: string }>(buffers: readonly T[]) =>
+  buffers.filter((buffer) => buffer.label?.includes('pool statistics readback'))
+
+// Mutants, each red: no copy made once the buffers are back (`tellLast`), the cells opened while all were in flight are never told of;
+// a view that waits for the statistics of its last pass, drawn for ever on a card slower than its images.
+test('a still view holds though no buffer was free for its last passes, and wakes for the cells they opened with no image more', async () => {
+  const { pool, buffers, draw, image } = await poolImages()
+  const view = {}
+  pool.viewDrawn(view, true, true)
+  pool.freeze(false)
+  for (let k = 0; k < 2; k++) await image()
   // Images faster than the card: none of their mappings lands between two of them.
-  for (let k = 0; k < 8; k++) {
-    const encoder = encode()
-    device.queue.submit([encoder.finish()])
-    commitSubmitted(encoder)
-    pool.submitted()
+  const still = () => {
+    pool.viewDrawn(view, false, false)
+    pool.freeze(false)
+    draw()
   }
-  const made = staging().length
-  const reads = pool.stats.reads
+  for (let k = 0; k < 8; k++) still()
+  assert.equal(pool.workingFor(view), false, 'nothing is owed for the statistics alone')
+  const made = staging(buffers).length,
+    { reads } = pool.stats
+  const work = buffers.find((buffer) => buffer.label?.includes('pool work'))!
+  // Only the late copy carries these: a cell given, which holds nothing yet.
+  const words = new Uint32Array(work.data!.buffer)
+  words[POOL_WORK.given] = words[POOL_WORK.unfilled] = 1
   await pool.settled()
   assert.equal(pool.stats.reads, reads + 4, 'the three in flight, and the last pass')
-  assert.equal(staging().length, made, 'no buffer more')
+  assert.equal(pool.workingFor(view), true, 'its cells')
+  assert.equal(staging(buffers).length, made, 'no buffer more')
   await pool.settled()
   assert.equal(pool.stats.reads, reads + 4, 'told once')
+  pool.dispose()
+})
+
+// Mutant: the late copy asked by a read alone (`onSettled`), red: an image held for its slot on the canvas (`frame/loop/slot.ts`) is never told of.
+test('a pass submitted once every read is back is told of, though no buffer was free as it was encoded', async () => {
+  const { pool, draw, submit, encode } = await poolImages()
+  for (let k = 0; k < 3; k++) draw()
+  const held = encode()
+  await pool.settled()
+  const { reads } = pool.stats
+  submit(held)
+  await pool.settled()
+  assert.equal(pool.stats.reads, reads + 1)
+  pool.dispose()
+})
+
+// Mutant: the late copy made as soon as one buffer is back (`ring.held`), red: images that outrun the card pay a submit more a read.
+test('a buffer back while others are in flight is left to the next image', async () => {
+  const { pool, buffers, submits, draw } = await poolImages()
+  const landings: (() => void)[] = []
+  const turn = () => new Promise((read) => setImmediate(read))
+  for (let k = 0; k < 3; k++) draw()
+  await pool.settled()
+  for (const buffer of staging(buffers)) {
+    const map = buffer.mapAsync.bind(buffer)
+    buffer.mapAsync = async (...range) => {
+      await new Promise<void>((land) => landings.push(land))
+      return map(...range)
+    }
+  }
+  for (let k = 0; k < 5; k++) draw()
+  const sent = submits.length
+  for (let k = 0; k < 4; k++) {
+    landings.shift()!()
+    await turn()
+    assert.equal(submits.length, sent + k, 'no submit but the images')
+    draw()
+  }
+  while (landings.length) {
+    landings.shift()!()
+    await turn()
+  }
+  assert.equal(submits.length, sent + 4, 'the last image told of itself')
   pool.dispose()
 })
