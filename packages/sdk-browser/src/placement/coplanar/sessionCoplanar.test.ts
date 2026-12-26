@@ -7,12 +7,8 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flushCoplanarLayers } from './sessionCoplanar.ts'
-import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { square } from './coplanar.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
-import { box } from '../../session/world/contentsAhead.fixture.ts'
-import { contentsLinked } from '../../session/world/contentsLinked.fixture.ts'
-import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
-import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { compactList, renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -42,30 +38,6 @@ test('a line reaches over the layer the compiler stacked a decal to on a face, i
   assert.ok(marked.includes(2), 'its record written again')
   assert.deepEqual([layers.layerOf(0), layers.layerOf(1)], [0, 0], 'the walls laid out by none')
 })
-
-/** A run-time primitive's root: a square of the plane y = 0 from (`from`, `from`) to (`to`, `to`), facing up. */
-function square(
-  from: number,
-  to: number,
-  node: object = { primitive: 'triangles', renderOrder: 0 },
-) {
-  const geometry = new Geometry()
-  geometry.setAttribute(
-    'position',
-    new BufferAttribute(Float32Array.of(from, 0, from, to, 0, from, to, 0, to, from, 0, to), 3),
-  )
-  geometry.setIndex(new BufferAttribute(Uint32Array.of(0, 2, 1, 0, 3, 2), 1))
-  const drawSource = {
-    geometry,
-    declaration: { side: 'front' },
-    node,
-  }
-  return {
-    world: { elements: Array.from(IDENTITY_MATRIX4) },
-    runtime: true,
-    pages: [{ depthLayer: 0, drawSource }],
-  }
-}
 
 /** A session over `roots` (`square`), its layers flushed. */
 function sessionOver(roots: ReturnType<typeof square>[]) {
@@ -301,33 +273,4 @@ test('two instances of one mesh in one plane are stacked by their rows, whicheve
   })
   const { layers } = sessionOver([second, first])
   assert.deepEqual(layers(), [1, 0], 'the later row on top')
-})
-
-// Mutant: `followPlaced` out of `layOut`, red: the second poster still shows.
-test('a poster that leaves the scene and comes back as it stood shows over the other at the next image', async (t) => {
-  const posters = [box(1), box(1)],
-    scene = object.group().add(posters[0], posters[1])
-  const { contents, link } = contentsLinked(scene)
-  t.after(() => (contents.dispose(), contents.cuts.dispose()))
-  scene.traverse((node) => (node._link = link))
-  contents.changed(scene)
-  await contents.resolve()
-  const roots = [square(0, 2, posters[0]), square(1, 3, posters[1])]
-  const rt = {
-    setup: { source: scene },
-    layout: {
-      selectionRoots: roots,
-      rootIndex: { revision: 0 },
-      clusters: { placementInfo: { mark: () => {} } },
-    },
-    vis: { drawLayerSlots: 16 },
-  } as unknown as WebgpuPagesRuntime
-  const layers = () => (
-    flushCoplanarLayers(rt, {} as GPUDevice),
-    [0, 1].map((rank) => rt.vis.coplanar!.layers.layerOf(rank))
-  )
-  assert.deepEqual(layers(), [0, 1], 'the one placed last over the other')
-  scene.remove(posters[0])
-  scene.add(posters[0])
-  assert.deepEqual(layers(), [1, 0], 'the one back last over the other')
 })
