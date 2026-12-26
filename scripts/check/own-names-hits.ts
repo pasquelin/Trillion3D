@@ -24,6 +24,15 @@ export function placed(file: string, text: string, found: Found[]): Hit[] {
   })
 }
 
+/** A golden of digests, and the digest a line of it holds after its key: a hash in letters and digits, which can spell a short term
+ *  by chance (`census.golden.json`). */
+const DIGESTS_FILE = /\/census\.golden\.json$/
+const DIGEST = /(?<=^ *"[^"\n]+": ")[\w-]{12}(?= \d+",?$)/gm
+
+/** `text`, the content of `file`, its digests blanked where it is a golden of them: every place and line stays, its keys are read. */
+export const undigested = (file: string, text: string) =>
+  DIGESTS_FILE.test(file) ? text.replace(DIGEST, (digest) => ' '.repeat(digest.length)) : text
+
 /** A backticked word. */
 const TICKED = /`([^`\n]+)`/g
 

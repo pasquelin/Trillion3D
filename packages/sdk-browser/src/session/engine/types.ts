@@ -17,6 +17,7 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { HairStrandsReader } from '../../modules/hair/file/engine.ts'
 import type { LightProfileReader } from '../../modules/lightProfiles/file/engine.ts'
+import type { MeshFiles } from '../../lighting/meshFiles.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
@@ -45,6 +46,7 @@ import type { WorldModuleGates } from '../moduleGates.ts'
 import type { FilledModule } from '../world/slotModules.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
+import type { MirrorSight } from '../../modules/planarReflections/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/engine.ts'
@@ -112,6 +114,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  with their shadow maps; `undefined` when the module is off, which releases what an earlier word
    *  made. Takes effect at the next frame. */
   applySky(sky: ResolvedSky | undefined): void
+  /** What the scene's planar reflection number `at` shows of it from the main view `main`: null for
+   *  one that view does not see, undefined past the last one. Valid until the next read. */
+  mirrorSight(at: number, main: EngineCamera): MirrorSight | null | undefined
+  /** The slot the lights' store holds the light `id` at, the order the shadowed suns are read in; −1 for
+   *  none. */
+  lightSlot(id: string): number
   /** The particles module stopped: what the session holds of the world's particles on the GPU —
    *  their pools' states, the arenas, the pipelines, the sort and the counts — given back at once,
    *  made again by the first frame with a pool once it starts. Whether it held any: an image drawn
@@ -464,6 +472,8 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   distanceFields?: readonly MeshField[]
   /** The imprints the meshes keep (`meshImprints.bin`), none for a cache whose meshes kept none. */
   meshImprints?: readonly MeshImprints[]
+  /** The caches those two come from, one joined or let go while the session runs among them. */
+  meshFiles?: MeshFiles
   /** The reader of the strands of the cache's curves (`hairStrands.bin`), none for a cache whose scene
    *  carries none; called only while the strands are on (`hairStrands`). */
   hairStrandsFile?: HairStrandsReader

@@ -7,7 +7,7 @@
   (`CellPrimeIo.running`), never behind its engines; one the device refuses is said once as `content-refused`
   (`noticeRefused`) and the running cut kept. A placement destroyed — itself or a node above it, each node
   told first (`Object3D._destroying`) — tells every world that lists it (`watchPlacement`,
-  `contents.ts` `createModelWatch`): its cells stand hidden at the world it stood at
+  `contentsHeld.ts` `createModelWatch`): its cells stand hidden at the world it stood at
   (`placedWorld`), the world drops it from its members and hides its rows at once (`unplace`), then
   forgets it at its next reconcile or opening, a session running or not, its cells closed — asked
   again while a session refuses, gone with a session that closes —, never parked; its rank is given

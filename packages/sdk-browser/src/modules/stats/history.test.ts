@@ -115,7 +115,14 @@ test("a table's Avg and its trend are one figure: every time row of the report, 
     {
       ...span,
       ...{ last: {} as FrameMetrics, world: { index: 0, count: 1 }, page: null, profile: [] },
-      ...{ sceneTriangles: null, held: false, gpuLast: false, why: null, strip: null },
+      ...{
+        sceneTriangles: null,
+        camera: null,
+        held: false,
+        gpuLast: false,
+        why: null,
+        strip: null,
+      },
     },
     statsParts(undefined),
   )

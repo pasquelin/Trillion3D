@@ -6,9 +6,32 @@ import type { NotInCore } from './not-in-core.ts'
 
 /** The groups of the modules that draw in the image — the path tracer, the density volumes, the
  *  decals, the tyre marks, the subsurface scattering, the thin water, the hair strands, the
- *  displacement, the virtual textures, the instruments, the sorted translucency —, each with its
- *  folders and the files of it the core holds all the same (`NotInCore`). */
+ *  displacement, the virtual textures, the instruments, the sorted translucency — and what a world's
+ *  scene draws, each with its folders and the files of it the core holds all the same (`NotInCore`). */
 export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
+  {
+    // What a world's scene draws once a session opens — its batches, poses and model joins,
+    // the source its session opens on and what a frame writes to it —, and the preparation's own
+    // world: the session family's code. The core holds who the scene draws, what changed and the cuts,
+    // which wait for no code (`session/world/contentsHeld.ts`, `contentsAhead.ts`).
+    name: "the scene's drawn contents",
+    under: [
+      'sdk-browser/src/session/world/contents.js',
+      'sdk-browser/src/session/world/contentsArriving.js',
+      'sdk-browser/src/session/world/sessionWrites.js',
+      'sdk-browser/src/session/world/source.js',
+      'sdk-browser/src/session/world/batches.js',
+      'sdk-browser/src/session/world/worldAssemblies.js',
+      'sdk-browser/src/session/world/leaving.js',
+      'sdk-browser/src/session/world/poses/pose',
+      'sdk-browser/src/session/world/seats.js',
+      'sdk-browser/src/session/world/repaint.js',
+      'sdk-browser/src/session/world/materials/surface.js',
+      'sdk-browser/src/session/world/models/modelJoin',
+      'sdk-browser/src/session/world/prepareEngineCode.js',
+    ],
+    held: [],
+  },
   {
     // The path tracer: its code fetched with its family by the first image that wants it, its row
     // read by the renderer alone; a world whose path tracing module is off fetches none of it.
@@ -98,10 +121,11 @@ export const NOT_IN_CORE_DRAWING: readonly NotInCore[] = [
     under: ['sdk-browser/src/modules/water/', 'sdk-core/src/modules/water/'],
     // The module's price, which the core reads through its light doors
     // (`modules/water/world/engine.ts`, `sdk-core/src/modules/water/engine.ts`): the world's gate on
-    // its images, which its life (`session/world/slotLife.ts`) turns, and the descriptor the table
-    // lists.
+    // its images, which its life (`session/world/slotLife.ts`) turns, whether anything moves a
+    // world's water, asked before its sight is fetched, and the descriptor the table lists.
     held: [
       'sdk-browser/src/modules/water/world/gate.js',
+      'sdk-browser/src/modules/water/world/moves.js',
       'sdk-core/src/modules/water/descriptor.js',
     ],
   },
