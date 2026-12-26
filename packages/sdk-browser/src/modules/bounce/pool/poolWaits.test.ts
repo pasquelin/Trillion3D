@@ -12,13 +12,13 @@ function closedPool() {
   const image = (
     view: object,
     moved: boolean,
-    { wanted = true, lost = false, left = false, told = true } = {},
+    { wanted = true, lost = false, left = false } = {},
   ) => {
     waits.viewDrawn(view, moved, false)
     if (!wanted) return
     waits.wanted()
     const flight = changes.flight()
-    waits.encoded(++frame, changes.take(waits.drawn), told)
+    waits.encoded(++frame, changes.take(waits.drawn))
     if (left) waits.viewLeft(view)
     if (lost) flight.settled()
     else flight.submitted()
@@ -155,18 +155,16 @@ test('the waits keep nothing of a view let go whose move no pass is to take', ()
   assert.equal(waits.waits(lost), true, 'the move is still owed')
 })
 
-// Mutant: a pass whose statistics no buffer carries waited for (`viewWaits`), red: on a busy card a still view is drawn for ever.
+// Mutant: the cells given since the last statistics claimed for the last view drawn alone, or not at all (`claimCells`), red.
 test('a still view asks no image for its statistics alone, and is woken by those that come late', () => {
   const { waits, image, read } = closedPool()
   const view = {}
   image(view, true)
   read(Infinity, 0, 6)
-  image(view, false, { told: false })
-  assert.equal(waits.waits(view), false, 'no buffer was free: nothing is owed for it')
-  image(view, false, { told: false })
-  assert.equal(waits.untold(3), true, 'the last pass is still to be told of')
-  waits.told(3)
-  assert.equal(waits.untold(3), false)
+  for (let k = 0; k < 2; k++) {
+    image(view, false)
+    assert.equal(waits.waits(view), false, 'not read yet: nothing is owed for it')
+  }
   read(1, 1, 7)
-  assert.equal(waits.waits(view), true, 'the cell its untold passes opened holds nothing')
+  assert.equal(waits.waits(view), true, 'the cell its passes opened holds nothing')
 })
