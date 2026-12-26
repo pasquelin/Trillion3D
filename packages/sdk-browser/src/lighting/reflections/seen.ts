@@ -20,7 +20,7 @@ const TRIANGLE_RAYS_ROUGHEST = '0.15'
 const TRIANGLE_RAYS_SHARP = '50.0'
 const TRIANGLE_RAYS_NONE = '150.0'
 
-const seenText = (lanes: MarchLanes) => `fn reflectionThickness()->f32{
+const SEEN_RULES_TEXT = `fn reflectionThickness()->f32{
  return select(REFLECTION_THICKNESS,reflectionView.march.x/reflectionView.slab.x,slabPerspective(reflectionView.slab));
 }
 fn reflectionPlaneDepth(H:vec2f,cell:vec2f,plane:vec3f)->f32{return plane.x+dot(H-cell,plane.yz);}
@@ -92,15 +92,16 @@ fn reflectionHitCertain(ray:ReflectionRay,t:f32)->bool{
 fn reflectionShownSharp(P:vec3f,rough:f32,g:vec2u)->bool{
  let far=(viewEyeDistance(P)-${TRIANGLE_RAYS_SHARP})/(${TRIANGLE_RAYS_NONE}-${TRIANGLE_RAYS_SHARP});
  let dull=(rough-${TRIANGLE_RAYS_SMOOTH})/(${TRIANGLE_RAYS_ROUGHEST}-${TRIANGLE_RAYS_SMOOTH});
- return max(far,dull)<reflectionEdgeNoise(g);
+ return max(far,dull)<reflectionPixelNoise(g);
 }
 /** Whether the screen hands its hit at \`t\` on the surface of flags \`flags\` to the next stages to meet (\`reflectionHitCertain\`): one it
  *  cannot vouch for on a surface the fields hold, the scene traced — they meet that surface, or what lies past it, and where they vouch for
  *  nothing there the screen's light stands (\`reflectionMetAnswers\`). One no field holds stays the screen's: nothing else could show it. */
 fn reflectionHitHanded(ray:ReflectionRay,t:f32,flags:u32)->bool{
  return reflectionDone(REFLECTION_SCENE_TRACES)&&hasFieldShape(flags)&&!reflectionHitCertain(ray,t);
-}
-struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
+}`
+
+const seenText = (lanes: MarchLanes) => `struct ReflectionSeen{answer:RadianceAnswer,left:f32,}
 /** The march of the screen along a ray (\`reflectionRaySpan\`), \`live\` false for a thread with no ray to march, which still takes part in it (\`screenMarchLanes.ts\`). */
 fn reflectionSeenMarch(ray:ReflectionRay,live:bool)->ScreenHit{
  return screenMarch(ray.o,ray.d,select(0.0,ray.end,live),reflectionThickness(),reflectionView.thickness,reflectionView.slab,reflectionView.scene.x,true${lanes === 'none' ? '' : ',reflectionView.taps.z'});
@@ -128,6 +129,9 @@ const DISTANT_TEXT = `fn reflectionFarthest(cell:vec2i)->f32{
  if(hizLevelCount()<2){return hizOpaqueDepth(cell);}
  return hizCellFurthest(cell/vec2i(2),1);
 }
+/** The far march of \`ray\` over the farthest depths, in \`ReflectionView.scene.y\` steps from \`dither\` of one: where it meets the image (\`z\` 1), or
+ *  none. On a layer whose rays nothing averages, which starts every ray at the middle, one more look follows a step over which the ray went
+ *  behind a surface and out past its edge, where it passes that surface's depth: whether a step falls there would show as bands. */
 fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
  let n=f32(reflectionView.scene.y);
  let total=ray.d*ray.end;
@@ -136,7 +140,9 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
  let perspective=slabPerspective(reflectionView.slab);
  let drop=select(ray.span*reflectionView.slab.z/reflectionView.slab.x,(ray.o.z-reflectionView.slab.y)*ray.span/(ray.wb+ray.span),perspective);
  let tolerance=max(select(0.0,abs(total.z),perspective),drop*reflectionView.march.y)/n;
+ let averaged=reflectionDone(REFLECTION_TEMPORAL);
  var last=0.0;
+ var before=0.0;
  for(var k=1u;k<=reflectionView.scene.y;k++){
   let at=first+each*f32(k);
   if(any(at.xy<vec2f(0.0))||any(at.xy>=view.viewport.xy)){break;}
@@ -145,7 +151,12 @@ fn reflectionLinearTrace(ray:ReflectionRay,dither:f32)->vec3f{
   if(depth>0.0&&abs(diff+tolerance)<tolerance){
    return vec3f(first.xy+each.xy*(f32(k-1u)+saturate(last/(last-diff))),1.0);
   }
+  if(!averaged&&last>0.0&&at.z<before&&before-depth>2.0*tolerance){
+   let met=first.xy+each.xy*(f32(k-1u)+saturate(last/max(-each.z,1e-20)));
+   if(abs(reflectionFarthest(vec2i(met))-before)<tolerance){return vec3f(met,1.0);}
+  }
   last=diff;
+  before=depth;
  }
  return vec3f(0.0);
 }
@@ -246,5 +257,5 @@ export const reflectionSeenWgsl = (
       hasFieldShape,
       slabPerspective,
     ],
-    `${seenText(lanes)}\n${DISTANT_TEXT}`,
+    `${SEEN_RULES_TEXT}\n${seenText(lanes)}\n${DISTANT_TEXT}`,
   )
