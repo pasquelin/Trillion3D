@@ -69,6 +69,19 @@ const sourceOf = (rt: WebgpuPagesRuntime): CoplanarSource => ({
 const drawnOver = (root: Roots[number] | undefined) =>
   !!root?.runtime && (root.pages[0]?.depthLayer ?? 0) > 0
 
+/** The deepest layer the own clusters of the root at a rank are drawn on, none (0) for a line — its own is over them —, read once a
+ *  primitive: its pages are shared by all its placements. */
+function ownLayers(rt: WebgpuPagesRuntime) {
+  const own = new WeakMap<readonly { depthLayer: number }[], number>()
+  return (rank: number) => {
+    const root = rt.layout.selectionRoots[rank]
+    if (!root || drawnOver(root)) return 0
+    let layer = own.get(root.pages)
+    if (layer === undefined) own.set(root.pages, (layer = depthLayerSlots(root.pages) - 1))
+    return layer
+  }
+}
+
 /** The placements of the nodes that left the scene and came back since count `from` looked at again:
  *  the scene placed them last, whether a row of theirs was written or none. O(them); every root once
  *  the journal no longer holds them all. The count read up to. */
@@ -102,23 +115,15 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
     placedKeys(rt, rank, keys, true)
     layers.place(rank)
   }
-  // The deepest layer of a primitive's own clusters, read once a primitive: its pages are shared by all its placements.
-  const own = new WeakMap<readonly { depthLayer: number }[], number>()
-  /** Root `rank` joined: the deepest layer its own clusters are drawn on, a line's left out — its own is over them. */
-  const ownLayer = (rank: number) => {
-    const root = rt.layout.selectionRoots[rank]
-    if (!root || drawnOver(root)) return
-    let layer = own.get(root.pages)
-    if (layer === undefined) own.set(root.pages, (layer = depthLayerSlots(root.pages) - 1))
-    compiled = Math.max(compiled, layer)
-  }
+  const ownLayer = ownLayers(rt)
   // The layers follow every compaction of the roots' ranks: the roots that stay keep their serials
   // and layers (`renumberCoplanar`), the deepest own layer is read again of them, and the roots
   // looked at are those that stay, so none is laid again from none.
   holdRanks(rt.layout, 'coplanar', ({ roots }) => {
     renumberCoplanar(layers, roots)
     compiled = 0
-    for (let rank = 0; rank < known; rank++) if (roots.of(rank) >= 0) ownLayer(rank)
+    for (let rank = 0; rank < known; rank++)
+      if (roots.of(rank) >= 0) compiled = Math.max(compiled, ownLayer(rank))
     known = keptBefore(roots, known)
   })
   return {
@@ -147,7 +152,7 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
       }
       for (let rank = known; rank < count; rank++) {
         place(rank)
-        ownLayer(rank)
+        compiled = Math.max(compiled, ownLayer(rank))
       }
       known = count
       placed = followPlaced(rt, layers, placed)
