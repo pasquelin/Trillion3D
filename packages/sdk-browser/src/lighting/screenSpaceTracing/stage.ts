@@ -66,7 +66,6 @@ import {
 import { turnOnSubmit } from '../../gpu/core/turnOnSubmit.ts'
 import { followsLast } from '../../frame/loop/imageNumber.ts'
 import { retire, retireDisposable } from '../../gpu/core/frameRetire.ts'
-import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import type { HeldImage } from '../reflections/litImage.ts'
 import {
   screenReflectionPlan,
@@ -101,11 +100,10 @@ interface Held {
   /** The inputs written for the image `inputsFrame`: the passes beside the traces read them as they are. */
   inputs?: ScreenSpaceInputs
   inputsFrame?: number
-  /** The denoiser's state: a signal's textures, the surface kept for the accumulation, the occlusion of a denoiser that is off (all ones). */
+  /** The denoiser's state: a signal's textures, the surface kept for the accumulation. */
   denoise: {
     signals: Partial<Record<DenoiseSignal, DenoiseSignalState>>
     meta?: DenoiseMeta
-    white?: { texture: GPUTexture; view: GPUTextureView }
   }
 }
 const held = new WeakMap<object, Held>()
@@ -116,17 +114,15 @@ function releaseHeld(state: Held) {
   state.view.destroy()
   for (const signal of Object.values(state.denoise.signals)) signal?.destroy()
   state.denoise.meta?.destroy()
-  state.denoise.white?.texture.destroy()
 }
 
 /** What a runtime's screen-space state holds, as a part retired whole with its bytes declared
- *  (`retireDisposable`): its targets, its view's uniform, its denoiser's signals, kept surfaces
- *  and white occlusion. */
+ *  (`retireDisposable`): its targets, its view's uniform, its denoiser's signals and
+ *  kept surfaces. */
 function heldPart(state: Held) {
-  const { signals, meta, white } = state.denoise
+  const { signals, meta } = state.denoise
   let bytes = state.targets.bytes + state.view.size + (meta?.bytes ?? 0)
   for (const signal of Object.values(signals)) bytes += signal?.bytes ?? 0
-  if (white) bytes += madeTextureBytes(white.texture)
   return { bytes, dispose: () => releaseHeld(state) }
 }
 
@@ -650,7 +646,7 @@ export function encodeScreenSpaceReflections(
  * - `occlusion`: a view of a texture of the same texels (`r32float`, or, from the denoiser, `rg32float`: the first channel is the one): ONE MINUS the share of the rays that hit (0 where all hit, 1 where none): the
  *   openness the rays found, the ambient occlusion factor to multiply the sky light by; 1 at a pixel nothing was traced for.
  * A pixel nothing was traced for (no surface, the far plane, an unlit surface) holds zero radiance and an occlusion of 1. With `screenGiDenoiser` the two are
- * the denoiser's result (the light's `a` stays 1); without it, the light is the rays' mean and the occlusion is 1 everywhere.
+ * the denoiser's result (the light's `a` stays 1); without it, both are the rays' mean, as traced.
  */
 export interface ScreenIndirectOutput {
   readonly diffuse: GPUTextureView
@@ -724,11 +720,9 @@ export function encodeScreenSpaceIndirect(
     ceilDiv(targets.width, targets.ratio),
     ceilDiv(targets.height, targets.ratio),
   ] as const
-  if (!values.screenGiDenoiser) {
-    // No denoiser: the rays' mean is the light, and nothing is occluded.
-    const white = (state.denoise.white ??= whiteOcclusion(device, size))
-    return { diffuse: diffuseView, occlusion: white.view, ratio: targets.ratio, size }
-  }
+  // No denoiser: the rays' mean is the light, and the share of them that met nothing the openness.
+  if (!values.screenGiDenoiser)
+    return { diffuse: diffuseView, occlusion: occlusionView, ratio: targets.ratio, size }
   const denoised = runDenoise(
     device,
     encoder,
@@ -745,23 +739,6 @@ export function encodeScreenSpaceIndirect(
     ratio: targets.ratio,
     size,
   }
-}
-
-/** A texture of `size` texels all ones: the occlusion of an indirect light that is not denoised. */
-function whiteOcclusion(device: GPUDevice, size: readonly [number, number]) {
-  const texture = device.createTexture({
-    label: 'Trillion3D screen diffuse occlusion (none)',
-    size: [size[0], size[1]],
-    format: 'r32float',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  })
-  device.queue.writeTexture(
-    { texture },
-    new Float32Array(size[0] * size[1]).fill(1),
-    { bytesPerRow: size[0] * 4 },
-    [size[0], size[1]],
-  )
-  return { texture, view: texture.createView() }
 }
 
 /** Frees what the screen-space traces kept for a view's `gpu`, and the view uniform the passes beside them made where the traces made none (the shadow denoiser's own is let go with its state, `releaseBesideInputs`). Retired, never destroyed at once: the commands of this image already encoded may still name them. */

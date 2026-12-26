@@ -53,7 +53,8 @@ import {
  * of five levels (`screenGiSkyDistance`: past this many metres, 100 000, a pixel of the last image is sky
  * and brings no light); `diffuseBounceHalfResolution` (on) traces at half the image's size. `screenGiDenoiser` (on) runs the screen denoiser over
  * the light and its occlusion — a spatial reconstruction of `screenGiDenoiserSamples` (8, from 1 to 56) samples, then, with `screenGiDenoiserTemporal`
- * (on), the accumulation over time —; off, the rays' mean is the light and nothing is occluded.
+ * (on), the accumulation over time —; off, the rays' mean is the light, and the share of them that
+ * met nothing its openness.
  */
 
 /** The names of the methods a view's reflections and indirect light take. */
