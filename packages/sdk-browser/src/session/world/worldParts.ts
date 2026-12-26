@@ -127,8 +127,9 @@ function diagnosticOf(
     (error) => loading().failed(error),
   )
   if (headless) {
-    const inspect = () => Promise.reject(headless.refusal())
-    diagnostic.handle = joined(diagnostic.handle, { inspect })
+    diagnostic.handle = joined(diagnostic.handle, {
+      inspect: () => Promise.reject(headless.refusal()),
+    })
   }
   return diagnostic
 }
@@ -377,13 +378,12 @@ const worldDeformationOf = (
  *  disposed releases nothing here: its session's close gives it back. */
 const slotTurned =
   (state: WorldState, runtime: () => WorldParts['runtime'], family: PassSlotFamily) =>
-  (on: boolean, opened = false) => {
-    if (state.disposed) return
-    const session = runtime().explorer
-    if (on) session?.engine.passSlotStarted()
-    const held = !on && !!session?.engine.releasePassSlot(family, !opened)
-    if (on || held || !opened) session?.invalidate()
-  }
+  (on: boolean, opened = false) =>
+    giveBack(state, runtime, (engine) => {
+      if (!on) return engine.releasePassSlot(family, !opened) || !opened
+      engine.passSlotStarted()
+      return true
+    })
 
 /** What the life of a module the renderer's own frame fills for — the light profiles', the light
  *  patterns', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:

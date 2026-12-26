@@ -7,10 +7,7 @@ let count = 0
 export const serials = new WeakMap<object, number>()
 
 /** `node` entered a world, or came back to one it had left: it takes the next number, placed after every node placed before. */
-export const enteredWorld = (node: object) => {
-  serials.set(node, ++count)
-  return count
-}
+export const enteredWorld = (node: object) => serials.set(node, ++count)
 
 /** @internal The count the numbers start past, for the tests: none taken since reads it. */
 export const placedCount = (from?: number) => (from === undefined ? count : (count = from))
