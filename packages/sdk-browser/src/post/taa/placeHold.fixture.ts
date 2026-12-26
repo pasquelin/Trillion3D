@@ -32,9 +32,11 @@ type Parts = {
   readWater: (i: number, group: number[]) => void
   readLayers: (i: number, group: number[]) => void
   holds: (lane: number) => number
-  carried: (lane: number, at: Texel) => boolean
+  carried: (at: Texel, own: number, surface: Texel) => boolean
+  bedSlides: () => boolean
+  surfaceVector: (at: Texel, own: number) => Texel
   vectorOwn: (at: Texel, own: number) => boolean
-  encodeVector: (vector: Texel) => number
+  encodeOwnVector: (vector: Texel, own: boolean) => number
 }
 
 /** The program, and what a workgroup's own memory is at its start. */
@@ -52,15 +54,29 @@ export function heldTexels(image: HeldImage) {
   const layers = drawn ?? render
   const each = <T>(value: () => T) => Array.from({ length: HOLD_READS }, value)
   const wet = each(() => 0)
+  const layered = !!(image.translucency ?? image.modulation ?? image.tint ?? image.added)
+  let sampled = 0
   const parts: Parts = shaderRun<Parts>(
     PROGRAM,
-    ['begun', 'readWater', 'readLayers', 'holds', 'carried', 'vectorOwn', 'encodeVector'],
+    [
+      'begun',
+      'readWater',
+      'readLayers',
+      'holds',
+      'carried',
+      'bedSlides',
+      'surfaceVector',
+      'vectorOwn',
+      'encodeOwnVector',
+    ],
     {
       view: {
         render: [...render, 1 / render[0], 1 / render[1]],
         resurrection: [0, 0, ...(drawn ?? [0, 0])],
         // A still image: the view's word of the refraction is 0 there, whatever a glass bends.
         layers: [0, 0, 0, 0],
+        // No camera moves: the surface's vector is none.
+        draws: [0, 1, 0, 0],
         // A near plane at 1 alone, and a pixel's radius of a thousandth of its depth.
         depth: [0, 1, 1, 0],
         radius: [0.001, 0, 1, 0],
@@ -80,8 +96,27 @@ export function heldTexels(image: HeldImage) {
           return Object.assign([0, 0, 0, a], { a })
         },
       },
-      vectors: { load: (at: number[]) => [parts.encodeVector(image.vector?.(at) ?? [0, 0])] },
+      vectors: {
+        size: image.vector ? render : [1, 1],
+        load: (at: number[]) => [parts.encodeOwnVector(image.vector?.(at) ?? [0, 0], true)],
+      },
       textureLoad: (t: { load: Texels }, p: number[]) => t.load(p),
+      textureSampleLevel: (t: { size: Texel; load: Texels }, _: unknown, uv: Texel) => {
+        sampled++
+        const at = uv.map((v, axis) => v * t.size[axis]! - 0.5)
+        const low = at.map(Math.floor)
+        const sum = [0, 0, 0, 0]
+        for (const x of [0, 1])
+          for (const y of [0, 1]) {
+            const part = [x, y].map((far, axis) => Math.abs(1 - far - (at[axis]! - low[axis]!)))
+            const texel = t.load(
+              [x, y].map((far, axis) => Math.min(Math.max(low[axis]! + far, 0), t.size[axis]! - 1)),
+            )
+            sum.forEach((_v, i) => (sum[i]! += part[0]! * part[1]! * (texel[i] ?? 0)))
+          }
+        return sum
+      },
+      layersSampler: 0,
       textureDimensions: (t: { size: Texel }) => t.size,
       wet,
       light: each(() => [0, 0, 0]),
@@ -102,18 +137,21 @@ export function heldTexels(image: HeldImage) {
       for (const i of reads) parts.readWater(i, [x, y])
       for (const i of reads) parts.readLayers(i, [x, y])
       const told = lanes.map((lane) => parts.holds(lane))
-      const begins = told.some((word) => (word & STAYS) !== 0)
       for (const lane of lanes) {
         const [col, row] = [lane % HOLD_TILE, Math.floor(lane / HOLD_TILE)]
         const at = [x * HOLD_TILE + col, y * HOLD_TILE + row]
         if (at[0]! >= render[0] || at[1]! >= render[1]) continue
-        const stays = (told[lane]! & STAYS) !== 0 || (begins && parts.carried(lane, at))
         const own = (row + 1) * (HOLD_TILE + 2) + col + 1
+        const stays =
+          parts.bedSlides() &&
+          layered &&
+          (wet[own]! & 3) === 2 &&
+          ((told[lane]! & STAYS) !== 0 || parts.carried(at, own, parts.surfaceVector(at, own)))
         const kept = stays && parts.vectorOwn(at, own) ? STAYS : 0
         said.set(at[1]! * render[0] + at[0]!, (told[lane]! & HELD) | kept)
       }
     }
   const says = (bit: number) => (at: Texel) =>
     ((said.get(at[1]! * render[0] + at[0]!) ?? 0) & bit) !== 0
-  return { held: says(HELD), stays: says(STAYS) }
+  return { held: says(HELD), stays: says(STAYS), sampled }
 }

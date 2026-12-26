@@ -99,7 +99,7 @@ async function createTargets(
   const analysis = await createTaaAnalysis(device, sampler, uniform, packed)
   const history = createTaaHistoryTargets(device)
   const resolve = createHistoryResolve(device, uniform)
-  const hold = createPlaceHold(device, uniform)
+  const hold = createPlaceHold(device, uniform, sampler)
   const update = createHistoryUpdate(device, {
     resolves,
     history,
