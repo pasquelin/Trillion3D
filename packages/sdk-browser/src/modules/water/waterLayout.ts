@@ -81,7 +81,10 @@ export const WATER_REFLECTION_CODE = {
  * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `filters` whether the
  * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
- * layer of the projection's and the distance-field mask the forward sun is (`z`).
+ * layer of the projection's and the distance-field mask the forward sun is (`z`); `refraction` how the bent ray is followed (`waterMet`): the way across the
+ * image from one place it reads to the next, a share of the view's height (`x`), and the most places it reads (`y`);
+ * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`); `strands` the pixels
+ * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there.
  */
 const FIELDS = [
   ['inverseViewProjection', 'mat4x4f'],
@@ -95,6 +98,8 @@ const FIELDS = [
   ['depthRange', 'vec4f'],
   ['tiles', 'vec4u'],
   ['filters', 'vec4u'],
+  ['refraction', 'vec4f'],
+  ['strands', 'vec4f'],
   ...RIPPLE_FIELDS,
 ] as const
 const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)
