@@ -98,7 +98,15 @@ test('a tile’s flag gives each of its suns the distance its disk is read out t
       at: number[],
       n: number[],
       noise: number[],
-    ) => { farthest: number; tangent: number; noise: number[]; axis: number[]; held: number[] }
+    ) => {
+      farthest: number
+      tangent: number
+      noise: number[]
+      axis: number[]
+      held: number[]
+      lines: number
+      steps: number
+    }
   }>(
     pagedShadowSunsProjectionWgsl(layout, 'gbuffer', false, true),
     ['pagedShadowDiskTile', 'pagedShadowDiskOf'],
@@ -108,6 +116,7 @@ test('a tile’s flag gives each of its suns the distance its disk is read out t
       // A wall that faces the eye, ten away, a hundred pixels a unit; the second sun is five degrees over it.
       pagedShadowView: {
         projectionRect: [0, 0, 60, 24],
+        traceRays: [0, 0, 6, 0],
         shiftedToClip: new Mat([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]),
         viewPixels: [2000, 2000, 1 / 2000, 1 / 2000],
         lights: [
@@ -133,6 +142,7 @@ test('a tile’s flag gives each of its suns the distance its disk is read out t
     assert.ok(far >= 0.999 && far < 1.1, `sun ${k}: ${disk.farthest} for 20`)
     assert.ok(Math.abs(disk.tangent - TANGENT) < 1e-6)
     assert.deepEqual(disk.noise, [0.25, 0.75])
+    assert.deepEqual([disk.lines, disk.steps], [6, 6], 'the steps asked of a sun’s trace')
     assert.ok(Math.abs(disk.held[0]! * far - share) < 0.1, `sun ${k}: ${disk.held}`)
     assert.equal(disk.held[1], 1, 'whole across the light')
     // Along the low sun's lean, across its light.
@@ -155,6 +165,7 @@ test('at the side of a wide view the disk is read out to its occluder, and held 
     }>(pagedShadowSunsProjectionWgsl(layout, 'gbuffer', false, true), ['pagedShadowDiskOf'], {
       pagedShadowView: {
         shiftedToClip: new Mat([(p * 9) / 16, 0, 0, 0, 0, p, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0]),
+        traceRays: [0, 0, 4, 0],
         viewPixels: [(HEIGHT * 16) / 9, HEIGHT, 0, 0],
         lights: [{ direction, sourceWord: f32Bits(TANGENT / Math.hypot(1, TANGENT)) }],
       },
