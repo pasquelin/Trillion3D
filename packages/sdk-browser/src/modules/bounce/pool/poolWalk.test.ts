@@ -6,7 +6,8 @@
 // - none holds on light older than a change, at any image, whoever moves;
 // - every probe a held view's last image read was traced after the last change it depends on, and filtered after the maps beside it were;
 // - no still view was drawn for what another one did alone;
-// - the light is said to converge (`working`) at no image of a view that flies, and once every view holds.
+// - the light is said to converge (`working`) at no image of a view that flies, and once every view holds;
+// - the statistics read last are of the last pass, though no buffer was free to carry them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -142,6 +143,8 @@ async function walk(seed: number, runs: number) {
       const drawn = await step(() => 'drawn')
       quiet = drawn || pools.some(({ mappings }) => mappings.waiting()) ? 0 : quiet + 1
     }
+    for (const pool of pools)
+      if (!pool.told()) wrong(`pool ${pools.indexOf(pool)} is not told of its last pass`)
     if (frozen) return
     for (const pool of pools)
       if (pool.pool.working && views.some((view) => !view.gone && wanted(view).includes(pool)))

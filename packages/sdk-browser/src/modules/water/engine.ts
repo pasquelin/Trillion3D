@@ -47,7 +47,7 @@ export {
   waterDepthMarked,
   waterDepthPrepassWanted,
   waterFieldAsked,
-  waterSeparates,
+  waterKeepsSun,
   waterWanted,
   type WaterTargets,
 } from './waterTargets.ts'
