@@ -20,7 +20,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { waterViewOf } from '../../modules/water/waterView.ts'
+import { waterViewOf } from '../../modules/water/engine.ts'
 
 /** What the image tells the air's passes, its frame included, rewritten each image: nothing is
  *  allocated. */
