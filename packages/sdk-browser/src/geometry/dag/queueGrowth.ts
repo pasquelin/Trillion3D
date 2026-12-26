@@ -79,8 +79,9 @@ export function askListCap(
 }
 
 /** What the next growth makes, asked of `state` no more. Its flags are laid out for the slots the
- *  packing holds now: more were taken since the caps were asked, maybe. New caps go first, in a
- *  growth of their own: the slots' flags are laid out at the caps the lists hold. */
+ *  packing holds now: more were taken since the caps were asked, maybe. The slots go last, in a
+ *  growth of their own: their flags are laid out at the caps the lists hold, and the first image,
+ *  which waits for the visible list (`firstImageWaits.ts`), waits for no copy of slots asked with it. */
 function takeAsked(resources: DagResources, state: DagRuntimeState): GrowthAsked {
   const caps = state.reshape?.caps,
     reshape = caps && { caps, shape: dagFlagShape(resources.packed, caps) },
@@ -91,7 +92,8 @@ function takeAsked(resources: DagResources, state: DagRuntimeState): GrowthAsked
   state.growList = 0
   state.growVisible = 0
   state.makingVisible = visible > resources.visibleCap ? visible : 0
-  return { reshape, visible, ranks, slots: reshape ? 0 : (state.slots?.ask() ?? 0) }
+  const slots = reshape || state.makingVisible ? 0 : (state.slots?.ask() ?? 0)
+  return { reshape, visible, ranks, slots }
 }
 
 /**
