@@ -28,20 +28,35 @@ function moving(entry: object) {
 test('a mesh no image drew waits for its last material till its batch joins, `LIVE_MS` at most', () => {
   const { mesh, next, state } = moving({})
   assert.equal(dressing(state, mesh), true, 'its batch joining')
-  assert.equal(unseenDraws(state, next, LIVE_MS - 1), false)
+  assert.equal(unseenDraws(state, mesh, next, LIVE_MS - 1), false)
   assert.equal(dressing(state, mesh), true)
-  assert.equal(unseenDraws(state, next, 1), true, 'its wait over')
-  assert.equal(dressing(state, mesh), false, 'held no more')
+  // Its batch never joined: handed over to it, no image would draw the mesh.
+  assert.equal(unseenDraws(state, mesh, next, 1), false, 'its first row keeps it')
+  assert.deepEqual([dressing(state, mesh), next.waited], [false, 0], 'its wait over: held no more')
   const joined = moving({})
   joined.state.joining.clear()
-  assert.equal(unseenDraws(joined.state, joined.next, 0), true, 'its batch joined')
+  assert.equal(unseenDraws(joined.state, joined.mesh, joined.next, 0), true, 'its batch joined')
+})
+
+test('a mesh waits for the material before the one the session refused', () => {
+  const { mesh, next, state } = moving({})
+  const refused = { batch: { rows: {}, entry: {} } as unknown as Batch, row: 0, waited: 0 }
+  state.next.get(mesh)!.push(refused)
+  state.refusals.add(refused.batch)
+  assert.equal(dressing(state, mesh), true, 'the one before joins still')
+  state.refusals.add(next.batch)
+  assert.equal(dressing(state, mesh), false, 'none to come')
 })
 
 test('a refused batch, the same material or an image drawn holds no mesh', () => {
   const refused = moving({})
   refused.state.refusals.add(refused.next.batch)
   assert.equal(dressing(refused.state, refused.mesh), false)
-  assert.equal(unseenDraws(refused.state, refused.next, LIVE_MS), false, 'never drawn from it')
+  assert.equal(
+    unseenDraws(refused.state, refused.mesh, refused.next, LIVE_MS),
+    false,
+    'never drawn from it',
+  )
   const same = moving({})
   Object.assign(same.next.batch, { entry: same.seat.batch.entry })
   assert.equal(dressing(same.state, same.mesh), false, 'another geometry')

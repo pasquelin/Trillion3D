@@ -20,6 +20,7 @@ import { modelOfSources } from './models/compiledModel.fixture.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { drawingModel, drawnIn, meshSeen, pageFrames } from './replaced.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
+import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 const red = () => material.meshStandard({ color: 0xff0000 })
 
@@ -171,7 +172,12 @@ test('a mesh given another material before it is drawn is first drawn in it, alo
     if (replaces) world.scene.remove(old)
     world.scene.add(copy)
     // Seated in its first material, its batch handed to the session, no image led yet.
-    while (!world.seatOf(copy)) await new Promise((settle) => setTimeout(settle, 1))
+    await stepUntil(
+      () => world.seatOf(copy),
+      20_000,
+      () => pause(1),
+    )
+    assert.ok(world.seatOf(copy), 'seated')
     const before = world.seatOf(copy)!.batch
     const land = lateRows(world, (rows) => {
       const { rows: file } = before
