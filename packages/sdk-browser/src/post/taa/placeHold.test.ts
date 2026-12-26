@@ -131,6 +131,17 @@ test('a texel that took the vector of what stands nearer beside it keeps it', ()
   assert.deepEqual(staying(pane, stands(0.3)), [EDGE - 2, EDGE - 1], 'a shore behind it')
 })
 
+test('a texel in a trough keeps the vector of the nearest of the four beside it, whichever axis it lies along', () => {
+  // Nearer texels on every side: a rock to the right, water nearer still below.
+  const depths = (rock: number, below: number) => ({
+    place: ([x]: number[]) => (x! >= EDGE ? [0, 0, 0, 0] : water()),
+    depth: ([x, y]: number[]) => [x! >= EDGE ? rock : y === 9 ? 0.5 : below],
+  })
+  const pane = (x: number) => x < EDGE - 1
+  assert.ok(staying(pane, depths(0.7, 0.8)).includes(EDGE - 1), 'the water’s')
+  assert.ok(!staying(pane, depths(0.8, 0.7)).includes(EDGE - 1), 'the rock’s')
+})
+
 test('a history that lay beside a layer a texel wide follows the surface', () => {
   // The bed slid 2.6 texels right: the texel two past the layer reads its history astride it.
   const slid = { vector: () => [(2 * 2.6) / SIDE, 0] }

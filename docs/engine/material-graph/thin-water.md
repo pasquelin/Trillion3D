@@ -84,11 +84,11 @@ read one place. A shift of the pixel along that row changes nothing, so the plac
 
 Where a see-through or a display layer begins over a bed that ripples slide, the history of a texel follows the water's surface, or the
 layer that covers it, so the layer's outline stays straight: one read of the vectors a texel, in the tiles of 8 x 8 where a layer begins
-alone. After an image that laid something the pass cannot tell, the bed's own motion is not drawn: the history follows the surface.
+alone, and two to four a texel whose vector is written again, with five of the depth beside something out of the water. After an image that laid something the pass cannot tell, the bed's own motion is not drawn: the history follows the surface.
 
 A glass that bends the scene takes the bed of another texel, which lies off that texel's centre as well: it samples the scene as far the
 other way (`distortedScene`), unless a texel read there or without that shift shows no water. A rendered pixel it bends takes one read of
-the normals, and four to nine more where the bed lies off the centre. The fog laid after the water changes too little from one
+the normals, and three to eight more where the bed lies off the centre. The fog laid after the water changes too little from one
 pixel to the next to show.
 
 The water asks for that form and that pass, which compile off the frame; before they land, and in every other image, the read is between

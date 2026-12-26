@@ -12,12 +12,13 @@ const waterBedFollowed = ({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) =>
 
 /** Whether this image draws the bed's motion over the water's vectors: they are measured and drawn (`thinWaterVelocityOutputPass`), a
  *  temporal pass draws a larger display with them, and the water's depth lies apart from the scene's (`thinWaterDepthPrepass`), which
- *  alone tells the bed from the surface. */
+ *  alone tells the bed from the surface. Not before the pass that keeps the edges of the layers over it is compiled (`places`). */
 export const waterBedMoves = ({ rt, settings, prepass }: WaterFrame) =>
   prepass &&
   settings.thinWaterVelocityOutputPass !== 'none' &&
   !!rt.gpu.velocity?.measured &&
-  waterBedFollowed(rt)
+  waterBedFollowed(rt) &&
+  !!rt.gpu.temporal!.places(rt.run.gate)
 
 /** What the water of this image tells the temporal pass of its bed: 1 where it reads it at the nearest texel of the scene's copy and says
  *  where (`waterNearest`), the copy at the image's own size; 2 where it reads between four texels of a smaller copy, and says that it

@@ -161,15 +161,18 @@ fn carried(lane:u32,at:vec2i)->bool{
 // rejection wrote, nor where it took the vector of what stands nearer beside it (\`nearestSurface\`), which may move by itself.
 fn vectorOwn(p:vec2i,own:u32)->bool{
  if((analysisBitsAt(p)&${REJECTION_BITS.resurrected}u)!=0u){return false;}
+ if((wet[own+1u]&3u)!=0u&&(wet[own-1u]&3u)!=0u&&(wet[own+${SPAN}u]&3u)!=0u&&(wet[own-${SPAN}u]&3u)!=0u){return true;}
+ let most=vec2i(view.render.xy)-1;
+ let z=textureLoad(depth,p,0);let zError=pixelDeviceZError(z);
+ var nearest=z;var beside=own;
  for(var axis=0;axis<2;axis++){
   let aside=select(vec2i(0,1),vec2i(1,0),axis==0);let by=u32(aside.x+aside.y*${SPAN});
-  if((wet[own+by]&3u)!=0u&&(wet[own-by]&3u)!=0u){continue;}
-  let most=vec2i(view.render.xy)-1;
-  let z=textureLoad(depth,p,0);
   let z0=textureLoad(depth,min(p+aside,most),0);let z1=textureLoad(depth,max(p-aside,vec2i(0)),0);
-  if((z0+z1)*0.5-z>max(abs(z1-z0)*0.25,pixelDeviceZError(z))&&(wet[select(own-by,own+by,z0>z1)]&3u)==0u){return false;}
+  if((z0+z1)*0.5-z<=max(abs(z1-z0)*0.25,zError)){continue;}
+  if(z0>nearest){nearest=z0;beside=own+by;}
+  if(z1>nearest){nearest=z1;beside=own-by;}
  }
- return true;
+ return (wet[beside]&3u)!=0u;
 }
 fn surfaceVector(p:vec2i,own:u32)->vec2f{
  let still=cameraOnlyMotion(screenOfTexel(p),textureLoad(depth,p,0));
@@ -219,7 +222,7 @@ fn surfaceVector(p:vec2i,own:u32)->vec2f{
  * ripples slide, and a history that slid with it carried the layer's edge away. The vector the reprojection wrote is written again, where it is
  * the texel's own (`vectorOwn`). The analysis ran before: its rejection measured the history the bed's vector led to. In a tile where a layer
  * begins alone: one read of the vectors a texel; and, a texel whose vector is written again, one of the rejection, three at the most of the
- * depth, the layers' motion and the image, and six more of the depth beside something out of the water.
+ * depth, the layers' motion and the image, and five more of the depth beside something out of the water.
  *
  * Reads a render texel, shared by the tile: 1.6 of the normals; in a tile that shows a bed, 1.6 of the offsets where the image bends its
  * scene, 1.6 of the image and of each of the layers' targets where it draws layers — four times that of layers drawn smaller, read
