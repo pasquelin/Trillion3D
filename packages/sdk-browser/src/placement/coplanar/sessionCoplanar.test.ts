@@ -15,7 +15,7 @@ import '../../wasm/sdkWasm.fixture.ts'
 import { compactList, renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { enteredWorld, placedCount, rowsPlacedBy } from './placedNodes.ts'
+import { enteredWorld, placedCount } from './placedNodes.ts'
 
 test('a line reaches over the layer the compiler stacked a decal to on a face, its record written again', () => {
   const world = { elements: Array.from(IDENTITY_MATRIX4) }
@@ -110,6 +110,10 @@ const enteredNodes = (n: number) =>
     enteredWorld(node)
     return node
   })
+
+/** `rows` placed by `by`, row by row (`PlacementRows.placed`). */
+const rowsPlacedBy = (rows: object, by: (Object3D | undefined)[]) =>
+  void Object.assign(rows, { placed: by })
 
 /** `root` drawing row `index` of `rows` (`placedSerial`). */
 const at = <T extends object>(root: T, rows: object, index: number) =>

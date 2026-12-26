@@ -12,7 +12,8 @@ import {
   type CoplanarSource,
 } from './coplanarLayers.ts'
 import { flatFacesOf } from './flatFaces.ts'
-import { placedAgain, placedAgainSince } from './placedAgain.ts'
+import { placedAgain } from './placedAgain.ts'
+import { slotsNotedSince } from '../../../../sdk-core/src/world/transform/slotJournal.ts'
 import { eachRootAt } from '../../frame/render/movedNode.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { renumberCoplanar } from './coplanarRanks.ts'
@@ -86,12 +87,12 @@ function ownLayers(rt: WebgpuPagesRuntime) {
  *  the scene placed them last, whether a row of theirs was written or none. O(them); every root once
  *  the journal no longer holds them all. The count read up to. */
 function followPlaced(rt: WebgpuPagesRuntime, layers: CoplanarLayers, from: number) {
-  const to = placedAgain()
+  const to = placedAgain.count
   if (from === to) return to
   const { selectionRoots } = rt.layout,
     tree = Object3D._treeOf(rt.setup.source),
     look = (rank: number) => layers.place(rank)
-  if (!placedAgainSince(from, (slot) => eachRootAt(rt.layout, tree, slot, look)))
+  if (!slotsNotedSince(placedAgain, from, (slot) => eachRootAt(rt.layout, tree, slot, look)))
     for (let rank = 0; rank < selectionRoots.length; rank++) look(rank)
   return to
 }
@@ -108,7 +109,7 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
   let known = 0,
     compiled = 0,
-    placed = placedAgain()
+    placed = placedAgain.count
   /** Root `rank` placed, or seated on another object: its node takes its number now, where it holds
    *  none; the look reads it (`CoplanarSource.placed`). */
   const place = (rank: number) => {

@@ -21,7 +21,6 @@ import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
 import type { LoadedModel } from './loadedModel.ts'
 import { placedMatrix } from './placementPose.ts'
 import { placedRowOf, rowCasting, rowSwitches, type PlacedRow } from './placedRows.ts'
-import { markPlacerMoved, rowsPlacedBy } from '../../../placement/coplanar/placedNodes.ts'
 
 /** A placement's world times a mesh's, made here before its row takes it. */
 const composed = new Float64Array(MATRIX_VALUES)
@@ -67,9 +66,6 @@ export class ModelMeshSource implements DrawSource {
   private surface: PageSurface | undefined
   /** A variant let go of (`leave`). */
   private left = false
-  /** What placed each row: its placement's model, whose number the coplanar layers order its row
-   *  by (`rowsPlacedBy`); none for a row of no placement. */
-  private readonly placers: (Object3D | undefined)[] = []
   constructor(drawn: PageMesh, ranks: DrawRanks, base?: ModelMeshSource) {
     this.drawn = drawn
     this.mesh = ranks.meshes
@@ -82,7 +78,7 @@ export class ModelMeshSource implements DrawSource {
     const column = Array.from({ length: this.rows.capacity }, () => drawn)
     seatSourceColumn(this.rows, column)
     this.rows.sourceModels = new Set([drawn])
-    rowsPlacedBy(this.rows, this.placers)
+    this.rows.placed = []
   }
   /** The variant of it that wears `surface`, kept under `key` — made the first time, every row
    *  parked, as many as its own —, and whether it was made now. */
@@ -156,20 +152,15 @@ export class ModelMeshSource implements DrawSource {
       rows = growPlacementRows(this.rows, capacity)
     const column = Array.from({ length: rows.capacity }, (_, k) => before?.[k] ?? this.drawn)
     seatSourceColumn(rows, column)
-    rowsPlacedBy(rows, this.placers)
     return rows
   }
   /** Row `row` draws `object` (`placedRowOf`), the file's mesh when none is given, for `model`'s
    *  placement — one of its copies' —, which it is ordered by among objects of one plane
-   *  (`rowsPlacedBy`). */
+   *  (`PlacementRows.placed`). */
   draw(row: number, object: PlacedRow | Mesh<object> = this.drawn, model?: LoadedModel) {
     const sources = this.rows.sources as readonly (Mesh<object> | PlacedRow | null)[]
     seatRowSources(this.rows, sources, row, row + 1, object)
-    if (this.placers[row] === model) return
-    // Another placement on the row: its root looked at again, the order it reads with it. The
-    // follow's reseat cannot tell: the row's object, the file's mesh, is the same for both.
-    this.placers[row] = model
-    markPlacerMoved(this.rows, row)
+    this.rows.placed![row] = model
   }
   /** Rows `from` to `to` (excluded) held by a placement the scene holds, dressed in this source, or by none (`rows.taken`). */
   hold(from: number, to: number, held: boolean) {
@@ -181,7 +172,7 @@ export class ModelMeshSource implements DrawSource {
     this.rows.live.fill(0, from, to)
     this.hold(from, to, false)
     seatRowSources(this.rows, this.rows.sources!, from, to, this.drawn)
-    this.placers.fill(undefined, from, to)
+    this.rows.placed!.fill(undefined, from, to)
   }
   /** Writes row `row` from the mesh as `placed`'s placement poses it: its `world` times the
    *  mesh's own (`localOf`) — unless the session composes it (`matrices` false) —, the object it
