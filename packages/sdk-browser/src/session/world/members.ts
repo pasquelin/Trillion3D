@@ -64,12 +64,14 @@ function enter(members: Members, node: Object3D, taken: Taken) {
     if (child instanceof PlacedObject) members.placedObjects.add(child)
     if ((child as Mesh).isMesh) {
       const apart = apartOf(members, child)
-      if (!apart) row(child)
       if (apart) apart.add(child as Mesh)
-      else if (!members.meshes.has(child as Mesh)) {
-        members.meshes.add(child as Mesh)
-        taken.added.push(child as Mesh)
-        enteredWorld(child)
+      else {
+        row(child)
+        if (!members.meshes.has(child as Mesh)) {
+          members.meshes.add(child as Mesh)
+          taken.added.push(child as Mesh)
+          enteredWorld(child)
+        }
       }
     }
     if (!(child as LoadedModel).isLoadedModel) return
@@ -193,19 +195,18 @@ function takeMembers(
   applyDiffs(members, diffs, taken)
   retypeMembers(members, taken)
   const { entered, left, added, removed } = taken
-  // A mesh that left and came back: moved, its row kept.
-  const back = added.length && removed.length ? new Set(removed) : undefined
-  // A model that left and came back: moved, neither.
-  const backModels = entered.length && left.length ? new Set(left) : undefined
+  // What left and came back: a mesh is moved, its row kept; a model, neither.
+  const gone = new Set<Object3D>([...removed, ...left])
+  const anew = (node: Object3D) => !gone.has(node)
   return {
-    added: back ? added.filter((mesh) => !back.has(mesh)) : added,
-    moved: back ? taken.moved.concat(added.filter((mesh) => back.has(mesh))) : taken.moved,
+    added: added.filter(anew),
+    moved: taken.moved.concat(added.filter((mesh) => gone.has(mesh))),
     removed: removed.filter((mesh) => !meshes.has(mesh)),
     lights: members.lit,
     /** The loaded models that entered and those that left, a model moved neither. */
     models: {
-      added: backModels ? entered.filter((model) => !backModels.has(model)) : entered,
-      removed: left.length ? left.filter((model) => !models.has(model)) : left,
+      added: entered.filter(anew),
+      removed: left.filter((model) => !models.has(model)),
     },
   }
 }

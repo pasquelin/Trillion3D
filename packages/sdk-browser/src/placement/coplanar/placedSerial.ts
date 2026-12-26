@@ -22,6 +22,9 @@ import { PlacedRow } from '../../session/world/models/placedRows.ts'
 import type { PlacementRows } from '../rows/rows.ts'
 import { enteredWorld, serials } from './placedNodes.ts'
 
+/** The number `node` takes now. */
+const enter = (node: object) => enteredWorld(node).get(node)!
+
 /** The rows a mesh's rank leaves in the second key: every row index. */
 const ROWS = 2 ** 32
 
@@ -56,7 +59,7 @@ function numberOf(node: Object3D, fresh: boolean) {
     if (serial !== undefined) return serial
   }
   if (!fresh) return undefined
-  return enteredWorld(node)
+  return enter(node)
 }
 
 /** The model whose placement `object` stands for: a placement's own object of a mesh. */
@@ -87,7 +90,7 @@ export function placedSerial(
 ) {
   const placer = placerOf(node, rows, index),
     at = placer ?? node
-  const serial = at ? numberOf(at, fresh) : fresh ? enteredWorld({}) : undefined
+  const serial = at ? numberOf(at, fresh) : fresh ? enter({}) : undefined
   if (serial === undefined) return false
   out[0] = serial
   out[1] = (placer ? mesh : 0) * ROWS + index
