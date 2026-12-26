@@ -189,16 +189,25 @@ test('the texels of the tile and those of the targets answer alike, wherever the
     }
 })
 
-test('under a veil that thickens evenly the bed keeps its motion, however far it slides; past a faint edge it does not', () => {
+test('under a veil that thickens evenly the bed keeps its motion till the veil has changed by three hundredths; past a faint edge it does not', () => {
   const veil = ([x]: number[]) => [0, 0, 0, 0.9 - 0.004 * x!]
   const step = ([x]: number[]) => [0, 0, 0, x! >= 4 ? 0.9 : 0.88]
-  for (const texels of [0.5, 1.5, 3, 6]) {
+  for (const texels of [0.5, 1.5, 3, 5]) {
     const { stays } = heldTexels({ ...SCENE, translucency: veil, ...slid(texels) })
     // Off the image's border, past which a history repeats its last texel.
     for (let x = 9; x < SIDE - 2; x++) assert.ok(!stays([x, 9]), `slid ${texels}, ${x}`)
   }
+  assert.ok(heldTexels({ ...SCENE, translucency: veil, ...slid(9) }).stays([14, 9]), 'slid 9')
   // The four by four about the history lie whole on the other side of the edge.
   assert.ok(heldTexels({ ...SCENE, translucency: step, ...slid(6) }).stays([7, 9]))
+})
+
+test('one step of eight bits in a display layer is no edge, however far the bed slides', () => {
+  const tint = ([x]: number[]) => [(x! < 8 ? 200 : 201) / 255, 1, 1, 1]
+  for (const texels of [3, 6, 9]) {
+    const { stays } = heldTexels({ ...SCENE, tint, ...slid(texels) })
+    for (let x = 0; x < SIDE; x++) assert.ok(!stays([x, 9]), `slid ${texels}, ${x}`)
+  }
 })
 
 test('the depth is read where the bed moves alone, under a camera that moves', () => {

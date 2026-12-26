@@ -9,6 +9,7 @@ import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
 import { ANALYSIS_CELL_WGSL } from './analysisGridWgsl.ts'
 import { DEPTH_WGSL } from './depthWgsl.ts'
 import { REJECTION_BITS } from './rejectionBits.ts'
+import { HOLD_TILE, OVER_TEXT, SPAN, VEILED } from './placeHoldOverWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 
 /** The bindings of the pass that holds the bed's texels beside something else (`placeHoldShader`). */
@@ -29,16 +30,8 @@ export const HOLD_BINDINGS = {
   rejection: 13,
   sampler: 14,
 } as const
-/** The side of the pass's workgroup, in render texels. */
-export const HOLD_TILE = 8
-/** The tile and the texel read around it on each side. */
-const SPAN = HOLD_TILE + 2
 /** @internal How many texels a tile reads. */
 export const HOLD_READS = SPAN * SPAN
-/** The most what the layers do to the scene may change over the texels around one whose bed is moved: a share of the brightest of
- *  them, a pre-exposed image's white at the most, for the light they add; a share of the most they let through; and of the whole display
- *  for the display layers. Half a texel of it is some one level of 255 at the most. */
-const STEADY = 0.01
 /** How far, in render texels, the bed's history must lie from the surface's for the layers there to be asked: under it the nine about the
  *  texel tell (`holds`). */
 const SLIDE_LEAST = 0.05
@@ -124,19 +117,10 @@ export const HELD = 1
 /** @internal What is said of a texel: its history follows the water's surface. */
 export const STAYS = 2
 
-/** What the layers do over some texels, whether they do it alike, what is said of a texel from those about it (`holds`), whether its
+/** What is said of a texel from those about it (`holds`), whether its
  *  history lay under other layers (`carried`), and the pass. */
 const HOLD_TEXT = `${PACK_DEPTH_OFFSET}
-struct Over{most:f32,lit:vec3f,dim:vec3f,clear:vec3f,veiled:vec3f,tintMost:vec3f,tintLeast:vec3f,addedMost:vec3f,addedLeast:vec3f}
-fn overOne(i:u32)->Over{return Over(bright[i],light[i],light[i],through[i],through[i],tint[i],tint[i],added[i],added[i]);}
-fn overBoth(a:Over,b:Over)->Over{
- return Over(max(a.most,b.most),max(a.lit,b.lit),min(a.dim,b.dim),max(a.clear,b.clear),min(a.veiled,b.veiled),max(a.tintMost,b.tintMost),min(a.tintLeast,b.tintLeast),max(a.addedMost,b.addedMost),min(a.addedLeast,b.addedLeast));
-}
-fn layersPart(o:Over)->bool{
- if(filtersOver()&&any(max(o.tintMost-o.tintLeast,o.addedMost-o.addedLeast)>vec3f(${STEADY}))){return true;}
- return layersOver()&&(any(o.lit-o.dim>vec3f(${STEADY}*min(o.most,1.0)))||any(o.clear-o.veiled>${STEADY}*o.clear));
-}
-fn cellOf(lane:u32)->vec2u{return vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u)+1u;}
+${OVER_TEXT}fn cellOf(lane:u32)->vec2u{return vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u)+1u;}
 fn holds(lane:u32)->u32{
  let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
  if((wet[own]&3u)!=2u){return 0u;}
@@ -152,34 +136,10 @@ fn holds(lane:u32)->u32{
  if(layered&&layersPart(over)){return ${HELD | STAYS}u;}
  return select(0u,${HELD}u,apart);
 }
-// The layers of a target as the four texels about the corner \`corner\` of the image hold them on the mean, at the size they were drawn at.
-fn layersAbout(layers:texture_2d<f32>,corner:vec2f,drawn:vec2f)->vec4f{
- let at=clamp(corner*view.render.zw*drawn,vec2f(0.5),drawn-0.5);
- return textureSampleLevel(layers,layersSampler,at/vec2f(textureDimensions(layers)),0.0);
-}
-// The layers over the four texels about a corner, on the mean, \`most\` the brightness they are held to: those of the tile from \`i\` on.
-fn overTile(i:u32,most:f32)->Over{
- let lit=(light[i]+light[i+1u]+light[i+${SPAN}u]+light[i+${SPAN + 1}u])*0.25;
- let clear=(through[i]+through[i+1u]+through[i+${SPAN}u]+through[i+${SPAN + 1}u])*0.25;
- let tinted=(tint[i]+tint[i+1u]+tint[i+${SPAN}u]+tint[i+${SPAN + 1}u])*0.25;
- let more=(added[i]+added[i+1u]+added[i+${SPAN}u]+added[i+${SPAN + 1}u])*0.25;
- return Over(most,lit,lit,clear,clear,tinted,tinted,more,more);
-}
-// Those past the tile, read about \`corner\` of the image.
-fn overAbout(corner:vec2f,most:f32)->Over{
- var lit=vec3f(0.0);var clear=vec3f(1.0);var tinted=vec3f(1.0);var more=vec3f(0.0);
- if(layersOver()){
-  let drawn=select(view.render.xy,view.resurrection.zw,view.resurrection.z>0.0);
-  let lay=layersAbout(translucency,corner,drawn);
-  lit=lay.rgb;clear=vec3f(lay.a);
-  if(textureDimensions(modulation).x>1u){clear*=layersAbout(modulation,corner,drawn).rgb;}
- }
- if(filtersOver()){tinted=layersAbout(filterNow,corner,view.render.xy).rgb;more=layersAbout(addNow,corner,view.render.xy).rgb;}
- return Over(most,lit,lit,clear,clear,tinted,tinted,more,more);
-}
 // Whether the history of a texel lay under other layers than it does, the bed's vector leading it \`slid\` texels aside of where the surface's
-// leads: the four texels by four about that place, as four means, differ, or the plane through them does not pass by the texel's own. A
-// veil that thickens evenly is one plane, however far; the edge of a layer is none, in the four or jumped. Those of the tile are at hand.
+// leads: the four texels by four about that place, as four means, differ by more than \`STEADY\` (\`layersPart\`), or the texel's own differs from
+// them and the plane through them does not pass by it. A veil that thickens evenly, by some half a hundredth a texel at the most, is one
+// plane, till it has changed by \`VEILED\`, and a steeper one an edge; the edge of a layer is none, in the four or jumped. Those of the tile are at hand.
 fn carried(p:vec2i,own:u32,slid:vec2f)->bool{
  if(all(abs(slid)<vec2f(${SLIDE_LEAST}))){return false;}
  let first=floor(vec2f(p)-slid)-1.0;
@@ -199,8 +159,9 @@ fn carried(p:vec2i,own:u32,slid:vec2f)->bool{
   let share=0.25+dot(off,vec2f(aside)*2.0-1.0);
   plane.lit+=there.lit*share;plane.clear+=there.clear*share;plane.tintMost+=there.tintMost*share;plane.addedMost+=there.addedMost*share;
  }
+ if(!layersPart(overBoth(here,over))){return false;}
  plane.dim=plane.lit;plane.veiled=plane.clear;plane.tintLeast=plane.tintMost;plane.addedLeast=plane.addedMost;
- return layersPart(overBoth(here,plane));
+ return layersPart(overBoth(here,plane))||layersPartBy(overBoth(here,overMiddle(over)),${VEILED});
 }
 // Whether the vector of a texel is the surface's to write again: not where the texel takes an older image's history, whose reprojection the
 // rejection wrote, nor where it took the vector of what stands nearer beside it (\`nearestSurface\`), which may move by itself.

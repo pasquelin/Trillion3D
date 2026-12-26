@@ -17,7 +17,8 @@ import { programSwapped, type LandingGate } from '../../lighting/deferred/compil
 import type { TaaInputs } from './inputs.ts'
 import { FIELD_FORMAT } from './reprojectionFieldWgsl.ts'
 import { VECTOR_FORMAT } from './velocityWgsl.ts'
-import { HOLD_BINDINGS as AT, HOLD_TILE, placeHoldShader } from './placeHoldWgsl.ts'
+import { HOLD_BINDINGS as AT, placeHoldShader } from './placeHoldWgsl.ts'
+import { HOLD_TILE } from './placeHoldOverWgsl.ts'
 
 const HOLD_PASS: GPUComputePassDescriptor = { label: TAA_HOLD_PLACES_PASS }
 
