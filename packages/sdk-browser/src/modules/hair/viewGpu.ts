@@ -193,6 +193,9 @@ export interface HairViewGpu {
   /** The rank of each member's macro group. */
   readonly macroGroups: number[]
   readonly rect: [number, number, number, number]
+  /** The rectangle (`rect`) in which this image's strands wrote the scene's depth, which its pyramid, built before them, does not
+   *  hold; none where they wrote none. */
+  depthRect?: readonly [number, number, number, number]
   readonly tileRect: [number, number, number, number]
   /** The voxel volume of the view, made when the strands are lit (`encodeHairVoxels`), and the instances
    *  it voxelizes this image, refilled in place. */
@@ -282,6 +285,7 @@ function disposeHairView(device: GPUDevice, state: HairViewGpu) {
     state.forward =
     state.binned =
     state.visible =
+    state.depthRect =
     state.record =
       undefined
   state.told.clear()

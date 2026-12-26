@@ -335,26 +335,45 @@ export const SHADING_TEXT = (surface = 'clothSurface(lobeSurface(rgb,metal,rough
 export const DECLARED_TERM_TEXT = (rank = 'rank') =>
   `declaredLight(${rank},rgb,metal,rough,N,V,P,ao,shading)`
 
+/** The forward directional light's shares, as the walk that keeps it apart lit it (\`sliceLightingApart\`): black where the walk
+ *  met none. */
+const SUN_APART = `
+var<private> sunApart:LightSplit;`
+
 /**
  * The one loop that walks a point's lights: a pixel's in full (\`sliceLighting\`; split into its
- * diffuse and specular shares, \`sliceLightingSplit\`), the lights of a
+ * diffuse and specular shares, \`sliceLightingSplit\`; \`apart\`, the same with the forward sun's kept out of the sum where asked,
+ * \`sliceLightingApart\`, \`sunApart\`), the lights of a
  * cell's list (\`cellSlice\`, \`listedLight\`; the walk of every light leaves out the ones the view does not draw, \`listedDrawn\`) in increasing rank. Every walk hands the light's RANK to its term, whose first statement is the
  * one reach test (\`REACH\`, \`lightReaches\`) on the light's kind and sphere: a light out of reach
  * costs those words and a compare, in every program, before the rest of its record is read.
  */
-export const sliceLightingWgsl = (term: 'surface' | 'split' = 'surface', models = false) =>
-  wgslBlock(
+export const sliceLightingWgsl = (
+  term: 'surface' | 'split' | 'apart' = 'surface',
+  models = false,
+) => {
+  // What a term that sets the forward sun apart adds to the split one: its name, its parameter and the line that keeps that sun.
+  const apart =
+    term === 'apart'
+      ? {
+          kept: SUN_APART,
+          name: 'Apart',
+          parameter: ',apart:bool',
+          line: '\n  if(apart&&rank+1u==directLights.forwardRank){sunApart=l;continue;}',
+        }
+      : { kept: '', name: 'Split', parameter: '', line: '' }
+  return wgslBlock(
     `sliceLightingWgsl(${term}${models ? ', models' : ''})`,
     models ? [SHADING_MODEL_LIGHT_WGSL] : [],
-    term === 'split'
-      ? `
-fn sliceLightingSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,slice:vec2u)->LightSplit{
+    term !== 'surface'
+      ? `${apart.kept}
+fn sliceLighting${apart.name}(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,slice:vec2u${apart.parameter})->LightSplit{
  var result=LightSplit(vec3f(0.0),vec3f(0.0));
  ${SHADING_TEXT()}
  for(var index=0u;index<slice.y;index++){
   let rank=listedLight(slice,index);
   if(!listedDrawn(slice,rank)){continue;}
-  let l=declaredLightSplit(rank,rgb,metal,rough,N,V,P,shading);
+  let l=declaredLightSplit(rank,rgb,metal,rough,N,V,P,shading);${apart.line}
   result.diffuse+=l.diffuse;
   result.specular+=l.specular;
  }
@@ -372,3 +391,4 @@ fn sliceLighting(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,ao:f32,sl
  return result;
 }`,
   )
+}
