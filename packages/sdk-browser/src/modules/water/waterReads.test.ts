@@ -3,7 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { THIN_WATER_PRESET_LEVELS } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
-import { seen, type Shot } from './waterRefraction.fixture.ts'
+import { seen } from './waterRefraction.fixture.ts'
+import type { Shot } from './waterShot.fixture.ts'
 
 const VIEW = [960, 540] as const
 /** Low over the water, as a person on its bank. */
