@@ -454,6 +454,13 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
       if (!r.target()) return false
       return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch
     },
+    /** Whether the cut under way was taken without a page the pool holds: one the cache moved since, or all of
+     *  them, no record written yet. The surfaces' epoch is not of it: a surface rewritten asks no other cluster,
+     *  and the pass writes its records before the cut of the same image. */
+    get missing() {
+      if (!r.target()) return false
+      return clusters.touched.count > 0 || r.bufferHeld === undefined
+    },
     /** Whether a record's stamp is held: a row's dither still runs, and the view draws on till it
      *  is cleared (`arrivalDither`, `../../frame/loop/everyImage.ts`). */
     get arriving() {

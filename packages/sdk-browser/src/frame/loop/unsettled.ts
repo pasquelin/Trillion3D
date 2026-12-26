@@ -36,10 +36,10 @@ export const TEXTURES_PENDING = BIT.texturesPending,
   CAMERA_MOVE_WORK = BIT.cutMoving | BIT.metricsPending | BIT.cutPending | BIT.residencyBusy,
   /** The final image of an establishment, drawn at the canonical phase of the noise before the view is held (`finalNoiseImage`). */
   NOISE_PHASE = BIT.noisePhase
-/** The bits that say the view has not loaded what its scene holds yet: the root cover, the cut's
- *  readback and the clusters' records (`viewLoading`). The finer pages the cut asks past the roots stream
+/** The bits that say the view has not loaded what its scene holds yet: the root cover and the cut's
+ *  readback (`viewLoading`, which reads the clusters' records beside them). The finer pages the cut asks past the roots stream
  *  in after, image by image, as they would once shown. */
-const LOADING = BIT.bootstrap | BIT.metricsPending | BIT.clustersOwed
+const LOADING = BIT.bootstrap | BIT.metricsPending
 /** What only lights a view, or finishes its image, which a view that draws no light (`drawsNoLight`) never waits for,
  *  though the runtime's own state says it is under way. */
 const LIT_WORK =
@@ -189,7 +189,8 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
     : other
 }
 /**
- * Whether the active view still loads: one of its loading bits set (`LOADING`), a world's cell
+ * Whether the active view still loads: one of its loading bits set (`LOADING`), a page the pool holds that its
+ * cut has not read (`clustersMissing`: not a surface written, which a scene may do at every image), a world's cell
  * wished and not visible yet — its content not loaded, its placements' roots not resident
  * (`WorldCells.shown`) —, or
  * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
@@ -206,6 +207,7 @@ export function viewLoading(rt: WebgpuPagesRuntime) {
   const world = rt.run.gpuSelection?.world
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
+    rt.services.clustersMissing() ||
     (!!world && !world.shown) ||
     rt.context.arriving?.(bandOne(rt)) === true
   )
