@@ -47,6 +47,25 @@ function writeRows(
   state.rows = { length: table.length, items: table.pagedItems.length }
 }
 
+/** The rows `table` gained written, or all of them (`whole`), into buffers made over when it outgrew
+ *  those held. */
+function growRows(
+  device: GPUDevice,
+  table: TransparentTable,
+  state: CompactionState,
+  whole: boolean,
+) {
+  const outgrown =
+    table.capacity > state.held.capacity || table.itemRanges.length > state.held.items * 2
+  if (!outgrown) return writeRows(device, table, state, whole)
+  const outgrownBuffers = state.buffers
+  state.buffers = []
+  state.held = compactBuffers(device, table, state.buffers)
+  writeRows(device, table, state, true)
+  // Retired, not destroyed: the image being encoded may still name them.
+  grownByCopy(device, outgrownBuffers)
+}
+
 /** The compaction's buffers, upload and growth entry points over `state`. */
 function compactionApi(
   device: GPUDevice,
@@ -74,21 +93,13 @@ function compactionApi(
     encode,
     /** The rows the table gained written; the buffers made over when it outgrew them, which
      *  those that bind them read again (`instanceBuffer`, `indirectBuffer`, …). */
-    grow() {
-      const outgrown =
-        table.capacity > state.held.capacity || table.itemRanges.length > state.held.items * 2
-      if (outgrown) {
-        const outgrownBuffers = state.buffers
-        state.buffers = []
-        state.held = compactBuffers(device, table, state.buffers)
-        writeRows(device, table, state, true)
-        // Retired, not destroyed: the image being encoded may still name them.
-        grownByCopy(device, outgrownBuffers)
-      } else writeRows(device, table, state, false)
-    },
+    grow: () => growRows(device, table, state, false),
     /** Every row written again from the table's into the buffers held: a compaction of the
      *  session's ranks moved them (`TransparentTable.renumber`). */
     rewrite: () => writeRows(device, table, state, true),
+    /** Every row written, into buffers made over where the table outgrew those held: the table was
+     *  laid again (`TransparentTable.lay`). */
+    relay: () => growRows(device, table, state, true),
     /** Uploads the spans the last residency change rewrote, and nothing else. */
     uploadSpans(first: number, count: number) {
       device.queue.writeBuffer(

@@ -24,8 +24,7 @@ import { CAMERA_DESCENT, type DescentShape } from './descentShape.ts'
  * holds costs nothing: no planes, no matrix, no root test.
  *
  * With a tree, queue 0 holds its top nodes, then the members drawn whatever the view (`always`,
- * `../placement/placementTree.ts`: never culled, or deformed past every finite reach) and the world DAG's
- * placements — those the tree leaves out, wherever the packing put them —, which no group opens;
+ * `../placement/placementTree.ts`: never culled, or deformed past every finite reach), which no group opens;
  * `dagPrepare` writes those alone, each to be tested (`ENTRY_TEST`). Without one, it holds one root
  * per placement.
  */
@@ -35,7 +34,7 @@ export const DAG_TREE_PREPARE_WGSL = wgslBlock(
   `/** Whether the cut descends a placement tree (\`treeTop\`, its top level's nodes). */
 fn hasTree()->bool{return cutView.treeTop>0u;}
 /** Queue 0's entries a view opens: one root per placement without a tree; with one, its top
- *  nodes, then the members drawn whatever the view and the world DAG's placements. */
+ *  nodes, then the members drawn whatever the view. */
 fn rootSlots()->u32{
  return select(cutView.worldCount,cutView.treeTop+cutView.alwaysCount,hasTree());
 }
@@ -51,8 +50,7 @@ fn openRoot(at:u32,w:u32){
  putEntry(at,select(NO_INDEX,rootOf(w)|ENTRY_TEST,opensRoot(w)),w);
 }
 /** \`dagPrepare\`'s thread \`i\`, with a tree, writes queue 0's entry \`i\` (\`rootSlots\`): the top
- *  nodes, then each member drawn whatever the view or placement of the world DAG, each to be
- *  tested. */
+ *  nodes, then each member drawn whatever the view, each to be tested. */
 fn prepareTreeRoots(i:u32){
  let top=cutView.treeTop;
  if(i<top){putEntry(i,treeEntry(i)|ENTRY_TEST,0u);return;}
