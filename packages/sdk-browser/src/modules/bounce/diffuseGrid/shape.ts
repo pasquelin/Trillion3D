@@ -1,5 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { probePoolOf, type BounceShape } from '../../../../../sdk-core/src/bounce/contracts.ts'
+import { VIEW_PROBE_CONSTANTS } from '../../../../../sdk-core/src/bounce/viewProbeLevels.ts'
 import type {
   DiffuseGridSettings,
   ViewProbeSettings,
@@ -22,7 +23,7 @@ export const diffuseGridShape = (field: DiffuseGridSettings): BounceShape => ({
 })
 
 /**
- * The settings the field's cache follows: the view probes' (the trace, the filter and the tiles are the one set every probe cache shares), with the maps' side, their
+ * The settings the field's cache follows: the view probes' (the trace, the filter and the tiles are the one set every probe cache shares), with the nearest a ray starts at, the maps' side, their
  * levels of detail and the probes traced an image the field's own, and the pixels' marks downsampled as the field asks (on top of the interpolation's reduction, `markDownsample`).
  */
 export const diffuseGridCacheSettings = (screen: ViewProbeSettings): ViewProbeSettings => {
@@ -41,6 +42,10 @@ export const diffuseGridCacheSettings = (screen: ViewProbeSettings): ViewProbeSe
       calculatesIrradiance: true,
       // Its own colour of leaking: the image writes the view's before the cache reads it (`encodeDiffuseGrid`).
       skylightLeak: [0, 0, 0],
+      // The field's pixels read its probes alone — their irradiance, and their radiance where the surface is smooth — with no march of
+      // their own: a ray that began a cell's diagonal out missed every surface nearer, an emissive panel a metre over the floor its
+      // probes stand on lighting nothing.
+      minTraceScale: VIEW_PROBE_CONSTANTS.radianceProbeNearMinTraceScale,
     },
   }
 }
