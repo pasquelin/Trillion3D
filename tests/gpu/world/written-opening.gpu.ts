@@ -1,6 +1,6 @@
 // A world written before every image from its opening on shows its first image (`writtenOpeningPage.ts`), as one nothing writes
-// does (#1822): a colour written ages the records of its clusters, which the opening once waited for, for ever. Ten
-// openings of each. No device error.
+// does (#1822): the clock of a water's graph ages the records of the clusters, which the opening once waited for, for
+// ever. Ten openings of each write. No device error.
 //
 //   node bench/dawn/proofs.ts tests/gpu/world/written-opening.gpu.ts
 import test from 'node:test'
@@ -20,9 +20,9 @@ test('a world written before every image shows its first image, as one that noth
     'run',
   )) as Result
   console.log(opened.map(({ write, shown, images }) => `${write} ${shown} ${images}`).join('\n'))
-  assert.equal(opened.length, 30)
   assert.deepEqual(
     opened.filter(({ shown, failed, errors }) => !shown || failed || errors.length),
     [],
   )
+  assert.equal(opened.length, 50)
 })
