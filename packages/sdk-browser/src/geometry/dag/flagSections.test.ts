@@ -53,7 +53,7 @@ test('a descent over views has what they can open, within its room, and what it 
 })
 
 test('the entries a tree adds and the sections’ starts are the sums of their parts, read again alike', () => {
-  const tree = placementTreeShape({ members: 5000, worlds: 5000 }, 0)!
+  const tree = placementTreeShape(5000, 0)!
   const levels = tree.levels.map(({ count }) => count)
   assert.deepEqual(levels, [1, 2, 79])
   // Seated: queue 0's top and members drawn always, every cell and group, every member's slot.

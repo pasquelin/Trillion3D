@@ -21,10 +21,11 @@ test('a root given up for good is no root its cell waits for: its actor and its 
     () => FILE_HOLD.shows,
   )
   const placed = createWorldPlacements(s.packed, world, files, { mark() {}, markWithParent() {} })
-  const h = world.rootsOf.findIndex((list) => list.length > 0)
+  const h = world.roots.findIndex((count) => count > 0)
   assert.ok(h >= 0, 'an actor with a root')
+  const root = s.packed.cutLinks[world.actorAt[h]].pageBase + s.world.actors[h].structure.roots[0]
   // The actor's first root and placement 0's one page: not resident, given up or not.
-  const lost = [s.base + world.rootsOf[h][0], 0]
+  const lost = [root, 0]
   const rows = (refused: boolean) => ({
     length: s.packed.pageCount,
     flag: (page: number) => +!lost.includes(page),

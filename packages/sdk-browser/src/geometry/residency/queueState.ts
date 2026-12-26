@@ -15,7 +15,7 @@ import {
 } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
 import { readSetting } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
-import { createFrameGate } from '../integration/frameBudget.ts'
+import { createFrameGate } from '../integration/frameGate.ts'
 import { createPageRequests } from './pageRequests.ts'
 import { createUnitParents } from './queueHold.ts'
 import { createPoolPressure } from './poolPressure.ts'

@@ -1,3 +1,4 @@
+import type { LateActor } from '../dag/types.ts'
 import type { GeometryPageDescriptor } from '../../../../sdk-core/src/page/contracts.ts'
 import type { DrawSource } from './drawSource.ts'
 import type { PageSurface } from '../pages/surface.ts'
@@ -128,8 +129,6 @@ export type ClusterStructureIndex = {
   outputs: Int32Array
   sources: Int32Array
   owners: Int32Array
-  error: Float64Array
-  sphere: Float64Array
   roots: readonly number[]
 }
 /**
@@ -172,6 +171,8 @@ export type ClusterRoot<T> = {
   rayTracing?: import('../../../../sdk-core/src/lighting/rayTracingTree.ts').RayTracingTree
   /** Whether the material of its run-time primitive is double-sided (`Primitive.doubleSided`). */
   doubleSided?: boolean
+  /** The HLOD actor's cell and layer, for an actor's root (`DagRoot.hlod`), which names no mesh. */
+  hlod?: { readonly cell: number; readonly layer: number; readonly late?: LateActor }
   /** Its number in the mesh (`Primitive.primitive`): with `mesh`, the primitive the root places
    *  (`../../lighting/rays/sceneTrace/sceneTraceResources.ts`). */
   primitive?: number
@@ -182,7 +183,7 @@ export type ClusterRoot<T> = {
     stride: number
     links?: CullingLinks
   }
-  /** Root world box, six bounds flat (`packages/math/src/geometry/box.ts`), taken when read
+  /** Root world box, six bounds flat (`packages/math/src/geometry/box.ts`), made and taken when read
    *  (`rootWorldBox`, `rootWorld.ts`): read through it, never directly. */
   worldBox?: Float64Array
   /** The local box of which `worldBox` is the image. Shared by every placement of the primitive,
@@ -201,7 +202,7 @@ export type ClusterRoot<T> = {
    *  builds a page without a box declares nothing: that is the only contract that makes the
    *  omission visible. */
   boxes?: boolean
-  /** True on a root whose pages are opaque and blended both — the world DAG, whose merged
+  /** True on a root whose pages are opaque and blended both — an HLOD actor, whose merged
    *  layers' sections wear their sources' materials (`../hlod/worldRecords.ts`): an opaque
    *  root, its blended pages drawn by the transparent pass, one item per blended surface
    *  (`rootBlends`, `collectBlend.ts`). */
