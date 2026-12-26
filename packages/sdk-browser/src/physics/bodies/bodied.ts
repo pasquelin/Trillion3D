@@ -23,10 +23,15 @@ export type Bodied = Mesh & { physics: NonNullable<Mesh['physics']> }
  *  ones the simulation was given a body for are stepped, posed, read back and saved. */
 export const hasBody = (node: Object3D): node is Bodied => bodyOfNode(node) !== null
 
-/** Refused: a dynamic or soft body is not a direct child of the scene `root`. */
+/** Whether `mesh` holds a dynamic or soft body and is not a direct child of the scene `root`. */
+export function misplaced(mesh: Bodied, root: Object3D) {
+  const { type } = mesh.physics
+  return type !== 'static' && type !== 'kinematic' && mesh.parent !== root
+}
+
+/** Refused: a body where none may be (`misplaced`). */
 export function assertDirectChild(mesh: Bodied, root: Object3D) {
-  const type = mesh.physics.type
-  if (type !== 'static' && type !== 'kinematic' && mesh.parent !== root)
+  if (misplaced(mesh, root))
     throw new EngineError(
       'PHYSICS_NESTED',
       'A dynamic or soft body must be a direct child of the scene: the simulation owns its world pose.',

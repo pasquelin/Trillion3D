@@ -23,7 +23,11 @@ time window's, written four times a second. The panel is the one box of the inst
 give each time's `n`, median, 95th percentile and ± bound, the median interval on the display's grid
 (`p50 24.56 ms = 3 × 8.33 ms`), the frames held, the stutters, what bound the frame, the GPU samples
 taken and given up and the two clocks' steps; a still view (no image drawn in the last second) says
-so on its own line (`Still view`, `nothing drawn`). Every summary line is always laid out, one
+so on its own line (`Still view`, `nothing drawn`). The last two lines give the pose of the camera
+the image is seen through, as the page sets it: `Camera`, `camera.position` x y z in metres to a
+centimetre, and `Rotation`, `camera.rotation` x y z in radians to a thousandth, its order beside
+when not `XYZ`; paused, the pose the display froze on. The downloaded JSON (`camera`) and a snap's
+report (`summary.camera`) keep every digit, so a pose seen is set back exactly. Every summary line is always laid out, one
 without a value a dim dash (a time not measured, the still line while images are drawn), so the
 open panel keeps its height whatever the frame; the header's tags share one
 span that cuts what overflows it rather than wrap the header. Under the sparkline, on its time axis,

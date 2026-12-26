@@ -27,6 +27,7 @@ import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
 import type { Walks } from './models/modelArrivalCode.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { msOn } from './quietWindow.ts'
+import { entered } from './returns.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
@@ -71,7 +72,7 @@ export function contentsOn(held: HeldContents) {
       ...contentsMaterials(state),
       moved: (node: Object3D) => moved(state, node),
       get seatEpoch() {
-        return state.seatEpoch
+        return state.openings + state.batches.rowChanges + state.joins.written + state.members.hung
       },
       /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat, `counted` the
        *  meshes read and landed. */
@@ -92,8 +93,9 @@ export function contentsOn(held: HeldContents) {
       opened: OPENED,
       /** `parent`'s children changed: read at the next resolve. */
       changed: members.changed,
-      /** A node entered the scene (`SceneLink.entered`). */
-      entered: members.entered,
+      /** A node entered the scene (`SceneLink`): one back as it is drawn keeps its rows
+       *  (`returns.ts`). */
+      entered: (node: Object3D) => entered(state, node),
       /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
       modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
       /** Settles once the batches and models handed to the session have been taken or refused. */
@@ -205,7 +207,7 @@ function contentsMaterials(state: ContentsState) {
 }
 
 /** What a world's contents hold (`createWorldContents`). */
-type ContentsState = HeldContents & {
+export type ContentsState = HeldContents & {
   materials: ReturnType<typeof createWorldMaterials>
   poses: ReturnType<typeof createWorldPoses>
   batches: ReturnType<typeof createWorldBatches>
@@ -225,8 +227,8 @@ type ContentsState = HeldContents & {
   reading: Set<Mesh> | undefined
   /** The resources the open session reads: their pages stay served. */
   held: Set<Cut>
-  /** Moves whenever a seat may have changed (`SceneLink.seatEpoch`). */
-  seatEpoch: number
+  /** The sessions planned so far. */
+  openings: number
   /** When the last hand-over that left a mesh, a dress or a change set waiting ran (`handOver`). */
   handed: number | undefined
   /** The meshes and models a change set took away while it brought others, drawn until those
@@ -339,7 +341,7 @@ function newContentsState(held: HeldContents): ContentsState {
     unseated: new Set<Mesh>(),
     reading: undefined,
     held: new Set<Cut>(),
-    seatEpoch: 0,
+    openings: 0,
     handed: undefined,
     leavings: [],
     read: { completed: 0, total: 0 },
@@ -349,6 +351,7 @@ function newContentsState(held: HeldContents): ContentsState {
     forget: (mesh) => forget(state, mesh),
     told: joins.told,
     leaves: (node) => waits(state.leavings, node, 'leavers'),
+    draws: (node) => drawing(state, node),
     restyle: dressing.restyle,
   }
   members.models.forEach(dressing.restyle)
@@ -367,7 +370,6 @@ function moved(state: ContentsState, node: Object3D) {
 /** `mesh`, which left the scene, let go: no seat, no resource, nothing of it to read — `stale` is
  *  emptied by a resolve alone, which a headless world never runs (`runtime.ts`). */
 function forget(state: ContentsState, mesh: Mesh) {
-  state.seatEpoch++
   state.assemblies.left(mesh)
   state.resolved.delete(mesh)
   state.unseated.delete(mesh)
@@ -491,7 +493,6 @@ function writeSeated(state: ContentsState, batches: readonly Batch[], seated: re
  *  blended draw, ordered by depth. */
 function seat(state: ContentsState, session?: ModelSession) {
   const { batches, unseated } = state
-  state.seatEpoch++
   growHeld(state, session) // the meshes that waited first: a row freed since goes to them before new ones
   const seating = [...unseated]
   unseated.clear()
@@ -720,8 +721,6 @@ function handMovesOver(state: ContentsState, dt: number, session?: ModelSession)
     asked = session?.sourceAsked,
     follow = session?.followPlacements
   const waiting = batches.handOver((mesh, left) => moved.push([mesh, left]), pages, dt, asked)
-  // The seats it held are no parent's links any more (`PoseComposer.epoch`).
-  if (moved.length) state.seatEpoch++
   for (const [mesh, left] of moved) {
     writeRow(state, mesh, left && follow && { from: left, follow })
     state.assemblies.seated(mesh, batches.seats.get(mesh)!.batch)
@@ -751,7 +750,7 @@ const materialsTelling = (notices: WorldNotices) =>
  *  resources it reads; `release` lets go of those only the session before read, once closed. */
 function plan(state: ContentsState) {
   const { batches, scene, poses, members, cuts } = state
-  state.seatEpoch++
+  state.openings++
   // It opens on what the scene holds: what the frame and its change sets took away goes — a model
   // destroyed among them told —, what they brought shows at the first prologue (`holdCopies`), a
   // model the frame brought at once — held by no set, it is written as it stands (`queue`).

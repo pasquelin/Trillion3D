@@ -230,3 +230,24 @@ test('a placement gone, nothing of the placements reaches the imprints its box m
   const imprints = toldThenGone()
   assert.ok(await collectUntil(() => imprints.deref() === undefined), 'its imprints let go')
 })
+
+test('imprints set while the scene draws are placed as those it opened with, the others’ left as they stand', () => {
+  const eight = { ...MESH_SEVEN, mesh: 8 }
+  const roots = [7, 8].map((mesh, k): ImprintRoot => ({ ...root(9 * k, false), mesh }))
+  const cache = cacheOf()
+  const placements = placementsOf([MESH_SEVEN])
+  const synced = () => {
+    placements.sync(cache, roots, 0, () => 1, false, 0)
+    return [...cache.placements.keys()].map((id) => placements.ranksOf(id, roots))
+  }
+  assert.deepEqual(synced(), [[0]])
+  const [kept] = cache.placements.values()
+  placements.setImprints([MESH_SEVEN, eight])
+  assert.deepEqual(synced(), [[0], [1]])
+  assert.equal([...cache.placements.values()][0], kept, 'its pages stay')
+  const { version } = placements
+  assert.deepEqual(synced(), [[0], [1]])
+  assert.equal(placements.version, version, 'nothing more once placed')
+  placements.setImprints([MESH_SEVEN])
+  assert.deepEqual(synced(), [[0]])
+})

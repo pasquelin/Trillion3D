@@ -14,6 +14,7 @@ export {
   clipmapVirtualSpaceAsked,
   cloudShadowMapAsked,
   cloudSkyMapAsked,
+  displayViewsWanted,
   eyeMarkAsked,
   globalFieldStatsAsked,
   lightGridMode,
