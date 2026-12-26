@@ -149,15 +149,65 @@ test('a history that lay beside a layer a texel wide follows the surface', () =>
   assert.ok(staying((x) => x === 10, slid).includes(12))
 })
 
-test('a history is asked of its layers wherever it lies, by four means of each target at the most, and where layers are alone', () => {
-  const slid = (texels: number) => ({ vector: () => [(2 * texels) / SIDE, 0] })
-  const pane = ([x]: number[]) => (x! < 3 ? LAYERS['a pane']!.translucency! : [0, 0, 0, 1])
-  const asked = (image: Partial<HeldImage>) => heldTexels({ ...SCENE, ...image }).sampled
-  assert.equal(asked(slid(6)), 0, 'no layer is drawn')
-  assert.equal(asked({ translucency: pane, ...slid(0) }), 0, 'the bed does not slide')
-  assert.ok(asked({ translucency: pane, ...slid(6) }) <= 4 * SIDE * SIDE)
+const slid = (texels: number, side = SIDE) => ({ vector: () => [(2 * texels) / side, 0] })
+
+test('a history is asked of its layers wherever it lies, in the targets past the tile alone', () => {
+  const none = heldTexels({ ...SCENE, ...slid(6) })
+  assert.deepEqual([none.sampled, none.depths, none.vectors], [0, 0, 0], 'no layer is drawn')
+  // A coloured glass over the whole of four tiles: two targets.
+  const render = [16, 16] as const
+  const glass = { translucency: () => [0.02, 0.02, 0.02, 1], modulation: () => [0.9, 0.4, 0.4, 0] }
+  const asked = (texels: number) =>
+    heldTexels({ ...SCENE, ...glass, render, ...slid(texels, 16) }).sampled / (4 * 2 * 4)
+  assert.equal(asked(0), 0, 'the bed does not slide')
+  // The four by four about the history leave the ten by ten read at the tile's first column and last row; slid far, but in one column.
+  assert.equal(asked(0.5), 64 - 7 * 7)
+  assert.equal(asked(6), 64 - 7)
   // Seven texels away, in another tile.
   assert.ok(staying((x) => x === 10, slid(7)).includes(17))
+})
+
+test('the texels of the tile and those of the targets answer alike, wherever the edge stands in the tile', () => {
+  const side = 48
+  for (const [name, layer] of Object.entries(LAYERS))
+    for (const texels of [-4.3, -1.2, 0.4, 1.2, 2.6]) {
+      const about = (edge: number) => {
+        const over = (value: number[] | undefined, none: number[]) =>
+          value && (([x]: number[]) => (x! >= edge ? value : none))
+        const { stays } = heldTexels({
+          ...{ render: [side, 16], place: SCENE.place, current: SCENE.current },
+          translucency: over(layer.translucency ?? [0, 0, 0, 1], [0, 0, 0, 1]),
+          modulation: over(layer.modulation, [1, 1, 1, 0]),
+          vector: () => [(2 * texels) / side, 0],
+        })
+        return Array.from({ length: 17 }, (_, i) => i - 8).filter((x) => stays([edge + x, 4]))
+      }
+      const first = about(16)
+      assert.ok(first.length, `${name}, slid ${texels}`)
+      for (let edge = 17; edge < 24; edge++)
+        assert.deepEqual(about(edge), first, `${name}, slid ${texels}, ${edge}`)
+    }
+})
+
+test('under a veil that thickens evenly the bed keeps its motion, however far it slides; past a faint edge it does not', () => {
+  const veil = ([x]: number[]) => [0, 0, 0, 0.9 - 0.004 * x!]
+  const step = ([x]: number[]) => [0, 0, 0, x! >= 4 ? 0.9 : 0.88]
+  for (const texels of [0.5, 1.5, 3, 6]) {
+    const { stays } = heldTexels({ ...SCENE, translucency: veil, ...slid(texels) })
+    // Off the image's border, past which a history repeats its last texel.
+    for (let x = 9; x < SIDE - 2; x++) assert.ok(!stays([x, 9]), `slid ${texels}, ${x}`)
+  }
+  // The four by four about the history lie whole on the other side of the edge.
+  assert.ok(heldTexels({ ...SCENE, translucency: step, ...slid(6) }).stays([7, 9]))
+})
+
+test('the depth is read where the bed moves alone, under a camera that moves', () => {
+  const pane = () => LAYERS['a pane']!.translucency!
+  const depths = (image: Partial<HeldImage>) =>
+    heldTexels({ ...SCENE, translucency: pane, ...slid(0), ...image }).depths
+  assert.equal(depths({ moved: true, moves: () => false }), 0)
+  assert.equal(depths({ moved: true }), SIDE * SIDE)
+  assert.equal(depths({}), 0, 'a camera that stands')
 })
 
 test('where the bed’s motion is not drawn, no vector is written again', () => {

@@ -87,8 +87,9 @@ read one place. A shift of the pixel along that row changes nothing, so the plac
 (`WaterParams.jitter`): else each column of the display keeps the images shifted its way, and the bed stands in teeth. No read is added.
 
 Where a see-through or a display layer begins over a bed that ripples slide, the history of a texel follows the water's surface, or the
-layer that covers it, so the layer's outline stays straight, however far the ripples lead that history. In an image that draws layers alone, a texel of the bed reads the vectors and the
-depth once, and two more where a layer moves by itself; then one to four bilinear taps of each of the layers' targets where its history lies aside, unless that place is in its tile of 8 x 8 and no layer is. A texel whose vector is written again reads one more, with five of the depth beside something out of the water. After an image that laid something the pass cannot tell, the bed's own motion is not drawn: the history follows the surface. Nor is it before the pass that holds the bed is compiled, nor under a diagnostic view of the temporal pass.
+layer that covers it, so the layer's outline stays straight, however far the ripples lead that history. In an image that draws layers alone, a texel of the bed reads its vector; where the bed moves, the depth
+once under a camera that moves, and two more where a layer moves by itself; then two to four bilinear taps of each of the layers' targets where its history lies aside, past the ten by ten texels its tile of 8 x 8 read.
+A veil that thickens evenly is no edge: the bed keeps its motion under it. A texel whose vector is written again reads one more, with five of the depth beside something out of the water. After an image that laid something the pass cannot tell, the bed's own motion is not drawn: the history follows the surface. Nor is it before the pass that holds the bed is compiled, nor under a diagnostic view of the temporal pass.
 
 A glass that bends the scene takes the bed of another texel, which lies off that texel's centre as well: it samples the scene as far the
 other way (`distortedScene`), unless a texel read there or without that shift shows no water. A rendered pixel it bends takes one read of
