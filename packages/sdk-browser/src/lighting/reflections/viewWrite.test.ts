@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { heldImage } from './heldImage.fixture.ts'
 import { viewDevice, stillView } from './viewWrite.fixture.ts'
+import { reflections } from './viewLanes.fixture.ts'
 import { screenRelativeThickness } from '../../visibility/hiz/gpu/screenSlab.ts'
 import { createReflectionViewWriter } from './viewWrite.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
@@ -138,6 +139,26 @@ test('the noise of the view turns with the engine’s frame index modulo eight, 
   frame.frameIndex = 16
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 1], 0)
+})
+
+test('the noise of the view stands still where nothing averages the image, and turns under either average', () => {
+  // The reflections' accumulation, the front layer's, the temporal anti-aliasing.
+  for (const [temporal, frontTemporal, imageAveraged] of [
+    [true, false, false],
+    [false, true, false],
+    [false, false, true],
+    [false, false, false],
+  ] as const) {
+    const settings = { ...reflections({}), temporal, frontTemporal }
+    const { sent, write, held, frame } = stillView({ frameIndex: 3, imageAveraged, settings })
+    const words = [3, 4].map((image) => {
+      frame.frameIndex = image
+      write(frame, held)
+      return sent.bits[REFLECTION_VIEW_AT.temporal + 1]
+    })
+    const turns = temporal || frontTemporal || imageAveraged
+    assert.deepEqual(words, turns ? [3, 4] : [0, 0])
+  }
 })
 
 test('the tile jitter turns with the engine’s frame index itself, not the period of the ray directions', () => {
