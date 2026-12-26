@@ -7,9 +7,9 @@ import { createLinkFollower } from './worldFollow.ts'
 
 /** The world of `worldScene`, its chain as `shape` leaves it — every HLOD 0 cell a top whose actor,
  *  always loaded, is built, as made —, followed: no placement linked yet, every page resident but
- *  those `away` holds, given up for good those `refused` holds. */
-export function followed(shape: (world: PackedWorld) => void = () => {}) {
-  const s = worldScene()
+ *  those `away` holds, given up for good those `refused` holds; `merged`, each actor two roots. */
+export function followed(shape: (world: PackedWorld) => void = () => {}, merged = false) {
+  const s = worldScene(merged)
   const world = s.packed.world!
   world.links.fill(0xffffffff)
   shape(world)
@@ -35,6 +35,7 @@ export function followed(shape: (world: PackedWorld) => void = () => {}) {
     return placements
   }
   /** The packed page of the first root of cell `cell`'s actor. */
-  const rootOf = (cell: number) => follower.pageBase(0) + world.rootsOf[cell][0]
+  const rootOf = (cell: number) =>
+    follower.actorBase(cell) + s.world.actors[cell].structure.roots[0]
   return { follower, world, away, refused, reach, drawn, held, rootOf }
 }

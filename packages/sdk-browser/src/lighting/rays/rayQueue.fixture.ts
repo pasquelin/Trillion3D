@@ -71,7 +71,7 @@ export function rig(
     blendState: {},
     context,
   } as unknown as WebgpuPagesRuntime
-  return { gpu, queue: createRayQueue(rt, gpu.device) }
+  return { gpu, rt, queue: createRayQueue(rt, gpu.device) }
 }
 
 /** A ray down −z from `(x, 0, 5)`. */

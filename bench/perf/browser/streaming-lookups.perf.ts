@@ -26,6 +26,7 @@ const file = ({ urls }: { urls: string[] }): Job[] =>
     priority: 0,
     order,
     bytes: 0,
+    head: false,
     slot: -1,
     stop: DUMMY_STOP,
     state: 'queued',

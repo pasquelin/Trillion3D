@@ -16,7 +16,7 @@ import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { PlacementOf, PlacementRows } from '../rows/rows.ts'
-import { rootRankOfRow } from '../update.ts'
+import { eachRankOfRow } from '../update.ts'
 import { composeOnRead, plainAgain } from './composeOnRead.ts'
 import type { PlacementLink } from './gpuCompose.ts'
 
@@ -140,7 +140,7 @@ export function readerViews(
 }
 
 /** The views (`viewsOf`) of the readers of `slot` read their rows composed (`readThrough`) — but
- *  the world of the root that reads the row, which the root's composition serves
+ *  the world of a root that reads the row, which the root's composition serves
  *  (`gpuComposeWorld.ts`): a blended copy may stand on its root's very view (`../growth/growth.ts`). */
 export function readThroughViews(
   readers: Readers,
@@ -149,11 +149,13 @@ export function readThroughViews(
   composition: Composition,
   roots: readonly ClusterRoot<PageRec>[],
 ) {
+  const rooted = new Set<MatrixElements>(),
+    take = (rank: number) => void rooted.add(roots[rank].world)
   for (const reader of readers.get(slot) ?? []) {
-    const rank = rootRankOfRow(roots, reader.rows, reader.index)
-    const rooted = rank >= 0 ? roots[rank].world : undefined
+    rooted.clear()
+    eachRankOfRow(roots, reader.rows, reader.index, take)
     for (const view of viewsOf(reader.rows, reader.index))
-      if (view !== rooted) readThrough(view, reader, slot, composition)
+      if (!rooted.has(view)) readThrough(view, reader, slot, composition)
   }
 }
 
