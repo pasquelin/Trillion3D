@@ -134,9 +134,14 @@ test('a hidden copy holds its row, a destroyed one frees it: one placement or a 
   assert.deepEqual(free(), [true, true, true], 'destroyed')
   const { loaded } = loadedModel(meshLinks(1)),
     one = createWorldModels(createWorldRanks())
-  const first = () => rowFree({ rows: one.drawsOf(loaded).rowed[0]!.rows, index: 0 })
+  const [source] = one.drawsOf(loaded).rowed,
+    first = () => rowFree({ rows: source!.rows, index: 0 })
   one.pose(loaded, false)
   assert.ok(!first(), 'a placement hidden')
+  one.leave(loaded)
+  assert.ok(first(), 'out of the scene')
+  one.pose(loaded, false)
+  assert.ok(!first(), 'and back')
   one.unplace(loaded)
   assert.ok(first(), 'and destroyed')
 })
