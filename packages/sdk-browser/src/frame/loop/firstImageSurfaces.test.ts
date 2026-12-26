@@ -19,7 +19,7 @@ const page = (url: string) =>
 function openingRt() {
   const pages = [page('near'), page('far')]
   const rt = settledRt()
-  const clusters = createClusterState(pages, undefined, (at) => at)
+  const clusters = createClusterState(pages, undefined, () => 0)
   const buffer = { size: 1024 } as GPUBuffer
   const residency = residencyOf(
     pages,
