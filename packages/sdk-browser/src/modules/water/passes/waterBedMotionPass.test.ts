@@ -36,7 +36,7 @@ function bench() {
     texture.destroy = () => ((entry.destroyed = true), destroy())
     return texture
   }
-  const textures = waterTextures(device, WIDTH, HEIGHT, 1, false)
+  const textures = waterTextures(device, WIDTH, HEIGHT, 1, { masked: false, separate: false })
   const targets = {
     ...{ width: WIDTH, height: HEIGHT, ...textures, views: waterViews(textures) },
     ...waterTileBuffers(device, WIDTH / 8, HEIGHT / 8),
