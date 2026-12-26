@@ -29,7 +29,7 @@ type Case = readonly [Water, boolean?]
 /** What the view stands in the scene, taken out of it before the next one. */
 function stand(world: World, air: Air, [water, floor]: Case) {
   const grey = () => material.meshBasic({ color: 0x808080 })
-  const stood = []
+  const stood: ReturnType<typeof flat>[] = []
   if (floor) stood.push(flat(60, 60, [0, -1, 0], grey()))
   // An image with no opaque surface at all draws no cloud: one tile, beside the patches read.
   else if (air === 'clouds') stood.push(flat(1, 1, [-4, 1, 6], grey()))
