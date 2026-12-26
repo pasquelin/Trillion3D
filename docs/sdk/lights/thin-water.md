@@ -28,8 +28,9 @@ transparents hide behind it.
 With no surface behind it, the water shows the sky: it is drawn before the water, the fog and the haze after it.
 Water that absorbs or scatters has no end there, and shows its own colour alone.
 
-In a height fog, water that neither absorbs nor scatters stays dark there: the sky seen through it has no fog.
-Set `thinWaterUnderwaterFogWhenCameraIsAboveWater` to lay the fog on that sky too. It is off by default.
+In a fog, water that neither absorbs nor scatters shows that sky under the fog, as beside the water.
+`thinWaterUnderwaterFogWhenCameraIsAboveWater` is for the surfaces behind the water; the sky does not wait for it.
+A device with only sixteen textures to a shader stage, the least WebGPU allows, shows that sky without fog.
 
 The passes are the `water` module ([Modules](../modules.md)), on by default: a page that says
 nothing draws its water. The module is a switch over `thinWater`, not the setting: while it

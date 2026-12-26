@@ -26,7 +26,7 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterDepthPrepass:
     "Whether the water's depth is drawn first, ahead of its shading; true by default. The tiles and the refraction mask are made from it.",
   thinWaterUnderwaterFogWhenCameraIsAboveWater:
-    'Whether the height fog is also laid on the scene seen through the water, at the depth of what lies behind it, when the camera is above the water; false by default. It avoids artifacts when entering and leaving the water in a strong fog, and causes some when the water is looked at from afar.',
+    'Whether the height fog is also laid on the scene seen through the water, at the depth of what lies behind it, when the camera is above the water; false by default. The sky seen through the water where no surface lies behind it takes its fog without this. It avoids artifacts when entering and leaving the water in a strong fog, and causes some when the water is looked at from afar.',
   thinWaterUnderwaterTest:
     'Whether the camera is tested against the water bodies each image (a body: the volume under the footprint of a water surface, down to mesh.waterBody.depth, or to the geometry of the scene under the surface at the camera when unset; only bodies with mesh.waterBody.underwaterPostProcess are weighed, and not those a WaterExclusionVolume (object.waterExclusion()) excludes where the camera stands in it); true by default. A camera possibly in the water has the clouds composed into the scene seen through the water too, a camera under water has the sky, the fog and the clouds composed before the water. Off, no camera is ever in the water.',
   thinWaterUnderwaterTraceDistance:

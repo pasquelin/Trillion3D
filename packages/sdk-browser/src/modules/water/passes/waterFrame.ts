@@ -6,6 +6,8 @@ import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
+import { litImageShown } from '../../../frame/prepare/lit.ts'
+import { waterViewOf } from '../waterView.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
 import {
   waterFiltersField,
@@ -135,11 +137,19 @@ function writeWaterSun(
   waterSun.fieldSun = fieldSun
   // Both masks have a layer a sun of the frame, so the one layer names the forward sun in either. Only the projection of the shadow maps
   // replaces the water's own shadow of the sun: the distance-field mask is multiplied on top of the water's own cascades.
-  return writeWaterParams(rt, device, targets, settings, separated, {
+  const sun = {
     layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
     projected: sunLayer >= 0,
-  })
+  }
+  return writeWaterParams(rt, device, targets, settings, separated, sun, fogAfterWater(rt))
 }
+
+/** Whether the image lays a fog over the water once it is shaded: a height or distance fog, or a fog sphere, in a lit image whose
+ *  camera is not under the water, whose fog is laid before it. */
+export const fogAfterWater = (rt: WebgpuPagesRuntime) =>
+  waterViewOf(rt).stage === 'after' &&
+  litImageShown(rt) &&
+  (!!rt.lights.store.environment?.fog || (rt.gpu.fogSphere?.plan.count ?? 0) > 0)
 
 /** The targets a view beside the main one drew water in, for as long as the view lives: let go, it leaves them to the main one. */
 const drawnBeside = viewState<WaterTargets>((targets) => {

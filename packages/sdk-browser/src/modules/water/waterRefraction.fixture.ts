@@ -41,7 +41,12 @@ export interface Shot {
   hiddenFrom?: number
   /** Another one hides it before this column. */
   hiddenBefore?: number
+  /** What the water absorbs, the same of each colour; none by default. */
+  absorbs?: number
 }
+
+/** What the volume gives that is read here. */
+type Volume = { depth: number; sky: number[]; skyShare: number[] }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
 function placeOf(point: Vec) {
@@ -92,7 +97,7 @@ export function seen(shot: Shot) {
   )
   const places: number[][] = [],
     waterDepth = {}
-  const { waterVolume } = shaderRun<{ waterVolume: (...args: unknown[]) => { depth: number } }>(
+  const { waterVolume } = shaderRun<{ waterVolume: (...args: unknown[]) => Volume }>(
     WATER_VOLUME_WGSL,
     ['waterVolume'],
     {
@@ -134,7 +139,7 @@ export function seen(shot: Shot) {
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
   const out = waterVolume(
     ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
-    ...[none, none, 0, [1, 1, 1], light, none, none, 1, false],
+    ...[none, Array(3).fill(shot.absorbs ?? 0), 0, [1, 1, 1], light, none, none, 1, false],
   )
   const read = places.at(-1)!.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
 
@@ -154,7 +159,7 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
-    ...{ read, reads: places.length },
+    ...{ read, reads: places.length, sky: out.sky, skyShare: out.skyShare },
     /** The way from the surface to the bed where it is read, in centimetres. */
     way: Math.sqrt(dot(to, to)) * 100,
   }

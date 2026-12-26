@@ -7,12 +7,8 @@ import { HEIGHT_FOG_PASS, WATER_PASS } from '../../diagnostic/time/stage/passLab
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
-import {
-  FOG_BEHIND_WATER_ENTRY,
-  HEIGHT_FOG_ENTRY,
-  fogBehindWaterWgsl,
-  heightFogWgsl,
-} from '../../lighting/fog/fogPassWgsl.ts'
+import { HEIGHT_FOG_ENTRY, heightFogWgsl } from '../../lighting/fog/fogPassWgsl.ts'
+import { waterWgsl } from './waterStageWgsl.ts'
 import { SEPARATE_COMPOSE_ENTRY, separateComposeWgsl } from '../../lighting/fog/separateWgsl.ts'
 import { opaqueHazeProgram } from '../../lighting/atmosphere/opaqueHazeWgsl.ts'
 import { DEFAULT_AIR_SHAPE } from '../../lighting/atmosphere/shape.ts'
@@ -143,45 +139,34 @@ test('the fog of its own textures takes the water’s distance, and the backgrou
   assert.equal(fog(0, 1).fog[0], 0.9 + 0.5 * 0.5 * 8, 'a background, no sky of the air')
 })
 
-test('the fog behind the water is laid without end where no surface lies behind it, and up to the surface where one does', () => {
-  const words = {}
-  const fog = (linear: number, flag: number, background = true) => {
-    const discarded = {}
-    const run = shaderRun<Record<string, (pixel: number[]) => unknown>>(
-      wgslModule(fogBehindWaterWgsl(false)).replaceAll('discard;', 'left();'),
-      [FOG_BEHIND_WATER_ENTRY],
+test('the fog beyond the water, under the fog up to its surface, is the fog without end of the sky beside it, once', () => {
+  const code = wgslModule(waterWgsl({}))
+  const front = [0.3, 0.3, 0.3, 0.5],
+    whole = [0.5, 0.5, 0.5, 0.2]
+  const sky = (asked: number, air = 1, lightView = 0) => {
+    let fogs = 0
+    const { waterSkyFogged } = shaderRun<{ waterSkyFogged: (...args: unknown[]) => number[] }>(
+      code,
+      ['waterSkyFogged'],
       {
-        view: {
-          viewport: [8, 8, 0, 0],
-          camera: [0, 0, 0, 1],
-          display: [1, 0, 0, 0],
-          preExposure: [1, 1, 0, 0],
-          views: [0, 0, 0, 0],
-          viewProjection: {},
-        },
-        words,
-        waterLinearDepth: {},
-        left: () => {
-          throw discarded
-        },
-        textureDimensions: () => [8, 8],
-        textureLoad: (of: object) => (of === words ? [flag, 0, 0, 0] : [linear, 0, 0, 0]),
-        directLights: { atmosphere: [[background ? 1 : 0, 0, 0, 0]] },
+        uni: { eye: [0, 4, 0], camPos: [0, 4, 0, 1], lightView },
+        water: { filters: [0, 0, 0, asked] },
+        directLights: { atmosphere: [[air, 0, 0, 0]] },
         fogsBackground: () => false,
-        worldAt: () => [0, 0, 1],
-        depthRow: () => [0, 0, 0, 10],
-        fogBeyondAt: () => [0.9, 0.9, 0.9, 0.5],
-        fogOpaque: () => [0.1, 0.1, 0.1, 0.75],
+        fogOverNoHaze: () => (fogs++, front),
+        fogBeyondWith: () => (fogs++, whole),
       },
     )
-    try {
-      return run[FOG_BEHIND_WATER_ENTRY]!([4, 4, 0, 1])
-    } catch (thrown) {
-      if (thrown !== discarded) throw thrown
-      return 'left'
-    }
+    const [light] = waterSkyFogged([2, 2, 2], [0, 0, -9], [0, 0, 1], [4, 4])
+    return { light: light!, fogs }
   }
-  assert.deepEqual(fog(1e30, 0), [0.9, 0.9, 0.9, 0.5], 'the sky')
-  assert.equal(fog(1e30, 0, false), 'left', 'a background no fog lies on')
-  assert.deepEqual(fog(4, 1), [0.1, 0.1, 0.1, 0.25], 'a floor')
+  const { light } = sky(1)
+  assert.ok(
+    Math.abs(front[0]! + front[3]! * light - (whole[0]! + whole[3]! * 2)) < 1e-6,
+    `${light}`,
+  )
+  const unfogged = { light: 2, fogs: 0 }
+  assert.deepEqual(sky(0), unfogged, 'no fog in the image, or one laid before the water')
+  assert.deepEqual(sky(1, 0), unfogged, 'a background no fog lies on')
+  assert.deepEqual(sky(1, 1, 1), unfogged, 'a view of the lit image')
 })

@@ -18,6 +18,7 @@ import {
   type StageOptions,
 } from '../../blend/stageOptions.ts'
 import { MODEL_FLAG, fogFreeFlag, modelFlag } from '../../materials/surface/surfaceModelWord.ts'
+import { AIR_SHOWN } from '../../lighting/fogBlockAccess.ts'
 import { LIT_VIEW } from '../../lighting/direct/litViewWgsl.ts'
 import { blendViewSurfaceWgsl } from '../../blend/litViewWgsl.ts'
 import { SURFACE_F0_WGSL } from '../../materials/surface/surfaceSpecular.ts'
@@ -62,6 +63,18 @@ fn waterReflection(f0:vec3f,rough:f32,N:vec3f,V:vec3f,P:vec3f,position:vec4f)->v
  if(mode==${WATER_REFLECTION_CODE.disabled}u){return vec3f(0.0);}
  if(mode==${WATER_REFLECTION_CODE.captures}u){return reflectionShare(forwardTrace(P,N,V,rough,position,false),f0,rough,N,V);}
  return surfaceReflection(f0,rough,N,V,P,position);
+}
+// The sky the fragment shows through the water where no surface lies behind it, and its share of the colour (\`WaterVolume\`).
+var<private> waterSky:vec3f;
+var<private> waterSkyShare:vec3f;
+// The sky \`light\` seen through the water at \`P\`, under the fog beyond the water: the fog without end of the pixel less the one up to the
+// water, which the image lays over the water after it. A fog nothing is seen through leaves nothing to tell.
+fn waterSkyFogged(light:vec3f,P:vec3f,V:vec3f,pixel:vec2f)->vec3f{
+ if(water.filters.w==0u||uni.lightView!=0u||!(${AIR_SHOWN}||(uni.camPos.w!=0.0&&fogsBackground()))){return light;}
+ let front=fogOverNoHaze(P,uni.eye.xyz,pixel);
+ let whole=fogBeyondWith(-V,uni.eye.xyz,true,pixel,true);
+ let through=max(front.a,1e-4);
+ return max(whole.rgb-front.rgb,vec3f(0.0))/through+light*min(whole.a/through,1.0);
 }
 struct WaterOut{@location(0) color:vec4f,@location(1) request:u32,@location(2) normal:vec4f,@location(3) specular:vec4u,@location(4) sun:vec4f,}
 const WATER_NONE=WaterOut(vec4f(0.0),0u,vec4f(0.0),vec4u(0u),vec4f(0.0));
@@ -195,10 +208,12 @@ ${waterSurfaceText(o)}
   rgb+=coverage*(lit.diffuse+lambertDiffuse(s.rgb,s.metal,indirect,s.ao)+environmentLighting(s.rgb,s.metal,s.N,s.ao))+lit.specular;
 ${waterVolumeText(o, 'waterSunOf(in.view,s.N)', 'separate')}  rgb+=volume.luminance;
   sunLuminance+=volume.sunLuminance;
+  waterSky=volume.sky;
+  waterSkyShare=volume.skyShare;
  }
 `
 
-/** The cloud shade, the surface the composite reads, and the entry `fsWater`. The water is laid unfogged: the fog is laid over the image after the water, as the sequence of the sky and the fog has it (`encodeAfterWater`). */
+/** The cloud shade, the surface the composite reads, and the entries `fsWater` and `fsWaterFogged`. The water is laid unfogged: the fog is laid over the image after the water, as the sequence of the sky and the fog has it (`encodeAfterWater`). */
 const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view keeps what it emits.
  if(!unlit&&!held&&lightView==0u&&!(${fogFreeFlag('flags')})){${shade.apply}}
  // What the composite reads of the water: its surface, and that there is water (specular alpha). Only the surface colour is held
@@ -210,6 +225,16 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
  return waterFragment(in,front);
+}
+// The same where the stage holds the fog's textures (\`waterFogFits\`): the sky shown through the water under its fog. Water nothing is seen
+// through asks no fog.
+@fragment fn fsWaterFogged(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
+ var out=waterFragment(in,front);
+ if(any(waterSkyShare>vec3f(0.0))){
+  let fogged=waterSkyFogged(waterSky,in.view,blendToEye(in),in.position.xy);
+  out.color=vec4f(max(out.color.rgb+preExposed(waterSkyShare*(fogged-waterSky)),vec3f(0.0)),out.color.a);
+ }
+ return out;
 }
 `
 

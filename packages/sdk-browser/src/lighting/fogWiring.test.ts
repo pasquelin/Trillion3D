@@ -155,9 +155,8 @@ test('every program that lays the fog over a pixel reads the cubemap and the vol
   // The ray of a sky pixel is parallel to the others in an orthographic view, as the sky is drawn.
   assert.match(
     fog,
-    /if\(view\.camera\.w==0\.0\)\{dir=normalize\(worldAt\(pixel,0\.5\)-worldAt\(pixel,1\.0\)\);\}/,
+    /if\(view\.camera\.w==0\.0\)\{dir=normalize\(worldAt\(pixel\.xy,0\.5\)-worldAt\(pixel\.xy,1\.0\)\);\}/,
   )
-  assert.match(fog, /over=fogOverBare\(pixel\.xy,eye\);/)
   // The unlit program lays no fog: it binds none; nor does the sky's, over which the fog pass lays it.
   assert.doesNotMatch(UNLIT_LIGHTING_SHADER, /fogView|fogVolume/)
   assert.doesNotMatch(AIR_PROGRAMS.sky.code, /fogVolume|fogSampler|fogBeyond/)

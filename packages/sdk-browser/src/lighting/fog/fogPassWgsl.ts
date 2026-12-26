@@ -71,22 +71,9 @@ const heightFogBody = (fogSphere: boolean, behindWater: boolean, mist = false) =
     behindWater ? behindWaterText : `${fogOverText}${mist ? loadingMistText : heightFogText}`,
   )
 
-/** The fog of a pixel no surface drew: the sky's where an atmosphere is shown, else the background's where the fog shows over it; the raw
- *  output of a diagnostic view leaves it empty. */
-const fogOverBareText = `
-fn fogOverBare(pixel:vec2f,eye:vec3f)->vec4f{
- if(view.viewport.z!=0.0){discard;}
- if(!(${AIR_SHOWN})&&(view.camera.w==0.0||!fogsBackground())){discard;}
- // The ray of the pixel: from the eye, or, in an orthographic view, parallel to the others, as the
- // sky lies under it (airRay).
- var dir=normalize(worldAt(pixel,0.5)-eye);
- if(view.camera.w==0.0){dir=normalize(worldAt(pixel,0.5)-worldAt(pixel,1.0));}
- return fogBeyondAt(dir,eye,pixel);
-}`
-
 /** The fog of a pixel: the light it scatters toward the eye and, in the alpha, the transmittance of the
  *  way; a pixel the fog leaves is discarded. */
-export const fogOverText = `${fogOverBareText}
+export const fogOverText = `
 // Whether nothing was drawn on the pixel: no surface, nor the thin water shaded since (\`view.reflection.z\`), which leaves its depth alone.
 fn fogBare(flag:u32,coord:vec2i)->bool{return flag==0u&&(view.reflection.z==${wgslF32(WATER_LAID.none)}||textureLoad(depth,coord,0)<=0.0);}
 fn fogOverPixel(pixel:vec4f)->vec4f{
@@ -95,7 +82,15 @@ fn fogOverPixel(pixel:vec4f)->vec4f{
  let eye=view.display.yzw;
  var over=vec4f(0.0,0.0,0.0,1.0);
  if(fogBare(flag,coord)){
-  over=fogOverBare(pixel.xy,eye);
+  // A pixel no surface drew: the sky's where an atmosphere is shown, else the background's where the
+  // fog shows over it; the raw output of a diagnostic view leaves it empty.
+  if(view.viewport.z!=0.0){discard;}
+  if(!(${AIR_SHOWN})&&(view.camera.w==0.0||!fogsBackground())){discard;}
+  // The ray of the pixel: from the eye, or, in an orthographic view, parallel to the others, as the
+  // sky lies under it (airRay).
+  var dir=normalize(worldAt(pixel.xy,0.5)-eye);
+  if(view.camera.w==0.0){dir=normalize(worldAt(pixel.xy,0.5)-worldAt(pixel.xy,1.0));}
+  over=fogBeyondAt(dir,eye,pixel.xy);
  }else{
   if(flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u){discard;}
   // A view of one lighting term shows it unfogged.
@@ -137,9 +132,9 @@ fn loadingMistAt(pixel:vec4f)->f32{
 
 /** The scene without the water, fogged: the copy's pixel (a block of the view's `factor` by `factor`, `factor` the ratio of the render targets' size to the copy's, rounded up as the copy's size is)
  *  holds the surface at the depth along the view (`depthRow`) `waterLinearDepth` reads; its point is where its ray crosses that depth, and the fog along the way from the
- *  eye to it is laid as the pass lays it on the image, without end where no surface was drawn (the depth at its furthest). One shown as it is and one
- *  that opts out of the fog are left. */
-const behindWaterText = `${fogOverBareText}
+ *  eye to it is laid as the pass lays it on the image. A pixel no surface drew (the depth at its furthest), whose fog the water lays itself
+ *  (`waterSkyFogged`), one shown as it is and one that opts out of the fog are left. */
+const behindWaterText = `
 @group(0) @binding(${DEFERRED_BINDINGS.waterLinearDepth}) var waterLinearDepth:texture_2d<f32>;
 @fragment fn ${FOG_BEHIND_WATER_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let coord=vec2i(pixel.xy);
@@ -147,9 +142,8 @@ const behindWaterText = `${fogOverBareText}
  let full=min((pixel.xy+0.5)*factor,view.viewport.xy)-0.5;
  let surfaceFlag=textureLoad(words,vec2i(full),${SURFACE_WORDS.flags},0).r;let flag=surfaceFlag&${SURFACE_MODEL_MASK}u;
  let linear=textureLoad(waterLinearDepth,coord,0).r;
+ if(flag==0u||flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u||linear>=1e29){discard;}
  let eye=view.display.yzw;
- if(linear>=1e29){let sky=fogOverBare(full,eye);return vec4f(preExposed(sky.rgb),1.0-sky.a);}
- if(flag==0u||flag==${AS_IS_FLAG}u||(surfaceFlag&${FOG_FREE_SURFACE_FLAG}u)!=0u){discard;}
  let a=worldAt(full,1.0);
  let b=worldAt(full,0.5);
  let row=depthRow(view.viewProjection);
