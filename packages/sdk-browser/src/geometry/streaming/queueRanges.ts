@@ -43,48 +43,38 @@ function unput(ends: Ends, file: string, at: number, job: Job) {
  *  beside the pages of the view. */
 const HEADS_IN_FLIGHT = 8
 
-/** The queued ranges end to end with `job`'s in its file, by `starts` and `ends`, while `room`
- *  bytes are left, and `heads` more of the heads' lane: those before it, nearest first, then those
- *  after. */
-function around(starts: Ends, ends: Ends, job: Job, room: number, heads: number) {
-  const joins = (next: Job | undefined): next is Job =>
-    !!next && next.bytes <= room && (!next.head || heads > 0)
-  const { file, offset } = job.range!,
-    before: Job[] = [],
-    after: Job[] = []
-  const left = ends.get(file),
-    right = starts.get(file)
-  for (let at = offset, next = left?.get(at); joins(next); next = left?.get(at)) {
-    before.push(next)
-    room -= next.bytes
-    heads -= Number(next.head)
-    at = next.range!.offset
-  }
-  for (let at = endOf(job), next = right?.get(at); joins(next); next = right?.get(at)) {
-    after.push(next)
-    room -= next.bytes
-    heads -= Number(next.head)
-    at = endOf(next)
-  }
-  return { before, after }
-}
-
 /** The queued ranges by where they start and end in their file. */
 function createRangeIndex() {
   const starts: Ends = new Map(),
     ends: Ends = new Map()
+  const each = (write: typeof put) => (job: Job) => {
+    if (!job.range) return
+    write(starts, job.range.file, job.range.offset, job)
+    write(ends, job.range.file, endOf(job), job)
+  }
   return {
-    put(job: Job) {
-      if (!job.range) return
-      put(starts, job.range.file, job.range.offset, job)
-      put(ends, job.range.file, endOf(job), job)
+    put: each(put),
+    remove: each(unput),
+    /** `job` and the queued ranges end to end with its own in its file, in file order, while `room`
+     *  bytes are left, and `heads` more of the heads' lane: those before it are taken first, nearest
+     *  first, then those after. */
+    around(job: Job, room: number, heads: number) {
+      if (!job.range) return [job]
+      const { file, offset } = job.range
+      const walk = (side: Ends, at: number, on: (job: Job) => number) => {
+        const met: Job[] = []
+        for (;;) {
+          const next = side.get(file)?.get(at)
+          if (!next || next.bytes > room || (next.head && heads <= 0)) return met
+          met.push(next)
+          room -= next.bytes
+          heads -= Number(next.head)
+          at = on(next)
+        }
+      }
+      const before = walk(ends, offset, (next) => next.range!.offset)
+      return [...before.reverse(), job, ...walk(starts, endOf(job), endOf)]
     },
-    remove(job: Job) {
-      if (!job.range) return
-      unput(starts, job.range.file, job.range.offset, job)
-      unput(ends, job.range.file, endOf(job), job)
-    },
-    around: (job: Job, room: number, heads: number) => around(starts, ends, job, room, heads),
     clear() {
       starts.clear()
       ends.clear()
@@ -120,17 +110,14 @@ export function createTransferQueue() {
         head = reading < HEADS_IN_FLIGHT ? first(heads) : undefined
       const job = page && head ? (ahead(head, page) ? head : page) : (page ?? head)
       if (!job) return undefined
+      // Out before its neighbours are met: a range of no byte would meet itself.
       remove(job)
-      reading += Number(job.head)
-      if (!job.range) return [job]
       const room = Math.max(job.bytes, maxTransferBytes - activeBytes) - job.bytes
-      const { before, after } = ranges.around(job, room, HEADS_IN_FLIGHT - reading)
-      const run = [...before.reverse(), job, ...after]
-      for (const each of run)
-        if (each !== job) {
-          remove(each)
-          reading += Number(each.head)
-        }
+      const run = ranges.around(job, room, HEADS_IN_FLIGHT - reading - Number(job.head))
+      for (const each of run) {
+        remove(each)
+        reading += Number(each.head)
+      }
       return run
     },
     /** The transfer that read `jobs` ended: the lane of the heads among them is free. */
