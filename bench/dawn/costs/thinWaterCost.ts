@@ -37,8 +37,12 @@ export function thinWaterCostOptions(args: string[]) {
   return { series, page: { size: [width, height] as [number, number], ...rest } }
 }
 
-/** The tenth percentile, nearest rank: the time the machine's other work did not lengthen. */
-export const calmest = (values: readonly number[]) => quantileOf(values, 0.1) ?? NaN
+/** The tenth percentile of the times read (not NaN), nearest rank: the time the machine's other work did not lengthen. NaN where none was. */
+export const calmest = (values: readonly number[]) =>
+  quantileOf(
+    values.filter((value) => !Number.isNaN(value)),
+    0.1,
+  ) ?? NaN
 
 /** The rows beside the passes: the whole image, and what of it no pass of the engine names (its copies among it). */
 export const IMAGE = 'whole image',
@@ -49,7 +53,8 @@ export const SPAN = ' (span)'
 
 /** The calmest time of each pass in each case, 0 where a tenth of the case's images or more run it not, with the whole image and its
  *  unnamed part. A water pass has a second row, its span, as has any pass with a share of 0 where its span is not: the device may run
- *  it whole beside another, which leaves it no share of the image. */
+ *  it whole beside another, which leaves it no share of the image. A pass no image of a case told the time of is NaN there, `null` once
+ *  printed, and its time counts in what no pass names. */
 export function costTable(taken: readonly Taken[]) {
   const cases = new Map<Taken['name'], TimedImage[]>(),
     labels = new Set<string>(),
@@ -73,7 +78,11 @@ export function costTable(taken: readonly Taken[]) {
       )
     if (hidden || label.startsWith(WATER_PASS)) row(label + SPAN, span)
   }
-  row(UNNAMED, ({ imageMs, passes }) => imageMs - sum(Object.values(passes)))
+  row(
+    UNNAMED,
+    ({ imageMs, passes }) =>
+      imageMs - sum(Object.values(passes).filter((time) => !Number.isNaN(time))),
+  )
   return table
 }
 
