@@ -13,7 +13,7 @@ import { createWorldModels } from './models/models.ts'
 import { createWorldPoses } from './poses/poses.ts'
 import type { Handed } from './poses/poseState.ts'
 import type { Batch } from './seats.ts'
-import { rootedUnder } from '../../scene/host/world/rooted.ts'
+import { rootedUnder, shownUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { ListedSet, heldContents, readAgain, stays, type Counted } from './contentsHeld.ts'
@@ -263,7 +263,8 @@ function worldBatches(
     materials,
     ranks,
     letGone,
-  }: Pick<ContentsState, 'poses' | 'materials' | 'ranks' | 'letGone'>,
+    unseen,
+  }: Pick<ContentsState, 'poses' | 'materials' | 'ranks' | 'letGone' | 'unseen'>,
   refused: (what: string, reason: string) => void,
   hooks: AssemblyHooks,
   keeps: (mesh: Mesh) => boolean,
@@ -280,13 +281,14 @@ function worldBatches(
     },
     (seat) => void letGone.push(seat),
     keeps,
+    unseen,
   )
 }
 
 /** The models of a world's contents: their graphs and rows, the watch on their destroy, their
  *  joins to the session and the materials their placements wear. */
 function contentsModels(
-  { scene, notices }: HeldContents,
+  { scene, notices, unseen }: HeldContents,
   {
     ranks,
     poses,
@@ -302,9 +304,14 @@ function contentsModels(
   const joins = createModelJoins({ scene, models: worldModels, poses, refused })
   const dressing = createPlacedMaterials({
     ...{ models: worldModels, materials, refused, record: joins.record },
-    write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
+    write: (model) => {
+      poses.writeModel(worldModels, model, rootedUnder(model, scene, true))
+      if (shownUnder(model, scene) === undefined) worldModels.leave(model)
+    },
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
     keeps,
+    unseen,
+    settled: joins.settled,
   })
   return { worldModels, joins, dressing }
 }
@@ -313,7 +320,7 @@ function contentsModels(
  *  and joins built over them, on what the world held of its scene till now; its assemblies ask the
  *  runtime by `hooks`. */
 function newContentsState(held: HeldContents): ContentsState {
-  const { scene, notices, clock, hooks, hidden, members, cuts } = held
+  const { scene, notices, clock, hooks, hidden, unseen, members, cuts } = held
   const keeps = (node: Object3D) => stays(held, node)
   const materials = materialsTelling(notices),
     poses = createWorldPoses({
@@ -327,7 +334,7 @@ function newContentsState(held: HeldContents): ContentsState {
   const parts = { ranks, poses, materials, refused, keeps }
   const { worldModels, joins, dressing } = contentsModels(held, parts)
   const letGone: Seat[] = []
-  const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks, keeps)
+  const batches = worldBatches({ poses, materials, ranks, letGone, unseen }, refused, hooks, keeps)
   const state: ContentsState = Object.assign(held, {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: worldAssemblies({
@@ -567,15 +574,17 @@ function handOver(state: ContentsState, session?: ModelSession) {
   // Each step that makes a closure is called only while it has work: a function's context is made
   // as it starts, whatever it returns — an idle frame makes none.
   const moving = state.batches.moving && handMovesOver(state, dt, session)
+  // A placement given another material is shown in it once it draws, as a mesh is; what a change set
+  // brought, before that set asks how far it draws.
+  const dressing = state.dressing.handOver(session, dt)
   // A change set waits on what it brought, warmed a few frames at most once all of it draws.
   const leaving = state.leavings.length > 0 && letLeaversGo(state, dt, session)
   // Those the hand-overs and the leavers let go, before any source of theirs is.
   tellLetGone(state, session)
   if (leaving || state.hidden.size) holdCopies(state)
+  if (session && state.unseen.size) holdUnseen(state)
   // A session that cannot let go of a source keeps them all until the next opening (`plan`).
   if (session?.releasePlacements && state.batches.emptied) letGoEmptied(state, session)
-  // A placement given another material is shown in it once it draws, as a mesh is.
-  const dressing = state.dressing.handOver(session, dt)
   state.handed = moving || dressing || leaving ? t : undefined
   return dressing || moving || leaving
 }
@@ -603,11 +612,14 @@ function tellLetGone({ letGone }: ContentsState, session?: ModelSession) {
 function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) {
   const resident = session?.sourceResident
   const arrival = (node: Object3D, walks: Walks): Arrival =>
-    isLoadedModel<LoadedModel>(node)
-      ? state.joins.arrival(node, walks, session)
-      : state.resolved.get(node as Mesh) === null
-        ? 'whole'
-        : state.batches.arrival(node as Mesh, resident)
+    // Asked in another material, it is not there yet, and is walked anew once dressed in it.
+    dresses(state, node)
+      ? (walks.delete(node), 'coming')
+      : isLoadedModel<LoadedModel>(node)
+        ? state.joins.arrival(node, walks, session)
+        : state.resolved.get(node as Mesh) === null
+          ? 'whole'
+          : state.batches.arrival(node as Mesh, resident)
   let told = false
   for (const node of settle(state.leavings, arrival, dt)) told = letGo(state, node, session) || told
   // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
@@ -635,13 +647,41 @@ function applyChanges(state: ContentsState, session?: ModelSession) {
  * The copies held hidden — written so whatever their chain (`hidden`, `poses.ts`), merged in no
  * cell — while a change set awaits them, and the models brought till the prologue applies their
  * set (`queue`), each one whose state flips written again in this write: a copy shown as what it
- * replaces leaves.
+ * replaces leaves. One no image drew waits, awaited or not, for the material it was last given.
  */
 function holdCopies(state: ContentsState) {
   for (const node of state.hidden)
-    if (!waits(state.leavings, node, 'awaited')) flip(state, node, false)
+    if (!waits(state.leavings, node, 'awaited') && !dresses(state, node)) flip(state, node, false)
   for (const { awaited } of state.leavings) for (const node of awaited) flip(state, node, true)
 }
+
+/** Whether `node`, which no image drew, waits to be drawn in the last material it was given. */
+const dresses = (state: ContentsState, node: Object3D) =>
+  isLoadedModel<LoadedModel>(node)
+    ? state.dressing.dressing(node)
+    : state.batches.dressing(node as Mesh) || asksAnother(state, node as Mesh)
+
+/** Whether `mesh`, which no image drew, was given another material than the row it is seated on
+ *  wears, not read yet or not seated. */
+function asksAnother(state: ContentsState, mesh: Mesh) {
+  const { batches, stale, reading, unseated, materials } = state
+  if (!state.unseen.has(mesh)) return false
+  if (!stale.has(mesh) && !reading?.has(mesh) && !unseated.has(mesh)) return false
+  const worn = firstMaterial(mesh.material)
+  return !!worn && materials.entryOf(worn) !== batches.seats.get(mesh)!.batch.entry
+}
+
+/** The nodes no image drew yet, before one (`unseen.ts`): each given another material meanwhile
+ *  held hidden till it draws, each other this image draws unseen no more. */
+function holdUnseen(state: ContentsState) {
+  for (const node of state.unseen)
+    if (dresses(state, node)) flip(state, node, true)
+    else if (!state.hidden.has(node) && settled(state, node)) state.unseen.delete(node)
+}
+
+/** Whether what `node` is drawn from joined the session, or never will. */
+const settled = ({ joins, batches }: ContentsState, node: Object3D) =>
+  isLoadedModel<LoadedModel>(node) ? joins.settled(node) : batches.settled(node as Mesh)
 
 /** `node` held hidden, `on`, or no more: its rows written again where the session draws it, its
  *  merged cell undone or made again (`assemblies/`). A node destroyed is never written again: a
@@ -674,7 +714,10 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
     return true
   }
   if (session) state.joins.park(model, session)
-  else state.poses.writeModel(state.models, model, false)
+  else {
+    state.poses.writeModel(state.models, model, false)
+    state.models.leave(model)
+  }
   return false
 }
 
