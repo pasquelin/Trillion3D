@@ -209,9 +209,17 @@ test('whatever its scene lived before its code arrived, the session draws the sc
         },
         () => write(standing),
         () => write(standing, true),
-        // Written while the scene does not hold it: nobody is told. Only till the code arrives: a
-        // busy resolve may take the leave and the return at once (`members.ts`, #1787).
-        () => void (world.runtime.explorer || families.session.arrived || write(gone)),
+        // Written while the scene does not hold it: nobody is told, before the code arrives or
+        // after — a busy resolve may take the leave and the return at once (`members.ts`, #1787).
+        () => write(gone),
+        // Gone, written and back in one turn.
+        () => {
+          const mesh = standing[drawn(standing)]
+          if (!mesh) return
+          mesh.removeFromParent()
+          write([mesh])
+          scene.add(mesh)
+        },
         () => standing[drawn(standing)]?.position.set(random() * 9, 0, 0),
         () => world.refuse(),
         () => void world.runtime.drawable(),

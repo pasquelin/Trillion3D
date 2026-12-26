@@ -1,7 +1,6 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
 import { instanceWorld } from './instanceWorld.ts'
-import { hypot3 } from '../../../../../math/src/float/hypot.ts'
 import { drawnAs, dropInstanceMarks, touchRows, type Handed, type PoseState } from './poseState.ts'
 import { rowsOf } from '../seats.ts'
 import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
@@ -17,32 +16,8 @@ import {
   sendSlotMoves,
   type SlotMoves,
 } from './poseSlots.ts'
-
-/** A sprite's row, rewritten at every write (`spriteRow`). */
-const spriteScratch = new Float64Array(16)
-
-/**
- * The row of a sprite: where it stands and its scale on `x` and `y`, all the rasters read of it
- * (`spriteAt`), never its turn — a sprite is drawn by its position and its axes'
- * lengths alone. Its third axis, which no raster reads, is `(m − x, m − y, m)`, `m` the larger
- * scale: the cube of its pages (`runtimePrimitive.ts`), of half-width `r`, then spans `r·m` on
- * every axis of the world — the farthest a corner lies from the origin once scaled, whichever way
- * the camera or the material's rotation turns it, a long side laid along any world axis included.
- */
-function spriteRow(world: ArrayLike<number>) {
-  const x = hypot3(world[0], world[1], world[2]),
-    y = hypot3(world[4], world[5], world[6]),
-    m = Math.max(x, y)
-  spriteScratch.fill(0)
-  spriteScratch[0] = x
-  spriteScratch[5] = y
-  spriteScratch[8] = m - x
-  spriteScratch[9] = m - y
-  spriteScratch[10] = m
-  for (let i = 12; i < 15; i++) spriteScratch[i] = world[i]
-  spriteScratch[15] = 1
-  return spriteScratch
-}
+import { noteDrawn } from './drawnFrom.ts'
+import { rowMatrix } from './rowMatrix.ts'
 
 /** Scratch of `writeInstances`. */
 const placed = new Float64Array(16)
@@ -102,6 +77,7 @@ export function writeSeat(
     const moves = followEverySlot(state.slots, mesh, shown)
     if (handed) sendHanded(state, mesh, seat, handed, moves)
     else holdMoves(state.heldMoves, mesh, moves)
+    if (seat.batch.rows && seat.row >= 0) noteDrawn(state, mesh, shown)
   } else if (handed) sendHanded(state, mesh, seat, handed, IN_PLACE)
   writeRows(state, mesh, seat, shown)
   writeMoves(state, mesh)
@@ -156,10 +132,8 @@ function writeRows(state: PoseState, mesh: Mesh, seat: Seat, shown: boolean) {
     return writeInstances(state, mesh, seat, shown, 0, mesh.instanceMatrix.count - 1)
   const rows = seat.batch.rows
   if (!rows || seat.row < 0) return
-  const world = mesh.matrixWorld.elements
-  const matrix = mesh.primitive === 'sprite' ? spriteRow(world) : world
   const switches = offsetSwitchesOf(mesh)
-  writePlacementRow(rows, seat.row, matrix, shown, nodeCasting(mesh, switches))
+  writePlacementRow(rows, seat.row, rowMatrix(mesh), shown, nodeCasting(mesh, switches))
   seatMaxDrawDistance(rows, seat.row, switches.maxDrawDistance, false)
   touchRows(state, seat.batch, seat.row, seat.row)
 }
