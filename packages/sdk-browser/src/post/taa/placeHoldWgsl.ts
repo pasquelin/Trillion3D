@@ -138,8 +138,8 @@ fn holds(lane:u32)->u32{
 }
 // Whether the history of a texel lay under other layers than it does, the bed's vector leading it \`slid\` texels aside of where the surface's
 // leads: the four texels by four about that place, as four means, differ by more than \`STEADY\` (\`layersPart\`), or the texel's own differs from
-// them and the plane through them does not pass by it. A veil that thickens evenly, by some half a hundredth a texel at the most, is one
-// plane, till it has changed by \`VEILED\`, and a steeper one an edge; the edge of a layer is none, in the four or jumped. Those of the tile are at hand.
+// them and the plane through them does not pass by it. A veil that thickens evenly, by some half a hundredth a texel along an axis at the most, a third along a diagonal,
+// is one plane, till it has changed by \`VEILED\`, and a steeper one an edge; the edge of a layer is none, in the four or jumped. Those of the tile are at hand.
 fn carried(p:vec2i,own:u32,slid:vec2f)->bool{
  if(all(abs(slid)<vec2f(${SLIDE_LEAST}))){return false;}
  let first=floor(vec2f(p)-slid)-1.0;

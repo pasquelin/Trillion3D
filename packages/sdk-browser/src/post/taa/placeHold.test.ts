@@ -202,6 +202,25 @@ test('under a veil that thickens evenly the bed keeps its motion till the veil h
   assert.ok(heldTexels({ ...SCENE, translucency: step, ...slid(6) }).stays([7, 9]))
 })
 
+test('a tint and an added light that change evenly hold the same three hundredths, along either axis', () => {
+  // The light is weighed against the image's, 0.4.
+  const ramps: Record<string, (at: number) => Partial<HeldImage>> = {
+    'a tint': (k) => ({ tint: (p) => Array(4).fill(0.9 - 0.004 * p[k]!) }),
+    'an added light': (k) => ({
+      translucency: (p) => [...Array(3).fill(0.2 + 0.4 * 0.004 * p[k]!), 1],
+    }),
+  }
+  for (const [name, ramp] of Object.entries(ramps))
+    for (const axis of [0, 1]) {
+      const stays = (texels: number) => {
+        const slide = (2 * texels) / SIDE
+        const vector = () => (axis ? [0, -slide] : [slide, 0])
+        return heldTexels({ ...SCENE, ...ramp(axis), vector }).stays(axis ? [9, 14] : [14, 9])
+      }
+      assert.deepEqual([stays(3), stays(9)], [false, true], `${name}, axis ${axis}`)
+    }
+})
+
 test('one step of eight bits in a display layer is no edge, however far the bed slides', () => {
   const tint = ([x]: number[]) => [(x! < 8 ? 200 : 201) / 255, 1, 1, 1]
   for (const texels of [3, 6, 9]) {
