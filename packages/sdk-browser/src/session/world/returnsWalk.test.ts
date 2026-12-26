@@ -1,11 +1,13 @@
 // The nodes that leave a scene and come back (#1787, `returns.ts`), by a random walk. They are taken
-// out, written, and put back under any parent, itself out or not: a group, a leaf, or the crate a body
-// of the physics places. Some are given straight to it, never out (#1791). An image, a resolve or nothing comes in between. At each turn's end:
+// out, written, and put back under any parent, itself out or not: a group, a leaf, an instanced mesh,
+// or the crate a body of the physics places. Some are given straight to it, never out (#1791). An
+// image, a resolve or nothing comes in between. At each turn's end:
 //  - every row a session draws, its poses composed by it or not, is the one a world made new draws;
 //  - each mesh back is placed over the others;
 //  - a node back unwritten, the second time in a row, sends no row;
 //  - the links are made again no more often than when each seating did, and once for a new mesh.
-// Not drawn here: a first return's rows (`reparented.test.ts`, `contentsBack.test.ts`). `RETURNS_WALK_TURNS` plays more turns than the CI's.
+// Not drawn here: a first return's rows (`reparented.test.ts`, `contentsBack.test.ts`).
+// `RETURNS_WALK_TURNS` plays more turns than the CI's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -142,7 +144,7 @@ async function walked({ groups, nodes, movable }: Cast, composed: boolean) {
     },
     spawn: () => spawnInto(contents, scene, held),
     counts: held.counts,
-    parents: [scene, ...groups, leaves[0], crate] as Object3D[],
+    parents: [scene, ...groups, leaves[0], crate, nodes[5]] as Object3D[],
     frame,
     image() {
       seated = inScene(seated)

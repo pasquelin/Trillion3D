@@ -12,18 +12,11 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import '../../wasm/sdkWasm.fixture.ts'
 import { createPosePlacer } from '../../physics/kit.fixture.ts'
 import { box } from './contentsAhead.fixture.ts'
-import { contentsLinked } from './contentsLinked.fixture.ts'
+import { drawnWorld } from './drawnWorld.fixture.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { ModelInstances } from './models/modelInstances.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
-import {
-  differs,
-  drawInto,
-  heldBySession,
-  rowsDrawn,
-  rowsOfNew,
-  settleInto,
-} from './returnsWalk.fixture.ts'
+import { differs, rowsDrawn, rowsOfNew } from './returnsWalk.fixture.ts'
 
 const kinds: Record<string, () => Object3D> = {
   mesh: () => box(1),
@@ -39,20 +32,10 @@ const kinds: Record<string, () => Object3D> = {
 
 /** The world of `tops` and a session that draws it, its poses composed where `composed`. */
 async function drawn(t: TestContext, tops: Object3D[], composed: boolean) {
-  const scene = object.group()
-  for (const top of tops) scene.add(top)
-  const { contents, link } = contentsLinked(scene),
-    held = heldBySession(composed)
-  t.after(() => (contents.dispose(), contents.cuts.dispose()))
-  scene.traverse((node) => (node._link = link))
-  contents.changed(scene)
-  await settleInto(contents, scene, held)
+  const world = await drawnWorld(t, tops, composed),
+    { scene, contents, held } = world
   return {
-    scene,
-    contents,
-    held,
-    image: () => drawInto(contents, scene, held),
-    settle: () => settleInto(contents, scene, held),
+    ...world,
     /** What a new world on the same scene draws otherwise; none, undefined. */
     async wrong(shared = true) {
       const all: Object3D[] = []
