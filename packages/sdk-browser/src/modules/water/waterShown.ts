@@ -11,6 +11,7 @@ import { outgrowsBox, readWavedBox } from '../../blend/worlds.ts'
 import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { notDrawn } from '../../placement/hidden.ts'
+import { rowFree } from '../../placement/rows/rows.ts'
 import { waterWanted } from './waterTargets.ts'
 import type { WaterItem } from './waterWaves.ts'
 
@@ -67,7 +68,7 @@ const FAR = new Float64Array(FRUSTUM_PLANE_VALUES)
 const FAR_SIZE = [0, 0]
 
 /** As `onlyWaterUnseen`, for what an image makes that the next ones read: every water lies more than `margin` pixels outside the image,
- *  one that is hidden (`notDrawn`) judged where it would show, as it may at the next image. */
+ *  one that is hidden (`notDrawn`) judged where it would show, as it may at the next image, one removed (`rowFree`) not at all. */
 export function onlyWaterFar(rt: WebgpuPagesRuntime, margin: number) {
   if (!onlyWater(rt)) return false
   const { waterItems } = rt.blendState,
@@ -76,7 +77,7 @@ export function onlyWaterFar(rt: WebgpuPagesRuntime, margin: number) {
   FAR_SIZE[0] = targetSize[0] / (2 * margin)
   FAR_SIZE[1] = targetSize[1] / (2 * margin)
   const planes = jitteredFrustumPlanes(FAR, rt.run.gate.cam.viewProjection, FAR_SIZE)
-  for (let k = 0; k < waterItems.length; k++)
-    if (!waterItems[k]!.retired && boxInView(waterItems[k]!, planes)) return false
+  for (const item of waterItems)
+    if (!item.retired && !rowFree(item.placement) && boxInView(item, planes)) return false
   return true
 }
