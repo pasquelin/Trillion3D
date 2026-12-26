@@ -109,3 +109,30 @@ test('the bit that holds a texel is one the reprojection leaves', () => {
   for (const bit of Object.values(REPROJECT_BITS)) assert.equal(bit & HELD_BIT, 0)
   assert.ok(HELD_BIT < 256)
 })
+
+/** The columns of a row past a tile's edge whose history follows the water's surface, under a pane over the columns `covers` tells. */
+const staying = (covers: (x: number) => boolean, image: Partial<HeldImage> = {}) => {
+  const pane = ([x]: number[]) => (covers(x!) ? LAYERS['a pane']!.translucency! : [0, 0, 0, 1])
+  const { stays } = heldTexels({ ...SCENE, translucency: pane, ...image })
+  return Array.from({ length: SIDE }, (_, x) => x).filter((x) => stays([x, 9]))
+}
+
+test('a texel that takes an older image’s history keeps the vector the rejection wrote it', () => {
+  const pane = (x: number) => x >= EDGE
+  assert.deepEqual(staying(pane), [EDGE - 1, EDGE])
+  assert.deepEqual(staying(pane, { resurrected: ([x]) => x === EDGE }), [EDGE - 1])
+})
+
+test('a texel that took the vector of what stands nearer beside it keeps it', () => {
+  const pane = (x: number) => x < EDGE - 1
+  const place = ([x]: number[]) => (x! >= EDGE ? [0, 0, 0, 0] : water())
+  const stands = (z: number) => ({ place, depth: ([x]: number[]) => [x! >= EDGE ? z : 0.5] })
+  assert.deepEqual(staying(pane, stands(0.7)), [EDGE - 2], 'a hull before the water')
+  assert.deepEqual(staying(pane, stands(0.3)), [EDGE - 2, EDGE - 1], 'a shore behind it')
+})
+
+test('a history that lay beside a layer a texel wide follows the surface', () => {
+  // The bed slid 2.6 texels right: the texel two past the layer reads its history astride it.
+  const slid = { vector: () => [(2 * 2.6) / SIDE, 0] }
+  assert.ok(staying((x) => x === 10, slid).includes(12))
+})
