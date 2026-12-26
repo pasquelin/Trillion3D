@@ -89,7 +89,7 @@ test('over a copy smaller than the image, the water reads between four texels an
   const { asked, holds } = await played(t, { copy: 2 })
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 2)
-  assert.equal(holds, 0, 'no place is told to hold')
+  assert.ok(holds > 0, 'the edge of a layer over it is looked for')
 })
 
 for (const [name, options] of Object.entries<{

@@ -50,7 +50,7 @@ function bench() {
     gpu: {
       targetSize: [WIDTH, HEIGHT],
       displaySize: [2 * WIDTH, 2 * HEIGHT],
-      temporal: { frame: { active: true } },
+      temporal: { frame: { active: true, laidBefore: false } },
       velocity: {
         ...{ measured: true, movers: false, frame: state },
         uniform: bindableBuffer(device, 'view', TAA_VIEW_BYTES, GPUBufferUsage.UNIFORM),
@@ -131,9 +131,11 @@ test('the own vectors are kept, and told to the bed’s motion, in the images wh
   assert.deepEqual(image(), [0, WIDTH], 'nothing moves any more')
 })
 
-test('nothing runs nor is made without a temporal pass, at the display’s size, or where the water draws no vectors', async () => {
+test('nothing runs nor is made without a temporal pass, at the display’s size, over a layer it cannot tell, or where the water draws no vectors', async () => {
   const off: Record<string, (b: ReturnType<typeof bench>) => void> = {
     'no temporal pass': ({ rt }) => void (rt.gpu.temporal.frame.active = false),
+    'something laid over the water of the image before': ({ rt }) =>
+      void (rt.gpu.temporal.frame.laidBefore = true),
     'the display’s own size': ({ rt }) => void (rt.gpu.displaySize = [WIDTH, HEIGHT]),
     'no vectors of the water': ({ frame }) =>
       void (frame.settings.thinWaterVelocityOutputPass = 'none'),

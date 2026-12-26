@@ -6,6 +6,9 @@ import { HELD_BIT, SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { REDUCED_LAYERS_WGSL, TRANSLUCENCY_WGSL } from './translucencyWgsl.ts'
 import { CAMERA_MOTION_WGSL } from './nearestSurfaceWgsl.ts'
 import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
+import { ANALYSIS_CELL_WGSL } from './analysisGridWgsl.ts'
+import { DEPTH_WGSL } from './depthWgsl.ts'
+import { REJECTION_BITS } from './rejectionBits.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
 
 /** The bindings of the pass that holds the bed's texels beside something else (`placeHoldShader`). */
@@ -23,6 +26,7 @@ export const HOLD_BINDINGS = {
   field: 10,
   vectors: 11,
   layerMotion: 12,
+  rejection: 13,
 } as const
 /** The side of the pass's workgroup, in render texels. */
 export const HOLD_TILE = 8
@@ -31,7 +35,7 @@ const SPAN = HOLD_TILE + 2
 /** @internal How many texels a tile reads. */
 export const HOLD_READS = SPAN * SPAN
 /** The most what the layers do to the scene may change over the texels around one whose bed is moved: a share of the brightest of
- *  them, the display's white at the most, for the light they add; a share of the most they let through; and of the whole display
+ *  them, a pre-exposed image's white at the most, for the light they add; a share of the most they let through; and of the whole display
  *  for the display layers. Half a texel of it is some one level of 255 at the most. */
 const STEADY = 0.01
 
@@ -50,6 +54,7 @@ const HOLD_BINDINGS_TEXT = `
 @group(0) @binding(${HOLD_BINDINGS.field}) var fieldOut:texture_storage_2d_array<${FIELD_FORMAT},write>;
 @group(0) @binding(${HOLD_BINDINGS.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${HOLD_BINDINGS.layerMotion}) var layerMotion:texture_2d<f32>;
+@group(0) @binding(${HOLD_BINDINGS.rejection}) var rejection:texture_2d<f32>;
 // Of each texel read: 0 no water; 1 water; 2 water that shows its bed; 4 more where a layer bends the scene there. Then the light the layers add, the share of the scene they
 // let through, the brightest channel of the image, and the display layers' tint and what they add.
 var<workgroup> wet:array<u32,${HOLD_READS}>;
@@ -60,6 +65,8 @@ var<workgroup> tint:array<vec3f,${HOLD_READS}>;
 var<workgroup> added:array<vec3f,${HOLD_READS}>;
 /** Whether a texel read shows its bed. */
 var<workgroup> tells:atomic<u32>;
+/** Whether a layer covers a texel read: the layers' targets hold none where nothing is drawn. */
+var<workgroup> laid:atomic<u32>;
 /** Whether a layer begins at a texel of the tile. */
 var<workgroup> begins:atomic<u32>;
 `
@@ -85,7 +92,10 @@ fn readLayers(i:u32,group:vec2u){
   let o=textureLoad(distortionOffsets,p,0);
   if(any(o.rg!=o.ba)){wet[i]+=4u;}
  }
- if(filtersOver()){tint[i]=textureLoad(filterNow,p,0).rgb;added[i]=textureLoad(addNow,p,0).rgb;}
+ if(filtersOver()){
+  tint[i]=textureLoad(filterNow,p,0).rgb;added[i]=textureLoad(addNow,p,0).rgb;
+  if(any(tint[i]!=vec3f(1.0))||any(added[i]!=vec3f(0.0))){atomicStore(&laid,1u);}
+ }
  if(!layersOver()){return;}
  let modulated=textureDimensions(modulation).x>1u;
  var over:vec4f;var times=vec3f(1.0);
@@ -98,6 +108,7 @@ fn readLayers(i:u32,group:vec2u){
   if(modulated){times=textureLoad(modulation,p,0).rgb;}
  }
  light[i]=over.rgb;through[i]=over.a*times;
+ if(any(light[i]!=vec3f(0.0))||any(through[i]!=vec3f(1.0))){atomicStore(&laid,1u);}
  let seen=textureLoad(current,p,0).rgb;
  bright[i]=max(seen.r,max(seen.g,seen.b));
 }
@@ -123,27 +134,42 @@ fn cellOf(lane:u32)->vec2u{return vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u)+1
 fn holds(lane:u32)->u32{
  let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
  if((wet[own]&3u)!=2u){return 0u;}
+ let layered=atomicLoad(&laid)!=0u;
  var apart=false;
- var over=overOne(own);
+ var over:Over;
+ if(layered){over=overOne(own);}
  for(var k=0u;k<9u;k++){
   let i=own-${SPAN + 1}u+k%3u+(k/3u)*${SPAN}u;
   apart=apart||wet[i]==0u||wet[i]>=4u;
-  over=overBoth(over,overOne(i));
+  if(layered){over=overBoth(over,overOne(i));}
  }
- if(layersPart(over)){return ${HELD | STAYS}u;}
+ if(layered&&layersPart(over)){return ${HELD | STAYS}u;}
  return select(0u,${HELD}u,apart);
 }
 fn carried(lane:u32,at:vec2i)->bool{
  let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
  if((wet[own]&3u)!=2u){return false;}
- let slid=vec2f(cell)-pixelVelocity(decodeVector(textureLoad(vectors,at,0).r));
- let most=vec2f(${SPAN - 1}.0);
- let low=vec2u(clamp(floor(slid-1.0),vec2f(0.0),most));let high=vec2u(clamp(ceil(slid+1.0),vec2f(0.0),most));
- let near=overBoth(overOne(low.y*${SPAN}u+low.x),overOne(low.y*${SPAN}u+high.x));
- let far=overBoth(overOne(high.y*${SPAN}u+low.x),overOne(high.y*${SPAN}u+high.x));
- let there=vec2u(clamp(round(slid),vec2f(0.0),most));
- let mid=overBoth(overOne(own),overOne(there.y*${SPAN}u+there.x));
- return layersPart(overBoth(mid,overBoth(near,far)));
+ let slid=round(vec2f(cell)-pixelVelocity(decodeVector(textureLoad(vectors,at,0).r)));
+ var over=overOne(own);
+ for(var k=0;k<9;k++){
+  let q=vec2u(clamp(slid+vec2f(vec2i(k%3,k/3)-1),vec2f(0.0),vec2f(${SPAN - 1}.0)));
+  over=overBoth(over,overOne(q.y*${SPAN}u+q.x));
+ }
+ return layersPart(over);
+}
+// Whether the vector of a texel is the surface's to write again: not where the texel takes an older image's history, whose reprojection the
+// rejection wrote, nor where it took the vector of what stands nearer beside it (\`nearestSurface\`), which may move by itself.
+fn vectorOwn(p:vec2i,own:u32)->bool{
+ if((analysisBitsAt(p)&${REJECTION_BITS.resurrected}u)!=0u){return false;}
+ for(var axis=0;axis<2;axis++){
+  let aside=select(vec2i(0,1),vec2i(1,0),axis==0);let by=u32(aside.x+aside.y*${SPAN});
+  if((wet[own+by]&3u)!=0u&&(wet[own-by]&3u)!=0u){continue;}
+  let most=vec2i(view.render.xy)-1;
+  let z=textureLoad(depth,p,0);
+  let z0=textureLoad(depth,min(p+aside,most),0);let z1=textureLoad(depth,max(p-aside,vec2i(0)),0);
+  if((z0+z1)*0.5-z>max(abs(z1-z0)*0.25,pixelDeviceZError(z))&&(wet[select(own-by,own+by,z0>z1)]&3u)==0u){return false;}
+ }
+ return true;
 }
 fn surfaceVector(p:vec2i,own:u32)->vec2f{
  let still=cameraOnlyMotion(screenOfTexel(p),textureLoad(depth,p,0));
@@ -171,8 +197,9 @@ fn surfaceVector(p:vec2i,own:u32)->vec2f{
  if((said&${STAYS}u)==0u&&atomicLoad(&begins)!=0u&&carried(lane,p)){said|=${STAYS}u;}
  if((said&${HELD}u)!=0u){sceneColor[(at.y*u32(view.analysisGrid.x)+at.x)*${SCENE_TEXEL_WORDS}u+${SCENE_COLOR_WORDS}u]|=${HELD_BIT}u;}
  if((said&${STAYS}u)==0u){return;}
- let cell=cellOf(lane);
- textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(surfaceVector(p,cell.y*${SPAN}u+cell.x)),0u,0u,0u));
+ let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
+ if(!vectorOwn(p,own)){return;}
+ textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(surfaceVector(p,own)),0u,0u,0u));
  if(view.fraction.w!=0.0){textureStore(fieldOut,p,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(vec2f(0.0),vec2f(0.0)),0u,0u,0u));}
 }`
 
@@ -189,8 +216,10 @@ fn surfaceVector(p:vec2i,own:u32)->vec2f{
  *
  * Where a layer begins, or where the texel's history lay under other layers than it does (`carried`), the history follows the water's
  * surface, or the layer that covers it, as it does without the bed's own motion (`waterBedMotionWgsl.ts`): the layer stands over a bed that
- * ripples slide, and a history that slid with it carried the layer's edge away. The vector the reprojection wrote is written again. In a
- * tile where a layer begins alone: one read of the vectors a texel, and two at the most a texel whose vector is written again.
+ * ripples slide, and a history that slid with it carried the layer's edge away. The vector the reprojection wrote is written again, where it is
+ * the texel's own (`vectorOwn`). The analysis ran before: its rejection measured the history the bed's vector led to. In a tile where a layer
+ * begins alone: one read of the vectors a texel; and, a texel whose vector is written again, one of the rejection, three at the most of the
+ * depth, the layers' motion and the image, and six more of the depth beside something out of the water.
  *
  * Reads a render texel, shared by the tile: 1.6 of the normals; in a tile that shows a bed, 1.6 of the offsets where the image bends its
  * scene, 1.6 of the image and of each of the layers' targets where it draws layers — four times that of layers drawn smaller, read
@@ -199,6 +228,8 @@ fn surfaceVector(p:vec2i,own:u32)->vec2f{
 export const placeHoldShader = () =>
   wgslProgram(`${HOLD_BINDINGS_TEXT}${HOLD_READS_TEXT}${HOLD_TEXT}`, [
     TAA_VIEW_WGSL,
+    ANALYSIS_CELL_WGSL,
+    DEPTH_WGSL,
     SAMPLE_PLACE_WGSL,
     REDUCED_LAYERS_WGSL,
     TRANSLUCENCY_WGSL,
