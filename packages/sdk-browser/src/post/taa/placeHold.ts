@@ -9,6 +9,7 @@ import {
   computeUniformEntry,
   namedEntries,
 } from '../../gpu/core/computeBindings.ts'
+import { oncePerSharedDevice } from '../../gpu/core/deviceTenure.ts'
 import { zeroImage } from '../../gpu/core/standIns.ts'
 import { stageOver } from '../../gpu/core/computeStages.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
@@ -34,6 +35,11 @@ const READ = [
 
 /** Those it reads between their texels. */
 const FILTERED: ReadonlySet<string> = new Set(['translucency', 'modulation', 'tint', 'added'])
+
+/** What stands for the vectors where the bed's motion is not drawn over them: one texel, which the program knows by its size. */
+const stillVectors = oncePerSharedDevice((device: GPUDevice) =>
+  zeroImage(device, VECTOR_FORMAT).createView(),
+)
 
 /** What the analysis wrote: the texels' words beside the scene colour and the vectors their history follows, which the pass writes again; and
  *  its rejection, which tells whose history is an older image's. */
@@ -71,23 +77,18 @@ export function createPlaceHold(device: GPUDevice, uniform: GPUBuffer, sampler: 
   // The lit image is one of two targets that take turns.
   const identity = createWebgpuBindIdentity(2)
   const held: (GPUBindGroup | undefined)[] = []
-  // What stands for the vectors where the bed's motion is not drawn over them: the program knows it by its size.
-  let still: GPUTextureView | undefined
   return {
     /** Whether the program is compiled; asked where it is not, `gate` told once it lands. */
     ready: (gate: LandingGate) =>
       programSwapped(device, (program ??= createHoldProgram(device)).stage, gate),
     /** The pass over the texels of `inputs.current`, `render` of them, whose words and vectors the analysis wrote (`written`). */
     encode(steps: ComputeRun, inputs: TaaInputs, written: Written, render: ArrayLike<number>) {
-      const { sceneColor, field, rejection } = written
       const pipeline = program?.stage.get()
       if (!pipeline) return
-      // One texel of white, which the program knows for none by its size.
-      const none = noModulationView(device)
-      const vectors = inputs.bedMoves
-        ? inputs.vectors
-        : (still ??= zeroImage(device, VECTOR_FORMAT).createView())
-      const { next } = identity
+      const none = noModulationView(device) // One texel of white, which the program knows for none by its size.
+      const vectors = inputs.bedMoves ? inputs.vectors : stillVectors(device)
+      const { next } = identity,
+        { sceneColor, field, rejection } = written
       next[0] = inputs.place
       next[1] = inputs.distortion
       next[2] = inputs.translucency
