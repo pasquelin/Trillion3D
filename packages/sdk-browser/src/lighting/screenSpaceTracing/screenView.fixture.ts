@@ -13,6 +13,9 @@ import {
   screenReflectionsAsked,
 } from './stage.ts'
 import { SCREEN_SPACE_VIEW_WORDS } from './screenSpaceView.ts'
+import { SCREEN_SPACE_BINDINGS } from './rayCastWgsl.ts'
+
+const B = SCREEN_SPACE_BINDINGS
 
 const SIZE = 16
 const TEXTURE = 4 | 8 | 16
@@ -75,6 +78,22 @@ export function screenView(context: Record<string, unknown> = {}) {
     screenReflectionsAsked(rt, false, false)
     return device.createCommandEncoder()
   }
+  /** The openness image 1 hands to the lighting, and the texture the rays wrote it to: the second output of the group that wrote the
+   *  light handed with it. */
+  const openness = () => {
+    const { diffuse, occlusion } = encodeScreenSpaceIndirect(
+      rt,
+      device,
+      begin(1, true),
+      cam,
+      'scene',
+    )
+    const { entries } = bindGroups.find((group) =>
+      [...group.entries].some(({ binding, resource }) => binding === B.out && resource === diffuse),
+    )!
+    const written = [...entries].find(({ binding }) => binding === B.outSecond)!.resource
+    return { handed: occlusion, written }
+  }
   /** The depth the reduction of image `image` read as the last image's (`depthKept`: whether the scene's trace kept the last image's), the image's reflections
    *  drawn by `reflections`. */
   const image = (image: number, depthKept: boolean, reflections?: 'scene' | 'screen') => {
@@ -108,5 +127,5 @@ export function screenView(context: Record<string, unknown> = {}) {
   /** The passes encoded so far that kept a surface, by label. */
   const keeps = () =>
     computePasses.map(({ label }) => label ?? '').filter((at) => at.includes('denoise keep'))
-  return { sceneDepth, image, reflected, surfaces, keeps }
+  return { sceneDepth, image, openness, reflected, surfaces, keeps }
 }
