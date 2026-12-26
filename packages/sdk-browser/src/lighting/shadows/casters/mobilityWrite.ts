@@ -1,5 +1,12 @@
-import { arriveRank, rankBits, returns, type MobilityState } from './mobilityState.ts'
-import { MOBILITY_SHADOWLESS, MOBILITY_WORLD_SPACE } from '../mobilityBits.ts'
+import { arriveRank, rankBits, returns, unweighSlot, type MobilityState } from './mobilityState.ts'
+import {
+  MOBILITY_CACHE_STATIC,
+  MOBILITY_SHADOWLESS,
+  MOBILITY_WORLD_SPACE,
+} from '../mobilityBits.ts'
+
+/** What a parent slot is weighed by of its followers' words (`slotCast`). */
+const HOW_IT_CASTS = MOBILITY_SHADOWLESS | MOBILITY_CACHE_STATIC
 
 /** What the words are written from, by placement rank: how it casts (`castFlagsOf`), the square of
  *  the distance past which its object stops evaluating its offset (0 for never), and the reach of
@@ -69,6 +76,7 @@ function writeWholeWords(
   s.wholeWords = false
   s.changed.clear()
   s.worldSpace = 0
+  s.leadCasts.fill(0)
   for (let rank = 0; rank < placements; rank++) {
     const cast = castFlags(rank)
     if (rank >= s.arrived || returns(s, rank, s.words[rank], cast)) arriveRank(s, rank, cast)
@@ -113,6 +121,7 @@ function writeChangedWords(
         continue
       s.worldSpace += +((word & MOBILITY_WORLD_SPACE) !== 0) - +((was & MOBILITY_WORLD_SPACE) !== 0)
       s.words[rank] = word
+      if ((word ^ was) & HOW_IT_CASTS) unweighSlot(s, rank)
       s.disable[rank] = disable
       s.reach[rank] = reach
       holdPosed(s, rank, box)

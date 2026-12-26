@@ -47,6 +47,33 @@ test("the front layer's grids are given back a texel, retired, their bytes taken
   assert.deepEqual(layer.grids.pixels, [8, 4], 'made again by the next reflecting pass')
 })
 
+// Mutant: the list made for every reflecting layer.
+test("the front's list of the rays the meshes trace is made only for a pass whose stage can run, the grids remade as that changes", () => {
+  const { gpu, device, layer, bytes, front } = frontLayerRig()
+  const list = gridBytes(8, 4, true, false) - gridBytes(8, 4)
+  layer.begin(1, front, 1, bytes)
+  assert.equal(layer.grids.meshRays, undefined, 'no stage: no list')
+  const without = { grids: layer.grids, bytes: bytes.targetBytes }
+  layer.begin(2, front, 1, bytes, false, false, false, true)
+  const { grids } = layer
+  assert.ok(grids.meshRays, 'the list the stage reads')
+  assert.equal(bytes.targetBytes - without.bytes, list)
+  destroyRetired(device)
+  assert.ok(
+    gpu.destroyed.includes((without.grids.textures as unknown[])[0] as never),
+    'the ones before retired',
+  )
+  layer.begin(3, front, 1, bytes, false, false, false, true)
+  assert.equal(layer.grids, grids, 'held while nothing changes')
+  layer.begin(4, front, 1, bytes)
+  assert.equal(layer.grids.meshRays, undefined, 'given back once the stage cannot run')
+  assert.equal(bytes.targetBytes, without.bytes)
+  layer.begin(5, front, 1, bytes, false, false, false, true)
+  layer.releaseGrids(bytes)
+  layer.begin(6, front, 1, bytes)
+  assert.equal(bytes.targetBytes, without.bytes, 'a release counts the list too')
+})
+
 test("a closure's grids are given back, made again by the next read", () => {
   const { side } = closureSidesRig()
   const given: unknown[] = []

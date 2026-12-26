@@ -168,6 +168,7 @@ The tools beside it, each a command of its own under the same lock:
     node bench/dawn/model/run.ts <report.json> --machine <machine.json> [--segment <name>]
     node bench/dawn/costs/anisotropyCost.ts [--anisotropy 1,16] [--images 240] [--width 1920] [--height 1080]
     node bench/dawn/costs/waterCost.ts [--runs 4] [--frames 120] [--compare-engine-root <checkout>]
+    node bench/dawn/costs/thinWaterCost.ts [--width 1920] [--height 1080] [--series 2] [--rounds 4] [--warmup 20] [--images 40]
 
 - **The scale laws** (`laws/`): how the frame grows with the world's objects, the runtime, the pixels,
   the lights and the distance. `sweep.ts` runs each point of a law (`laws/points.ts`) as a bench run of
@@ -185,4 +186,6 @@ The tools beside it, each a command of its own under the same lock:
   are given as flags, and a share too large only lowers a floor.
 - **Single costs**: `anisotropyCost.ts` draws a floor with detail at every texel at a grazing angle per
   anisotropy and prints the p50 GPU time of its images; `waterCost.ts` reads the water's cost with and
-  without it (`tests/gpu/water/waterCostPage.ts`), raw evidence, never a verdict.
+  without it (`tests/gpu/water/waterCostPage.ts`), raw evidence, never a verdict; `thinWaterCost.ts`
+  times every pass of an image of thin water on 1/16, 1/4 and all of the view, out of view and with no
+  water (`tests/gpu/water/thinWaterCostPage.ts`), each time the tenth percentile of its images.

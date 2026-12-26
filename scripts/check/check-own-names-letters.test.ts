@@ -40,9 +40,3 @@ test('a letter written with an accent apart glues a name as the same letter writ
   // A capital that carries a mark opens the next word: the capital before it is no initials.
   assert.deepEqual(termsOf('UE' + MARK + 'tat'), [])
 })
-
-test('the letters of a digest spell nothing, the same letters beside one do', () => {
-  assert.deepEqual(termsOf('"pipelines": "boUE5sny6a8A 314"'), [])
-  assert.notDeepEqual(termsOf('"boUE5sny6a8A 314", "UE5"'), [])
-  assert.notDeepEqual(termsOf('"pipelines": "boUE5sny6a8A"'), [])
-})

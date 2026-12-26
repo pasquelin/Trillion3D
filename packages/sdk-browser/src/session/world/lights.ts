@@ -99,6 +99,11 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
+    /** The lights as they stand ahead of the next sync (`LightsAhead`). */
+    ahead(): LightsAhead {
+      indexed(state)
+      return state
+    },
   })
 }
 
@@ -124,6 +129,14 @@ type LightsState = {
   indexed: boolean
   held: number
   surrounding: boolean
+}
+
+/** What tells the lights of a scene, and its sky module's, ahead of a sync: every light among the
+ *  holders, and the name the session's store holds each of those it was given by. */
+export type LightsAhead = {
+  readonly holders: ReadonlySet<Object3D>
+  readonly stored: ReadonlyMap<Light, { readonly id: string }>
+  readonly moduleSky: () => WorldSky
 }
 
 /** `reach`'s scratch: the scene's bounds, flat. */
@@ -179,6 +192,12 @@ function drop(state: LightsState, api: LightApi, light: Light, id: string) {
   state.stored.delete(light)
 }
 
+/** The holders found, by the one walk after the scene's structure changed. */
+function indexed(state: LightsState) {
+  if (!state.indexed) index(state, state.scene)
+  state.indexed = true
+}
+
 /** Writes the lamps into the store and returns what every other light gives from every
  *  direction — ambient, sky over ground, probe — as the environment's irradiance, or
  *  undefined when none gives any. The coefficients are the next sync's to write again. */
@@ -188,10 +207,7 @@ function sync(
   reachOf: (at: Vector3) => number,
 ): number[] | undefined {
   const { scene, stored, shown, sh } = state
-  if (!state.indexed) {
-    index(state, scene)
-    state.indexed = true
-  }
+  indexed(state)
   shown.clear()
   state.pictures.clear()
   sh.fill(0)

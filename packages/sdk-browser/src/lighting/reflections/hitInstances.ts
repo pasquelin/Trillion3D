@@ -1,21 +1,24 @@
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 /**
  * THE TABLE FROM AN OBJECT OF THE GLOBAL FIELD'S OBJECT GRID TO ITS PLACEMENT IN THE SURFACE ATLAS, as
- * the words a hit reads (`../surfaceAtlas/hitWgsl.ts`, `scHitPlacement`): the first word the instances it holds, then the
- * placement's number — the cache's own, which names its mesh imprints to the tables (`scPlacementMeshImprints`) — of
- * each instance, `NO_PLACEMENT` for an instance with none.
+ * the words a hit reads (`../surfaceAtlas/hitWgsl.ts`, `scHitPlacement`): the count of the ranks it holds, the count of the
+ * stand-ins it holds, then the placement's number — the cache's own, which names its mesh imprints to the tables
+ * (`scPlacementMeshImprints`) — of each rank, then of each stand-in; `NO_PLACEMENT` for one with none; then, of each stand-in, the
+ * rank of the root it stands for, whose poses a hit on it moves by (`scHitPose`), `NO_PLACEMENT` for one the roots do not hold.
  *
  * An object of the grid is named by the instance of its record (`ObjectSource.instance`): the rank of its root
- * among the roots the field's scene placed — or, for the stand-in of an HLOD actor, the rank of the
- * actor's root it stands for. The cache follows those very roots (`placements.ts`), so a placement's
- * instance is read off its roots: every root that stands as it does, one for each primitive of a mesh, is told
- * its placement, so that a hit of the scene's triangles, which names the root of the primitive it met
- * (`../rays/sceneTrace/`: its rank among the cut's roots, which lead the list the cache follows, in order), finds the imprints as a hit of the field does. The several stand-ins of one actor's root share its instance: an
- * instance that several placements answer to is told no placement — the hit finds no imprints there and the field
- * answers it — until the grid's objects are named apart. A hit of the scene's triangles on an HLOD actor names
- * its object apart: the rank, in the list, of the stand-in of its cell (`StHit.object`), told its placement as the
- * instance of its own.
+ * among the roots the field's scene placed, or, for the stand-in of an HLOD actor, its own id with
+ * `STAND_IN_OBJECT` set (`TrackedRoot.standIn`, `../distanceField/hlodObjects.ts`), which the rows streaming before it never move.
+ * The cache follows those very roots (`placements.ts`), so a placement's instance is read off its roots: every root
+ * that stands as it does, one for each primitive of a mesh, is told its placement, so that a hit of the scene's
+ * triangles, which names the root of the primitive it met (`../rays/sceneTrace/`: its rank among the cut's roots, which
+ * lead the list the cache follows, in order), finds the imprints as a hit of the field does. A stand-in is told by its
+ * rank too: a hit of the scene's triangles on its cell's actor names that (`StHit.object`). Its id alone was not told
+ * before: the field named every stand-in by the root it stands for, which several placements answered to, so a field's hit on
+ * any merged cell found no imprints and took the light a surface no imprint lights is taken to give, flat and pale.
+ * A rank or an id that several placements answer to is told no placement.
  */
 
 /** The word of an instance with no placement of the cache. */
@@ -24,40 +27,78 @@ const NO_PLACEMENT = 0xffffffff
 /** The word of an instance that several placements answer to, while the table is made: none in the end. */
 const SEVERAL = 0xfffffffe
 
-/** The table of the placements `ids` — each followed by the roots `rootsOf` says — by the instance `rankOf` says of a root, none for
- *  a root the field's scene does not hold: written in `scratch`, or in a larger array where it does not fit. Its
- *  words are the first `1 + words[0]` of the array returned. */
-export function instanceWords(
-  ids: Iterable<number>,
-  rootsOf: (placement: number) => Iterable<TrackedRoot>,
-  rankOf: (root: TrackedRoot) => number | undefined,
-  scratch: Uint32Array<ArrayBuffer>,
-): Uint32Array<ArrayBuffer> {
-  let words = scratch.length ? scratch : new Uint32Array(16)
-  let end = 0
-  words.fill(NO_PLACEMENT, 1)
-  /** Instance `instance` is `placement`'s: told once, or an instance that several placements answer to. */
-  const tell = (instance: number, placement: number) => {
-    if (instance + 2 > words.length) {
-      const grown = new Uint32Array(Math.max(16, 2 * (instance + 2)))
-      grown.fill(NO_PLACEMENT, 1)
-      grown.set(words.subarray(0, end + 1))
-      words = grown
-    }
-    const told = words[1 + instance]
-    words[1 + instance] = told === NO_PLACEMENT || told === placement ? placement : SEVERAL
-    end = Math.max(end, instance + 1)
+/** The words before the sections: the count of ranks, the count of stand-ins (`scHitPlacement` reads past them). */
+export const HIT_INSTANCES_HEAD = 2
+
+/** The words of a table `createInstanceWords` made: its head, then its ranks' placements, its stand-ins' placements and its
+ *  stand-ins' poses. */
+export const instanceWordCount = (words: Uint32Array) =>
+  HIT_INSTANCES_HEAD + words[0]! + 2 * words[1]!
+
+/** One section of the table being made: the word told each number, and how many it holds. Kept from one table to the next,
+ *  its array at the largest it grew to, so a table made again allocates nothing once warm. */
+class Section {
+  private told = new Uint32Array(16).fill(NO_PLACEMENT)
+  end = 0
+  /** Number `at` is `word`'s: told once, or one that several words answer to. */
+  tell(at: number, word: number) {
+    this.told = resized(this.told, at + 1, NO_PLACEMENT)
+    const before = this.told[at]
+    this.told[at] = before === NO_PLACEMENT || before === word ? word : SEVERAL
+    this.end = Math.max(this.end, at + 1)
   }
-  for (const placement of ids) {
-    for (const root of rootsOf(placement)) {
-      const own = rankOf(root)
-      // A stand-in is told by its own rank too: the object a hit of the scene's triangles on its cell's actor names.
-      if (root.standsFor !== undefined && own !== undefined) tell(own, placement)
-      const instance = root.standsFor ?? own
-      if (instance !== undefined) tell(instance, placement)
-    }
+  /** The `length` words told, written into `words` from `at`, one that several answer to, or none told, as none; the section left
+   *  empty. */
+  take(words: Uint32Array, at: number, length: number) {
+    const told = (this.told = resized(this.told, length, NO_PLACEMENT))
+    for (let k = 0; k < length; k++) words[at + k] = told[k] === SEVERAL ? NO_PLACEMENT : told[k]!
+    told.fill(NO_PLACEMENT, 0, length)
+    this.end = 0
   }
-  for (let at = 1; at <= end; at++) if (words[at] === SEVERAL) words[at] = NO_PLACEMENT
-  words[0] = end
-  return words
+}
+
+/**
+ * The maker of the table, which holds what it makes it in — its sections and the array of its words, each at the largest it grew
+ * to —, so a table made again allocates nothing once warm and all of it goes with the maker (`hitImprints.ts`). It makes the table of
+ * the placements `ids` — each followed by the roots `rootsOf` says — by the rank `rankOf` says of a root, none for a root the
+ * field's scene does not hold, and by the id of each stand-in among them; then, of every stand-in of `roots`, the rank of the root
+ * it stands for (`TrackedRoot.standsFor`), whose poses a hit on it reads (`scHitPose`): the stand-in has none of its own. Its words
+ * are the first `instanceWordCount` of the array returned, which the next table is written over.
+ */
+export function createInstanceWords() {
+  const ranks = new Section(),
+    standIns = new Section(),
+    poses = new Section()
+  let words = new Uint32Array(16)
+  return (
+    ids: Iterable<number>,
+    rootsOf: (placement: number) => Iterable<TrackedRoot>,
+    rankOf: (root: TrackedRoot) => number | undefined,
+    roots: readonly TrackedRoot[],
+  ): Uint32Array<ArrayBuffer> => {
+    for (const placement of ids) {
+      for (const root of rootsOf(placement)) {
+        const own = rankOf(root)
+        if (own !== undefined) ranks.tell(own, placement)
+        if (root.standIn !== undefined) standIns.tell(root.standIn, placement)
+      }
+    }
+    // The stand-ins follow every root of the cut (`HlodObjects.join`): read from the end, so a world of many roots, or with no stand-in, is not walked.
+    for (let at = roots.length - 1; at >= 0; at--) {
+      const { standIn, standsFor } = roots[at]!
+      if (standIn === undefined || standsFor === undefined) break
+      poses.tell(standIn, standsFor)
+    }
+    const ranked = ranks.end,
+      stood = Math.max(standIns.end, poses.end)
+    const count = HIT_INSTANCES_HEAD + ranked + 2 * stood
+    words = resized(words, count)
+    words[0] = ranked
+    words[1] = stood
+    ranks.take(words, HIT_INSTANCES_HEAD, ranked)
+    standIns.take(words, HIT_INSTANCES_HEAD + ranked, stood)
+    poses.take(words, HIT_INSTANCES_HEAD + ranked + stood, stood)
+    words.fill(NO_PLACEMENT, count)
+    return words
+  }
 }

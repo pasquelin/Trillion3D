@@ -4,7 +4,6 @@ import type { ViewProbeResources } from './resources.ts'
 import { CLASSIFIED_POINTS } from './integratePassWgsl.ts'
 import {
   INTEGRATE_TILE_SIDE,
-  PIXEL_TILE_SIDE,
   integrateArgsAt,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
@@ -133,21 +132,16 @@ function searchOcclusion(
   groups: PixelGroups,
   closure: number,
 ) {
-  const { geometry: g } = run.resources
   const { kernels, settings } = run
   const stage = run.occlusionTriangles
+  // The first closure's over the tiles of the occlusion the placement listed (`spListOcclusionTiles`), a workgroup each.
   if (!closure) {
+    const { occlusionList } = run.resources
     if (stage) {
       pass.setBindGroup(OCCLUSION_TRIANGLES_SCENE.group, stage.groups[1])
-      dispatchOcclusion(pass, stage.pipeline, stage.groups[0], g, settings.occlusionDownsample)
+      dispatchOver(pass, stage.pipeline, stage.groups[0], occlusionList, 0)
     } else if (settings.occlusion)
-      dispatchOcclusion(
-        pass,
-        kernels.occlusion.pipelines.occlusion,
-        groups.occlusion!,
-        g,
-        settings.occlusionDownsample,
-      )
+      dispatchOver(pass, kernels.occlusion.pipelines.occlusion, groups.occlusion!, occlusionList, 0)
     return
   }
   const { closureTiles } = run
@@ -196,29 +190,29 @@ export function encodeProbeOcclusion(encoder: GPUCommandEncoder, run: ViewProbeR
  *  the light with its history, writing what the lighting reads, and the young history's filter writes over it where the history is young, over the tiles the temporal pass listed.
  *  A closure past the first is the overflow pixels: its occlusion (`searchOcclusion`) and its classified integration (`integratePixels`) run over
  *  the overflow tiles of the closure tiles, and only the pixels that hold the closure are lit (`SurfaceBuffer.closureNormals` is cleared where they hold none). The
- *  texel picks, the temporal pass and the young history's filter are over the view for every closure (the view's dispatch, with a layer of the
- *  words for each closure), as the integration where the tiles are not classified; a pixel that holds no closure is not lit and its layer is cleared. */
+ *  texel picks and the temporal pass are over the tiles of pixels that showed a surface in this image or the two before for every closure
+ *  (`spListPixelTiles`, with a layer of the words for each closure), the young history's filter over the tiles the temporal pass listed, the
+ *  integration over the view where the tiles are not classified; a pixel that holds no closure is not lit and its layer is cleared. */
 export function shadePixels(
   pass: GPUComputePassEncoder,
   run: ViewProbeRun,
   cast: CastRun,
   closure = 0,
 ) {
-  const { geometry: g } = run.resources
   const { kernels } = run
+  const { pixelList } = run.resources
   const groups: PixelGroups = closure ? run.groups.closures[closure - 1]! : run.groups
-  const imageX = ceilDiv(g.width, PIXEL_TILE_SIDE),
-    imageY = ceilDiv(g.height, PIXEL_TILE_SIDE)
   integratePixels(pass, run, cast, groups, closure, closure ? 'both' : 'integrate')
+  // Over the tiles of pixels that showed a surface in this image or the two before (`spListPixelTiles`), a workgroup each.
   if (cast.kernels.stochastic && groups.stochastic)
-    dispatch(
+    dispatchOver(
       pass,
       cast.kernels.stochastic.pipelines.stochasticOffsets,
       groups.stochastic,
-      imageX,
-      imageY,
+      pixelList,
+      0,
     )
-  dispatch(pass, kernels.temporal.pipelines.temporal, groups.temporal, imageX, imageY)
+  dispatchOver(pass, kernels.temporal.pipelines.temporal, groups.temporal, pixelList, 0)
   // The young history's filter, then its words over the history the lighting reads, both over the tiles the temporal pass listed.
   const young = youngTilesOf(run.resources, closure)
   dispatchOver(pass, kernels.young.pipelines.youngFilter, groups.young, young, 0)

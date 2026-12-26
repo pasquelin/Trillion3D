@@ -68,7 +68,7 @@ async function measure(law: Law) {
     rows.push(
       pointRow(point.x, readJson(`${report}.json`) as BenchReport, graphOf(cookedAt(point))),
     )
-    if (child.status !== 0) failed.push(`${point.x}: GPU errors`)
+    if (child.status !== 0) failed.push(`${point.x}: ended with errors`)
   }
   const out = measureOutput('laws')
   mkdirSync(out, { recursive: true })

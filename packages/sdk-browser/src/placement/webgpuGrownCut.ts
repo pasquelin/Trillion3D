@@ -7,6 +7,7 @@
  * in place —, a generation a class move brought replaces the one its rows drew
  * (`append/classMoveSettle.ts`), and the new placement rows follow their owner's writes.
  */
+import { markFields } from '../lighting/fieldMarks.ts'
 import { blendedPageCountOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
@@ -23,6 +24,7 @@ import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
 import { compactSession } from './ranks/compactSession.ts'
 import type { Renumbering } from './ranks/rankMap.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 import { shut } from './growth/growthOf.ts'
 import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/growth.ts'
 import { announceGrowth } from './growth/growthAnnounce.ts'
@@ -45,8 +47,9 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (shut(rt)) return
   // The tables the cut's growth made beside the ones it cuts on go in place first, between two
   // images, before roots join their room and anything is encoded against them: no image waits for
-  // them, and a hand-over finds the room they hold (`commitGrownTables`).
-  rt.run.gpuSelection?.commitGrownTables()
+  // them, and a hand-over finds the room they hold (`commitGrownTables`). A view at rest is drawn
+  // again on them: its image may lack what the list in place had no room for (#1745).
+  if (rt.run.gpuSelection?.commitGrownTables()) rt.run.gate.resourcesChanged(CAUSE.cutAdopted)
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
   settleLateActors(rt)
@@ -162,6 +165,8 @@ function joinRoots(rt: WebgpuPagesRuntime, added: readonly ClusterRoot<PageRec>[
   }
   forgetRowRoots(layout.selectionRoots)
   postPackedBases(layout.selectionRoots, layout.placement) // in place: readers hold this object
+  // The meshes' fields may have landed or left since their pages were collected.
+  markFields(rt.context, added)
   setup.hostRanks.layOut()
 }
 

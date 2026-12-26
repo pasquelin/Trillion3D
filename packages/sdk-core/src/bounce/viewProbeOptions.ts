@@ -942,6 +942,23 @@ const PROBE_CACHE_RULES = /* @__PURE__ */ (() =>
     randomLightingFrozenFrame: integer('randomLightingFrozenFrame', -1, [-1, INT32_RANGE[1]]),
   }))()
 
+/** The share of the probes an image traces. */
+const SHARE_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Whether each image traces a share of the view probes alone (off by default; every probe at
+     *  every image where the probes gather more texels than they trace rays: viewProbeGatherScale
+     *  from 1.5, unless the tracing already takes the sixteen rays a side the gather is held to): a
+     *  probe is traced once in viewProbeAmortizedTracingPeriod images, the tiles taking their turns
+     *  in an ordered dither, and between its turns its rays read the light the last image's probes
+     *  gathered where its surface stood (the four round it on its plane, by their bilinear weights)
+     *  in place of tracing. @defaultValue false */
+    viewProbeAmortizedTracing: flag('viewProbeAmortizedTracing', false),
+    /** The images over which every view probe is traced once with viewProbeAmortizedTracing on: 4,
+     *  the default, traces a quarter of them an image. Takes a whole number from 2 to 16.
+     *  @defaultValue 4 */
+    viewProbeAmortizedTracingPeriod: integer('viewProbeAmortizedTracingPeriod', 4, [2, 16]),
+  }))()
+
 /** The diffuse grid gather's settings. */
 const DIFFUSE_GRID_RULES = /* @__PURE__ */ (() =>
   rulesOf({
@@ -1221,6 +1238,7 @@ export const VIEW_PROBE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     ...PLACEMENT_AND_OCCLUSION_RULES,
     ...TRACE_AND_CACHE_RULES,
+    ...SHARE_RULES,
     ...PROBE_CACHE_RULES,
     ...DIFFUSE_GRID_RULES,
     ...RESAMPLED_GATHER_RULES,
@@ -1290,6 +1308,9 @@ export type ViewProbeSettings = LevelKnobs & {
   fastUpdateInverseFraction: number
   /** Whether the rays' directions follow the light (the importance sampling's second half). */
   importanceLighting: boolean
+  /** The images over which every probe is traced once (`viewProbeAmortizedTracing`, `viewProbeAmortizedTracingPeriod`): 1, every probe at
+   *  every image, where it is off, the level casts none or the probes are the exact reference. */
+  tracePeriod: number
   /** The linear steps along the ray past a hit that look for a thin feature (0 while foliage hits are skipped). */
   thicknessCertaintySteps: number
   /** Whether the probes keep an ambient occlusion of their own beside their radiance (`viewProbeExtraAmbientOcclusion`). */

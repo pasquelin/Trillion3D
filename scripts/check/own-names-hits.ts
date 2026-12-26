@@ -24,6 +24,15 @@ export function placed(file: string, text: string, found: Found[]): Hit[] {
   })
 }
 
+/** A golden of digests, and the digest a line of it holds after its key: a hash in letters and digits, which can spell a short term
+ *  by chance (`census.golden.json`). */
+const DIGESTS_FILE = /\/census\.golden\.json$/
+const DIGEST = /(?<=^ *"[^"\n]+": ")[\w-]{12}(?= \d+",?$)/gm
+
+/** `text`, the content of `file`, its digests blanked where it is a golden of them: every place and line stays, its keys are read. */
+export const undigested = (file: string, text: string) =>
+  DIGESTS_FILE.test(file) ? text.replace(DIGEST, (digest) => ' '.repeat(digest.length)) : text
+
 /** A backticked word. */
 const TICKED = /`([^`\n]+)`/g
 
@@ -59,19 +68,4 @@ export function foreignSymbolHits(file: string, text: string, known: Known): Hit
     for (const match of text.slice(start, end).matchAll(SHADER_FILE))
       found.push({ index: start + match.index, term: FOREIGN_SYMBOL_TERM })
   return placed(file, text, found)
-}
-
-/** A run this long of base-64 characters is encoded data, whose letters spell nothing. */
-const BLOB = /[A-Za-z0-9+/=]/
-const BLOB_LENGTH = 100
-/** A digest and its count, as `census.golden.json` holds them: `"boUE5sny6a8A 314"`. */
-const DIGEST = /"[\w-]{12} \d+"/y
-
-/** Whether the word at `start`..`end` lies in encoded data: a long run of base-64 characters, or a digest. */
-export function encoded(text: string, start: number, end: number) {
-  DIGEST.lastIndex = text.lastIndexOf('"', start)
-  if (DIGEST.test(text) && end < DIGEST.lastIndex) return true
-  while (start > 0 && BLOB.test(text[start - 1]!)) start--
-  while (end < text.length && BLOB.test(text[end]!)) end++
-  return end - start >= BLOB_LENGTH
 }

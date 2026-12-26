@@ -298,6 +298,10 @@ export interface FrameMetrics
    * Absent from an engine that does not hold its frames.
    */
   frameHeld?: boolean | null
+  /** Whether a view beside the main one is still awaited for its light: a view of `world.addView` that moved,
+   *  whatever its `maxFrameRate`. The main view's image may be held meanwhile (`frameHeld`), and is drawn once
+   *  more if that light changes it. Absent from an engine that does not hold its frames. */
+  besideAwaited?: boolean | null
   /** What became of the main view's image (`FrameVerdict`). Absent from an engine that does not
    *  hold its frames. */
   frameVerdict?: FrameVerdict | null

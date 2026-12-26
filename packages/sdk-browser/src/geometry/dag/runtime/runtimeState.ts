@@ -67,6 +67,9 @@ export type DagRuntimeState = {
   /** The records the list of visible clusters is to be made for, as the cut's demand moved its size
    *  (`../visible/visibleGrowth.ts`); 0: none. */
   growVisible: number
+  /** The records a longer list is being made for beside the one in place, till it is in place or
+   *  refused; 0: none. */
+  makingVisible: number
   /** The records the device or the cut's share last refused the visible list at: none asked at or
    *  past them; 0: none. */
   refusedVisible: number
@@ -92,6 +95,7 @@ export const createDagRuntimeState = (): DagRuntimeState => ({
   growList: 0,
   refusedList: 0,
   growVisible: 0,
+  makingVisible: 0,
   refusedVisible: 0,
   treeStale: false,
 })

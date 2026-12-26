@@ -24,9 +24,11 @@ import {
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
 } from './meshStage.ts'
 import {
+  TRACE_MESH_GROUP,
   TRACE_MESH_LIST,
   traceMeshEntries,
   traceMeshListEntries,
+  traceMeshParamsEntries,
 } from '../../rays/meshTrace/stageLayout.ts'
 import {
   meshStageKernel,
@@ -57,7 +59,7 @@ for (const heightFog of [false, true])
     })
     meshStageKernel(
       device,
-      { side: 8, samples: [4, 2], heightFog, light },
+      { side: 8, samples: [4, 2], heightFog, light, amortized: false },
       { traceScene: { layout } as never },
     )
     assert.equal(layouts.length, 2, 'the compaction and the trace')
@@ -89,6 +91,16 @@ test("the reflections' trace of the meshes fits a device's storage buffers and h
   groups[TRACE_MESH_LIST] = traceMeshListEntries(false)
   const text = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, 'native')
   assert.deepEqual(layoutProblems(text, groups, 'traceReflectionMeshes'), [])
+  // The panes' compaction reads the boxes of the meshes: it binds the trace's group 2, and writes the list.
+  const compaction = [
+    layoutEntriesOf(made.meshCompact),
+    layoutEntriesOf(reflectionLayout(device)),
+    traceMeshEntries(),
+  ]
+  compaction[TRACE_MESH_LIST] = traceMeshListEntries(true)
+  assert.deepEqual(layoutProblems(text, compaction, 'compactPaneMeshes'), [])
+  compaction[TRACE_MESH_GROUP] = traceMeshParamsEntries()
+  assert.deepEqual(layoutProblems(text, compaction, 'compactReflectionMeshes'), [])
 })
 
 test('a device that grants less than a stage leaves its rays to the global field: no stage, no refusal, and it says so once', () => {

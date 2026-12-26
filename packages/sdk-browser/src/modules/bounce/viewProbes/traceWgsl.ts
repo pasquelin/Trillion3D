@@ -34,6 +34,7 @@ import { spCompact, type SceneCompaction } from '../../../lighting/rays/compactW
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { spHistoryDepth } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { SP_CACHE_DITHER, spProbes } from './probesWgsl.ts'
+import { spReuse, spReusedRays } from './reuseWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
   PROBE_PIXEL_BINDINGS,
@@ -55,12 +56,25 @@ export const TRACE_SCREEN_BINDINGS = bindingTable({
   vectors: [7, 'uint'],
   radiance: [8, { store: F.trace }],
   hit: [9, { store: F.hit }],
+  historyInfo: [10, 'float'],
+  historyGather: [11, 'float'],
   sceneRays: [12, 'buffer'],
   flags: [13, 'uint'],
   blue: [14, 'float'],
+  disocclusion: [15, 'buffer-read'],
+  moving: [16, 'buffer-read'],
+  historyOpen: [17, 'float'],
 })
 
 const S = TRACE_SCREEN_BINDINGS.at
+/** What the screen's stage reads of the last image for the probes that reuse it, where they are traced a share an image. */
+const REUSED: readonly number[] = [S.historyInfo, S.historyGather, S.disocclusion, S.moving]
+/** The entries of the screen trace's group, the last image's with them where the probes are traced a share an image (`amortized`), its extra
+ *  occlusion too where they keep one (`extraAo`). */
+export const traceScreenEntries = (amortized: boolean, extraAo: boolean) =>
+  TRACE_SCREEN_BINDINGS.entries.filter(({ binding }) =>
+    binding === S.historyOpen ? amortized && extraAo : amortized || !REUSED.includes(binding),
+  )
 
 /** The list of the rays the screen left to the scene, as the screen stage appends to it. */
 const SCENE_RAYS_LIST = listWgsl({
@@ -336,40 +350,60 @@ const spScreenTraceBlock = (lanes: MarchLanes, hierarchical: boolean) =>
     ].join('\n'),
   )
 
+/** What the entry adds where the probes are traced a share an image: a probe whose turn this image is not reads the last image's light in
+ *  place of tracing (`spReuseOf`), none of its rays marched nor listed. */
+const REUSE_ASKED = ` let stands=probePixels[index];
+ let reuse=spReuseOf(index,probe,vec2u(stands&0xffffu,stands>>16u),spProbeTile(index,stands));
+`
+/** The end word of a ray's own trace: none where it was not marched. */
+const TRACED_END =
+  'select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES))'
+/** The light and the end a ray's lane writes: those its trace found, or, where its probe may reuse, those `spReusedOr` gives it. */
+const TRACED_ENDS = ` textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
+ textureStore(hitOut,vec2i(at),vec4u(${TRACED_END},0u,0u,0u));
+`
+const REUSED_ENDS = ` let answer=spReusedOr(reuse,t,seen.radiance,${TRACED_END});
+ textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(answer.light,noise)),0u,0u,0u));
+ textureStore(hitOut,vec2i(at),vec4u(answer.hit,0u,0u,0u));
+`
+
 /**
  * THE SCREEN STAGE, a group a probe, a thread each of its rays. It writes every ray's radiance (`packLight`, dithered by the ray's noise) and end, and lists, for the scene stage,
  * every ray the screen did not answer — those that left the screen, whose hit was dropped or that reached the end of the screen's range: the probe cache answers what the near
  * scene leaves of them —: the threads that want a place rank themselves in the order of their lanes (`spCompact`), the group takes its place in the list once (`sceneRaysAppend`,
- * the dispatch raised with it), each entry the ray's texel (the distance the screen left it at is its end's, which the scene stage reads). A probe that stands on no lit surface
- * lists none.
+ * the dispatch raised with it), each entry the ray's texel (the distance the screen left it at is its end's, which the scene stage reads). A group a probe of the
+ * list of those on a lit surface (`spListedAtlas`); a ray the importance casts nowhere lists none.
  */
 const spTraceScreenEntry = (
   lanes: MarchLanes,
   hierarchical: boolean,
   compaction: SceneCompaction,
+  amortized: boolean,
 ) =>
   wgslBlock(
-    `SP_TRACE_SCREEN_ENTRY(${lanes}, ${hierarchical}, ${compaction})`,
+    `SP_TRACE_SCREEN_ENTRY(${lanes}, ${hierarchical}, ${compaction}${amortized ? ', amortized' : ''})`,
     [SCENE_RAYS_LIST, packLight, ditherLight, spCompact(compaction)],
     `@group(0) @binding(${S.radiance}) var radianceOut:texture_storage_2d<${F.trace},write>;
 @group(0) @binding(${S.hit}) var hitOut:texture_storage_2d<${F.hit},write>;
 var<workgroup> sceneBase:u32;
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn traceScreen(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let atlas=group.xy;
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
  let index=spIndexOf(atlas);
  let probe=spProbeOrDead(atlas);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
  let at=atlas*SP_TRACE+t;
  // A ray the importance casts nowhere (a direction no pixel asks, \`SP_RAY_NONE\`) is neither marched nor listed for the scene.
- let live=probe.depth>0.0&&!(spFlag(SP_FLAG_IMPORTANCE)&&spRayNone(spRayWordAt(vec2i(at))));
+${amortized ? REUSE_ASKED : ''} let live=probe.depth>0.0${amortized ? '&&!reuse.reused' : ''}&&!(spFlag(SP_FLAG_IMPORTANCE)&&spRayNone(spRayWordAt(vec2i(at))));
  if(lane==0u){
   spCompactBegin();
  }
  ${lanes === 'polyfill' ? 'screenMarchLane=lane;\n ' : ''}workgroupBarrier();
  var seen=SpSeen(false,false,vec3f(0.0),0.0);
  // The noise of a ray is drawn at its texel of the traces' atlas.
- let noise=interleavedGradientNoise(vec2f(at)+vec2f(0.5),f32(sp.frames.x%SP_TILE_JITTERS));
+ let noise=interleavedGradientNoise(vec2f(at)+vec2f(0.5),f32(sp.frames.${amortized ? 'y' : 'x'}%SP_TILE_JITTERS));
 ${
   lanes === 'none'
     ? ` if(live&&spFlag(SP_FLAG_SCREEN_TRACES)){
@@ -394,18 +428,19 @@ ${
  if(lane==0u){sceneBase=sceneRaysAppend(spCompactTotal(),${WORKGROUP_THREADS}u);}
  workgroupBarrier();
  if(wants){sceneRays.entries[sceneBase+slot]=at.x|(at.y<<16u);}
- textureStore(radianceOut,vec2i(at),vec4u(packLight(ditherLight(seen.radiance,noise)),0u,0u,0u));
- textureStore(hitOut,vec2i(at),vec4u(select(0u,spHitWord(seen.distance,seen.moving),live&&spFlag(SP_FLAG_SCREEN_TRACES)),0u,0u,0u));
-}`,
+${amortized ? REUSED_ENDS : TRACED_ENDS}}`,
   )
 
-/** The screen trace's program over `side × side` rays a probe and `samples` of a tile. */
+/** The screen trace's program over `side × side` rays a probe and `samples` of a tile; where the probes are traced a share an image
+ *  (`amortized`), the last image's light read for the others, its extra occlusion with it where they keep one (`extraAo`). */
 export const traceScreenShader = (
   side: number,
   samples: readonly [number, number],
   lanes: MarchLanes = 'none',
   hierarchical = true,
   compaction: SceneCompaction = 'polyfill',
+  amortized = false,
+  extraAo = false,
 ) =>
   wgslProgram(
     `${spParams(S.params)}
@@ -424,6 +459,12 @@ ${wgslConsts({ SP_TRACE: side })}`,
       spVectors(S.vectors),
       spHistoryDepth(S.keptDepth),
       spScreenTraceBlock(lanes, hierarchical),
-      spTraceScreenEntry(lanes, hierarchical, compaction),
+      ...(amortized
+        ? [
+            spReuse(S.historyInfo, S.disocclusion),
+            spReusedRays(S.historyGather, S.moving, extraAo ? S.historyOpen : undefined),
+          ]
+        : []),
+      spTraceScreenEntry(lanes, hierarchical, compaction, amortized),
     ],
   )

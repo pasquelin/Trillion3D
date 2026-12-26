@@ -22,10 +22,10 @@ const { maxFramesAccumulated: LONGEST, tileJitters: TURN } = VIEW_PROBE_CONSTANT
 const BATCH = alignUp(2 * LONGEST, TURN)
 const BATCHES = 12
 /** The verdicts of an image drawn and shown (`shown`: at its own frame, or at its slot). */
-const DRAWN = new Set(['drawn', 'noiseFinal'])
+export const DRAWN = new Set(['drawn', 'noiseFinal'])
 
 /** Each pixel's light word where it holds light, none (zero) where it holds none. */
-const KERNEL = `@group(0) @binding(0) var probes:texture_2d<u32>;
+export const KERNEL = `@group(0) @binding(0) var probes:texture_2d<u32>;
 @group(0) @binding(1) var<storage,read_write> out:array<u32>;
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=${W}u||id.y>=${H}u){return;}
@@ -34,7 +34,7 @@ const KERNEL = `@group(0) @binding(0) var probes:texture_2d<u32>;
 }`
 
 /** The pairs of pixels of `region` side by side, a pixel and its right neighbour, a pixel and its lower one. */
-function pairsOf(region: number[]) {
+export function pairsOf(region: number[]) {
   const inside = new Set(region)
   const pairs: [number, number][] = []
   for (const p of region) {
@@ -46,7 +46,7 @@ function pairsOf(region: number[]) {
 
 /** The grain of a frame of light words `words` over `pairs`: the mean step of light between the two pixels of a pair over their mean
  *  light, a pair one of whose pixels holds none left out. */
-function grainOf(words: number[], pairs: readonly [number, number][]) {
+export function grainOf(words: number[], pairs: readonly [number, number][]) {
   const light = words.map((word) => (word ? mean(unpackLightWord(word)) : 0))
   let step = 0,
     both = 0

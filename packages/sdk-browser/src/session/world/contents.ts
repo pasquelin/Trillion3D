@@ -1,9 +1,8 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { createWorldCuts, type Cut } from './cuts.ts'
-import { cameraView } from '../../camera/world.ts'
-import { viewPerScan } from '../../geometry/work/host.ts'
+import { OPENED } from './sessionWrites.ts'
+import type { Cut } from './cuts.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
 import { createWorldMaterials, type MaterialEntry } from './materials/materials.ts'
 import { claimGraph } from '../../materials/graph/graphSaid.ts'
@@ -16,8 +15,10 @@ import type { Handed } from './poses/poseState.ts'
 import type { Batch } from './seats.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
-import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
-import { createWorldMembers } from './members.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
+import { ListedSet, heldContents, readAgain, stays, type Counted } from './contentsHeld.ts'
+import { dropAllAhead, take, takeAhead, takePending } from './contentsHeld.ts'
+import type { HeldContents } from './contentsHeld.ts'
 import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
 import { worldAssemblies } from './worldAssemblies.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
@@ -26,6 +27,7 @@ import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
 import type { Walks } from './models/modelArrivalCode.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { msOn } from './quietWindow.ts'
+import { entered } from './returns.ts'
 import {
   noticeFolds,
   noticeNotDrawn,
@@ -49,14 +51,20 @@ type Resolved = { cut: Cut; entry: MaterialEntry } | null
  * batch draws from the row it holds until its new one draws (`handOver`). Its cells merge once
  * quiet on `clock`, a world's on a fixed time step (`assemblies/assemblyState.ts`), else the wall
  * clock, which a hand-over waits on too; they ask the runtime's frames by `hooks`.
+ * @internal Whole at once, as the tests read it; a world's own waits for this code
+ *  (`contentsAhead.ts`).
  */
-export function createWorldContents(
+export const createWorldContents = (
   scene: Object3D,
   notices: WorldNotices,
   clock?: Float64Array,
   hooks: AssemblyHooks = {},
-) {
-  const state = newContentsState(scene, notices, clock, hooks)
+) => contentsOn(heldContents(scene, notices, clock, hooks))
+
+/** The contents of a world (`createWorldContents`) made on what it holds of its scene
+ *  (`contentsHeld.ts`): what the session's code makes as it arrives (`contentsAhead.ts`). */
+export function contentsOn(held: HeldContents) {
+  const state = newContentsState(held)
   const { materials, members, stale } = state
   return joined(
     {
@@ -64,20 +72,15 @@ export function createWorldContents(
       ...contentsMaterials(state),
       moved: (node: Object3D) => moved(state, node),
       get seatEpoch() {
-        return state.seatEpoch
+        return state.openings + state.batches.rowChanges + state.joins.written + state.members.hung
       },
       /** Resolves what changed (`resolve`); `landed` hears each mesh ready to seat, `counted` the
        *  meshes read and landed. */
       resolve: (landed?: () => void, counted?: Counted) => resolve(state, landed, counted),
       seat: (session?: ModelSession) => seat(state, session),
       handOver: (session?: ModelSession) => handOver(state, session),
-      /** A mesh's geometry or material was written: it is read again on the next resolve, its
-       *  geometry's change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
-      stale(mesh: Mesh) {
-        members.retype(mesh)
-        stale.add(mesh)
-        state.cuts.dynamic.heard(mesh.geometry)
-      },
+      /** A mesh's geometry or material was written (`readAgain`). */
+      stale: (mesh: Mesh) => readAgain(state, mesh),
       /** Whether an entry was repainted since the last take (`repainted`). */
       get repaintPending() {
         return materials.repaintPending
@@ -86,10 +89,13 @@ export function createWorldContents(
         return stale.size
       },
       dispose: () => dispose(state),
+      /** What the runtime asks once a session opens (`sessionWrites.ts`). */
+      opened: OPENED,
       /** `parent`'s children changed: read at the next resolve. */
       changed: members.changed,
-      /** A node entered the scene (`SceneLink.entered`). */
-      entered: members.entered,
+      /** A node entered the scene (`SceneLink`): one back as it is drawn keeps its rows
+       *  (`returns.ts`). */
+      entered: (node: Object3D) => entered(state, node),
       /** Whether the session draws `model`: joined and shown (`ModelJoins.shown`). */
       modelDrawn: (model: object) => state.joins.shown(model as LoadedModel),
       /** Settles once the batches and models handed to the session have been taken or refused. */
@@ -143,7 +149,7 @@ function contentsTables(state: ContentsState) {
     cuts: state.cuts,
     /** The static placements merged cell by cell (`worldAssemblies.ts`). */
     assemblies: state.assemblies,
-    /** The models it lists, watched for their destroy (`createModelWatch`). */
+    /** The models it lists, watched for their destroy (`contentsHeld.ts`). */
     watch: state.watch,
     /** What it draws still though the scene lost it, as a ray's filter names it — no ray meets
      *  it (`raycast.ts`), as none meets a primitive pending its delete —: the meshes and models its
@@ -201,16 +207,12 @@ function contentsMaterials(state: ContentsState) {
 }
 
 /** What a world's contents hold (`createWorldContents`). */
-type ContentsState = {
-  scene: Object3D
-  notices: WorldNotices
-  cuts: ReturnType<typeof createWorldCuts>
+export type ContentsState = HeldContents & {
   materials: ReturnType<typeof createWorldMaterials>
   poses: ReturnType<typeof createWorldPoses>
   batches: ReturnType<typeof createWorldBatches>
   ranks: ReturnType<typeof createWorldRanks>
   models: ReturnType<typeof createWorldModels>
-  members: ReturnType<typeof createWorldMembers>
   joins: ReturnType<typeof createModelJoins>
   /** What each placement of a model wears in its slots (`models/placedMaterials.ts`). */
   dressing: ReturnType<typeof createPlacedMaterials>
@@ -219,77 +221,25 @@ type ContentsState = {
   /** The surfaces of the meshes the last opening found on their way, until they joined
    *  (`declared.ts`): what its session's preparation chooses its programs by, beside its pages. */
   declared: ReturnType<typeof createDeclared>
-  stale: Set<Mesh>
-  /** The count of changes of `stale` and `reading` (`listed`). */
-  lists: { listed: number }
   unseated: Set<Mesh>
   /** The meshes the pass of the resolution under way reads and has not landed yet (`resolve`):
    *  none outside its read, which names nothing. */
   reading: Set<Mesh> | undefined
   /** The resources the open session reads: their pages stay served. */
   held: Set<Cut>
-  /** Moves whenever a seat may have changed (`SceneLink.seatEpoch`). */
-  seatEpoch: number
-  /** The loaded models it lists, watched for their destroy (`createModelWatch`). */
-  watch: ReturnType<typeof createModelWatch>
-  /** The clock its frames live, in milliseconds in its slot `[0]`, none for the wall clock
-   *  (`createWorldContents`). */
-  clock: Float64Array | undefined
+  /** The sessions planned so far. */
+  openings: number
   /** When the last hand-over that left a mesh, a dress or a change set waiting ran (`handOver`). */
   handed: number | undefined
   /** The meshes and models a change set took away while it brought others, drawn until those
    *  draw (`leaving.ts`). */
   leavings: Leavings
-  /** The copies written hidden whatever their chain till they draw whole (`holdCopies`,
-   *  `poses.ts`). */
-  hidden: Set<Object3D>
-  /** What the scene gained (`came`) and lost (`went`) since the last prologue: the frame's change
-   *  set, applied there (`applyChanges`), as the GPU scene applies the adds and removes queued
-   * between two frames together — each read meanwhile, a resource cut as soon
-   *  as its mesh came, as a proxy is made at its add. */
-  came: Set<Object3D>
-  went: Set<Object3D>
-  /** Whether a take since the last resolve found a light entered or left (`take`). */
-  lit: boolean
   /** The meshes its resolves read (`total`) and those that landed (`completed`), over the world's
    *  life: each only moves forward (`resolve`). */
   read: { completed: number; total: number }
-  /** The models destroyed that the world still draws: let go with the change set that takes them
-   *  away (`letModelGo`) — at once, or once what it brought draws. */
-  destroyed: Set<LoadedModel>
   /** The rows meshes moved to and let go before their hand-over (`seats.ts`, `letGo`), told the
    *  session at its next hand-over step (`tellLetGone`). */
   letGone: Seat[]
-}
-
-/** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
- *  the world drops it from its members at once — gone with the frame's change set, one it gained
- *  this frame never drawn —, and its joins hide its rows (`ModelJoins.told`) as the change set that
- *  took it away lets it go (`letModelGo`): at the next prologue, or once what that set brought
- *  draws, the destroyed model drawn meanwhile as it stood, never read — as the GPU scene deletes a
- *  primitive in the update that applies its removal. Disposed, the world is told nothing and owes nothing: the call a
- *  model keeps of it holds none of its tables. */
-function createModelWatch() {
-  const ref: { state: ContentsState | null } = { state: null }
-  const gone = (model: LoadedModel) => {
-    const { state } = ref
-    if (!state) return false
-    if (state.members.drop(model) && !state.came.delete(model)) state.went.add(model)
-    if (stays(state, model)) state.destroyed.add(model)
-    else state.joins.told(model)
-    // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
-    watch.asked()
-    return true
-  }
-  const watch = {
-    /** Asks the reconcile that forgets a model destroyed: set by the runtime (`runtime.ts`). */
-    asked: () => {},
-    /** The world the watch tells. */
-    bind: (state: ContentsState) => void (ref.state = state),
-    listed: (model: LoadedModel) => watchPlacement(model, gone),
-    dispose: () => void (ref.state = null),
-  }
-  return watch
 }
 
 /** `contentsTables`'s `leftBehind`, while something leaves. */
@@ -330,42 +280,10 @@ function worldBatches(
   )
 }
 
-/** The view the page workers take a world's cuts by: its own camera (`CutOrder`), read once per
- *  post of their queue into one view (`viewPerScan`). */
-function cutView(camera: AssemblyHooks['camera']) {
-  if (!camera) return undefined
-  const view = { eye: new Float64Array(3), axis: new Float64Array(3), up: new Float64Array(3) }
-  return viewPerScan(() => cameraView(camera(), view))
-}
-
-/** A set of meshes whose every change, in place too, moves `lists.listed` (`contents.listed`). */
-class ListedSet<T> extends Set<T> {
-  readonly lists: { listed: number }
-  constructor(lists: { listed: number }, items: Iterable<T> = []) {
-    super()
-    this.lists = lists
-    for (const item of items) this.add(item)
-  }
-  override add(item: T) {
-    if (!this.has(item)) this.lists.listed++
-    return super.add(item)
-  }
-  override delete(item: T) {
-    const had = super.delete(item)
-    if (had) this.lists.listed++
-    return had
-  }
-  override clear() {
-    if (this.size) this.lists.listed++
-    super.clear()
-  }
-}
-
 /** The models of a world's contents: their graphs and rows, the watch on their destroy, their
  *  joins to the session and the materials their placements wear. */
 function contentsModels(
-  scene: Object3D,
-  notices: WorldNotices,
+  { scene, notices }: HeldContents,
   {
     ranks,
     poses,
@@ -376,28 +294,21 @@ function contentsModels(
   },
 ) {
   const worldModels = createWorldModels(ranks)
-  const watch = createModelWatch()
   const joins = createModelJoins({ scene, models: worldModels, poses, refused })
   const dressing = createPlacedMaterials({
     ...{ models: worldModels, materials, refused, record: joins.record },
     write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
   })
-  return { worldModels, watch, joins, dressing }
+  return { worldModels, joins, dressing }
 }
 
-/** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
- *  and joins built over them; its assemblies ask the runtime by `hooks`. */
-function newContentsState(
-  scene: Object3D,
-  notices: WorldNotices,
-  clock: Float64Array | undefined,
-  hooks: AssemblyHooks,
-): ContentsState {
-  const cuts = createWorldCuts(notices, clock, cutView(hooks.camera)),
-    lists = { listed: 0 },
-    materials = materialsTelling(notices),
-    hidden = new Set<Object3D>(),
+/** The state of a world's contents: the materials, poses and ranks, and the batches
+ *  and joins built over them, on what the world held of its scene till now; its assemblies ask the
+ *  runtime by `hooks`. */
+function newContentsState(held: HeldContents): ContentsState {
+  const { scene, notices, clock, hooks, hidden, members, cuts } = held
+  const materials = materialsTelling(notices),
     poses = createWorldPoses({
       held: hidden,
       keeps: (model) => stays(state, model),
@@ -407,10 +318,10 @@ function newContentsState(
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const parts = { ranks, poses, materials, refused }
-  const { worldModels, watch, joins, dressing } = contentsModels(scene, notices, parts)
+  const { worldModels, joins, dressing } = contentsModels(held, parts)
   const letGone: Seat[] = []
   const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks)
-  const state: ContentsState = {
+  const state: ContentsState = Object.assign(held, {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: worldAssemblies({
       batches,
@@ -422,27 +333,30 @@ function newContentsState(
       clock,
       ...hooks,
     }),
-    ...{ scene, notices, cuts, materials, poses, ranks, letGone },
+    ...{ materials, poses, ranks, letGone },
     models: worldModels,
-    batches,
-    members: createWorldMembers(scene, (model) => (watch.listed(model), dressing.restyle(model))),
-    watch,
-    joins,
-    dressing,
+    ...{ batches, joins, dressing },
     resolved: new Map(),
     declared: createDeclared(materials),
-    stale: new ListedSet(lists),
-    lists,
-    unseated: new Set(),
+    unseated: new Set<Mesh>(),
     reading: undefined,
-    held: new Set(),
-    seatEpoch: 0,
-    clock,
+    held: new Set<Cut>(),
+    openings: 0,
     handed: undefined,
-    ...{ leavings: [], hidden, came: new Set(), went: new Set(), destroyed: new Set(), lit: false },
+    leavings: [],
     read: { completed: 0, total: 0 },
+  })
+  // The world's own from now on, the models it lists and those destroyed before taken in.
+  state.drawn = {
+    forget: (mesh) => forget(state, mesh),
+    told: joins.told,
+    leaves: (node) => waits(state.leavings, node, 'leavers'),
+    draws: (node) => drawing(state, node),
+    restyle: dressing.restyle,
   }
-  watch.bind(state)
+  members.models.forEach(dressing.restyle)
+  state.gone.forEach(joins.told)
+  state.gone.clear()
   return state
 }
 
@@ -456,7 +370,6 @@ function moved(state: ContentsState, node: Object3D) {
 /** `mesh`, which left the scene, let go: no seat, no resource, nothing of it to read — `stale` is
  *  emptied by a resolve alone, which a headless world never runs (`runtime.ts`). */
 function forget(state: ContentsState, mesh: Mesh) {
-  state.seatEpoch++
   state.assemblies.left(mesh)
   state.resolved.delete(mesh)
   state.unseated.delete(mesh)
@@ -468,6 +381,7 @@ function forget(state: ContentsState, mesh: Mesh) {
 /** The world is gone: the surfaces and textures it built are given back, and what it owes the
  *  models destroyed it still drew. */
 function dispose(state: ContentsState) {
+  dropAllAhead(state)
   state.materials.dispose()
   state.watch.dispose()
   for (const model of state.destroyed) letModelGo(state, model)
@@ -480,29 +394,6 @@ const drawing = (state: ContentsState, node: Object3D) =>
   isLoadedModel<LoadedModel>(node)
     ? state.joins.shown(node)
     : (state.batches.seats.get(node as Mesh)?.row ?? -1) >= 0
-
-/** Whether `node`, which the scene lost, is drawn still: taken away this frame, leaving, or — a
- *  model — destroyed meanwhile; what its change set lets go (`letGo`), none else. */
-const stays = (state: ContentsState, node: Object3D) =>
-  state.went.has(node) ||
-  state.destroyed.has(node as LoadedModel) ||
-  waits(state.leavings, node, 'leavers')
-
-/** What entered and left the scene since the last take joins the frame's change set (`queue`);
- *  the meshes that entered or moved between parents are read by the next resolve (`stale`), and a
- *  light that entered or left is said by it (`lit`). A resolve takes as it starts; the prologue
- *  takes what none took yet (`handOver`), so that the change set it applies holds every change
- *  made before its image, a resource read as soon as a resolve can. */
-function take(state: ContentsState) {
-  const { added, removed, moved, lights, models } = state.members.take()
-  queue(state, added, removed, models)
-  for (const list of [added, moved]) for (const mesh of list) state.stale.add(mesh)
-  state.lit ||= lights
-}
-
-/** What hears the meshes a world's resolves read and landed (`resolve`): what a person waits for
- *  before its first session opens (`runtime.ts`, `worldResolution`). */
-type Counted = (completed: number, total: number) => void
 
 /** Resolves the meshes that entered the scene, moved between parents or were written (`take`).
  *  Each mesh is ready to seat as soon as its own resource lands, `landed` told: a mesh cut at once
@@ -521,10 +412,13 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // yet, may be released by this one (`createWorldCuts.of`) while a frame seats the others.
   reading.forEach((mesh) => state.unseated.delete(mesh))
   const waiting = (state.reading = new ListedSet(state.lists, reading))
+  // Those cut before this code arrived are landed already, as they were counted.
+  const { landed: early, cutOf } = takeAhead(state, reading)
   read.total += reading.length
+  read.completed += early.size
   if (reading.length) counted?.(read.completed, read.total)
   const land = (mesh: Mesh, cut: Cut | null) => {
-    if (waiting.delete(mesh)) counted?.(++read.completed, read.total)
+    if (waiting.delete(mesh) && !early.delete(mesh)) counted?.(++read.completed, read.total)
     // One the scene lost meanwhile is seated no more; one its change set keeps drawn — a take of
     // the frame's prologue came between this read and its landing — is let go by that set alone.
     if (!members.meshes.has(mesh)) {
@@ -542,10 +436,11 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // (`cutContent.ts`, `createReadTurns`), each mesh landing as its own resource does: one whose read
   // fails lands refused (`createWorldCuts.of`), nothing to draw, what waits on it waiting no more.
   // Anything else that throws leaves the meshes not landed yet to the next resolution.
-  await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh))))
+  await Promise.all(reading.map(async (mesh) => land(mesh, await cutOf(mesh))))
     .catch((error) => {
       waiting.forEach((mesh) => stale.add(mesh))
       read.total -= waiting.size
+      read.completed -= early.size
       waiting.clear()
       throw error
     })
@@ -598,7 +493,6 @@ function writeSeated(state: ContentsState, batches: readonly Batch[], seated: re
  *  blended draw, ordered by depth. */
 function seat(state: ContentsState, session?: ModelSession) {
   const { batches, unseated } = state
-  state.seatEpoch++
   growHeld(state, session) // the meshes that waited first: a row freed since goes to them before new ones
   const seating = [...unseated]
   unseated.clear()
@@ -653,10 +547,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   session?.joinLanded?.()
   // What changed since the last resolve took, taken now — read by the resolve it asks —, then the
   // frame's change set: what it takes away leaves now, or once what it brings draws.
-  if (state.members.pending) {
-    take(state)
-    state.watch.asked()
-  }
+  takePending(state)
   if (state.came.size || state.went.size) applyChanges(state, session)
   // The rows let go since leave the camera's ask list before any row is asked for: one a mesh took
   // again is asked for anew.
@@ -715,33 +606,6 @@ function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) 
   // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
   if (told) state.watch.asked()
   return state.leavings.length > 0
-}
-
-/**
- * What a take found the scene gained and lost joins the frame's change set (`came`, `went`): a node
- * gained then lost before a prologue is never drawn — a mesh let go now, a model parked by the
- * reconcile —, one lost then gained back stays as it is. A model gained is held hidden from this
- * take until the prologue applies its set (`hidden`, `holdCopies`), as the GPU scene adds a
- * primitive at the update that applies the frame's changes: its join, which
- * starts before, writes it hidden from its first write — the rows of a placement the session draws
- * already, the cells its prime places and hands the session at once —, whether the set takes a
- * node away in this take or a later one; a model still joining is written by none but its join
- * (`flip`).
- */
-function queue(
-  state: ContentsState,
-  added: Mesh[],
-  removed: Mesh[],
-  models: { added: LoadedModel[]; removed: LoadedModel[] },
-) {
-  const { came, went } = state
-  for (const list of [added, models.added])
-    for (const node of list) if (!went.delete(node)) came.add(node)
-  for (const list of [removed, models.removed])
-    for (const node of list)
-      if (!came.delete(node)) went.add(node)
-      else if (!isLoadedModel(node)) forget(state, node as Mesh)
-  for (const model of models.added) if (came.has(model)) state.hidden.add(model)
 }
 
 /**
@@ -857,8 +721,6 @@ function handMovesOver(state: ContentsState, dt: number, session?: ModelSession)
     asked = session?.sourceAsked,
     follow = session?.followPlacements
   const waiting = batches.handOver((mesh, left) => moved.push([mesh, left]), pages, dt, asked)
-  // The seats it held are no parent's links any more (`PoseComposer.epoch`).
-  if (moved.length) state.seatEpoch++
   for (const [mesh, left] of moved) {
     writeRow(state, mesh, left && follow && { from: left, follow })
     state.assemblies.seated(mesh, batches.seats.get(mesh)!.batch)
@@ -888,7 +750,7 @@ const materialsTelling = (notices: WorldNotices) =>
  *  resources it reads; `release` lets go of those only the session before read, once closed. */
 function plan(state: ContentsState) {
   const { batches, scene, poses, members, cuts } = state
-  state.seatEpoch++
+  state.openings++
   // It opens on what the scene holds: what the frame and its change sets took away goes — a model
   // destroyed among them told —, what they brought shows at the first prologue (`holdCopies`), a
   // model the frame brought at once — held by no set, it is written as it stands (`queue`).

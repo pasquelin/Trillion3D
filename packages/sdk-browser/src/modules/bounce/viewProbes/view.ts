@@ -80,7 +80,7 @@ export interface ViewProbeView {
 /** What the resources depend on in the settings, once a settings object: exactly what `createViewProbeResources` and the geometry it is made
  *  at (`geometryOfTile`) read — whether the level casts, the tile, the adaptive probes and their share of the rows, the tracing and gather sides,
  *  the levels of the gather, the irradiance's format, the extra ambient occlusion, the occlusion's reduction,
- *  the integration's, whether its tiles are classified and the occlusion's bent normal —, so that two views of the same shape agree on it. What only the kernels read (the occlusion's pyramid and power) is
+ *  the integration's, whether its tiles are classified, the occlusion's bent normal and whether the probes are traced a share an image —, so that two views of the same shape agree on it. What only the kernels read (the occlusion's pyramid and power) is
  *  in their own key (`shapeKey`) and does not remake the view. */
 const keys = new WeakMap<ViewProbeSettings, string>()
 function settingsKeyOf(settings: ViewProbeSettings) {
@@ -101,6 +101,7 @@ function settingsKeyOf(settings: ViewProbeSettings) {
         settings.integrateDownsample,
         settings.tileClassification,
         settings.bentNormal,
+        settings.tracePeriod > 1,
       ].join('|')),
     )
   return key

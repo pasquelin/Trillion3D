@@ -1,3 +1,5 @@
+import { endFlight } from '../../loop/flightsLeft.ts'
+import { viewKey } from './viewKey.ts'
 import type { ViewCamera } from '../../../camera/world.ts'
 import { viewTargetBytes } from './gpu.ts'
 import type { ViewFrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
@@ -15,6 +17,7 @@ import { createViewScale } from '../../view/viewScale.ts'
 import type { RenderScale } from '../../scale/renderScaleOption.ts'
 import { breakHeldFrame, createWebgpuView, viewGpu, type WebgpuView } from './view.ts'
 import { CAUSE, VIEW_ROLE } from '../../../diagnostic/why/names.ts'
+import { noteAnswer } from './viewAsked.ts'
 import { onView } from './viewSwitch.ts'
 import { registerViewRenderer } from './viewRenderer.ts'
 import { timerSamples } from '../../../diagnostic/time/gpu/cadence.ts'
@@ -30,6 +33,9 @@ export interface WebgpuViewOptions {
   /** Its own temporal antialiasing's level, `false` or `'off'` none; the default level by
    *  default. */
   temporalAntialiasing?: boolean | TemporalAntialiasingLevel
+  /** Whether the host draws it at its turn till it releases it, as `world.addView` does whatever its `maxFrameRate`: the loop then asks
+   *  images till its light is settled. Without, a view not drawn for 60 main images is awaited no more. */
+  scheduled?: boolean
 }
 
 /** Whole canvas pixels: the present packs the origin into an integer (`presentAt.ts`). */
@@ -62,6 +68,7 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
   const view = createWebgpuView(width, height, { role: VIEW_ROLE.pageView, scale, own: true })
   view.rect = at
   view.ownsCanvas = !at
+  view.scheduled = options.scheduled
   view.gpu.temporalLevel = temporalAntialiasingLevel(options.temporalAntialiasing)
   const presenter = options.canvas
     ? createGpuPresenter(device, options.canvas)
@@ -154,6 +161,7 @@ export function renderWebgpuView(
   view.drawnBeside = views.mainImages
   view.index = index
   const metrics = onView(rt, view, drawView, camera)
+  noteAnswer(view, metrics.frameVerdict)
   run.frameHeld &&= mainHeld
   return metrics
 }
@@ -191,6 +199,8 @@ export async function removeWebgpuView(rt: WebgpuPagesRuntime, view: WebgpuView)
   const at = rt.views.persistent.indexOf(view)
   if (at < 0) return
   rt.views.persistent.splice(at, 1)
+  // Drawn no more from now on, whenever its targets go: no view waits for its light.
+  endFlight(rt, viewKey(view.gpu))
   await releaseSettledCapture(rt, view)
 }
 

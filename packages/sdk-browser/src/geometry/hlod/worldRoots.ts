@@ -76,6 +76,7 @@ export async function openWorldRoots(
   if (hasHeads(tableBytes))
     return openOnIndex(
       await openIndexedWorld(tableBytes, base, queue, signal ?? queue.signal),
+      base,
       queue,
       signal,
     )
@@ -92,16 +93,22 @@ export async function openWorldRoots(
       read += bytes.byteLength
       return bytes
     }))
-  return worldRootsHold(table, bundles, dag, dag ? dagFile.bytes : 0, pouredInTable(table), () => ({
-    standing: read,
-    read,
-  }))
+  return worldRootsHold(
+    [table, base],
+    bundles,
+    dag,
+    dag ? dagFile.bytes : 0,
+    pouredInTable(table),
+    () => ({ standing: read, read }),
+  )
 }
 
-/** The world `opened` on its index: the heads of the actors nothing coarser stands for read now
- *  through `queue` — the first image draws them, whatever it sees —, every other as its cell is held. */
+/** The world `opened` on its index, read from the cache at `base`: the heads of the actors nothing
+ *  coarser stands for read now through `queue` — the first image draws them, whatever it sees —,
+ *  every other as its cell is held. */
 async function openOnIndex(
   opened: Awaited<ReturnType<typeof openIndexedWorld>>,
+  base: string,
   queue: PageQueue,
   signal?: AbortSignal,
 ) {
@@ -120,7 +127,7 @@ async function openOnIndex(
     named += bytes.byteLength
     return bytes
   })
-  return worldRootsHold(table, bundles, dag, 0, poured, () => ({
+  return worldRootsHold([table, base], bundles, dag, 0, poured, () => ({
     standing: read + named + heads.recordBytes.standing,
     read: read + named + heads.recordBytes.read,
   }))
@@ -153,10 +160,10 @@ const holdsOf = (bundles: ReturnType<typeof createWorldBundles>) => ({
   bind: bundles.bind,
 })
 
-/** The hold of `table` over its `bundles` and its DAG `dag`, of `dagBytes`, `pouredBy` the cells
+/** The hold of `table`, read from the cache at `base`, over its `bundles` and its DAG `dag`, of `dagBytes`, `pouredBy` the cells
  *  its world actors poured, `graph` the bytes of its records now. */
 function worldRootsHold(
-  table: WorldRoots,
+  [table, base]: readonly [WorldRoots, string],
   bundles: ReturnType<typeof createWorldBundles>,
   dag: WorldDag | undefined,
   dagBytes: number,
@@ -167,6 +174,8 @@ function worldRootsHold(
     worn: readonly PageSurface[] = []
   return {
     table,
+    /** The folder of its cache: whose cells light the scene while it is drawn (`meshFiles.ts`). */
+    base,
     /** The actors the cut packs and draws — none for actors all rows — and the chain of cells whose
      *  switch it follows (`worldRootDag`); `undefined` for a chain of no cell. */
     dag,

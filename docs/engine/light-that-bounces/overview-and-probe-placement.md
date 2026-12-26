@@ -77,12 +77,14 @@ for a cell the image reads, from a 16 384 pool (`probePool`), all GPU (`bounce/p
 - Same pass (`modules/bounce/pool/poolWgsl.ts`, kernels in order: `clearIndirection`, marks, `updateProbes`,
   `clearWork`, `allocateProbes`, then choice of probes to trace and dispatch arguments): a probe
   whose cell left its level when it slid is given back, so is one nothing read for
-  `viewProbeCacheFramesToKeepProbes` frames (8); a marked cell with no probe takes one from
+  `viewProbeCacheFramesToKeepProbes` frames (8), unless the pool has room and the probe was read
+  since its inputs last moved and the view last moved or turned; an adaptive probe follows the
+  same rule; a marked cell with no probe takes one from
   the free-slot stack; given-back probes come first. Pool with none left refuses a mark: cell
   unanswered, next level or sky light answers (`refusedMarks` in diagnostic).
 - Counters return to CPU a few images late via a readback ring (`modules/bounce/pool/pool.ts`): probes
-  alive, probes holding nothing yet or not traced since lights last changed, marks refused, probes
-  queued, cells marked; series stays open while any are.
+  alive, probes holding nothing yet, probes that still owe a trace and the oldest trace among
+  them, marks refused, slots given, probes queued, cells marked; series stays open while any probe holds nothing or owes a trace.
 
 Full update (`modules/bounce/pool/pool.ts`, `discard`): gives every probe back, takes new ones for cells the
 image marks, traces all in that image, no budget. Happens on pool's first pass, the pass after
@@ -106,8 +108,46 @@ made for, mismatch = none. View probes find eight probes round a point in it, re
   two (`probeQueueFor`, `sdk-core/src/bounce/contracts.ts`: 2752 probes at default budget, 5504 at
   greatest settings ask).
 - Already-traced probes take what budget leaves, by priority: frames from probe's trace to last use,
-  over its level plus one, log₂ cut to a bucket (lowest first; `modules/bounce/pool/poolWgsl.ts`) until every
-  probe is traced since lights last changed; then series closes, frame holds.
+  over its level plus one, log₂ cut to a bucket (lowest first; `modules/bounce/pool/poolWgsl.ts`).
+- A still world traces each probe twice, then no more (`judgeMoves`, `refines`). The first round
+  follows a change of the lights, of the view or of what the traces read: the surface atlas, a page
+  of geometry, clouds that drift (`frame/render/probeInputs.ts`). The second round starts once the
+  first is complete: a probe's filter reads its six neighbours, so it reads their new maps. A
+  probe's first trace also asks every probe of the six neighbouring cells for one more, adaptive
+  ones included. Then the series closes and the
+  frame holds.
+- While the surface atlas is at work, each drawn image traces the probes again: the atlas reads
+  their light back, so it settles on the light they hold. That asks for no image, and once the
+  atlas is done the two rounds are traced on its settled light.
+- Each view is judged against its own last image (`frame/render/probeView.ts`). Two still views
+  drawn in turn, such as a placed view beside the main one, both hold.
+- A view holds if and only if its image was drawn since the pass that settled the last change it
+  depends on, and no pool it wants has a change still to take (`modules/bounce/pool/poolWaits.ts`).
+  It depends on the world, on its own move or turn, and on the cells its own images opened. The
+  statistics give the oldest trace among the probes that still owe one: a change is settled once
+  none is older, twice over where the light moved.
+- A view in flight keeps itself awake alone. Beside it, a still view takes a change of the world,
+  then holds. If its jitter opened cells meanwhile, it is drawn once more after the flight.
+- A frozen cache keeps no view awake, and a pool keeps awake only the views whose images want it.
+- A view that turns on the spot traces nothing again. It traces the cells it newly reads, and the
+  probes behind it leave after the frames the pool keeps an unread probe.
+- A view's flight ends when its light is settled. A still view held on that flight is then drawn
+  once more, for the maps beside the cells its own images opened.
+- A view is let go at once when it is released, parked, or held without wanting that light
+  (`frame/loop/flightsLeft.ts`): no other view waits for it. A view of `world.addView` has a next image until it is removed, however low its
+  `maxFrameRate`: it is never let go between two images, and `besideAwaited` is true till its light
+  is settled. The loop has an image at every display tick either way: the views that hold draw
+  nothing in those. A host that calls `Engine.addView` itself says so by `scheduled`; without it, a view
+  not drawn for 60 main images is let go. So is a view the device refuses
+  its targets at more than 60 asks in a row. What a view let go still owes is drawn when it comes back.
+- `converged` is false while a view that wants the light waits for it, its own move included.
+- A change that only the image shows wakes no probe: a cut read back, the render scale, the clear
+  colour (`frame/gate/imageCauses.ts`). Any other change of the resources wakes them.
+- A shadow caster's move wakes the probes, with or without a shadow cache. One whose object pins its
+  shadow to the static cache wakes them only while no cache holds that shadow: held, it stands
+  however the object moves.
+- The image that carried a change may be dropped: the pool asks that change again of the next one
+  (`modules/bounce/pool/poolChanges.ts`).
 - A probe costs a whole map's cost, 1/4 past `viewProbeCacheDownsampleDistance`, 4× within
   `viewProbeCacheSupersampleDistance`.
 - Budget = level's `radianceProbeBudget` (100, 150 or 350 probes) × `viewProbeUpdateSpeed` (held
@@ -183,3 +223,21 @@ pages arrive marks new surfaces' cells again (`modules/bounce/pool/pool.ts`,
 `frame/render/encodeLights.ts`). Frame metrics publish pool state as `metrics.bounce`
 (`BounceFrameMetrics`): probes exist, alive, still unfilled, cells marked and refused, probes
 queued, placements holding a box (`geometry/dag/placement/placementBoxes.ts`).
+
+## View probes run only where a surface is seen
+
+The placement (`modules/bounce/viewProbes/placeWgsl.ts`) writes four lists from the depth pyramid's
+nearest bound. Each kernel is dispatched over its list: a view of nothing runs none of them, and a
+full view runs what it ran over the whole image.
+
+- The probes on a lit surface (`spWriteProbe`): the rays, their composite, the filters, the levels.
+- The tiles whose samples may stand on a surface (`spTileHasContent`): the adaptive placement.
+- The tiles of pixels that showed a surface in this image or the two before (`spContentKept`): the
+  temporal pass and the texel picks. The temporal pass writes two textures in turn, so a tile
+  leaves the list only once both hold its zeros. A dropped history lists every tile.
+- The tiles of the near occlusion that show a surface within a texel of their edge
+  (`spListOcclusionTiles`).
+
+A uniform probe takes its own pixel's surface at the jitter's first phase (`canonicalJitter`), and
+stays on it at the others. Two worlds that reach one still view by other paths then place their
+probes alike.

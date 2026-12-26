@@ -100,7 +100,7 @@ function land(state: AssemblyState, cell: Cell, build: Build, built: AssembledPr
   owner.position.set(...origin)
   castAs(owner, order[0])
   // Seated hidden: its coarse levels would draw over its placements' own until it goes live.
-  state.parts.batches.seat(owner, cut, first.entry)
+  state.parts.batches.seatCell(owner, cut, first.entry)
   state.parts.writeOwner(owner)
   return true
 }

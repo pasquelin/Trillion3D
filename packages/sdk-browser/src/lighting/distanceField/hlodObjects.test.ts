@@ -3,10 +3,12 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, movingOf, type HlodDraws } from './hlodObjects.ts'
-import { OBJECT_FLAGS as F } from './layout.ts'
+import { OBJECT_FLAGS as F, STAND_IN_OBJECT } from './layout.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
@@ -67,7 +69,9 @@ test('an actor’s root places the field of its HLOD cell while the cut draws it
   // The shells cast.
   assert.equal(tracker.sourceOf(1).flags & F.castShadow, F.castShadow)
   assert.equal(tracker.sourceOf(1).flags & F.visible, F.visible)
-  assert.equal(tracker.sourceOf(1).instance, 1, 'the rank of the root it stands for')
+  // Named by its own id — the world's first instance, the first cell —, never by the world's root, which every stand-in shares.
+  assert.equal(tracker.sourceOf(1).instance, STAND_IN_OBJECT | 0, 'its own id')
+  assert.equal(tracker.sourceOf(2).instance, STAND_IN_OBJECT | 1, 'the next cell’s')
 })
 
 test('an actor the cut does not draw holds no placement nor room in the atlas, and comes and goes as the cut draws it', () => {
@@ -170,6 +174,17 @@ test('the stand-ins are made again only when the roots, the world cells or the a
   assert.equal(hlod.join(roots, cut), roots)
 })
 
+test('a stand-in keeps its own id whichever actors join before it, and each instance numbers its cells apart', () => {
+  const { cut } = drawing([0, 0], [0, 3], [1, 0], [1, 3])
+  const hlod = createHlodObjects(fields)
+  const ids = (roots: readonly Root[]) =>
+    hlod.join(roots, cut).flatMap(({ standIn }) => (standIn === undefined ? [] : [standIn]))
+  const late = actorOf(3)
+  assert.deepEqual(ids([late]), [1], 'the one actor whose records are in')
+  assert.deepEqual(ids([actorOf(0), late]), [0, 1], 'another joined before it')
+  assert.deepEqual(ids([late, actorOf(3, 0, 1), actorOf(0, 0, 1)]), [1, 3, 2])
+})
+
 test('a stand-in moves as the root it stands for', () => {
   const { cut } = drawing([0, 0], [0, 3])
   const roots = [rootAt(0, { mesh: 0 }), actorOf(0), actorOf(3)]
@@ -200,4 +215,43 @@ test('a list of stand-ins keeps one moving function while the list and its answe
     second,
     'another answer',
   )
+})
+
+test('the cells’ fields set while the scene draws stand in as those it was made with', () => {
+  const roots = [actorOf(3)],
+    { cut } = drawing([0, 3])
+  const joined = createHlodObjects([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+  joined.setFields(fields)
+  const list = joined.join(roots, cut)
+  assert.deepEqual(
+    list.map(({ field }) => field),
+    createHlodObjects(fields)
+      .join(roots, cut)
+      .map(({ field }) => field),
+  )
+  assert.equal(joined.join(roots, cut), list, 'one list while nothing moves')
+  joined.setFields([meshField])
+  assert.equal(joined.join(roots, cut), roots)
+})
+
+test('cells whose fields leave hold neither the roots nor the world DAG they stood in for', async () => {
+  setFlagsFromString('--expose-gc')
+  const collect = runInNewContext('gc') as () => void
+  const joined = createHlodObjects(fields)
+  const gone = (() => {
+    const root = actorOf(3),
+      { cut } = drawing([0, 3])
+    joined.join([root], cut)
+    joined.setFields([meshField])
+    return [new WeakRef(root), new WeakRef(cut)]
+  })()
+  // A weak reference made in this turn holds its object until the turn ends.
+  await new Promise(setImmediate)
+  collect()
+  assert.deepEqual(
+    gone.map((held) => held.deref()),
+    [undefined, undefined],
+  )
+  assert.equal(joined.count, 0)
 })
