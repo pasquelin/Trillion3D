@@ -1,6 +1,6 @@
 import type { PageRec } from '../selection/types.ts'
 import { postPackedBases, type PlacementIndex } from '../selection/placements.ts'
-import { pageAddress } from './page/pageSlots.ts'
+import { hasPage, pageAddress } from './page/pageSlots.ts'
 import type { PageList } from '../selection/catalogue.ts'
 import { appendTo, countBy } from '../../../../math/src/sequence/counts.ts'
 
@@ -29,17 +29,51 @@ interface InstanceIndex {
   copiesMax: number
 }
 
+/** The pages of a primitive that `placements` place, indexed: a record without a page feeds no row. */
+function indexPages(ix: InstanceIndex, pages: readonly PageRec[], placements: number[]) {
+  for (let offset = 0; offset < pages.length; offset++) {
+    if (!hasPage(pages[offset])) continue
+    appendTo(ix.byAddress, pageAddress(pages[offset]), { placements, offset })
+    ix.entries++
+  }
+}
+
+/** Each page of `pages` counted `by` packed ranks more. */
+function countPages(ix: InstanceIndex, pages: readonly PageRec[], by: number) {
+  for (const page of pages) {
+    if (!hasPage(page)) continue
+    const address = pageAddress(page)
+    ix.copiesMax = Math.max(ix.copiesMax, countBy(ix.counts, address, by))
+  }
+}
+
+/** The primitive of pages `was` reads `now`: the pages it had leave the index, those it has join it. */
+function replacePages(ix: InstanceIndex, was: readonly PageRec[], now: readonly PageRec[]) {
+  const placements = ix.placementsOf.get(was)
+  if (!placements) return
+  countPages(ix, was, -placements.length)
+  for (const page of was) {
+    if (!hasPage(page)) continue
+    const address = pageAddress(page),
+      stay = ix.byAddress.get(address)?.filter((entry) => entry.placements !== placements) ?? []
+    // An address several of its pages share left whole at the first of them.
+    if (stay.length) ix.byAddress.set(address, stay)
+    else ix.byAddress.delete(address)
+    ix.entries--
+  }
+  ix.placementsOf.delete(was)
+  ix.placementsOf.set(now, placements)
+  indexPages(ix, now, placements)
+  countPages(ix, now, placements.length)
+}
+
 /** Root `rank` joins its primitive's placements, the primitive's pages indexed at its first. */
 function indexRoot(ix: InstanceIndex, roots: readonly Root[], rank: number) {
   const { pages } = roots[rank]
   let placements = ix.placementsOf.get(pages)
   if (!placements) {
     ix.placementsOf.set(pages, (placements = []))
-    for (let offset = 0; offset < pages.length; offset++) {
-      const page = { placements, offset }
-      appendTo(ix.byAddress, pageAddress(pages[offset]), page)
-      ix.entries++
-    }
+    indexPages(ix, pages, placements)
   }
   placements.push(rank)
   return pages
@@ -53,11 +87,7 @@ function addRoots(ix: InstanceIndex, roots: readonly Root[]) {
     const pages = indexRoot(ix, roots, ix.indexed)
     countBy(grown, pages, 1)
   }
-  for (const [pages, by] of grown)
-    for (const page of pages) {
-      const n = countBy(ix.counts, pageAddress(page), by)
-      ix.copiesMax = Math.max(ix.copiesMax, n)
-    }
+  for (const [pages, by] of grown) countPages(ix, pages, by)
 }
 
 export function createPackedInstances(roots: readonly Root[], placement: PlacementIndex) {
@@ -86,6 +116,9 @@ export function createPackedInstances(roots: readonly Root[], placement: Placeme
       ix.copiesMax = 1
       addRoots(ix, roots)
     },
+    /** The placements of the primitive of pages `was` read `now` in their place, as many
+     *  (`../../frame/prepare/lateActors.ts`). */
+    replace: (was: readonly PageRec[], now: readonly PageRec[]) => replacePages(ix, was, now),
     /** Hands `visit` every packed rank at `address`; false when the address holds none. */
     each(address: string, visit: (packed: number) => void) {
       const list = byAddress.get(address)

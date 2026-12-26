@@ -65,8 +65,8 @@ import {
  * (`../../../geometry/dag/visible/layout.ts`: a page, a placement, and as its tag the view that draws
  * it). A cluster is one record for each view that draws it; its decoded row is that view's alone. No
  * pyramid hides a box (an imprint is drawn whole, its view sees no other), the main view's filter and draw
- * distances do not apply (an imprint is a property of its mesh), the world's switch does: an actor of the
- * world DAG whose cell the cut does not draw is not captured.
+ * distances do not apply (an imprint is a property of its mesh), the world's switch does: an HLOD
+ * actor whose cell the cut does not draw is not captured.
  *
  * Group 0: the cut's tables at the culling's bindings, the list of visible clusters among them
  * (`visible`, the cull's output). Group 1: 0 the parameters, 1 the table of views (its head: the rows
@@ -238,7 +238,7 @@ fn imprintEmitPage(i:u32,w:u32){
  if(n>=arrayLength(&info)){return;}
  let record=info[n];
  if(record.indexCount==0u||(record.flags&IMPRINT_ROW_SKIPPED)!=0u){return;}
- if(!worldDraws(i,w)){return;}
+ if(worldCovers(w)){return;}
  let reach=casterReach(markReach(markOf(w)));
  var lo=boxMin(r);var hi=boxMax(r);
  if(hasBox(r)==0.0){

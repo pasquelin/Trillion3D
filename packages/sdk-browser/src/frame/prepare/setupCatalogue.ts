@@ -12,13 +12,15 @@ import type { WebgpuDiagnostics } from './setup.ts'
 import { withWorldRoot } from './worldRoot.ts'
 import { rootCoverOf } from './rootCover.ts'
 import { rootBlends } from '../../geometry/selection/collectBlend.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { boxUnionBox } from '../../../../math/src/geometry/box.ts'
+import type { PageRec } from '../../geometry/selection/types.ts'
+import type { PageSurface } from '../../geometry/pages/surface.ts'
 
-/** The catalogue's pages, its blended copies — one per blended root —, its request index and its
- *  root cover. */
+/** The catalogue's pages, its blended copies (`pagedBlendCopiesOf`), its request index and its root
+ *  cover. */
 export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
   const { source, draws, metadata, indices } = context
-  // The world DAG beside the scene's pages as the cut's last root, when the scene streams one
+  // The world's HLOD actors beside the scene's pages, the cut's last roots, when the scene streams them
   // (`../../geometry/hlod/worldRecords.ts`).
   const scene = collectClusterPages(source, draws, metadata, indices, {
     allowMissing: true,
@@ -32,9 +34,10 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
     refused: (error) => diag.diagnosticFailure('unaddressed-page-refused', error),
   })
   const collected = withWorldRoot(scene, context)
-  const { roots, allPages, requests } = collected
+  const { worn = [], ...held } = collected,
+    { roots, allPages, requests } = held
   const pagedBlendCopies = new Map<MatrixElements, BlendCopy[]>()
-  const blendCopies = pagedBlendCopiesOf(roots, pagedBlendCopies).sort(byRenderOrder)
+  const blendCopies = pagedBlendCopiesOf([...roots, ...worn], pagedBlendCopies).sort(byRenderOrder)
   // Request rank → address, posted once for the scene's life: the delta the host receives after the
   // render carries only integers, and it is this table that translates them.
   const requestUrls = [...requests.keys()]
@@ -44,7 +47,7 @@ export function setupPages(context: EngineContext, diag: WebgpuDiagnostics) {
     urls: tracking.pageCatalog,
   })
   return {
-    ...collected,
+    ...held,
     blendCopies,
     pagedBlendCopies,
     requestUrls,
@@ -59,40 +62,65 @@ export const byRenderOrder = (a: BlendCopy, b: BlendCopy) => a.renderOrder - b.r
 /** Transparent pages share selection/residency with opaque pages, but retain one forward draw
  *  per placement (all back faces, then all front faces), keyed by the world of the root that
  *  places its pages: the source mesh's own, or one row of its instance buffer — one per blended
- *  surface of a root mixing them (`rootBlends`, the world DAG's sections). The copies of `roots`
- *  not made yet — `held` names those that are, by world — are returned and held. */
+ *  surface of the roots mixing them on one world (`rootBlends`, a world's actors), however many
+ *  wear it. The copies of `roots` not made yet — `held` names those that are, by world — are
+ *  returned and held. */
 export function pagedBlendCopiesOf(
   roots: SetupPages['roots'],
   held: Map<MatrixElements, BlendCopy[]>,
 ) {
-  const made: BlendCopy[] = []
+  const made: BlendCopy[] = [],
+    /** The copies made here of each world, by the surface they wear. */
+    worn = new Map<MatrixElements, Map<PageSurface, BlendCopy>>()
   for (const root of roots) {
-    const { world, placement, pages } = root
-    if (!rootBlends(root) || held.has(world)) continue
-    const copies: BlendCopy[] = []
+    const { world, pages, mixed } = root
+    if (!rootBlends(root)) continue
+    let own = worn.get(world)
+    // A world whose copies an earlier call made has them all.
+    if (!own && held.has(world)) continue
+    if (!own) {
+      worn.set(world, (own = new Map()))
+      held.set(world, [])
+    }
+    let last: PageSurface | undefined
     // Each blended surface's first page stands for its copy: a blended root has one.
     for (const rec of pages) {
-      if (!rec.transparent || copies.some((copy) => copy.surface === rec.material)) continue
-      const copy = createBlendCopyRecord(
-        rec.drawSource,
-        rec.renderOrder,
-        world,
-        rec.material,
-        placement,
-      )
-      // The compiler writes a geometry page for every cluster of a primitive, or for none.
-      copy.pageFlags = rec.geometryPage?.flags
-      // The box its pages lie in at rest: the frustum and the water rectangle read it in place of
-      // the source geometry's, which no coarse or quantized page keeps to. A deforming root's pages
-      // leave it.
-      if (!root.deformation) copy.localBox = root.localBox
-      copies.push(copy)
-      if (!root.mixed) break
+      if (!rec.transparent || rec.material === last) continue
+      last = rec.material
+      const known = own.get(last)
+      if (known) coverRoot(known, root)
+      else {
+        const copy = copyOf(root, rec)
+        own.set(last, copy)
+        held.get(world)!.push(copy)
+        made.push(copy)
+      }
+      if (!mixed) break
     }
-    held.set(world, copies)
-    appendAll(made, copies)
   }
   return made
+}
+
+/** The copy that draws the pages of `root` wearing what its page `rec` wears. */
+function copyOf(root: SetupPages['roots'][number], rec: PageRec) {
+  const { world, placement } = root,
+    copy = createBlendCopyRecord(rec.drawSource, rec.renderOrder, world, rec.material, placement)
+  // The compiler writes a geometry page for every cluster of a primitive, or for none.
+  copy.pageFlags = rec.geometryPage?.flags
+  // The box its pages lie in at rest: the frustum and the water rectangle read it in place of
+  // the source geometry's, which no coarse or quantized page keeps to. A deforming root's pages
+  // leave it.
+  if (!root.deformation) copy.localBox = root.localBox
+  return copy
+}
+
+/** `copy`'s box made to hold `root`'s pages too: its first root's box is only read, so the box of
+ *  several is its own. */
+function coverRoot(copy: BlendCopy, { localBox: box }: SetupPages['roots'][number]) {
+  const held = copy.localBox
+  if (!box || !held || held === box) return
+  copy.localBox = held.slice()
+  boxUnionBox(copy.localBox, 0, box)
 }
 
 type SetupPages = ReturnType<typeof collectClusterPages>

@@ -229,3 +229,12 @@ test("the last image's time from its step to the canvas and to the device's answ
   assert.equal(after.stepToCanvasMs, 24.5)
   assert.equal(after.stepToDoneMs, 31.25)
 })
+
+test('metricsOf publishes the world graph’s record bytes, none for a session without one', () => {
+  const rt = runtimeOver(createWebgpuRunState())
+  const none = metricsOf(rt)
+  assert.deepEqual([none.worldGraphBytes, none.worldGraphReadBytes], [0, 0])
+  Object.assign(rt.context, { worldRoots: { graph: { standing: 700, read: 900 } } })
+  const held = metricsOf(rt)
+  assert.deepEqual([held.worldGraphBytes, held.worldGraphReadBytes], [700, 900])
+})
