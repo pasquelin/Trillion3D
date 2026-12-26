@@ -63,6 +63,8 @@ export interface TaaInputs {
   place?: GPUTextureView
   /** Whether they tell places off the texels' centres: not where the water read its bed between four texels of a smaller copy. */
   placeVaries?: boolean
+  /** Whether the vectors hold the bed's motion over the water (`waterBedMoves`): what a layer's edge must not follow. */
+  bedMoves?: boolean
   /** The page pool, the float pool — positions, texture coordinates — and its normal atlas a
    *  deformed or displaced pixel's triangle is read from (`deformWgsl.ts`). */
   pool: GPUBuffer

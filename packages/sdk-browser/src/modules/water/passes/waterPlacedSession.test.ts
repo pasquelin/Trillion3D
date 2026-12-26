@@ -19,7 +19,7 @@ const HOLD = 'TAA_HOLD_PLACES'
  *  asks for the nearest texel, image after image. */
 async function played(
   t: TestContext,
-  { water = true, scale = 0.5, temporal = true, copy = 1 } = {},
+  { water = true, scale = 0.5, temporal = true, copy = 1, vectors = true } = {},
 ) {
   const gpu = quietPage(t)
   const { device } = gpu
@@ -57,7 +57,10 @@ async function played(
   await world.ready
   world.temporalAntialiasing = temporal
   world.renderScale = scale
-  world.thinWater = { thinWaterRefractionDownsample: copy }
+  world.thinWater = {
+    thinWaterRefractionDownsample: copy,
+    ...(!vectors && { thinWaterVelocityOutputPass: 'none' }),
+  }
   world.scene.add(flat(9, 9, [0, 0, 0], material.meshBasic({ color: [0.3, 0.3, 0.3] })))
   if (water) world.scene.add(flat(8, 8, [0, 0.5, 0], waterMaterial([0, 0, 0], 1.33)))
   world.camera = camera.perspective({ fov: 45 })
@@ -90,6 +93,8 @@ test('over a copy smaller than the image, the water reads between four texels an
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 2)
   assert.ok(holds > 0, 'the edge of a layer over it is looked for')
+  const still = await played(t, { copy: 2, vectors: false })
+  assert.deepEqual([still.asked.at(-1), still.holds], [2, 0], 'nothing follows the bed: no edge')
 })
 
 for (const [name, options] of Object.entries<{

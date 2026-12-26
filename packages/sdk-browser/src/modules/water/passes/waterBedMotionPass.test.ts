@@ -50,7 +50,7 @@ function bench() {
     gpu: {
       targetSize: [WIDTH, HEIGHT],
       displaySize: [2 * WIDTH, 2 * HEIGHT],
-      temporal: { frame: { active: true, laidBefore: false } },
+      temporal: { frame: { active: true, laidBefore: false }, places: () => true },
       velocity: {
         ...{ measured: true, movers: false, frame: state },
         uniform: bindableBuffer(device, 'view', TAA_VIEW_BYTES, GPUBufferUsage.UNIFORM),
@@ -136,6 +136,8 @@ test('nothing runs nor is made without a temporal pass, at the display’s size,
     'no temporal pass': ({ rt }) => void (rt.gpu.temporal.frame.active = false),
     'something laid over the water of the image before': ({ rt }) =>
       void (rt.gpu.temporal.frame.laidBefore = true),
+    'the pass that keeps the layers’ edges not compiled': ({ rt }) =>
+      void (rt.gpu.temporal.places = () => false),
     'the display’s own size': ({ rt }) => void (rt.gpu.displaySize = [WIDTH, HEIGHT]),
     'no vectors of the water': ({ frame }) =>
       void (frame.settings.thinWaterVelocityOutputPass = 'none'),

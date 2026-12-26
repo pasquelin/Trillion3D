@@ -28,6 +28,7 @@ import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './water
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { depthOnlyPass } from '../../../gpu/core/passTargets.ts'
 import { encodeWaterMovers } from './waterMovers.ts'
+import { waterBedMoves } from './waterPlaced.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }
@@ -259,6 +260,7 @@ export function encodeShading(f: WaterFrame) {
     const { inputs } = f.rt.gpu.temporal!
     inputs.place = targets.views.normals
     inputs.placeVaries = placed === 1
+    inputs.bedMoves = waterBedMoves(f)
   }
   const pass = encoder.beginRenderPass({
     label: WATER_PASS,
