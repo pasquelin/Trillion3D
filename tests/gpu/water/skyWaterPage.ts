@@ -6,11 +6,24 @@ import { compiledFrame } from '../../kit/device/frame.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, imageOf, type World } from '../world/appendProof.ts'
-import { AIRS, CANVAS, LAYER, LOOK, PALE, PATCHES, WATERS, apart, meanOf } from './skyWaterCases.ts'
+import {
+  AIRS,
+  CANVAS,
+  FAR_SUN,
+  LAYER,
+  LOOK,
+  PALE,
+  PATCHES,
+  WALL,
+  WATERS,
+  apart,
+  meanOf,
+  sideOf,
+} from './skyWaterCases.ts'
 import { flat, waterMaterial } from './waterTargetSizePage.ts'
 
 type Air = keyof typeof AIRS
-type Water = (typeof WATERS)[number] | 'upright' | 'clearFogged'
+type Water = (typeof WATERS)[number] | 'upright' | 'clearFogged' | 'unshafted'
 
 /** Water that absorbs, under the layer of `skyWaterCases.ts` where `layered`. */
 function absorbing(layered: boolean) {
@@ -33,15 +46,20 @@ function stand(world: World, air: Air, [water, floor]: Case) {
   if (floor) stood.push(flat(60, 60, [0, -1, 0], grey()))
   // An image with no opaque surface at all draws no cloud: one tile, beside the patches read.
   else if (air === 'clouds') stood.push(flat(1, 1, [-4, 1, 6], grey()))
+  else if (air === 'farShafts') {
+    const wall = flat(WALL.size, WALL.size, WALL.at, grey())
+    wall.rotation.x = 0
+    stood.push(wall)
+  }
   const fogged = water === 'clearFogged',
     clear = water === 'clear' || water === 'upright' || fogged
   world.thinWater = {
     thinWaterReflection: clear ? 'disabled' : null,
     thinWaterUnderwaterFogWhenCameraIsAboveWater: fogged,
   }
-  if (water !== 'none') {
+  if (water !== 'none' && water !== 'unshafted') {
     const paint = clear ? waterMaterial([0, 0, 0], 1) : absorbing(water === 'layer')
-    const mesh = flat(20, 20, [0, water === 'upright' ? 12 : 0, 0], paint)
+    const mesh = flat(sideOf(air), sideOf(air), [0, water === 'upright' ? 12 : 0, 0], paint)
     if (water === 'upright') mesh.rotation.x = 0
     stood.push(mesh)
   }
@@ -65,6 +83,15 @@ async function drawn(world: World) {
   }
   return imageOf(world)
 }
+
+/** The sky of `air`, the shafts of its sun off where `unshafted`. */
+const skyOf = (air: Air, unshafted = false) => ({
+  sun:
+    air === 'farShafts'
+      ? { ...FAR_SUN, shaftOcclusion: !unshafted }
+      : { intensity: FAR_SUN.intensity },
+  ...AIRS[air],
+})
 
 /** The image of a view once steady: `BATCH` images on, no patch has moved, and the sky, which lands between two images (`landSky`), has replaced
  *  the background `bare` of the world. */
@@ -98,10 +125,11 @@ async function show([air, views]: readonly [Air, readonly Case[]]) {
     world.camera.lookAt(LOOK.at[0]!, LOOK.at[1]!, LOOK.at[2]!)
     world.camera.updateMatrixWorld(true)
     const bare = meanOf(await drawn(world), PATCHES.sky)
-    world.scene.sky = { sun: { intensity: 4 }, ...AIRS[air] }
+    world.scene.sky = skyOf(air)
     for (const view of views) {
       const from = performance.now()
       const clear = stand(world, air, view)
+      if (view[0] === 'unshafted') world.scene.sky = skyOf(air, true)
       await world.awaitPages()
       const { image, frames } = await steady(world, bare)
       const name = `${air}-${view[0]}${view[1] ? '-floor' : ''}`
@@ -121,6 +149,7 @@ export async function run() {
   const more: Partial<Record<Air, Case[]>> = {
     sky: [['upright'], ...WATERS.map((water): Case => [water, true])],
     fog: [['clearFogged']],
+    farShafts: [['unshafted']],
     marchedHaze: [
       ['none', true],
       ['pure', true],

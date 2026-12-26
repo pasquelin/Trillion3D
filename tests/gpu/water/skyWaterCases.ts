@@ -29,13 +29,23 @@ export const AIRS = {
     heightFog: { baseDensity: 0.02, screenSpaceScattering: true },
   },
   marchedHaze: { clouds: false, heightFog: false },
+  // Water over kilometres before the sun, which a wall hides: the haze of the air up to the horizon, and the light shafts that darken the fog.
+  farShafts: { clouds: false, heightFog: { baseDensity: 0.002 } },
 } as const
+
+/** The sun of `farShafts`: low before the camera, on the right of the sky's patch; and the wall before it, over the horizon. */
+export const FAR_SUN = { intensity: 4, rotation: [-12, -105, 0] as [number, number, number] }
+export const WALL = { size: 6, at: [7, 10, -10] } as const
+
+/** The side of the water in metres: 20 km under `farShafts`. */
+export const sideOf = (air: string) => (air === 'farShafts' ? 20000 : 20)
 
 /** The background under the sky of `scatteredFogOverPale`, whose light the scattering takes; black under the others. */
 export const PALE = '#c0d8ff'
 
 /** The water: none, water that absorbs, the same under an opaque layer of 0.5, and water that neither absorbs, bends nor reflects. A last
- *  one, `upright`, is that clear water stood up before the sky over the horizon; `clearFogged`, the clear water with the fog laid behind it. */
+ *  one, `upright`, is that clear water stood up before the sky over the horizon; `clearFogged`, the clear water with the fog laid behind it;
+ *  `unshafted`, no water and a sun whose shafts darken nothing. */
 export const WATERS = ['none', 'pure', 'layer', 'clear'] as const
 
 /** The layer's colour: red, which neither the sky nor the water has. */
