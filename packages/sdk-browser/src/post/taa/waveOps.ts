@@ -31,6 +31,8 @@ export interface Wave {
 export interface TaaExecution {
   readonly wave: Wave | undefined
   readonly half: boolean
+  /** Whether the history update reads its validity by one bilinear tap (`historyWgsl.ts`). */
+  readonly oneTap: boolean
   /** Names the whole choice: two executions of one key are the one execution. */
   readonly key: string
 }
@@ -76,18 +78,19 @@ export function taaExecutionOf(
   waveOps: boolean,
   waveSize: number,
   halfPrecision = true,
+  oneTap = false,
 ): TaaExecution {
   let held = made.get(device)
   if (!held) made.set(device, (held = { asked: new Map(), keyed: new Map() }))
-  const ask = (waveSize << 2) | (waveOps ? 1 : 0) | (halfPrecision ? 2 : 0)
+  const ask = (waveSize << 3) | (waveOps ? 1 : 0) | (halfPrecision ? 2 : 0) | (oneTap ? 4 : 0)
   let execution = held.asked.get(ask)
   if (execution) return execution
   const wave = waveOf(device, waveOps, waveSize)
   const half = halfPrecision && device.features.has('shader-f16')
   const waveKey = wave ? `wave ${wave.lanes}${wave.pinned ? ' pinned' : ''}` : 'plain'
-  const key = half ? `${waveKey} f16` : waveKey
+  const key = `${waveKey}${half ? ' f16' : ''}${oneTap ? ' one tap' : ''}`
   execution = held.keyed.get(key)
-  if (!execution) held.keyed.set(key, (execution = { wave, half, key }))
+  if (!execution) held.keyed.set(key, (execution = { wave, half, oneTap, key }))
   held.asked.set(ask, execution)
   return execution
 }
@@ -103,4 +106,5 @@ export const executionOf = (rt: Pick<WebgpuPagesRuntime, 'context'>, device: GPU
     readTemporalSetting(rt, 'temporalWaveOps'),
     readTemporalSetting(rt, 'temporalWaveSize'),
     readTemporalSetting(rt, 'temporalHalfPrecision'),
+    readTemporalSetting(rt, 'temporalHistoryValidityBilinear'),
   )

@@ -32,6 +32,10 @@ changed settings, `null` restores a default; a value of another kind is refused 
   - `temporalHistoryPacked` (`true`): history colour in 11-11-10 (four bytes a pixel) where the
     device stores to it; `false`: half floats, eight bytes, finer blue and shadows (`cinematic`
     preset writes it). The pass is remade on change.
+- `temporalHistoryValidityBilinear` (`false`): the history update reads its validity by one
+  bilinear tap instead of five Catmull-Rom taps, four texture reads fewer a moving pixel; the
+  validity read differs by up to 9/32 of a step it meets at a texel's corner, none where it is
+  even. Read each image.
 
 ## The pass's own knobs
 
@@ -103,6 +107,7 @@ world.temporal = { temporalResurrectionFrames: 4, temporalResurrectionInterval: 
 world.temporal = { temporalReprojectionFieldSpeed: null } // 0.125 again
 world.temporal = { temporalWaveOps: false, temporalHalfPrecision: false } // the plain, 32-bit programs
 world.temporal = { temporalHistoryPacked: false } // half-float history, as the cinematic preset
+world.temporal = { temporalHistoryValidityBilinear: true } // the validity read by one tap, four reads fewer
 world.temporal = { temporalHistorySampleCount: 24 } // steadier highlights, more ghosting on fireflies
 world.temporal = { temporalFlickeringPeriod: 3, temporalFlickeringFrameRateCap: 30 } // a longer period, followed below 30 Hz
 world.temporal = { temporalThinGeometry: true, temporalThinGeometryMinKeepLineContrast: 0.2 } // finer lines of light
