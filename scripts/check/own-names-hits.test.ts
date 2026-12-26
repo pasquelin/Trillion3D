@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git as gitIn } from '../git/git-paths.ts'
-import { foreignSymbolHits } from './own-names-hits.ts'
+import { foreignSymbolHits, undigested } from './own-names-hits.ts'
+import { ownNameHits } from './check-own-names.ts'
 import { knownNames } from './cited-symbols.ts'
 import { LIBRARY_NAMES } from './own-names-terms.ts'
 
@@ -88,4 +89,16 @@ test('a checked-out submodule adds no name of ours: the gate reads the same with
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test("a golden's digests name nothing, whatever their letters spell; its keys do, and any other file's text", () => {
+  const golden = 'packages/a/census.golden.json'
+  const hits = (file: string, text: string) =>
+    ownNameHits(file, undigested(file, text)).map(({ line, term }) => [line, term])
+  const digests = '{\n  "pipelineLayouts": "veIP4r9ue4K1 184",\n  "frames[4]": "TMchn4IV0nwA 4"\n}'
+  assert.deepEqual(hits(golden, digests), [])
+  assert.deepEqual(hits('packages/a/other.json', digests), [[2, 'UE']])
+  assert.deepEqual(hits(golden, '{\n  "UE shadows": "abcdefghijkl 3"\n}'), [[2, 'UE']])
+  // A value of another shape is no digest.
+  assert.deepEqual(hits(golden, '{\n  "shadows": "UE shadows"\n}'), [[2, 'UE']])
 })
