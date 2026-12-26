@@ -94,7 +94,9 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  // At the edge of a bed the water shows the sky by a bent ray, and the copy holds the bed at the pixel itself: no colour of the sky.
  let covered=flag!=0u;
  let raw=select(sky/fogSkyLeft(whole.a,transmittance,scatter.xy),background,overSky||covered);
- let water=select(max(scene-share*sky,vec3f(0.0)),scene,covered);
+ // Under the air's own sky the textures take the background in the sky's place (\`background\` above): the sky's share leaves the water's.
+ let own=select(scene,scene*(1.0-share),overSky);
+ let water=select(max(scene-share*sky,vec3f(0.0)),own,covered);
  let far=preExposed(whole.rgb)+whole.a*fogScatterAmount(whole.a,scatter.xy)*raw;
  out.fog=vec4f(preExposed(over.rgb)*(1.0-share)+transmittance*amount*water+share*far,1.0);
  let wide=spreadWidth(0.0,-log(max(1e-7,whole.a))/${wgslF32(SKY_DEPTH)},${wgslF32(SKY_DEPTH)});

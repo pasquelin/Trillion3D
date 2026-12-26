@@ -30,6 +30,7 @@ function copied({
   covered = true,
   view = 0,
   front = FRONT,
+  air = 1,
 }) {
   let laid = 0
   const words = {},
@@ -50,7 +51,7 @@ function copied({
       },
       ...{ words, waterDepth, sceneLinear: 'linear' },
       directLights: {
-        atmosphere: [[1, 0, 0, 0]],
+        atmosphere: [[air, 0, 0, 0]],
         atmosphereView: Array(64).fill([4, 4, 4, 4]),
         fogView: Array(64).fill([0, 0, 0, 0]),
       },
@@ -61,6 +62,7 @@ function copied({
       depthRow: () => [0, 0, 0, 10],
       lightShaftMask: () => shaft,
       fogBeyondWith: () => WHOLE,
+      fogsBackground: () => false,
       fogOpaque: () => (laid++, front),
       opaqueHazeMarched: () => haze[3] < 1,
       aerialPerspective: () => haze,
@@ -86,6 +88,10 @@ test('the sky behind the water, under the fog up to it, is the fog without end o
   near(shown(copied({ mist: 0.35 }).out!, undefined, 0.35), want, 'the loading mist')
   const { out } = copied({ covered: false })
   near(out![0]! + (1 - out![3]!) * SKY, want, 'no water there: nothing to take out')
+})
+
+test('a sky that takes no fog, no air shown and a background the fog leaves, is seen through the water without any', () => {
+  near(shown(copied({ air: 0 }).out!), SKY)
 })
 
 test('the light shafts mask the light of the fog behind the water, as they do the sky beside it', () => {
@@ -219,6 +225,10 @@ test('over a dome under a marched haze, those textures take the sky with the haz
 test('at the edge of a bed, where the copy holds the bed and the water the sky, no colour of the bed is taken for the sky’s', () => {
   const of = (bed: number) => composed(0.5, SKY, bed, { flag: 1, over: 1 }).fog[0]!
   near(of(100), of(0))
+})
+
+test('at that edge under the air’s own sky, clear water holds what the sky beside it does: its sky’s light is not taken twice', () => {
+  near(composed(0.5, SKY, 100, { flag: 1 }).fog[0]!, composed(0, SKY, 0).fog[0]!)
 })
 
 test('the clouds before the water dim its sky and the sky’s share alike, ahead of the bound on its light', () => {

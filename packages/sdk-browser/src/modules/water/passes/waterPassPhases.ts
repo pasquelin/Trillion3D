@@ -175,8 +175,8 @@ export function encodeColourCopy(f: WaterFrame) {
   if (tiledCopy) pass.drawIndirect(targets.tileArgs, 0)
   else pass.draw(3)
   // Over the tiles that hold water wherever they are listed by now, though the copy is whole: but for the fog of the beds, which the
-  // water may read beyond its tiles.
-  const tiled = tiledCopy || (f.listed && f.prepass && !f.fogsBeds)
+  // water may read beyond its tiles, and a copy smaller than the image, whose reads mix the texels of the tile beside.
+  const tiled = tiledCopy || (f.listed && f.prepass && !f.fogsBeds && targets.factor === 1)
   if (f.fogCopy) drawWaterFogCopy(f.device, pass, f.fogCopy, targets, tiled)
   pass.end()
   return f.fogCopy ? 2 : 1
