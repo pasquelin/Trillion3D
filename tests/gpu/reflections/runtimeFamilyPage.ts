@@ -7,6 +7,8 @@ import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/ses
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { readTexture } from '../../kit/device/computeReadback.ts'
 import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.ts'
+import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
+import { preExposureOf } from '../../../packages/sdk-browser/src/post/exposure/pre.ts'
 import { familyCase, gridPixels } from './runtimeFamilyCases.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import { familyWorld } from './runtimeFamilyWorld.ts'
@@ -52,6 +54,7 @@ async function draw(index: number, limit: number) {
   const { errors: worldErrors, textures } = await listenToWorldDevices()
   const canvas = proofCanvas(`runtime-family-${index}`) as unknown as Canvas
   canvas.readable = true
+  const kept = keepWorldRuntime()
   const { world, moved } = familyWorld(canvas, c)
   // Disposed whatever the case met: a world left drawing keeps its loop, and the proof's process, alive.
   try {
@@ -74,12 +77,17 @@ async function draw(index: number, limit: number) {
     const { width, height } = target
     const raw = await readTexture(device, target, texelBytesOf(target.format))
     const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
-    const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
+    // The target holds the light under the image's pre-exposure, the measured exposure's: taken out here, it is the scene's.
+    const { now } = preExposureOf(kept()!)
+    const samples = gridPixels(width, height).flatMap(([i, j]) =>
+      rgbAt(half, j * width + i).map((light) => light / now),
+    )
     const last = lastFrameOf(world)
     const drawn: [number, number] = [last?.renderWidth ?? 0, last?.renderHeight ?? 0]
     return { width, height, drawn, samples, frames, holds, worldErrors }
   } finally {
     world.dispose()
+    kept.release()
     canvas.remove()
   }
 }
