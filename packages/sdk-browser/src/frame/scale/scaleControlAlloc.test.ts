@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { grown, SAMPLES } from '../../../../math/src/heapGrowth.fixture.ts'
 import { createScaleControl } from './scaleControl.ts'
-import { FRACTION, guardedControl } from './scaleTail.fixture.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 
 test('ten thousand display frames create no object: the refresh clock and the control', () => {
@@ -26,26 +25,4 @@ test('ten thousand display frames create no object: the refresh clock and the co
   }, [timed.tick, timed.observe, timed.drew, clock.tick])
   assert.deepEqual([timed.wanted(), timed.edge.now], [1, 1])
   assert.ok(frames < SAMPLES, `GPU times: ${frames} bytes over ${SAMPLES} frames`)
-})
-
-test('the guard on its slowest frames creates nothing: a frame boxes no number the setting off does not', () => {
-  /** The bytes a frame of a steady load of `ms` at the control's scale, the setting `on` or not. */
-  const frame = (on: boolean, ms: number) => {
-    const control = guardedControl()
-    control.rules.dynamicResolutionFasterCadence = on
-    let j = 0
-    const step = () => {
-      control.drew(FRACTION, true)
-      control.tick(Math.round((j * 1000) / 120), true)
-      control.observe(ms + (j++ % 2), FRACTION, true)
-    }
-    for (let i = 0; i < 2000; i++) step()
-    return grown(step, [control.tick, control.observe, control.drew]) / SAMPLES
-  }
-  for (const ms of [3, 14, 24]) {
-    const off = frame(false, ms),
-      on = frame(true, ms)
-    // The cadence judged once in 128 images boxes a few, half a number a frame at most.
-    assert.ok(on < off + 8, `${ms} ms: ${on} bytes a frame on, ${off} off`)
-  }
 })

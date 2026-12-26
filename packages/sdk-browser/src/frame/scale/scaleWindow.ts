@@ -5,8 +5,6 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import type { RenderScaleBounds } from './renderScaleOption.ts'
 import { createDynamicResolution, resetDynamicResolution } from './dynamicResolution.ts'
 import { createScaleAim, forgetAim } from './scaleAim.ts'
-import { createScaleRetry, forgetRetry } from './scaleRetry.ts'
-import { forgetTail, type TailWindow } from './scaleTail.ts'
 
 /**
  * The state of the render scale controller (`scaleControl.ts`), fields of one object stored in
@@ -20,9 +18,7 @@ import { forgetTail, type TailWindow } from './scaleTail.ts'
  * and the one the last GPU time came at; the display frames the loop held to measure the refresh
  * on, and whether the last one was; whether the GPU timer answers; `aim` the cadence an automatic
  * scale's budget is for (`scaleAim.ts`), read on the history's cost model (`dynamic.cost`), and
- * `floor` the least a step toward a faster one draws at, 0 for none; `tail` the guard's newest GPU
- * times, where it aims on its slowest frames (`scaleTail.ts`); `retry` how long the aim stood, where
- * a faster one is tried again (`scaleRetry.ts`).
+ * `floor` the least a step toward a faster one draws at, 0 for none.
  */
 export function createScaleWindow(bounds: RenderScaleBounds) {
   const dynamic = createDynamicResolution()
@@ -46,8 +42,6 @@ export function createScaleWindow(bounds: RenderScaleBounds) {
     timed: false,
     aim: createScaleAim(dynamic.cost),
     floor: 0,
-    tail: undefined as TailWindow['tail'],
-    retry: createScaleRetry(),
   }
 }
 
@@ -99,7 +93,5 @@ export function holdFrame(w: ScaleWindow) {
 export function forgetHistory(w: ScaleWindow) {
   resetDynamicResolution(w.dynamic, w)
   forgetAim(w.aim)
-  forgetTail(w)
-  forgetRetry(w.retry)
   w.floor = 0
 }

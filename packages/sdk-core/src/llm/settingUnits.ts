@@ -31,7 +31,6 @@ const SETTING_FIELD_UNITS: Readonly<Partial<Record<keyof AllFamilyValues, Settin
   cutEdgeScaleBudgetMs: 'milliseconds',
   cutEdgeScaleMinPercent: 'percent',
   dynamicResolutionFrameTimeBudgetMs: 'milliseconds',
-  dynamicResolutionCadenceRetrySeconds: 'seconds',
   dynamicResolutionThrottlingMaxPercent: 'percent',
   dynamicResolutionHeadroomPercent: 'percent',
   dynamicResolutionOverBudgetHeadroomPercent: 'percent',

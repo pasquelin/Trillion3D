@@ -9,22 +9,6 @@ import {
   type SettingRange,
 } from './settingRules.ts'
 
-/** The settings of the cadence an engine's scale aims at: on its slowest frames, tried again. */
-const CADENCE_RULES = /* @__PURE__ */ (() =>
-  rulesOf({
-    /** Whether the engine's own render scale, where the page names no renderScale and no budget,
-     *  aims at the display's fastest whole cadence its slowest frames hold — 60 images a second on
-     *  a 120 Hz display, 120 where cheap enough —, tried by lowering the scale once and given back
-     *  where it does not hold: false by default, the engine's own scale aiming at 30 images a
-     *  second. @defaultValue false */
-    dynamicResolutionFasterCadence: flag('dynamicResolutionFasterCadence', false),
-    /** How long, in seconds, a render scale the engine fits holds a cadence before it tries the
-     *  next faster one again on the same load, though a try failed or its learnt fixed part said
-     *  no: a load drawn at one scale never shows that its fixed part shrank. Takes a finite number
-     *  of at least 0. @defaultValue 0 */
-    dynamicResolutionCadenceRetrySeconds: nonNegative('dynamicResolutionCadenceRetrySeconds', 0),
-  }))()
-
 /**
  * The run-time settings of the dynamic resolution, the heuristic that fits the render scale — and,
  * beside it, the cut's edge scale (`cutEdgeScaleBudgetMs`, `./cutOptions.ts`) — to a GPU time
@@ -68,17 +52,7 @@ const HISTORY_SIZES: SettingRange = [1, 4096]
  *    the older ones no longer count, read no lower than 2;
  *  - `dynamicResolutionUseCpuTimeLogic`, off — a frame the CPU took longer than the budget lets,
  *    or than the budget less its headroom, is not over budget by its GPU time: lowering the
- *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's;
- *  - `dynamicResolutionFasterCadence`, off — the engine's own render scale (a page that names no
- *    `renderScale` and no budget) aims at the display's fastest whole cadence its slowest frames
- *    hold — 60 images a second on a 120 Hz display, 120 where cheap enough —, the scale lowered for it
- *    and given back where it does not hold, then tried again after a wait each failure doubles, up to
- *    8192 images; judged on the 95th percentile of its last GPU times with the frame's margin,
- *    rather than at 30 images a second on their mean
- *    (`packages/sdk-browser/src/frame/scale/scaleTail.ts`);
- *  - `dynamicResolutionCadenceRetrySeconds`, 0 — no such try: how long a cadence is held before the
- *    next faster one is tried again on a load that refused it, sooner than the faster cadence's own wait
- *    (`packages/sdk-browser/src/frame/scale/scaleRetry.ts`). */
+ *    resolution would not shorten it. The CPU time is the engine's own for the image, the one thread's. */
 export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** The frame's GPU time budget the render scale is fitted to, in milliseconds (default 0).
@@ -137,7 +111,6 @@ export const DYNAMIC_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  their GPU time, since a lower resolution would not shorten it; false by default.
      *  @defaultValue false */
     dynamicResolutionUseCpuTimeLogic: flag('dynamicResolutionUseCpuTimeLogic', false),
-    ...CADENCE_RULES,
   }))()
 /** The field of one setting of the dynamic resolution. */
 export type DynamicResolutionField = keyof typeof DYNAMIC_RESOLUTION_RULES

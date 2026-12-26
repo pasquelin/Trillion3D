@@ -14,30 +14,6 @@ temporal antialiasing rebuilds the image.
   where it stayed fixed, is drawn at about 0.87 of it in four. Every image is timed, as under
   `'auto'`. It never acts where the world's clock is its own (a fixed time step, a reference: the
   bench's deterministic mode), nor on a scale the page names.
-  With `dynamicResolutionFasterCadence` on (off by default) and no budget named, it aims instead at
-  the display's fastest whole cadence its slowest frames hold: 60 a second on a 120 Hz display, 120
-  where cheap enough. Those frames are the 95th percentile of its last 128 GPU times, held within
-  the cadence's interval less the frame's margin.
-  The engine tries a faster cadence by lowering the scale. Each try costs a quarter of the pixels
-  then drawn at most, or the change threshold's share of the scale where that is wider. Where the
-  cadence does not hold, the engine gives the scale back.
-  The scale is lowered where that percentile passes the budget, never on one slow image. It is
-  raised by small steps.
-  A cadence or a step that fails is tried again after 512 images, and each failure doubles that
-  wait, up to 8192 images. No cadence is given up for good.
-  The wait begins again after a cadence held for 3072 images, or where the median GPU time falls 4 %
-  under the lightest load tried near it; `dynamicResolutionCadenceRetrySeconds` cuts it short.
-  Where no cadence faster than 30 images a second holds, the scale is the setting off's own fit, or
-  the one a try gave back (`scale/scaleTail.ts`). `dynamicResolutionChangePeriod` does not act on a
-  faster cadence.
-  The setting is not a gain on every load: measure your scene with both.
-- `dynamicResolutionCadenceRetrySeconds` (0, no such try) tries a faster cadence again on a scale the
-  engine fits, `'auto'` or `dynamicResolutionFasterCadence`'s, no budget named. A load held at one
-  scale never shows that its fixed cost shrank, so the scale stays at 40 images a second where a
-  fresh start would show 60. After that many seconds the engine lowers the scale to measure: about two
-  seconds, under one with `dynamicResolutionFasterCadence`. Each try that fails doubles the wait, up
-  to eight times the first (`scale/scaleRetry.ts`). At 0 a steady view keeps its scale, but for the
-  rare tries `dynamicResolutionFasterCadence` makes by itself.
 - `'auto'`: dynamic resolution, from the controller's floor to that default fraction, from GPU
   frame time against the frame time budget
   (`dynamicResolutionFrameTimeBudgetMs`, 0: the frame cap's interval, the display's refresh unless
@@ -85,7 +61,7 @@ by name, and reads back what it wrote:
 name the family each setting a group writes belongs to (`antialiasing` the temporal pass's). `standard`
 reads as not enumerable, so a copy that changes a field (`{ ...resolution, mode: 'fast' }`) asks it.
 
-`world.dynamicResolution`: the thirteen settings tuning that fit. Fields, ranges, defaults and how to
+`world.dynamicResolution`: the eleven settings tuning that fit. Fields, ranges, defaults and how to
 set them: [Dynamic resolution](../../engine/temporal-antialiasing/dynamic-resolution.md#dynamic-resolution).
 
 ```js
