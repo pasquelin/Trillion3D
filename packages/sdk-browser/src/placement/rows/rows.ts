@@ -241,8 +241,7 @@ export const rowParked = (placement: PlacementOf | undefined) =>
 
 /** True when `placement` names a parked row nothing holds: what it drew left the scene, or nothing took it yet. Nothing of it shows
  *  again but by what takes the row next. What is only hidden holds its row still: a cell by `cells`, a loaded model's placement by
- *  `taken`, a mesh by `sources`. A copy written once and now past its mesh's `count` is held: the page may raise the
- *  count again. */
+ *  `taken`, a mesh by `sources`. A copy past its mesh's `count` may be told held: the page may raise the count again. */
 export function rowFree(placement: PlacementOf | undefined) {
   if (!placement || !rowParked(placement)) return false
   const { rows, index } = placement

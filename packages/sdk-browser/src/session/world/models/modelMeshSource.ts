@@ -160,7 +160,7 @@ export class ModelMeshSource implements DrawSource {
   }
   /** Rows `from` to `to` (excluded) held by a placement the scene holds, dressed in this source, or by none (`rows.taken`). */
   hold(from: number, to: number, held: boolean) {
-    if (held || this.rows.taken) rowColumn(this.rows, 'taken').fill(held ? 1 : 0, from, to)
+    rowColumn(this.rows, 'taken').fill(held ? 1 : 0, from, to)
   }
   /** Rows `from` to `to` (excluded) parked, each drawing the file's mesh again: their placement
    *  is gone. */

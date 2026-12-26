@@ -5,7 +5,15 @@ import {
   WATER_PASS,
   WATER_TILES_PASS,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
-import { calmest, costTable, IMAGE, SPAN, thinWaterCostOptions, UNNAMED } from './thinWaterCost.ts'
+import {
+  calmest,
+  costTable,
+  IMAGE,
+  SPAN,
+  thinWaterCostOptions,
+  UNNAMED,
+  unreadTable,
+} from './thinWaterCost.ts'
 
 test('the measure reads its counts and refuses what it does not know', () => {
   const { series, page } = thinWaterCostOptions(['--width', '640', '--height', '360'])
@@ -58,13 +66,16 @@ test('a pass whose time was not read is no time of 0, and leaves its image’s o
       const passes = { blend, bounce: 2 }
       return { imageMs: 5, passes, spans: passes }
     },
-    table = costTable([
-      { name: 'none', images: [image(1), image(Number.NaN)] },
-      { name: 'whole', images: [image(Number.NaN)] },
-    ])
-  assert.deepEqual(table.blend, { none: 1, whole: Number.NaN })
+    taken = [
+      { name: 'none' as const, images: [image(1), image(Number.NaN)] },
+      { name: 'whole' as const, images: [image(Number.NaN), image(Number.NaN), image(0)] },
+    ],
+    table = costTable(taken)
+  assert.deepEqual(table.blend, { none: 1, whole: Number.NaN }, 'one read of three tells nothing')
   assert.deepEqual(table.bounce, { none: 2, whole: 2 })
   assert.deepEqual(table[UNNAMED], { none: 2, whole: 3 })
+  const count = { none: 1, whole: 2 }
+  assert.deepEqual(unreadTable(taken), { blend: count, [IMAGE]: count, [UNNAMED]: count })
 })
 
 test('a case with no timed image is refused, never told as a time', () => {

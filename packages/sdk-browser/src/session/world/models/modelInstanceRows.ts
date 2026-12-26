@@ -58,7 +58,7 @@ const copy = new Float64Array(MATRIX_VALUES),
 const drawnEnds = new WeakMap<ModelInstances, number>()
 
 /** What every row `model` writes in `source` carries, read once for the run: `hides` the graph
- *  objects it hides, `shown` whether it is, `live` whether its dress shows `source`. */
+ *  objects it hides, `shown` whether it is, `worn` whether its dress shows `source`. */
 function sourceRows(
   source: ModelMeshSource,
   model: ModelInstances,
