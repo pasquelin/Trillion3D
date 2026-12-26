@@ -77,6 +77,9 @@ export type BatchState = {
    *  left, or was handed over to a newer row —: the camera's cut walks it no more, and a mesh that
    *  takes it again is asked for anew (`EngineSceneUpdates.sourceLetGo`). */
   released: (seat: Seat) => void
+  /** Whether the scene lost `mesh` and the world draws it still, till what replaces it draws
+   *  (`contentsHeld.ts`, `stays`). */
+  keeps: (mesh: Mesh) => boolean
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
@@ -305,7 +308,9 @@ export function seatArrival(
  * told with the seat it leaves: it is drawn from it from now on, the seat it leaves and those it
  * moved to before parked in the same write — no frame draws it nowhere, nor twice. A seat whose
  * batch the session refused never draws: the mesh draws as it did, the refusal said by name, until
- * the next opening opens on it (`handAllOver`). True while a seat still waits on its pages: a
+ * the next opening opens on it (`handAllOver`). A mesh the world keeps drawn as it leaves
+ * (`BatchState.keeps`) stays on the seat it is drawn from: written in another, it would be hidden,
+ * out of the scene, before what replaces it draws. True while a seat still waits on its pages: a
  * frame moves it on.
  */
 export function handOver(
@@ -317,6 +322,7 @@ export function handOver(
 ) {
   let waiting = false
   for (const [mesh, moves] of state.next) {
+    if (state.keeps(mesh)) continue
     let at = moves.length - 1
     while (at >= 0 && !draws(state, moves[at], resident, dt, asked)) at--
     if (at >= 0) seated(mesh, moveTo(state, mesh, at))
