@@ -154,6 +154,8 @@ below, black default), only where a sky light gives it (sky module's `skyLight` 
 - Pixel view probes read takes sky light diffuse from them; pixel they did not read takes sky
   light's own unoccluded irradiance (`bounce/applyWgsl.ts`).
 - Scene with no sky light: environment (ambient, hemisphere) is the pixel's own term.
+- Screen's own indirect light (`globalIlluminationMethod: 'screen'`): environment comes only through
+  the share of its rays that met no surface (`screenAmbientOpen`); a surface met gives its light instead.
 - Sky light capturing in real time: probes wait for its first capture.
 - A lamp or a sky light that lights the world rigs the probes. Bounce off,
   or the sky's first capture not there yet: sky light lights with unoccluded irradiance everywhere.
