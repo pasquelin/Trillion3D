@@ -1,5 +1,5 @@
 import { rootOfPacked, type PlacementIndex } from '../../selection/placements.ts'
-import { atOnce } from '../../../frame/scheduling.ts'
+import { atOnce } from '../../../frame/atOnce.ts'
 import type { DagCutLinks, DagRoot, PackedDag } from '../types.ts'
 import { CLUSTER_WORDS, COLD_WORDS, coldBase } from '../layout.ts'
 import { createRecordTable } from './packRecords.ts'

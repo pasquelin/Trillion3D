@@ -102,7 +102,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 | Update: pages, victims, installs     | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts`                                                                                |
 | Pool-pressure quality                | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts`                                                                                     |
 | Nine settings                        | `packages/sdk-core/src/contracts/streamingOptions.ts`                                                                                              |
-| Pacing installs                      | `geometry/integration/frameBudget.ts` (`createFrameGate`)                                                                                          |
+| Pacing installs                      | `geometry/integration/frameGate.ts` (`createFrameGate`)                                                                                            |
 | Cluster records; visible list        | `geometry/cluster/clusterResidency.ts`, `geometry/cluster/infoWrite.ts`, `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
 | Root cover pins                      | `geometry/residency/pinUpdater.ts`, `geometry/pages/pool/eviction.ts`                                                                              |
 | What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts`                                                 |
