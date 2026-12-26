@@ -23,7 +23,7 @@ function added(mode: number, deep = 1) {
       uni: { viewport: [8, 8], viewFlags: 0, camPos: [0, 2, 0, 1] },
       // A private variable of the module, zero until its entry says it.
       surfaceModel: 0,
-      water: { modes: [mode, 0, 0, 1], bounds: [0, 0, 1, 1] },
+      water: { modes: [mode, 0, 0, 1], filters: [0, 1, 0, 0], bounds: [0, 0, 1, 1] },
       ...{ waterDepthTexture: depth, waterSpecular: specular, waterNormals: normals },
       ...{ waterSun: sun, discard: undefined },
       dpdxFine: () => 0,

@@ -4,11 +4,10 @@ import assert from 'node:assert/strict'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { ThinWaterOptions } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
-import { waterCamera, waterWords } from './waterCamera.fixture.ts'
+import { deviceDepth, placeOf, waterCamera, waterWords } from './waterCamera.fixture.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 
 /** The water's index. */
@@ -16,7 +15,7 @@ const IOR = 1.33
 /** The shift the gather's place takes, in texels of the copy. */
 const SHIFT = 0.5 / 256
 type Vec = readonly number[]
-type VolumeOut = Record<'depth' | 'bend', number> & Record<'luminance' | 'place', Vec>
+type Bed = { bend: number; place: Vec }
 const dot = (a: Vec, b: Vec) => a.reduce((sum, value, i) => sum + value * b[i]!, 0)
 const along = (from: Vec, by: Vec, t: number) => from.map((value, i) => value + by[i]! * t)
 const unit = (v: Vec) => v.map((c) => c / Math.sqrt(dot(v, v)))
@@ -49,6 +48,8 @@ export interface Shot {
   eye?: number // How high the camera stands over the water, metres.
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
+  /** The image holds a refraction mask, all of it refracted. */
+  masked?: boolean
   rough?: number // How high the bumps of the bed rise, metres: a level bed unless said.
   /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
   pyramid?: 'none' | 'water'
@@ -59,22 +60,6 @@ export interface Shot {
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
   view?: number
-}
-
-/** The place of the image the world point `point` falls on, as a fraction of it. */
-function placeOf(point: Vec) {
-  const [x, y, , w] = [0, 1, 2, 3].map((row) =>
-    [...point, 1].reduce((sum, value, i) => sum + value * viewProj[i * 4 + row]!, 0),
-  )
-  return [clipPixelX(x!, w!, 1), clipPixelY(y!, w!, 1)]
-}
-
-/** The device's depth of the world point `point`. */
-const deviceDepth = (point: Vec) => {
-  const [z, w] = [2, 3].map((row) =>
-    [...point, 1].reduce((sum, value, i) => sum + value * viewProj[i * 4 + row]!, 0),
-  )
-  return z! / w!
 }
 
 /** The pyramids' cells already reduced, by the scene they are of. */
@@ -93,7 +78,6 @@ export function seen(shot: Shot) {
   const size = display.map((side) => side * scale) as [number, number]
   const { water, copy } = waterWords(camera, size, factor, shot.settings),
     { depthRow, scene } = water
-
   // The ray of the image's place `uv`, and where it meets the height `y`.
   const { world, projection, eye } = camera
   const axis = (column: number) => [...world.subarray(column * 4, column * 4 + 3)]
@@ -155,7 +139,6 @@ export function seen(shot: Shot) {
     toEye = rayOf(at).by.map((c) => -c),
     tilt = Math.sin(lean!),
     N = [tilt * Math.cos(turn!), Math.cos(lean!), tilt * Math.sin(turn!)]
-
   // The surface's depth across the pixel, as the fragment's derivatives give it.
   const slope = maxOf(
     [0, 1].map((axis) => {
@@ -180,25 +163,36 @@ export function seen(shot: Shot) {
     ])
   if (!pyramids.has(sceneKey)) pyramids.set(sceneKey, new Map())
   const pyramid = pyramids.get(sceneKey)!
-  const places: number[][] = []
-  const [waterDepth, waterColor] = [{}, {}]
+  const places: number[][] = [],
+    waterDepth = {},
+    waterColor = {}
   let [shown, loaded]: [Vec, Vec?] = [[]]
-  const { waterVolume } = shaderRun<{
-    waterVolume: (...args: unknown[]) => VolumeOut
-  }>(WATER_VOLUME_WGSL(true), ['waterVolume'], {
+  // A whole read, the depths weighed as the surface about them, asks once what a texel covers.
+  let whole = 0
+  const held = water.refraction.with(3, shot.nearest === undefined ? 0 : 1)
+  const refraction = Object.defineProperty([...held], 2, {
+    get: () => (whole++, water.refraction[2]),
+  })
+  const { waterBed, waterVolume } = shaderRun<{
+    waterBed: (...args: unknown[]) => Bed
+    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
+  }>(WATER_VOLUME_WGSL(true), ['waterBed', 'waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
       ...{ viewport: size, preExposure: 1, lightView: shot.view ?? 0 },
     },
     water: {
-      ...{ ...water, modes: [shot.reflection ?? 0, 0, 0, factor] },
-      refraction: water.refraction.with(3, shot.nearest === undefined ? 0 : 1),
+      ...water,
+      refraction,
+      modes: [shot.reflection ?? 0, shot.masked ? 1 : 0, 0, factor],
       jitter: [...(shot.jitter ?? [0, 0]), 0, 0],
     },
+    ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null, textureDimensions: () => [1, 1] },
+    environmentBrdf: () => Array(3).fill(shot.fresnel ?? 0),
+    envBrdfF90: () => 1,
     textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
     ...{ dpdxFine: () => [shot.nearest, 0, 1, 0], dpdyFine: () => [0, 0, 0, 1] },
-    ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
     },
@@ -251,12 +245,13 @@ export function seen(shot: Shot) {
   const none = [0, 0, 0],
     light = { illuminance: none, toward: N, shadow: 1, color: none },
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
+  const over = { f0: none, rough: 0, extinction: none, visibility: 1 }
+  const bed = waterBed(pixel, depthOf(P), slope, N, toEye, 0.5, ior, over)
   const out = waterVolume(
-    ...[pixel, depthOf(P), slope, N, toEye, 0.5, ior],
+    bed,
     ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
   )
   const read = shown.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
-
   // Snell's law by angles: in the plane of the eye's ray and the normal, the angle to the normal shrinks.
   const cosine = dot(toEye, N),
     side = along(N, toEye, -1 / Math.max(cosine, 1e-9)).map((c) => c * cosine),
@@ -273,9 +268,9 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
-    ...{ read, reads: places.length, blocks, light: out.luminance[0]! },
+    ...{ read, reads: places.length, whole, blocks, light: out.luminance[0]! },
     /** The index the bed is seen through, 0 where it is not most of what is shown; the texel read alone, and how far off it lies. */
-    ...{ bend: out.bend, loaded, place: out.place },
+    ...{ bend: bed.bend, loaded, place: bed.place },
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,

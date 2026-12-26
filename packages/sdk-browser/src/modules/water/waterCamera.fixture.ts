@@ -1,4 +1,5 @@
 // A camera four metres over the water of the refraction's tests, and the uniform the engine writes the water's programs of it.
+import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { engineCameraAt, type EngineCamera } from '../../camera/engineCamera.ts'
@@ -80,4 +81,20 @@ export function waterWords(
     modes: [0, 0, 0, factor],
   }
   return { water, copy }
+}
+
+/** The place of the image the world point `point` falls on, as a fraction of it. */
+export function placeOf(point: readonly number[]) {
+  const [x, y, , w] = [0, 1, 2, 3].map((row) =>
+    [...point, 1].reduce((sum, value, i) => sum + value * viewProj[i * 4 + row]!, 0),
+  )
+  return [clipPixelX(x!, w!, 1), clipPixelY(y!, w!, 1)]
+}
+
+/** The device's depth of the world point `point`. */
+export const deviceDepth = (point: readonly number[]) => {
+  const [z, w] = [2, 3].map((row) =>
+    [...point, 1].reduce((sum, value, i) => sum + value * viewProj[i * 4 + row]!, 0),
+  )
+  return z! / w!
 }
