@@ -17,9 +17,10 @@ import {
   RECORD_ROTATION,
   RECORD_SPRITE,
   RECORD_SPRITE_FIXED,
-  RECORD_WORDS,
 } from './rayRecords.ts'
+import { RECORD_WORDS } from './recordWords.ts'
 import { SPRITE_WGSL } from '../../visibility/shader/spriteWgsl.ts'
+import { UNSEATED } from '../../geometry/selection/placements.ts'
 
 /**
  * WHAT A RAY MEETS OF ONE PAGE: the triangles the rasters draw of it, the line segments its quads
@@ -92,6 +93,8 @@ fn rqSprite(p:mat3x3f,sprite:vec2f,lift:f32,w:u32,page:u32,tri:u32,best:RqHit)->
  *  \`record\`, met by \`ray\` (\`triangleRay\`, made ready once for the walk): its segments within
  *  \`lineReach\` — and \`lineSlope\` more a unit of the way — where it draws a line. */
 fn rqPage(ray:TriangleRay,lineReach:f32,lineSlope:f32,page:u32,record:u32,w:u32,best:RqHit)->RqHit{
+ // An actor in no slot has no record: nothing of it is met.
+ if((record&${UNSEATED}u)!=0u){return best;}
  let at=params.recordWord+record*${RECORD_WORDS}u;
  let flags=query[at+1u];
  let sprite=(flags&${RECORD_SPRITE}u)!=0u;

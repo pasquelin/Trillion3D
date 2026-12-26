@@ -64,6 +64,24 @@ test('a growth that throws while nothing drains is no unhandled rejection, and a
   await assert.rejects(state.pending, failure, 'a drain takes the failure')
 })
 
+// The first image waits for the visible list asked (`firstImageWaits.ts`). Mutant: the slots made in the same growth, whose copies it
+// would wait for too.
+test('the slots owed are made in the growth after the visible list’s', async () => {
+  const { resources, state } = throwingGrowth(new Error('refused'))
+  let asked = 0
+  const slots = { owed: 4, ask: () => (asked++, 4), more: () => [], grown() {}, refuse() {} }
+  Object.assign(resources, { packed: { slots: { count: 4 } } })
+  state.slots = slots
+  tablesHeld(resources, state)
+  assert.deepEqual([asked, state.makingVisible], [0, 8], 'the visible list alone')
+  await assert.rejects(state.pending)
+  assert.equal(state.growing, undefined)
+  // Its next cut asks the slots, owed still, and no list.
+  tablesHeld(resources, state)
+  assert.deepEqual([asked, state.makingVisible], [1, 0], 'then the slots')
+  await state.growing
+})
+
 // What a session's first image reads of its cut's list of visible clusters (`firstImageWaits.ts`, #1745). Mutants: `makingVisible`
 // unread, or kept past the growth; the flags laid out anew counted; each red.
 test('the cut says the list asked of it till it is made or refused, a second readback meanwhile too', async () => {

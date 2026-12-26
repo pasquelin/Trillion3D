@@ -25,7 +25,7 @@ const C = wgslConstants(PROGRAM)
 
 test('the walk down the tree reaches the groups under each cell, and every group from the top', () => {
   for (const members of [65, 4096, 4097, 300_000]) {
-    const tree = placementTreeShape({ members, worlds: members }, 0)!
+    const tree = placementTreeShape(members, 0)!
     tree.count = members
     packPlacementTree({ mark: new Uint32Array(members), worldSources: [] }, tree)
     const ints = new Uint32Array(tree.nodes.buffer)
@@ -56,7 +56,7 @@ test('the walk down the tree reaches the groups under each cell, and every group
 test('the classes kernels make each node of the tree the union of its members’, and none in a frame with no view', () => {
   const random = mulberry32(15780)
   for (const members of [70, 4097]) {
-    const tree = placementTreeShape({ members, worlds: members }, 0)!
+    const tree = placementTreeShape(members, 0)!
     tree.count = members
     packPlacementTree({ mark: new Uint32Array(members), worldSources: [] }, tree)
     const ints = new Uint32Array(tree.nodes.buffer)
