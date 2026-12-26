@@ -310,8 +310,8 @@ export function seatArrival(
  * batch the session refused never draws: the mesh draws as it did, the refusal said by name, until
  * the next opening opens on it (`handAllOver`). A mesh the world keeps drawn as it leaves
  * (`BatchState.keeps`) stays on the seat it is drawn from: written in another, it would be hidden,
- * out of the scene, before what replaces it draws. True while a seat still waits on its pages: a
- * frame moves it on.
+ * out of the scene, before what replaces it draws. True while a seat of any other still waits on its
+ * pages: a frame moves it on; what a kept one waits on, its change set asks (`leaving.ts`).
  */
 export function handOver(
   state: BatchState,

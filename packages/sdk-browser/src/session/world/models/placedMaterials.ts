@@ -267,8 +267,8 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
 /** `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in
  *  `session` is shown in it, its rows written whole; one a refusal keeps from it is left in what
  *  it wears. One the world keeps drawn as it leaves (`keeps`) stays as it is: written, it would be
- *  hidden, out of the scene, before what replaces it draws. True while one still waits. A frame where none waits walks nothing: a walk of an empty
- *  table makes its iterator still. */
+ *  hidden, out of the scene, before what replaces it draws. True while one still waits. A frame
+ *  where none waits walks nothing: a walk of an empty table makes its iterator still. */
 function handDressesOver(state: DressState, dt: number, session?: ModelSession) {
   if (!session || !state.waiting.size) return false
   for (const model of state.waiting.keys()) {
