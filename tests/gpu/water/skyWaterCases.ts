@@ -24,11 +24,18 @@ export const AIRS = {
   },
   fog: { clouds: false, heightFog: { baseDensity: 0.02 } },
   scatteredFog: { clouds: false, heightFog: { baseDensity: 0.02, screenSpaceScattering: true } },
+  scatteredFogOverPale: {
+    clouds: false,
+    heightFog: { baseDensity: 0.02, screenSpaceScattering: true },
+  },
   marchedHaze: { clouds: false, heightFog: false },
 } as const
 
+/** The background under the sky of `scatteredFogOverPale`, whose light the scattering takes; black under the others. */
+export const PALE = '#c0d8ff'
+
 /** The water: none, water that absorbs, the same under an opaque layer of 0.5, and water that neither absorbs, bends nor reflects. A last
- *  one, `upright`, is that clear water stood up before the sky over the horizon. */
+ *  one, `upright`, is that clear water stood up before the sky over the horizon; `clearFogged`, the clear water with the fog laid behind it. */
 export const WATERS = ['none', 'pure', 'layer', 'clear'] as const
 
 /** The layer's colour: red, which neither the sky nor the water has. */
