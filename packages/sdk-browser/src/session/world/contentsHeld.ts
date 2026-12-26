@@ -57,6 +57,8 @@ type DrawnContents = {
   told: (model: LoadedModel) => unknown
   /** Whether `node` is drawn until what its change set brought draws (`leaving.ts`). */
   leaves: (node: Object3D) => boolean
+  /** Whether `node`, a mesh or a model, is drawn from rows the session holds. */
+  draws: (node: Object3D) => boolean
   /** `model`, which a member lists now, or whose material was written: its dress is read. */
   restyle: (model: LoadedModel) => void
 }
@@ -77,12 +79,17 @@ export function heldContents(
     watch = createModelWatch()
   const held: HeldContents = {
     ...{ scene, notices, clock, hooks, watch, lists, stale, gone, cuts, ahead: noneAhead() },
-    members: createWorldMembers(scene, (model) => (watch.listed(model), held.drawn.restyle(model))),
+    members: createWorldMembers(
+      scene,
+      (model) => (watch.listed(model), held.drawn.restyle(model)),
+      (node) => held.drawn.draws(node),
+    ),
     ...{ came: new Set(), went: new Set(), hidden: new Set(), destroyed: new Set(), lit: false },
     drawn: {
       forget: (mesh) => (stale.delete(mesh), cuts.leave(mesh)),
       told: (model) => gone.add(model),
       leaves: () => false,
+      draws: () => false,
       restyle: () => {},
     },
   }
@@ -313,7 +320,10 @@ export function take(state: HeldContents) {
   queue(state, added, removed, models)
   for (const mesh of removed) dropAhead(state, mesh, false)
   // One that left and came back since the last take may have been written meanwhile, nobody told.
-  for (const mesh of moved) dropAhead(state, mesh)
+  for (const mesh of moved) {
+    dropAhead(state, mesh)
+    state.cuts.dynamic.heard(mesh.geometry)
+  }
   for (const list of [added, moved]) for (const mesh of list) state.stale.add(mesh)
   state.lit ||= lights
 }
