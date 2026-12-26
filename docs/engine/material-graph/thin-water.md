@@ -14,15 +14,18 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
-5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag);
+5. refraction mask (`fsWaterMask`: distance, Fresnel and depth cullings, packed with a water flag), where a
+   culling holds a range (`waterMasks`): no target is made for it else;
 6. shading (`fsWater`, no blend): forward lights split into diffuse share under the base material's
-   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the bed, `waterBend`; sun = forward directional light), fog;
+   coverage and specular share, ambient, `waterVolume` (on the bilateral read of the copy's depth, at the pixel, then where the refracted ray meets the scene, `waterMet`; sun = forward directional light), fog;
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);
 7. water velocity (`waterVelocity`, `csWaterIds`);
-8. where `thinWaterShadersSupportPagedShadowFiltering` holds, sun kept apart (`waterSunSplit`: written
-   to a fifth target, in-scattering too);
+8. where a filter lays a shadow on it (`waterKeepsSun`), sun kept apart: the walk of the lights leaves it out
+   of its sum (`declaredLightingApart`, `sunApart`), lit once, and the shading writes it to a fifth target,
+   in-scattering too. No other image has that target, nor the pipelines that write it, compiled when a
+   filter first asks and the sun lit with the water meanwhile;
 9. where `thinWaterPagedShadowFiltering` is on, sun shadow (`encodeSunShadow`, input `water` of
    `waterSunProjection.ts`, then `fsWaterSunShadow` multiplies the separated sun by the forward
    sun's mask layer, `Zero, Src`);
@@ -40,6 +43,22 @@ the fog without end less the one up to the water, over the tiles that hold water
 the sky so. Where the fog is drawn into textures of its own, the copy keeps the share of the sky that is left (`water.fogs.x` 2), the water writes
 the sky's share of its colour beside its reflectance (`SKY_SHARE_WGSL`), and `fogSeparateMain` lays the fog without end at that share.
 
+Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
+`thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` places at most (12): a level bed whose shift is under a
+stride takes one read. On the image the way is a line: a place whose four depths all lie behind the ray, by more
+than three quarters of what it sinks up to the next place, is gone by on them alone (`waterFree`), without the surface's depth there nor the weights; the first place that is not so and the end are read whole. Where the ray comes out a little behind what a place shows, it met that thing or passed behind it, close to
+its edge: up to four more reads, once a ray, tell which and where (`waterEdge`). A way of more than eight strides, or of more than the places it may read, first looks at the depth pyramid once (one to four cells of its
+nearest depths, `waterClear`) and goes at once as far as nothing can stand before the ray: the pyramid holds this image's
+opaque scene, without the water; one that folds the see-through surfaces in (`hizFoldTransparents`), or a device that does not
+grant it to the forward programs, leaves the ray followed place after place. So does a way that crosses the screen rectangle of hair
+strands that wrote the scene's depth after the pyramid was built (`WaterParams.strands`); the rest of the water keeps its look. Where its end is hidden, by an object that stands out of the water or in it, the bed there is unknown: eight more reads
+at the most find one to stand for it (`waterBeside`). The bed beside the object is taken first, at the depth aimed at, on its nearest side (`waterAside`), no
+farther than 24 pixels of a view 1080 high, whatever the stride, nor than the way back along the ray; behind a wider object it is the last place in sight along the ray. It stops on the first thing it meets, so an object standing in the water is drawn once,
+bent at the waterline. A place whose depth is nearer than the level surface's own there is above the
+water, and is never read. A place with no bed, past the end of one, gives no depth to aim by: the ray goes on to where it was aimed
+and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the
+composite adds; with `thinWaterReflection: 'disabled'`, or in the view of the indirect diffuse light, which adds no reflection, nothing is.
+
 None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
 surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,
 a morph, rewritten vertices or a material's offset may move past that box counts as seen. The front pass
@@ -51,7 +70,10 @@ traced at every level that traces, in blocks of the water's own side, with the r
 denoising its settings leave on (`ReflectionSettings.frontBlock`, `frontReconstruction`,
 `frontTemporal`, `frontBilateral`, `frontSceneTraces`; the second layer's flags ride in
 `reflectionView.scene.w`, its block in `grid.w`, read by `reflectionBlock` and `reflectionDone`
-through the pipeline's `REFLECTION_LAYER`). Water code and the four `BlendGraph` outputs
+through the pipeline's `REFLECTION_LAYER`). With the denoising off, its default, nothing averages the
+rays: a hit is accepted at the middle of the noise (`reflectionEdgeNoise`), never by a draw a pixel, which
+showed as grain. The far march (`reflectionLinearTrace`) starts at that middle too, and looks once more where the ray went behind a
+surface and out past its edge within one step: the crest of a far hill shows no band. Water code and the four `BlendGraph` outputs
 exist only in a scene holding water (`BlendProgramSetup.water`). Coefficients are per centimetre:
 depths are metres in the world, centimetres in the law (`WATER_CM`).
 

@@ -10,14 +10,21 @@ import {
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 
+/** The textures made only where a pass reads them: the refraction mask, and the sun apart from the rest of the light. */
+export interface WaterExtraTextures {
+  masked: boolean
+  separate: boolean
+}
+
 /** The textures of the water pass at the size of the render targets, which the passes attach beside them: the copy of
- *  the scene at `1 / factor`, the water's depth, the mask, the water's surface, and the separated sun when `separate`. */
+ *  the scene at `1 / factor`, the water's depth, the water's surface, and the mask and the separated sun
+ *  where a pass reads them (`masked`, `separate`). */
 export function waterTextures(
   device: GPUDevice,
   width: number,
   height: number,
   factor: number,
-  separate: boolean,
+  { masked, separate }: WaterExtraTextures,
 ) {
   const render = attachmentUsage()
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
@@ -32,7 +39,7 @@ export function waterTextures(
       DEPTH_FORMAT,
       render | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
     ),
-    mask: texture('refraction mask', WATER_MASK_FORMAT, render),
+    mask: masked ? texture('refraction mask', WATER_MASK_FORMAT, render) : undefined,
     normals: texture('normals', WATER_NORMALS_FORMAT, render),
     specular: texture('specular', WATER_SPECULAR_FORMAT, render),
     sun: separate ? texture('sun', WATER_SUN_FORMAT, render) : undefined,
@@ -44,7 +51,7 @@ export const waterViews = (textures: ReturnType<typeof waterTextures>) => ({
   sceneColor: textures.sceneColor.createView(),
   sceneDepth: textures.sceneDepth.createView(),
   waterDepth: textures.waterDepth.createView({ aspect: 'depth-only' }),
-  mask: textures.mask.createView(),
+  mask: textures.mask?.createView(),
   normals: textures.normals.createView(),
   specular: textures.specular.createView(),
   sun: textures.sun?.createView(),
