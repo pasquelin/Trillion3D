@@ -10,6 +10,7 @@ import { placeModel } from './loadedModel.ts'
 import { dressedWorld } from './placedMaterials.fixture.ts'
 import { LIVE_MS } from '../residentWait.ts'
 import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
+import { rowFree } from '../../../placement/rows/rows.ts'
 
 const red = () => material.meshStandard({ color: 0xff0000 })
 const URL = 'file:///cache/manifest.json'
@@ -67,6 +68,15 @@ test('a placement dressed in a material draws that slot from a variant, the othe
   assert.ok(hull.declaration === world.paint, 'the file’s surface is left as it was')
   const { variants } = world.models.drawsOf(world.first)
   assert.ok(variants.length === 2 && variants[0] === hullRed && variants[1] === doorRed)
+  // The first placement holds its row in red alone, the second its own in the file's.
+  const free = ({ rows }: ModelMeshSource) => [0, 1].map((index) => rowFree({ rows, index }))
+  assert.deepEqual(
+    [free(hull), free(hullRed)],
+    [
+      [true, false],
+      [false, true],
+    ],
+  )
 })
 
 test('placements wearing the same parameters share one variant: nothing is copied per placement', async () => {

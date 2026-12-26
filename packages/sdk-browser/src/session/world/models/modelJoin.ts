@@ -98,6 +98,7 @@ function setParked(
   entry.state = parked ? 'parked' : 'shown'
   ctx.written++
   ctx.write(model)
+  if (parked) ctx.models.leave(model)
   if (!partitions.length) return
   if (parked) session.leavePartitions?.(partitions)
   else session.followPartitions?.(partitions)

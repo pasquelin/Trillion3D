@@ -6,11 +6,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lcgFractions } from '../../../../../math/src/sequence/random.ts'
-import { INSTANCE_DATA_STRIDE, type PlacementRows } from '../../../placement/rows/rows.ts'
+import { INSTANCE_DATA_STRIDE, rowFree, type PlacementRows } from '../../../placement/rows/rows.ts'
 import { placedCopies } from './modelCopies.fixture.ts'
 import { ModelInstances } from './modelInstances.ts'
 import { families } from '../../host/families.ts'
 import { fadeTable } from './copyFades.ts'
+import { loadedModel, meshLinks } from './models.fixture.ts'
+import { createWorldModels } from './models.ts'
+import { createWorldRanks } from '../ranks.ts'
 import { copyData, copyRandomOf } from './copyData.ts'
 import { rowSwitches } from './placedRows.ts'
 
@@ -120,4 +123,27 @@ test('a copy’s cached shadow keeps the fade it was drawn with (`Auto`); its ob
   grass.shadowCacheInvalidation = 'always'
   models.pose(grass, true)
   assert.deepEqual(caches(), ['always', 'always', 'always'])
+})
+
+test('a hidden copy holds its row, a destroyed one frees it: one placement or a run of copies', () => {
+  const { grass, models, rows } = copies()
+  const free = () => [1, 2, 3].map((index) => rowFree({ rows, index }))
+  models.pose(grass, false)
+  assert.deepEqual(free(), [false, false, false], 'hidden')
+  models.unplace(grass)
+  assert.deepEqual(free(), [true, true, true], 'destroyed')
+  const { loaded } = loadedModel(meshLinks(1)),
+    one = createWorldModels(createWorldRanks())
+  const [source] = one.drawsOf(loaded).rowed,
+    first = () => rowFree({ rows: source!.rows, index: 0 })
+  one.leave(loaded)
+  assert.ok(first(), 'left before its first write')
+  one.pose(loaded, false)
+  assert.ok(!first(), 'a placement hidden')
+  one.leave(loaded)
+  assert.ok(first(), 'out of the scene')
+  one.pose(loaded, false)
+  assert.ok(!first(), 'and back')
+  one.unplace(loaded)
+  assert.ok(first(), 'and destroyed')
 })

@@ -17,6 +17,7 @@ import { placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
 import { ModelInstances } from './modelInstances.ts'
 import { paintedModel } from './placedMaterials.fixture.ts'
 import { LIVE_MS } from '../residentWait.ts'
+import { rowFree } from '../../../placement/rows/rows.ts'
 
 /** A world of one model placed twice, the first dressed in red paint before the world saw it. */
 async function dressedScene() {
@@ -210,6 +211,26 @@ test('a placement removed, dressed and added back in one turn wears its dress (#
   assert.equal(variants().length, before + 1, 'the rail in blue')
 })
 
+test('a dress that lands once its placement left the scene holds no row', async () => {
+  const { scene, second, contents } = await dressedScene()
+  contents.plan()
+  const session: ModelSession = {
+    growsInPlace: () => true,
+    growPlacements() {},
+    addPlacements: async () => undefined,
+    sourceResident: () => true,
+  }
+  contents.seat(session)
+  second.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
+  contents.restyle(second)
+  contents.seat(session)
+  await contents.joining
+  scene.remove(second)
+  contents.handOver(session)
+  const { rows } = contents.models.drawsOf(second).rowed.at(-1) as ModelMeshSource
+  assert.ok(rowFree({ rows, index: 1 }))
+})
+
 test('a dress waits on its pages for the world’s steps, `LIVE_MS` of them at most', async () => {
   const { second, contents, clock } = await dressedScene()
   contents.plan()
@@ -231,4 +252,21 @@ test('a dress waits on its pages for the world’s steps, `LIVE_MS` of them at m
   const rail = contents.models.drawsOf(second).rowed.at(-1) as ModelMeshSource
   contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
   assert.equal(rail.rows.live[1], 1, 'worn all the same')
+})
+
+test('a placement taken off the scene holds no row, no session drawing it', async () => {
+  const { scene, second, contents } = await dressedScene()
+  const { link } = linkOf(contents)
+  scene.traverse((node) => (node._link = link))
+  const held = () =>
+    (contents.models.drawsOf(second).rowed as ModelMeshSource[]).some(
+      ({ rows }) => !rowFree({ rows, index: 1 }),
+    )
+  contents.plan()
+  assert.ok(held())
+  scene.remove(second)
+  await contents.resolve()
+  contents.seat()
+  contents.plan()
+  assert.ok(!held(), 'off the scene, a session opening without it')
 })
