@@ -21,7 +21,7 @@ import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
 import type { LoadedModel } from './loadedModel.ts'
 import { placedMatrix } from './placementPose.ts'
 import { placedRowOf, rowCasting, rowSwitches, type PlacedRow } from './placedRows.ts'
-import { markPlacerMoved, rowsPlacedBy } from '../../../placement/coplanar/placedSerial.ts'
+import { markPlacerMoved, rowsPlacedBy } from '../../../placement/coplanar/placedNodes.ts'
 
 /** A placement's world times a mesh's, made here before its row takes it. */
 const composed = new Float64Array(MATRIX_VALUES)

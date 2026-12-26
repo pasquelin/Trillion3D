@@ -8,7 +8,8 @@ import { translationList } from '../../../../math/src/matrix/matrix4.fixture.ts'
 import { createCoplanarLayers } from './coplanarLayers.ts'
 import { quad } from './coplanar.fixture.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { enteredWorld, placedSerial } from './placedSerial.ts'
+import { enteredWorld } from './placedNodes.ts'
+import { placedSerial } from './placedSerial.ts'
 
 /** A node of no parent, as far as its number reads it. */
 const node = () => ({ parent: null }) as unknown as Object3D

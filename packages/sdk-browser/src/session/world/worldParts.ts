@@ -53,7 +53,6 @@ import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
-import { compilesDone } from './compilesDone.ts'
 import { sessionLeases, type SessionLeases } from './pageLeave.ts'
 import { worldLoadingOf } from './loading/follow.ts'
 import { grassPushersOf } from './grassPushers.ts'
@@ -181,10 +180,13 @@ function worldDrawing(
   )
   // A preparation's first image, which no one sees: a wait of its run's own, let go with it. Else
   // the first image shown, then every compile of the device done (`compilesDone`): no measure is
-  // taken beside them.
+  // taken beside them. The renderer that drew the image holds them: the core reads it there.
   const shown = prepares
     ? () => new Promise<void>(() => {})
-    : () => whenFirstImageShown(loading()).then(() => compilesDone(device.gpuDevice))
+    : () =>
+        whenFirstImageShown(loading()).then(() =>
+          families.webgpu.get()?.compilesDone(device.gpuDevice),
+        )
   return { device, benchmark: { life, quality: benchmarkOf(device, life, shown) } }
 }
 
