@@ -16,6 +16,7 @@ import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WorldRanks } from './ranks.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { LIVE_MS } from './residentWait.ts'
@@ -100,7 +101,7 @@ export type BatchState = {
   /** The seats each mesh drawn from a row moved to since, oldest first, hidden until one draws. */
   next: Map<Mesh, Next[]>
   /** The meshes seated that no image drew yet (`unseen.ts`), a merged cell's left out. */
-  unseen: Set<Mesh>
+  unseen: Set<Object3D>
   /** Batches a mesh waits in. */
   short: Set<Batch>
   /** The batches handed to the session, their join not settled yet. */
@@ -211,7 +212,6 @@ function moveTo(state: BatchState, mesh: Mesh, at: number) {
   const seat = passed.pop()!
   letGo(state, mesh, passed)
   const left = leave(state, mesh)
-  state.unseen.delete(mesh)
   state.seats.set(mesh, seat)
   if (left) park(state, mesh, left)
   return left
@@ -311,14 +311,14 @@ export function seatArrival(
 
 /**
  * Each mesh moving is handed over to the newest seat it moved to that draws (`draws`), `seated`
- * told with the seat it leaves — one no image drew, to the newest that joined (`unseen.ts`) —: it is
- * drawn from it from now on, the seat it leaves and those it
- * moved to before parked in the same write — no frame draws it nowhere, nor twice. A seat whose
- * batch the session refused never draws: the mesh draws as it did, the refusal said by name, until
- * the next opening opens on it (`handAllOver`). A mesh the world keeps drawn as it leaves
- * (`BatchState.keeps`) stays on the seat it is drawn from: written in another, it would be hidden,
- * out of the scene, before what replaces it draws. True while a seat of any other still waits on its
- * pages: a frame moves it on; what a kept one waits on, its change set asks (`leaving.ts`).
+ * told with the seat it leaves — one no image drew, to the newest that joined (`unseen.ts`) —: it
+ * is drawn from it from now on, the seat it leaves and those it moved to before parked in the same
+ * write — no frame draws it nowhere, nor twice. A seat whose batch the session refused never draws:
+ * the mesh draws as it did, the refusal said by name, until the next opening opens on it
+ * (`handAllOver`). A mesh the world keeps drawn as it leaves (`BatchState.keeps`) stays on the seat
+ * it is drawn from: written in another, it would be hidden, out of the scene, before what replaces
+ * it draws. True while a seat of any other still waits on its pages: a frame moves it on; what a
+ * kept one waits on, its change set asks (`leaving.ts`).
  */
 export function handOver(
   state: BatchState,
@@ -337,7 +337,10 @@ export function handOver(
       !(unseen ? unseenDraws(state, moves[at], dt) : draws(state, moves[at], resident, dt, asked))
     )
       at--
-    if (at >= 0) seated(mesh, moveTo(state, mesh, at))
+    if (at >= 0) {
+      state.unseen.delete(mesh)
+      seated(mesh, moveTo(state, mesh, at))
+    }
     for (const seat of moves) waiting ||= waitsOnPages(state, seat)
   }
   return waiting
