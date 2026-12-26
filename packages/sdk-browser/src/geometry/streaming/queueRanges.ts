@@ -110,8 +110,6 @@ export function createTransferQueue() {
         head = reading < HEADS_IN_FLIGHT ? first(heads) : undefined
       const job = page && head ? (ahead(head, page) ? head : page) : (page ?? head)
       if (!job) return undefined
-      // Out before its neighbours are met: a range of no byte would meet itself.
-      remove(job)
       const room = Math.max(job.bytes, maxTransferBytes - activeBytes) - job.bytes
       const run = ranges.around(job, room, HEADS_IN_FLIGHT - reading - Number(job.head))
       for (const each of run) {
