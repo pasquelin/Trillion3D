@@ -6,7 +6,7 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import { isDecalNode, isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { PlacedObject } from '../../../../sdk-core/src/world/object/placedObjects.ts'
-import { enteredWorld } from '../../placement/coplanar/placedSerial.ts'
+import { enteredWorld } from '../../placement/coplanar/placedNodes.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
  *  meshes, models and volumes, and whether a light entered or left. The meshes and the models count

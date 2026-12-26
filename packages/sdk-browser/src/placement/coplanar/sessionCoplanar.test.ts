@@ -7,12 +7,15 @@ import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flushCoplanarLayers } from './sessionCoplanar.ts'
+import { PlacedRow } from '../../session/world/models/placedRows.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { box } from '../../session/world/contentsAhead.fixture.ts'
 import { square } from './coplanar.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { compactList, renumberHeld, renumberingOf } from '../ranks/rankMap.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { enteredWorld, objectPlacedBy, placedCount, rowsPlacedBy } from './placedSerial.ts'
+import { enteredWorld, placedCount, rowsPlacedBy } from './placedNodes.ts'
 
 test('a line reaches over the layer the compiler stacked a decal to on a face, its record written again', () => {
   const world = { elements: Array.from(IDENTITY_MATRIX4) }
@@ -163,13 +166,11 @@ test('the copies of two files in one plane are stacked by their models, then by 
 })
 
 /** A root of a cell's row of a streamed model: it draws the file's mesh of rank `mesh`, its row the
- *  placement's own object of it, which stands for `model` (`objectPlacedBy`). */
+ *  placement's own object of it, which stands for `model` (`PlacedRow`). */
 function cellRoot(model: Object3D, mesh: number, from: number, to: number) {
   const root = square(from, to)
   Object.assign(root.pages[0].drawSource, { mesh })
-  const own = {}
-  objectPlacedBy(own, model)
-  return at(root, { sources: [own] }, 0)
+  return at(root, { sources: [new PlacedRow(model as LoadedModel, box())] }, 0)
 }
 
 test('a streamed model’s own objects take its place against another model', () => {
