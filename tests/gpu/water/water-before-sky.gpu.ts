@@ -1,7 +1,7 @@
 // Water with nothing behind it but the sky (#1819), on the device a page is granted (`skyWaterPage.ts`): under a sky, clouds, a height
-// fog, that fog scattered in the image and the haze marched on the surfaces, the water differs from the view without it, its opaque
-// layer shows its colour, the sky over the horizon does not change, and clear water shows the sky itself. The same over a floor is the
-// witness. With `TRILLION3D_WATER_SHOTS` naming a folder, each image is written there as PNG.
+// fog, that fog scattered in the image, the haze marched on the surfaces and the light shafts over kilometres of water, the water differs
+// from the view without it, its opaque layer shows its colour, the sky over the horizon does not change, and clear water shows the sky itself.
+// The same over a floor is the witness. With `TRILLION3D_WATER_SHOTS` naming a folder, each image is written there as PNG.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -67,6 +67,9 @@ test('water in front of the sky alone keeps its surface and its opaque layer, an
     )
     hold(`${view}: the water shows the sky, ${most} apart, ${pixels} pixels`, most <= SAME)
   }
+  const { most: dimmed } = furthest(imageOf('farShafts-unshafted'), imageOf('farShafts-none'), SAME)
+  console.log(`the light shafts darken the fog by ${dimmed} at most`)
+  hold('the light shafts show', dimmed >= SEEN)
   hold('the clouds show', apart(read['clouds-none']!.sky, read['sky-none']!.sky) >= SAME)
   hold(
     'clear water upright before the sky over the horizon shows it',
