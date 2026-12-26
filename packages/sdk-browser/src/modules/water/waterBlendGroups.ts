@@ -67,7 +67,8 @@ export const waterBlendEntries = (
 export const WATER_SHADE_TEXTURES = 5
 
 /** Whether `device` holds the fog's textures in the fragment stage of the water's shading beside all it may read, on the blend layout
- *  `blend`: clear water then shows the sky under its fog (`fsWaterFogged`). WebGPU's sixteen do not: the sky is shown unfogged. */
+ *  `blend`: clear water then shows the sky under its fog (`fsWaterFogged`). WebGPU's sixteen do not, nor some of the
+ *  grants up to 26: the sky is shown unfogged there. */
 export function waterFogFits(device: GPUDevice, blend: GPUBindGroupLayout) {
   const entries = blendLayoutEntriesOf(blend)
   if (!entries) return false
