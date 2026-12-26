@@ -56,19 +56,24 @@ const BATCH = 64,
   BATCHES = 30,
   STEADY = 0.5
 
-/** The image of a view once steady: `BATCH` images on, no patch has moved. The programs in flight are waited for before each image, and
- *  the sky, which lands between two images (`landSky`), is there. */
-async function steady(world: World) {
+/** `BATCH` images drawn, the programs in flight waited for before each: the last one. */
+async function drawn(world: World) {
+  for (let i = 0; i < BATCH; i++) {
+    await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+    world.render()
+  }
+  return imageOf(world)
+}
+
+/** The image of a view once steady: `BATCH` images on, no patch has moved, and the sky, which lands between two images (`landSky`), has replaced
+ *  the background `bare` of the world. */
+async function steady(world: World, bare: number[]) {
   const patches = Object.values(PATCHES)
   let last: number[][] | undefined
   for (let batch = 1; batch <= BATCHES; batch++) {
-    for (let i = 0; i < BATCH; i++) {
-      await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-      world.render()
-    }
-    const image = await imageOf(world)
+    const image = await drawn(world)
     const now = patches.map((patch) => meanOf(image, patch))
-    const lit = apart(meanOf(image, PATCHES.sky), [0, 0, 0]) > 1
+    const lit = apart(meanOf(image, PATCHES.sky), bare) > 1
     if (lit && last?.every((mean, i) => apart(mean, now[i]!) <= STEADY))
       return { image, frames: batch * BATCH }
     last = now
@@ -87,16 +92,17 @@ async function show([air, views]: readonly [Air, readonly Case[]]) {
   try {
     await ready
     world.exposure = 1
-    world.scene.sky = { sun: { intensity: 4 }, ...AIRS[air] }
     if (air === 'marchedHaze') world.skyQuality = { aerialFastOnOpaque: false }
     world.camera.position.set(LOOK.eye[0]!, LOOK.eye[1]!, LOOK.eye[2]!)
     world.camera.lookAt(LOOK.at[0]!, LOOK.at[1]!, LOOK.at[2]!)
     world.camera.updateMatrixWorld(true)
+    const bare = meanOf(await drawn(world), PATCHES.sky)
+    world.scene.sky = { sun: { intensity: 4 }, ...AIRS[air] }
     for (const view of views) {
       const from = performance.now()
       const clear = stand(world, air, view)
       await world.awaitPages()
-      const { image, frames } = await steady(world)
+      const { image, frames } = await steady(world, bare)
       const name = `${air}-${view[0]}${view[1] ? '-floor' : ''}`
       shown.push({ name, image, frames, ms: Math.round(performance.now() - from) })
       clear()

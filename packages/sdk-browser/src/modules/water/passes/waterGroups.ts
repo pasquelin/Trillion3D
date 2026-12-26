@@ -236,7 +236,7 @@ export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
  *  its depth's row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
- *  left to the projection (`sun.projected`). Returns whether the refraction mask is made this image. */
+ *  left to the projection (`sun.projected`), and whether the fog is laid over the water (`fogged`). Returns whether the refraction mask is made this image. */
 export function writeWaterParams(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -244,6 +244,7 @@ export function writeWaterParams(
   v: WaterSettings,
   separate: boolean,
   sun: { readonly layer: number; readonly projected: boolean },
+  fogged = false,
 ) {
   const { paramWords: words, paramInts: ints } = targets
   words.set(invertMatrix4(invertTo, viewProj), WATER_AT.inverseViewProjection)
@@ -271,6 +272,7 @@ export function writeWaterParams(
   // mask only multiplies on top of the water's own cascades. `sun.layer` is the forward sun's layer in either mask (−1 none).
   ints[WATER_AT.filters] = sun.projected ? 1 : 0
   ints[WATER_AT.filters + 2] = Math.max(sun.layer, 0)
+  ints[WATER_AT.filters + 3] = fogged ? 1 : 0
   // The settings' words are written once, then when a setting or the separation moved.
   if (targets.watch.moved || !targets.written || targets.separate !== separate) {
     targets.masked = putSettings(targets, v, separate)
