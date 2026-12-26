@@ -190,6 +190,8 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
       for (const cells of modelPartitions(model)) cells.show(false)
       fates.told(model)
     },
+    /** Whether `model`'s join ended, whatever it ended on. */
+    settled: (model: LoadedModel) => (held.get(model)?.state ?? 'joining') !== 'joining',
     /** Whether the session draws `model` (`Held`, `shown`). */
     shown: (model: LoadedModel) => held.get(model)?.state === 'shown',
     /** How far `model`, which a change set brought, draws (`Arrival`): coming while it joins or
@@ -201,7 +203,9 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
       const code = families.modelArrival.get()
       const state = held.get(model)?.state
       if (state !== 'shown') return state === 'refused' ? 'whole' : 'coming'
-      return code?.drawnWhole(models.drawsOf(model), model, walks, session) ? 'whole' : 'drawn'
+      return code?.drawnWhole(models.drawsOf(model), model, walks, session, models.dressed(model))
+        ? 'whole'
+        : 'drawn'
     },
     /** `model`, which the scene lost while it drew, is parked now, in the write before the frame
      *  that draws what replaces it. */
