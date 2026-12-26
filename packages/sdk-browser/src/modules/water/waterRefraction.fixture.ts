@@ -46,7 +46,7 @@ export interface Shot {
 }
 
 /** What the volume gives that is read here. */
-type Volume = { depth: number; sky: number[]; skyShare: number[] }
+type Volume = { depth: number; skyShare: number[] }
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
 function placeOf(point: Vec) {
@@ -159,7 +159,7 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
-    ...{ read, reads: places.length, sky: out.sky, skyShare: out.skyShare },
+    ...{ read, reads: places.length, skyShare: out.skyShare },
     /** The way from the surface to the bed where it is read, in centimetres. */
     way: Math.sqrt(dot(to, to)) * 100,
   }

@@ -345,8 +345,6 @@ function fogCalls(
       if (!pass?.ready || !resources) return undefined
       return { layout: pass.layout, fogSphere: pass.fogSphere, group: pass.groupOf(resources) }
     },
-    /** Lays the fog over the water pass's copy of the scene (`fogBehindWaterPass`). */
-    fogBehindWater: fogBehindWaterPass(state, statics, placeholders),
   }
 }
 
@@ -671,27 +669,6 @@ function fogPass(
     const resources = fogResourcesOf(state, placeholders)
     if (!pass || !resources) return
     pass.draw(encoder, hdr, resources, state.drawn[0], state.drawn[1], holdout, mist)
-  }
-}
-
-/** The lighting's `fogBehindWater`: the fog over the scene without the thin water, at the depths the water pass's copy holds, from the
- *  resources the frame was bound to; nothing while the fog pass is not asked or compiled. */
-function fogBehindWaterPass(
-  state: LightingState,
-  statics: Statics,
-  placeholders: ReturnType<typeof createDeferredPlaceholders>,
-) {
-  return (
-    encoder: GPUCommandEncoder,
-    target: GPUTextureView,
-    waterDepth: GPUTextureView,
-    width: number,
-    height: number,
-  ) => {
-    const pass = statics.fog()
-    const resources = fogResourcesOf(state, placeholders)
-    if (!pass?.ready || !resources) return
-    pass.drawBehindWater(encoder, target, resources, waterDepth, width, height)
   }
 }
 

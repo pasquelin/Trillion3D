@@ -38,7 +38,15 @@ export function waterWords(camera: EngineCamera, size: readonly [number, number]
   }
   const device = { queue: { writeBuffer: () => {} } }
   const sun = { layer: 0, projected: false }
-  writeWaterParams(rt as never, device as never, targets as never, {} as never, false, sun)
+  writeWaterParams(
+    rt as never,
+    device as never,
+    targets as never,
+    {} as never,
+    false,
+    sun,
+    [0, 0, 0, 1],
+  )
   const word = (from: number, count = 4) => [...paramWords.subarray(from, from + count)]
   const water = {
     inverseViewProjection: new Mat(word(WATER_AT.inverseViewProjection, 16)),

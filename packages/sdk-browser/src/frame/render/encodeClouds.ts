@@ -4,7 +4,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyDrawn } from './skyRoots.ts'
 import { WATER_LAID } from '../../lighting/deferred/worldAtWgsl.ts'
 import { encodeOpaqueHaze, encodeSky } from './encodeAtmosphere.ts'
-import { encodeHeightFog } from './encodeHeightFog.ts'
+import { encodeHeightFog, fogLays } from './encodeHeightFog.ts'
 import { encodeSeparateFog, finishSeparateFog, planSeparateFog } from './encodeFogSeparate.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { waterViewOf } from '../../modules/water/engine.ts'
@@ -23,7 +23,13 @@ import { waterViewOf } from '../../modules/water/engine.ts'
 const holdsForWater = (rt: WebgpuPagesRuntime) => waterViewOf(rt).stage === 'after'
 
 /** What the image lays over the lit image after the thin water, held until then (`encodeAfterWater`): by image, none once played. */
-const afterWater = new WeakMap<WebgpuPagesRuntime, { lay: () => void; finish: () => void }>()
+const afterWater = new WeakMap<
+  WebgpuPagesRuntime,
+  { lay: () => void; finish: () => void; fogs: boolean }
+>()
+
+/** Whether a fog, a haze or the loading mist waits for the thin water in this image, laid over it once it is shaded. */
+export const waterFogWaits = (rt: WebgpuPagesRuntime) => !!afterWater.get(rt)?.fogs
 
 /** The sky where no surface was drawn, the fog and the haze, in the order of the image. With no separate fog: the sky, the fog over the lit image and the sky, then the haze.
  *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: a dome drawn (no `airSky`) stands for the sky, none of the atmosphere's is drawn; else the textures come first and the
@@ -44,10 +50,10 @@ function layAtmosphere(
     if (air) encodeOpaqueHaze(rt, encoder)
     return
   }
-  if (airSky) encodeSeparateFog(rt, encoder)
+  if (airSky) encodeSeparateFog(rt, encoder, water)
   if (sky) encodeSky(rt, encoder)
   if (air) encodeOpaqueHaze(rt, encoder)
-  if (!airSky) encodeSeparateFog(rt, encoder)
+  if (!airSky) encodeSeparateFog(rt, encoder, water)
 }
 
 /** The sky where no surface was drawn (`air`: the image shows an atmosphere), the fog over the lit image
@@ -79,6 +85,7 @@ export function encodeSkyAndClouds(
     afterWater.set(rt, {
       lay: () => layAtmosphere(rt, encoder, air, separate, airSky, true),
       finish: () => finishSeparateFog(rt, encoder),
+      fogs: fogLays(rt, air),
     })
   } else layAtmosphere(rt, encoder, air, separate, airSky, false)
   // The clouds are the sky's code's: none while it is absent.
