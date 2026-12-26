@@ -6,7 +6,7 @@
 //! each in its cluster's layout (`trillion3d_page_codec::OPTIONAL`). A voxel
 //! actor's cluster is its voxel page as it is (`voxel::voxel_dag`), a box a brick, drawn as a
 //! primitive's voxel pages are. Either page gives its descriptor's facts as the codec states them
-//! (`PageFacts`), which `dag_records::page_facts` writes.
+//! (`PageFacts`), which `records::page_facts` writes.
 use super::merge::WorldDag;
 use super::*;
 use crate::dag::bounds::page_grid;

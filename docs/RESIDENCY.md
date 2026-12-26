@@ -102,7 +102,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 | Update: pages, victims, installs     | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts`                                                                                |
 | Pool-pressure quality                | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts`                                                                                     |
 | Nine settings                        | `packages/sdk-core/src/contracts/streamingOptions.ts`                                                                                              |
-| Pacing installs                      | `geometry/integration/frameBudget.ts` (`createFrameGate`)                                                                                          |
+| Pacing installs                      | `geometry/integration/frameGate.ts` (`createFrameGate`)                                                                                            |
 | Cluster records; visible list        | `geometry/cluster/clusterResidency.ts`, `geometry/cluster/infoWrite.ts`, `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
 | Root cover pins                      | `geometry/residency/pinUpdater.ts`, `geometry/pages/pool/eviction.ts`                                                                              |
 | What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts`                                                 |
@@ -235,6 +235,7 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 | Bundles HLOD cells hold         | `partition/cellHolds.ts`                                          |
 | HLOD cell wished, held, told    | `hlod/hlodCells.ts`, `dag/worlds/worldFollow.ts`                  |
 | Instanced HLOD actor placements | `hlod/hlodRows.ts`, `partition/placements.ts:placeActor`          |
+| HLOD actor records, by cell     | `hlod/worldHeadReads.ts`, `frame/prepare/lateActors.ts`           |
 
 - Error target never shortens reach: a cell left unread would be missing, not coarser.
 - A cell's HLOD actor stays drawn until its replacement is ready (`dag/worlds/worldFollow.ts`).

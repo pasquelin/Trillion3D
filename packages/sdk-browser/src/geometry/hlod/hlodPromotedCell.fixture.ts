@@ -5,16 +5,16 @@
 // cut's own follower (`../dag/worlds/worldFollow.ts`) as a frame does, the actors' root pages
 // resident while their cells hold them — at once, or frames after the hold landed —, and what
 // draws each point of the tile counted.
-import {
-  CHAIN_ACTOR,
-  type WorldRootsCluster,
-} from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import { CHAIN_ACTOR } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRootsDag.fixture.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { createHlodCells } from './hlodCells.ts'
-import { worldRootDag } from './worldHlod.ts'
-import { worldRootPages } from './worldRootPages.ts'
+import { hlodOf } from './worldHlod.fixture.ts'
 import { packBundles, worldPage } from './worldRootsPages.fixture.ts'
 import { inCullingOrder } from './worldCulling.fixture.ts'
+import { noObjects, noRows } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
+import { SHARED_ROOTS_VERSION } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
+import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 import { createCellHolds } from '../partition/cellHolds.ts'
 import { createStreamingSource, type StreamingSource } from '../partition/source.ts'
 import { createLoadSlots } from '../partition/loadSlots.ts'
@@ -77,13 +77,13 @@ function chainOf(built: readonly boolean[]) {
   }
 }
 
-/** The world DAG of the chain: each built actor one root cluster over its cell's box, its page alone
+/** The world of the chain: each built actor one root cluster over its cell's box, its page alone
  *  in its own bundle, the root page its cell holds — the tile's actors three clusters in their one
  *  bundle in the cook, one here alike —, packed in the one cut and followed by its own follower. */
 function worldOf(chain: ReturnType<typeof chainOf>, built: readonly boolean[]) {
   const actors = built.flatMap((made, cell) => (made ? [cell] : []))
   const pages = actors.map((_, at) => [worldPage(at).bytes])
-  const { bundles } = packBundles(pages, () => '0')
+  const { bin, bundles } = packBundles(pages, () => '0')
   const clusters: WorldRootsCluster[] = actors.map((cell, at) => {
     const [x0, y0, z0, x1, y1, z1] = CELLS[cell].box
     const centre = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]
@@ -107,18 +107,26 @@ function worldOf(chain: ReturnType<typeof chainOf>, built: readonly boolean[]) {
   })
   const dag = inCullingOrder({ clusters, groups: [] })
   const hlod = CELLS.map((_, cell) => (built[cell] ? [actors.indexOf(cell)] : []))
-  const root = worldRootDag(
+  const root = hlodOf(
     {
-      ...dag,
-      url: 'world-roots.bin',
-      chain,
-      bundles,
-      hlod,
-      rows: { count: new Uint32Array(CELLS.length) },
+      version: SHARED_ROOTS_VERSION,
+      payload: { url: 'world-roots.bin', sha256: '0', bytes: bin.byteLength },
+      pages: actors.map((_, bundle) => ({
+        ...{ bundle, offset: 0, bytes: pages[bundle][0].byteLength, level: 1, lodError: 1 },
+      })),
+      ...{ bundles, hlod, chain, worldActors: [] },
+      ...{ rows: noRows(CELLS.length), objects: noObjects(CELLS.length) },
     },
-    worldRootPages,
-  )!
-  const packed = packDagSelection([root as unknown as DagRoot])
+    dag,
+  )
+  const packed = packDagSelection(
+    root.actors.map((actor) => {
+      const own = root.pagesOf(actor.hlod)
+      return { ...actor, pages: own, world: IDENTITY_WORLD } as unknown as DagRoot
+    }),
+    undefined,
+    { ...root.chain, instances: 1 },
+  )
   const follower = createLinkFollower({ packed, cold: () => {} })!
   return { packed, follower, world: packed.world! }
 }
@@ -144,6 +152,10 @@ export function followed(reach: Reach = {}) {
   const { lag = 0, loadingCells, fails = [], built = BUILT } = reach
   const chain = chainOf(built)
   const { packed, follower, world } = worldOf(chain, built)
+  /** Per packed page, the cell whose actor it is of. */
+  const cellOf = (packed.worldSources as DagRoot[]).flatMap(({ pages, hlod }) =>
+    pages.map(() => hlod!.cell),
+  )
   const hold = async (cell: number) => {
     if (fails.includes(cell)) throw new Error(`cell ${cell}'s bundle is unreadable`)
   }
@@ -169,16 +181,13 @@ export function followed(reach: Reach = {}) {
       return source.ranked(bounds, at, grid.range, cell, grid)
     },
   } as unknown as Ranker
-  const base = follower.pageBase(0)
   /** Per cell whose hold landed, the frame its actor's root page is resident from. */
   const residentFrom = new Map<number, number>()
   let now = 0
   const residency = {
     length: packed.pageCount,
     flag: (page: number) => {
-      const rank = page - base
-      if (rank < 0 || rank >= world.hlod.length) return 0
-      const from = residentFrom.get(world.hlod[rank])
+      const from = residentFrom.get(cellOf[page])
       return from !== undefined && now >= from ? 1 : 0
     },
   }

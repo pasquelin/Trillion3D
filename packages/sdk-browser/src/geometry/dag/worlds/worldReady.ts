@@ -36,7 +36,7 @@ import type { createSwitchWarmth } from './worldWarm.ts'
  *  wished, its cell files placed, one of them refused for good, its actor's hold failed, only
  *  loaded. */
 type ReadyState = {
-  world: Pick<PackedWorld, 'actor' | 'layer' | 'parent' | 'rootsOf' | 'rowsOf'>
+  world: Pick<PackedWorld, 'actor' | 'layer' | 'parent' | 'roots' | 'rows'>
   below: readonly (readonly number[])[]
   told: Uint8Array
   visible: Uint8Array
@@ -59,7 +59,7 @@ type Ready = Omit<ReadyState, 'world'> & ReadyState['world']
 
 /** Whether cell `cell` has an actor that stands for it: built, wearing a page or a row. */
 const stands = (r: Ready, cell: number) =>
-  (r.actor[cell] & CHAIN_ACTOR.built) !== 0 && (r.rootsOf[cell].length > 0 || r.rowsOf[cell] > 0)
+  (r.actor[cell] & CHAIN_ACTOR.built) !== 0 && (r.roots[cell] > 0 || r.rows[cell] > 0)
 
 /** Whether cell slot `at` of `told`, the words the partition told the follower (`CELL_TOLD`), holds
  *  `bit`: the one reader of a told bit, the follower's (`worldFollowState.ts`) and the
@@ -139,7 +139,7 @@ function actorDrawn(r: Ready, base: number, cell: number) {
  *  nothing: each of its roots given up for good, and no row of its own. One with a part of its
  *  roots given up draws the rest, a hole where they lie — as it shows from afar. */
 const drawsNothing = (r: Ready, at: number, cell: number) =>
-  r.rowsOf[cell] === 0 && r.refused[at] === r.rootsOf[cell].length
+  r.rows[cell] === 0 && r.refused[at] === r.roots[cell]
 
 /** Whether an actor draws over cell `cell` at `base`, not shown: the first up the chain — its own,
  *  or the actor of a cell over it — the distance rule draws (`actorDrawn`), there to be seen:
@@ -170,8 +170,8 @@ function warmedOut(r: Ready, base: number, cell: number) {
 /** The readiness of the cells of `state`. */
 export function createCellReadiness(state: ReadyState) {
   const { world, ...follower } = state
-  const { actor, layer, parent, rootsOf, rowsOf } = world
-  const r: Ready = { actor, layer, parent, rootsOf, rowsOf, ...follower }
+  const { actor, layer, parent, roots, rows } = world
+  const r: Ready = { actor, layer, parent, roots, rows, ...follower }
   return {
     /** Whether cell `cell` at `base` is loaded (`loaded`). */
     loaded: (base: number, cell: number) => loaded(r, base, cell),

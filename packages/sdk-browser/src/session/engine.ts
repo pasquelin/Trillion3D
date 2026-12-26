@@ -36,7 +36,7 @@ import type { EngineContext, Engine } from './engine/types.ts'
 import type { EngineFactory } from './engine/factory.ts'
 import type { ExplorerPageSources } from './pageSources.ts'
 import type { ExplorerSession } from './session.ts'
-import { moduleGatesOf } from './moduleGates.ts'
+import { moduleGatesOf } from './moduleGatesOf.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { drawingSize } from '../gpu/core/drawingSize.ts'
 import { checkFixedTimeStep } from './interactiveOptions.ts'
@@ -157,6 +157,7 @@ function optionContext(session: ExplorerSession) {
       options.diagnosticGpuVariant,
       diagnosticChannel.detail,
     ),
+    slotFloor: options.slotFloor,
     guides: options.guides,
     particles: options.particles,
     grassBlades: options.grassBlades,
