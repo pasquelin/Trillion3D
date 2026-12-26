@@ -243,6 +243,55 @@ const ENTERING_CLOSURE = '\n  screenClosure=closure;'
 /** What every indirect pass of several closures runs on entering one: the closure the traced reflection's reads (`resolvedReflectionTexel`) take their layers of the target from. */
 const ENTERING_REFLECTION = '\n  reflectionClosure=closure;'
 
+/** The ambient light on the diffuse colour `diffuse`: the environment's — the sky light's with it where the program lights the sky itself, the cube
+ *  captures' over it with `captured` — and the baked light volume's. */
+function ambientTerms(
+  diffuse: string,
+  bounce: boolean,
+  skyShadowing: boolean,
+  cut: LitPixelCut,
+  captured: boolean,
+) {
+  // The ambient light's occlusion: in the program that reads the gathered light, no more than the share its rays left open (`screenAmbientOpen`).
+  const open = bounce ? 'ambientOpen' : 'occlusion.sky'
+  const sky = skyShadowing
+    ? `environmentLightingOccluded(${diffuse},N,${open},skyVis)`
+    : sharesPlainVisibility(bounce, skyShadowing, cut)
+      ? `environmentLightingWith(${diffuse},N,${open},PI*skyLightDiffuseOccluded(skyVis))`
+      : `environmentLighting(${diffuse},N,${open})`
+  const environment = captured
+    ? `capturedAmbient(${sky},${diffuse},N,${bounce ? `min(occlusion.both,${open})` : 'occlusion.both'})`
+    : sky
+  const lightmap = `bakedLightVolumeLighting(coord,${diffuse},${open})`
+  return `${environment}+${lightmap}`
+}
+
+/** The statements before the lights are summed: the bounce's raw view, the occlusions, the capsules' shadow and the light at a thin surface's back. */
+const startingStatements = (
+  bounce: boolean,
+  skyShadowing: boolean,
+  cut: LitPixelCut,
+  capsule: boolean,
+  captured: boolean,
+) => `${
+  captured
+    ? `
+ capturePoint=P;`
+    : ''
+}${
+  bounce
+    ? `
+ if(lightView==4u){return vec4f(bounceIrradiance(coord,N,P,view.lightParams.w),0.0);}
+ ${screenFoliageStatement(cut)}`
+    : ''
+}
+ ${AMBIENT_OCCLUSION_STATEMENT}${capsule ? '\n let capsuleFactor=capsuleIndirectAt(coord);' : ''}${skyShadowing ? `\n ${skyShadowingStatements(cut.lobes)}` : ''}${thinSkyBackStatement(bounce, skyShadowing, cut)}${
+   bounce && cut.thin
+     ? `
+ ${THIN_SCREEN_BACK_STATEMENT}`
+     : ''
+ }`
+
 /** The entry `indirectMain`. */
 function indirectMainWgsl(
   bounce: boolean,
@@ -264,37 +313,12 @@ function indirectMainWgsl(
       : skyShadowing
         ? INDIRECT_TERMS.skyShadowed
         : INDIRECT_TERMS.direct
-  // The ambient light's occlusion: in the program that reads the gathered light, no more than the share its rays left open (`screenAmbientOpen`).
-  const open = bounce ? 'ambientOpen' : 'occlusion.sky'
-  const sky = skyShadowing
-    ? `environmentLightingOccluded(${diffuse},N,${open},skyVis)`
-    : sharesPlainVisibility(bounce, skyShadowing, cut)
-      ? `environmentLightingWith(${diffuse},N,${open},PI*skyLightDiffuseOccluded(skyVis))`
-      : `environmentLighting(${diffuse},N,${open})`
-  const environment = captured
-    ? `capturedAmbient(${sky},${diffuse},N,${bounce ? `min(occlusion.both,${open})` : 'occlusion.both'})`
-    : sky
-  const lightmap = `bakedLightVolumeLighting(coord,${diffuse},${open})`
+  const ambient = ambientTerms(diffuse, bounce, skyShadowing, cut, captured)
   const reflection = diffuseView ? 'vec3f(0.0)' : cubed ? '(indirect[1]+cube[1])' : 'indirect[1]'
   // The statements after the pixel is read: one closure's, or, for a view whose pixels hold several, those of each closure the record holds, summed by coverage.
-  const body = (done: (light: string) => string) => `${
-    captured
-      ? `
- capturePoint=P;`
-      : ''
-  }${
-    bounce
-      ? `
- if(lightView==4u){return vec4f(bounceIrradiance(coord,N,P,view.lightParams.w),0.0);}
- ${screenFoliageStatement(cut)}`
-      : ''
-  }
- ${AMBIENT_OCCLUSION_STATEMENT}${capsule ? '\n let capsuleFactor=capsuleIndirectAt(coord);' : ''}${skyShadowing ? `\n ${skyShadowingStatements(cut.lobes)}` : ''}${thinSkyBackStatement(bounce, skyShadowing, cut)}${
-   bounce && cut.thin
-     ? `
- ${THIN_SCREEN_BACK_STATEMENT}`
-     : ''
- }
+  const body = (
+    done: (light: string) => string,
+  ) => `${startingStatements(bounce, skyShadowing, cut, capsule, captured)}
  let indirect=${terms};${
    cubed
      ? `
@@ -304,7 +328,7 @@ function indirectMainWgsl(
  }
  if(lightView==1u){return vec4f(preExposed(${reflection}${capsule ? '*capsuleFactor' : ''}),0.0);}
  let bounceLight=indirect[0]*occlusion.bounce;${bounce ? '\n let ambientOpen=screenAmbientOpen(coord,occlusion.sky);' : ''}
- let ambientLight=${environment}+${lightmap}${cubed ? '+cube[0]' : ''};${
+ let ambientLight=${ambient}${cubed ? '+cube[0]' : ''};${
    cut.models
      ? `
  if(${scattersPixelModel('pixelModelId')}){scatterAdd(${capsule ? '(bounceLight+ambientLight)*capsuleFactor' : 'bounceLight+ambientLight'});}`
