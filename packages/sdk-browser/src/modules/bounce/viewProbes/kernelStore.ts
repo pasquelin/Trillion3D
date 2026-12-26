@@ -23,6 +23,7 @@ import {
   mipLevelOf,
   occlusionSource,
   raysKey,
+  variantKey,
   viewProbeSources,
   shapeKey,
   type Kernel,
@@ -80,8 +81,9 @@ interface ShapeOf {
   /** The same shape for a probe cache stored in another format, and for a view of several closures, by the format (`ViewProbeKernelStore.kernelsFor`). */
   byLight?: Map<LightAtlasFormat, ShapeOf>
   byLightOverflow?: Map<LightAtlasFormat, ShapeOf>
-  /** The keys of its scene stages' kernels by the cache's format (`tracedKeyOf`, `meshesFor`), and of the stages a pass adds by the format and the stage's key (`stageFor`), written once. */
+  /** The keys of its scene stages' kernels by the cache's format (`tracedKeyOf`, `meshKeyOf`), and of the stages a pass adds by the format and the stage's key (`stageFor`), written once. */
   tracedKeys?: Map<LightAtlasFormat, string>
+  meshKeys?: Map<LightAtlasFormat, string>
   stageKeys?: Map<LightAtlasFormat, Map<string, string>>
 }
 
@@ -236,6 +238,18 @@ function tracedKeyOf(asked: ShapeOf, light: LightAtlasFormat) {
   return key
 }
 
+/** The key of the meshes' stage's kernel (`meshesFor`), whose text also depends on the amortized trace, made once. */
+function meshKeyOf(asked: ShapeOf, light: LightAtlasFormat) {
+  const keys = (asked.meshKeys ??= new Map())
+  let key = keys.get(light)
+  if (key === undefined)
+    keys.set(
+      light,
+      (key = tracedKeyOf(asked, light) + variantKey('amortized', asked.shape.amortized)),
+    )
+  return key
+}
+
 /** The key of the kernel of the stage `stage` a pass adds to the probes of `asked` for a cache stored in `light` (`stageFor`), made once. */
 function stageKeyOf(asked: ShapeOf, light: LightAtlasFormat, stage: ViewProbeStage) {
   const byLight = (asked.stageKeys ??= new Map())
@@ -274,7 +288,7 @@ function sceneKernels(
       own(device)
       const asked = shapeOf(wanted)
       const { light } = set.features
-      const key = tracedKeyOf(asked, light)
+      const key = meshKeyOf(asked, light)
       caches.used(key)
       let kernel = meshStages.get(key)
       if (!kernel) {
@@ -479,7 +493,7 @@ function madeSet(caches: KernelCaches, asked: ShapeOf, parts: readonly SetPart[]
   const made: Record<string, Kernel<string>> = {}
   for (const { name, key } of parts) made[name] = caches.kernels.get(key)!.kernel!
   const { occlusion, temporal, young, youngCopy, ...rest } = made
-  const { extraAo, gatherMips, integrate, heightFog, nearBounce, light } = asked.shape
+  const { extraAo, gatherMips, integrate, heightFog, nearBounce, light, amortized } = asked.shape
   // The kernels of the coarser levels of the filtered radiance are kept in the order of their levels.
   const mips: Kernel<string>[] = [],
     cast: Record<string, Kernel<string> | Kernel<string>[]> = { mips }
@@ -489,7 +503,7 @@ function madeSet(caches: KernelCaches, asked: ShapeOf, parts: readonly SetPart[]
     else cast[name] = kernel
   }
   const set = {
-    features: { extraAo, gatherMips, integrate, heightFog, nearBounce, light },
+    features: { extraAo, gatherMips, integrate, heightFog, nearBounce, light, amortized },
     occlusion,
     temporal,
     young,

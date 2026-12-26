@@ -9,6 +9,12 @@ export interface ViewProbeImage {
   /** The view's frame index, the image's stochastic phase (`stochasticPhase`): its ray directions' turn, its noise, which a fixed index
    *  may move for some of the passes (`createViewProbeParams`). It advances on every image drawn. */
   frame: number
+  /** The images the view has cast since its history began (`followHistory`), whatever its noise's clock does — frozen, begun again —: which
+   *  tiles take their turn, where a probe is traced once in a period. */
+  cast: number
+  /** The index the rays of a probe traced once in a period go through their directions and their noise by: `cast`, or zero where the
+   *  page freezes the images' sequences. */
+  sequence: number
   /** The last image's history is there to read (its view-projection is the one the reflection's radiance holds). */
   history: boolean
   /** The screen is traced (the depth and the last lit image are there). */
