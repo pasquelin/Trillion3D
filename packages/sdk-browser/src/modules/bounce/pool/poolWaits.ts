@@ -124,8 +124,6 @@ const newWaits = () => ({
   unread: new Set<View>(),
   drawn: undefined as View | undefined,
   given: 0,
-  /** The frame of the last pass that carries statistics back: a view drawn since may have opened cells, which `told` asks for. */
-  counted: 0,
 })
 type Waits = ReturnType<typeof newWaits>
 
@@ -140,9 +138,8 @@ function drawView(s: Waits, view: object, moved: boolean, turned: boolean) {
 }
 
 /** `PoolWaits.encoded`. */
-function encodePass(s: Waits, frame: number, change: Taken, told: boolean) {
+function encodePass(s: Waits, frame: number, change: Taken) {
   const { world, drawn, waiting, unread } = s
-  if (told) s.counted = frame
   // A full update a setting forces at every image changes no light: waited for, each would ask the next.
   if (change.restart || change.inputs || (change.discard && !change.forced)) raise(world, frame, 2)
   if (!drawn) return
@@ -210,14 +207,8 @@ export function createPoolWaits(asked: Asked) {
     get drawn() {
       return s.drawn
     },
-    /** The pass of `frame` is encoded, and took `change`; `told`, whether a buffer was free to carry its statistics back. */
-    encoded: (frame: number, change: Taken, told: boolean) => encodePass(s, frame, change, told),
-    /** Whether no statistics tell of the pass of `frame`, all buffers in flight. No image is drawn for them: they are copied once one is back (`told`). */
-    untold: (frame: number) => frame > s.counted,
-    /** The statistics are copied after the pass of `frame`. */
-    told(frame: number) {
-      s.counted = frame
-    },
+    /** The pass of `frame` is encoded, and took `change`. No view waits for its statistics alone: they come later (`tellLast`). */
+    encoded: (frame: number, change: Taken) => encodePass(s, frame, change),
     /** The statistics of the pass of `frame` are back: the cells given since the last ones are of the views that drew meanwhile. */
     read(frame: number, reading: PoolReading) {
       claimCells(unread, waiting, frame, reading.given !== s.given)
