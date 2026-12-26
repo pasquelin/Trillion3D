@@ -182,10 +182,10 @@ fn pagedShadowSunDisk(m:PagedShadowLightMap,startInMap:vec3f,normal:vec3f,disk:P
   let sector=1.0/dot(line/mean,line/mean);
   var lost=0u;
   if(absent[j]!=0u){
-   let of=pagedShadowDiskLineOf(way,j,spread,across,lengthUv,size,disk);
-   let over=of.end/mean;
+   let gap=pagedShadowDiskLineOf(way,j,spread,across,lengthUv,size,disk);
+   let over=gap.end/mean;
    for(var i=0u;i<steps;i++){
-    if((absent[j]&(1u<<i))!=0u){lost|=pagedShadowDiskTold(i,steps,of.slide,0.5,of.core,perStep,max(dot(over,over),1.0));}
+    if((absent[j]&(1u<<i))!=0u){lost|=pagedShadowDiskTold(i,steps,gap.slide,0.5,gap.core,perStep,max(dot(over,over),1.0));}
    }
   }
   hidden+=sector*f32(countOneBits(rings[j]));

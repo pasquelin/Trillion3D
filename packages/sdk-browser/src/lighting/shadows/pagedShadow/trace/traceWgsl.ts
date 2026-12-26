@@ -154,12 +154,12 @@ ${
 
 /** The rest of the light's setup for a receiver that is traced: the screen segment, the filtered read of a
  *  light with no ray, then the ray's reach, its disk, its slopes and its dither. */
-const traceLightTracedText = (screenRay: boolean, disk: boolean) => /* wgsl */ `
+const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
   // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`), its share alone read but by a subsurface receiver (\`pagedShadowSubsurfaceShadow\`). A
   // lane that read holds its result and does not march.
   if(rays==0u){
-   if(directional){result=${disk ? 'pagedShadowSunDisk(lightMap,lightMap.pInMap+axis*startOffset,n,pagedShadowDisk)' : 'pagedShadowSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0)'};}
+   if(directional){result=pagedShadowSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0);}
    else{result=pagedShadowLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth,pixel.info.opacity<0.0);}
    traced=false;
   }else{
@@ -195,6 +195,14 @@ const traceLightTracedText = (screenRay: boolean, disk: boolean) => /* wgsl */ `
    }
   }
  }`
+
+/** The rest of a trace over the sun's disk: the suns' of no ray alone, so no march is compiled, whose registers every lane would hold. */
+const traceDiskText = (screenRay: boolean) => /* wgsl */ `
+ if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
+  result=pagedShadowSunDisk(lightMap,lightMap.pInMap+axis*startOffset,n,pagedShadowDisk);
+ }
+ return result;
+}`
 
 /** The classic shadows' trace of the light, after the setup that found its receiver (`classicTraceWgsl.ts`): one filtered read, no ray, so the share is that of one. */
 const CLASSIC_TRACE_TEXT = /* wgsl */ `
@@ -302,7 +310,7 @@ export const pagedShadowTraceWgsl = (host: PagedShadowTraceHost) => {
           ]),
     ],
     `/** 'participating' = the lane takes part in the trace. */
-${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands', disk)}${traceLightRaysText}`}
+${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : disk ? traceDiskText(input !== 'strands') : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}
 `,
   )
 }
