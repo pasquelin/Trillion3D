@@ -50,6 +50,19 @@ export function meanOf({ body, w, h }: Image, [x, y, width, height]: readonly nu
   return sum.map((value) => Math.round((value / (width! * height!)) * 10) / 10)
 }
 
+/** How far two images are at most over their pixels and channels, and how many pixels are more than `same` apart. */
+export function furthest(a: Image, b: Image, same: number) {
+  let most = 0,
+    pixels = 0
+  for (let at = 0; at < a.body.length; at += 4) {
+    let far = 0
+    for (let c = 0; c < 3; c++) far = Math.max(far, Math.abs(a.body[at + c]! - b.body[at + c]!))
+    most = Math.max(most, far)
+    if (far > same) pixels++
+  }
+  return { most, pixels }
+}
+
 /** How far two colours are at most, over their channels. */
 export const apart = (a: number[], b: number[]) =>
   maxOf(a.map((value, c) => Math.abs(value - b[c]!)))

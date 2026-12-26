@@ -21,7 +21,8 @@ import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { WATER_GROUP, WATER_TILE_PIXELS } from '../waterLayout.ts'
-import { fogAfterWater, type WaterFrame } from './waterFrame.ts'
+import { drawWaterFogCopy } from './waterFogCopy.ts'
+import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -156,7 +157,8 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   return 3
 }
 
-/** The scene's colour, over the image or over the listed tiles alone. Returns the draws encoded. */
+/** The scene's colour, over the image or over the listed tiles alone, then the fog that lies behind the water (`waterFogCopyWgsl.ts`): the image
+ *  lays its fog up to the water alone, once the water is shaded. Returns the draws encoded. */
 export function encodeColourCopy(f: WaterFrame) {
   const { stages, targets } = f
   const { tiledCopy } = f
@@ -171,26 +173,10 @@ export function encodeColourCopy(f: WaterFrame) {
   pass.setBindGroup(0, f.scene.copy)
   if (tiledCopy) pass.drawIndirect(targets.tileArgs, 0)
   else pass.draw(3)
+  // Over the tiles that hold water wherever they are listed by now, though the copy is whole.
+  if (f.fogCopy) drawWaterFogCopy(f.device, pass, f.fogCopy, targets, f.listed && f.prepass)
   pass.end()
-  return 1
-}
-
-/** The height fog laid on the colour copy at the depths of the copy's linear depth (`thinWaterUnderwaterFogWhenCameraIsAboveWater`): the
- *  fog behind the water, the copy being what the water refracts. Not with the camera under the water, whose fog is laid before the water
- *  (`encodeBlend`): it would be laid twice. The sky seen where no surface lies behind the water is left: the water fogs it itself (`waterSkyFogged`). Returns the draws encoded. */
-export function encodeFogBehindWater(f: WaterFrame) {
-  const { rt, targets } = f
-  const deferred = rt.gpu.deferred
-  if (!f.settings.thinWaterUnderwaterFogWhenCameraIsAboveWater || !deferred) return 0
-  if (!fogAfterWater(rt)) return 0
-  deferred.fogBehindWater(
-    f.encoder,
-    targets.views.sceneColor,
-    targets.views.sceneDepth,
-    f.copyWidth,
-    f.copyHeight,
-  )
-  return 1
+  return f.fogCopy ? 2 : 1
 }
 
 /** The clouds laid on the colour copy, for a camera that may intersect the water without being under it (`waterViewOf`): the copy is what the

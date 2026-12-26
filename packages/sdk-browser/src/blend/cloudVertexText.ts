@@ -62,6 +62,9 @@ export interface CloudVertexText {
   /** The statements a fragment runs after it has laid its fog: the cloud layer over it, where the vertices
    *  have not laid it already; none without the clouds. */
   readonly apply: string
+  /** The statements that keep of `skyShare` (a `vec3f`), the share of the colour the sky seen through the water has, what the cloud layer of
+   *  `apply` lets through. */
+  readonly through: string
   /** The statements a thin layer runs on its `fog` (a `vec4f`): the cloud layer over it, as `apply`; none
    *  without the clouds. */
   readonly cloudOver: string
@@ -80,6 +83,7 @@ export const NO_VERTEX_WORDS: CloudVertexText = {
   vertexLanes: '',
   entry: '',
   apply: '',
+  through: '',
   cloudOver: '',
 }
 
@@ -193,6 +197,7 @@ function buildText(clouds: boolean, fog: boolean, key: string): CloudVertexText 
  `,
     entry: `cloudShadeVertex=${extraRead(shade)};`,
     apply: `if(${CLOUD_PER_PIXEL}){rgb=cloudFogged(rgb,in);}`,
+    through: `if(${CLOUD_PER_PIXEL}){skyShare*=cloudFogLayer(in).a;}`,
     cloudOver: ` if(!fogFree&&${CLOUD_PER_PIXEL}){fog=fogStack(cloudFogLayer(in),fog);}\n`,
   }
 }

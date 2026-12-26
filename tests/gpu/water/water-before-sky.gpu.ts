@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { soundPageProof } from '../../kit/device/enginePageProof.ts'
-import { AIRS, PATCHES, apart, meanOf } from './skyWaterCases.ts'
+import { AIRS, PATCHES, apart, furthest, meanOf } from './skyWaterCases.ts'
 import type { run } from './skyWaterPage.ts'
 
 /** The levels, of 255, a surface that shows is at least from the view without it, and two views of one thing are at most apart. */
@@ -58,12 +58,15 @@ test('water in front of the sky alone keeps its surface and its opaque layer, an
       `the marched haze keeps the ${water === 'none' ? 'floor' : 'water over it'}`,
       apart(read[`marchedHaze-${water}-floor`]!.water, read[`sky-${water}-floor`]!.water) <= SAME,
     )
-  // Clear water in a fog shows the fogged sky, whether the scene behind it is fogged or not (`clearFogged`).
-  for (const view of ['fog-clear', 'fog-clearFogged', 'scatteredFog-clear'])
-    hold(
-      `${view}: the water shows the fogged sky`,
-      apart(read[view]!.water, read[`${view.split('-')[0]}-none`]!.water) <= SAME,
+  // Clear water shows the sky under every air, whether the scene behind it is fogged or not (`clearFogged`): each pixel, its outline too.
+  const imageOf = (name: string) => shown.find((view) => view.name === name)!.image
+  for (const view of [...Object.keys(AIRS).map((air) => `${air}-clear`), 'fog-clearFogged']) {
+    const { most, pixels } = furthest(imageOf(view), imageOf(`${view.split('-')[0]}-none`), SAME)
+    console.log(
+      `${view}: at most ${most} from the view without water, ${pixels} pixels past ${SAME}`,
     )
+    hold(`${view}: the water shows the sky, ${most} apart, ${pixels} pixels`, most <= SAME)
+  }
   hold('the clouds show', apart(read['clouds-none']!.sky, read['sky-none']!.sky) >= SAME)
   hold(
     'clear water upright before the sky over the horizon shows it',

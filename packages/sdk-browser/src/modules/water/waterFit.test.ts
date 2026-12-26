@@ -20,7 +20,7 @@ import {
 } from '../../gpu/core/translucentReflection.ts'
 import { reflectionForwardEntries } from '../../lighting/reflections/forwardLayout.ts'
 import { createWaterPipelines, waterGroupEntries } from './waterPipelines.ts'
-import { WATER_SHADE_TEXTURES, waterBlendEntries, waterFogFits } from './waterBlendGroups.ts'
+import { waterBlendEntries } from './waterBlendGroups.ts'
 import { waterWgsl } from './waterStageWgsl.ts'
 import { waterScenePipelines } from './passes/waterSceneStages.ts'
 
@@ -160,7 +160,7 @@ test('pure water, no base material over it (opacity 0), is shaded wherever its d
       assert.match(text, /if\(!waterKeeps\(/, `${where} keeps by the water's test`)
     }
     // The shading begins its surface as a blend layer does, by the one function both call: a step added there reaches the water.
-    for (const caller of ['fsWater', 'fsWaterFogged', 'blendLayer'])
+    for (const caller of ['fsWater', 'blendLayer'])
       assert.match(reachedFunctions(code, [caller], {}), /\bfn blendLayerBegin\(/, caller)
   }
 })
@@ -182,16 +182,6 @@ test("each pass binds the sampled textures it reads and no more: WebGPU's sixtee
   // copy, its depth and the refraction mask, the table.
   const shade = [waterBlendEntries('shade', blend), reflection, waterGroupEntries('shade', true)]
   assert.equal(fragmentTextures(shade), 16)
-  // The fog of the sky it shows takes the volume and the cubemap: past sixteen, so there the water shows the sky unfogged.
-  const fogged = fragmentTextures([waterBlendEntries('shade', blend, true)])
-  assert.equal(fogged, 12)
-  // With the ripples' images, the most the shading reads.
-  assert.equal(fragmentTextures([waterGroupEntries('shade', true)]) + 1, WATER_SHADE_TEXTURES)
-  const fits = (sampled: number) => {
-    const { device: held } = fakeDevice({ limits: desktopLimits(sampled) })
-    return waterFogFits(held, blendLayoutsFor(held, false).full)
-  }
-  assert.deepEqual([16, 48].map(fits), [false, true])
   // The composite: the blend group but the atlases' six lanes (8), the depth and mask behind, the surface, its depth and the sun.
   const composite = [
     waterBlendEntries('composite', blend),

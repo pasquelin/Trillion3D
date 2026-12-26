@@ -84,6 +84,9 @@ function composePipelines(device: GPUDevice, failed: (error: unknown) => void, f
     entries: [
       computeTextureEntry(COMPOSE.sceneColor, 'unfilterable-float', '2d', fragment),
       computeUniformEntry(COMPOSE.scatter, {}, fragment),
+      computeTextureEntry(COMPOSE.waterNormals, 'unfilterable-float', '2d', fragment),
+      computeTextureEntry(COMPOSE.waterSurface, 'uint', '2d', fragment),
+      computeTextureEntry(COMPOSE.waterCopy, 'unfilterable-float', '2d', fragment),
     ],
   })
   // The composition's pipeline is on the fog pass's layout, made when that is.

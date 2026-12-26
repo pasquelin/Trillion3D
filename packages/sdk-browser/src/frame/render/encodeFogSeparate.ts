@@ -149,12 +149,19 @@ function newState(rt: WebgpuPagesRuntime, device: GPUDevice): FogSeparateState {
   }
 }
 
-/** Composes the fog into the textures, over the lit image as it is before the sky, or once the thin water is shaded over the sky. */
-export function encodeSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
+/** Composes the fog into the textures, over the lit image as it is before the sky, or once the thin water is shaded over the sky
+ *  (`water`), which then says what of it is the sky's. */
+export function encodeSeparateFog(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  water: boolean,
+) {
   const state = rt.gpu.fogSeparate
   const hdr = rt.gpu.hdrView
   if (!state?.look || !state.binding || !hdr) return
-  state.gpu.compose(encoder, state.binding.layout, state.binding.group, hdr, state.look)
+  const { layout, group } = state.binding
+  const wrote = water ? rt.blendState.waterTargets?.views : undefined
+  state.gpu.compose(encoder, layout, group, hdr, state.look, wrote)
   state.composed = true
 }
 

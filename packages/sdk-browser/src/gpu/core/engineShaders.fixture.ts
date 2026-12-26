@@ -40,6 +40,7 @@ import { BLEND_SHADER } from './shaderTexts.fixture.ts'
 import {
   SUN_SHADOW_WGSL,
   waterCopyShader,
+  waterFogCopyShader,
   waterMaskShader,
   causticDrawShader,
   causticReachShader,
@@ -116,6 +117,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SHADE_GROUND_COVER: shadeShader({ graph: groundCoverProgram() }),
   BLEND_SHADER,
   WATER_COPY: waterCopyShader(),
+  WATER_FOG_COPY: waterFogCopyShader(true),
+  WATER_FOG_COPY_NO_FOG_SPHERE: waterFogCopyShader(false),
   WATER_MASK: waterMaskShader(),
   WATER_SUN_SHADOW: wgslModule(SUN_SHADOW_WGSL),
   WATER_TILES: waterTileKernels(false),

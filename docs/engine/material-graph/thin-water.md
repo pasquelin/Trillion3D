@@ -35,6 +35,11 @@ the fog, the haze and the clouds after them (`encodeSkyAndClouds`, `encodeAfterW
 the sky's and the water's before it alike: `view.reflection.z` (`writeWaterLaid`) has the fog tell them apart by the depth, and
 `frame.hidden.z` the marched haze. An image without water reads no depth there.
 
+The image lays its fog up to the water alone. The pass that copies the scene lays the rest on the sky (`fsWaterFogCopy`, `waterFogCopyWgsl.ts`):
+the fog without end less the one up to the water, over the tiles that hold water. The haze and the loading mist up to the water are taken out of
+the sky so. Where the fog is drawn into textures of its own, the copy keeps the share of the sky that is left (`water.fogs.x` 2), the water writes
+the sky's share of its colour beside its reflectance (`SKY_SHARE_WGSL`), and `fogSeparateMain` lays the fog without end at that share.
+
 None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
 surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,
 a morph, rewritten vertices or a material's offset may move past that box counts as seen. The front pass

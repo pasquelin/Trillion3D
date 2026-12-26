@@ -7,6 +7,7 @@ import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
 import { WATER_LAID } from '../deferred/worldAtWgsl.ts'
+import { FOG_SCATTER_AMOUNT_WGSL, SKY_SHARE_WGSL } from './scatterShareWgsl.ts'
 import { fogOverModules, fogOverText } from './fogPassWgsl.ts'
 
 /**
@@ -29,12 +30,22 @@ const HALF_MAX = 65504
 const SKY_DEPTH = 1e7
 
 /** The composition's group 1: the lit image the scattering takes a share of, and the amount's scale
- *  and power (`x`, `y`). */
-export const SEPARATE_COMPOSE_BINDINGS = { sceneColor: 0, scatter: 1 } as const
+ *  and power (`x`, `y`); then what the thin water shaded over the sky wrote: its surface (normal and roughness, reflectance and the sky's
+ *  share, `SKY_SHARE_WGSL`) and the copy of the scene it refracts, a one-texel stand-in of each where none was. */
+export const SEPARATE_COMPOSE_BINDINGS = {
+  sceneColor: 0,
+  scatter: 1,
+  waterNormals: 2,
+  waterSurface: 3,
+  waterCopy: 4,
+} as const
 
 const composeText = `
 @group(1) @binding(${SEPARATE_COMPOSE_BINDINGS.sceneColor}) var sceneColor:texture_2d<f32>;
 @group(1) @binding(${SEPARATE_COMPOSE_BINDINGS.scatter}) var<uniform> scatter:vec4f;
+@group(1) @binding(${SEPARATE_COMPOSE_BINDINGS.waterNormals}) var waterNormals:texture_2d<f32>;
+@group(1) @binding(${SEPARATE_COMPOSE_BINDINGS.waterSurface}) var waterSurface:texture_2d<u32>;
+@group(1) @binding(${SEPARATE_COMPOSE_BINDINGS.waterCopy}) var waterCopy:texture_2d<f32>;
 struct SeparateOut{@location(0) fog:vec4f,@location(1) side:vec4f}
 
 // The width of the point spread of a medium: absorption and scattering per metre over the depth s.
@@ -58,15 +69,29 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  let extinction=-log(max(1e-7,transmittance))/way;
  let scattering=extinction;
  let absorption=extinction-scattering;
- let coverage=saturate(1.0-transmittance);
- let base=saturate(coverage*scatter.x);
- let amount=select(pow(base,scatter.y),1.0,scatter.y==0.0);
+ let amount=fogScatterAmount(transmittance,scatter.xy);
  // The scattering takes the background the sky covers, not the sky, as where the sky is laid after the fog.
- let covered=bare&&view.reflection.z==${wgslF32(WATER_LAID.overSky)};
- let scene=select(textureLoad(sceneColor,coord,0).rgb,preExposed(srgbToLinear(view.background.rgb)),covered);
+ let overSky=view.reflection.z==${wgslF32(WATER_LAID.overSky)};
+ let background=preExposed(srgbToLinear(view.background.rgb));
+ let scene=select(textureLoad(sceneColor,coord,0).rgb,background,bare&&overSky);
  var out:SeparateOut;
  out.fog=vec4f(preExposed(over.rgb)+transmittance*amount*scene,1.0);
  out.side=vec4f(spreadWidth(absorption,scattering,way),transmittance*saturate(1.0-amount),0.0,0.0);
+ if(bare||view.reflection.z==${wgslF32(WATER_LAID.none)}||view.viewport.z!=0.0){return out;}
+ let share=skyShareOf(textureLoad(waterSurface,coord,0),textureLoad(waterNormals,coord,0).w);
+ if(all(share<=vec3f(0.0))){return out;}
+ // The sky the water shows is scattered as the sky beside it is: the textures take the fog without end at the sky's share, where the
+ // blur mixes the two, and the copy the water refracts holds what is left of the sky alone (\`skyBehindWater\`).
+ var whole=vec4f(0.0,0.0,0.0,1.0);
+ if(fogsBare()){whole=fogOverBare(pixel,view.display.yzw);}
+ let factor=ceil(f32(textureDimensions(words).x)/f32(textureDimensions(waterCopy).x));
+ let sky=textureLoad(waterCopy,vec2i(pixel.xy/factor),0).rgb;
+ let raw=select(sky/fogSkyLeft(whole.a,transmittance,scatter.xy),background,overSky);
+ let water=max(scene-share*sky,vec3f(0.0));
+ let far=preExposed(whole.rgb)+whole.a*fogScatterAmount(whole.a,scatter.xy)*raw;
+ out.fog=vec4f(preExposed(over.rgb)*(1.0-share)+transmittance*amount*water+share*far,1.0);
+ let wide=spreadWidth(0.0,-log(max(1e-7,whole.a))/${wgslF32(SKY_DEPTH)},${wgslF32(SKY_DEPTH)});
+ out.side.x=mix(out.side.x,wide,max(share.r,max(share.g,share.b)));
  return out;
 }`
 
@@ -74,7 +99,14 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
 export const separateComposeWgsl = (fogSphere: boolean) =>
   wgslBlock(
     `separateComposeWgsl(${fogSphere})`,
-    [...fogOverModules(fogSphere), FULLSCREEN_VERTEX, DEPTH_ROW_WGSL, srgbToLinear],
+    [
+      ...fogOverModules(fogSphere),
+      FULLSCREEN_VERTEX,
+      DEPTH_ROW_WGSL,
+      srgbToLinear,
+      FOG_SCATTER_AMOUNT_WGSL,
+      SKY_SHARE_WGSL,
+    ],
     `${fogOverText}${composeText}`,
   )
 
