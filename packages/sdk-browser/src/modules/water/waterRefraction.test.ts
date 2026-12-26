@@ -3,7 +3,9 @@
 // angles alone (Snell's law), at every display size, render scale, downsample of the copy and projection.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { holds, seen, type Shot } from './waterRefraction.fixture.ts'
+import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 
 for (const flat of [false, true])
   test(`still water shows its bed where Snell's law bends it, ${flat ? 'orthographic' : 'perspective'}`, () => {
@@ -168,4 +170,123 @@ test('the bed moves without a jump as a wave turns its back to the eye', () => {
     }
     before = got
   }
+})
+
+// A pole planted in half a metre of still water, leaning to the right as it goes down, seen from 30° above.
+const POLE = { x: 0.13, z: -6.5, lean: -0.27, half: 0.025, top: 1.2 }
+const POLE_SHOT: Shot = { depth: 0.5, pitch: 30, display: [1920, 1080], pole: POLE }
+
+for (const [how, wave] of [
+  ['still water', {}],
+  ['a wave that leans toward the eye', { lean: 8, turn: 90 }],
+  ['a wave that leans aside', { lean: 8, turn: 200 }],
+] as const)
+  test(`an object planted in the water is shown once, where the law bends it, under ${how}`, () => {
+    let under = 0
+    for (let y = 470; y < 640; y += 8) {
+      let off = 0
+      for (let x = 900; x < 1010; x++) {
+        const shot = { ...POLE_SHOT, ...wave, at: [(x + 0.5) / 1920, (y + 0.5) / 1080] },
+          { pole, above, covered, meets } = seen(shot)
+        if (covered) continue
+        assert.ok(above < 1e-3, `(${x}, ${y}) shows ${above} of the pole above the water`)
+        if (meets) under++
+        if (pole > 0.5 !== meets) off++
+      }
+      // Seven pixels wide: its two edges may each round by a pixel, never a copy beside it.
+      assert.ok(
+        off <= 3,
+        `row ${y}: ${off} pixels show the pole where it is not, or the bed where it is`,
+      )
+    }
+    assert.ok(under > 20, `the pole is seen under the water by ${under} pixels`)
+  })
+
+// The pole of the proof on the card (`tests/gpu/water/water-pole.gpu.ts`), a box, seen from nearby in a small image: a pixel is two
+// centimetres of the water, so the ray's places lie far apart beside the pole's width.
+const NEAR_POLE: Shot = {
+  ...{ depth: 0.5, eye: 2, pitch: Math.atan(2 / 3.4) / DEG2RAD, display: [480, 360] },
+  pole: { x: 0.15, z: -3.4, lean: -0.309, half: 0.026, top: 0.955, deep: 0.025 },
+}
+
+for (const pyramid of [undefined, 'none'] as const)
+  test(`a thick pole seen from nearby shows no copy of its part under the water beside it, ${pyramid ?? 'the'} pyramid`, () => {
+    let [rows, reads, pixels] = [0, 0, 0]
+    for (let y = 180; y < 206; y += pyramid ? 5 : 1) {
+      let [stretches, off, was] = [0, 0, false]
+      for (let x = 230; x < 262; x++) {
+        const got = seen({ ...NEAR_POLE, pyramid, at: [(x + 0.5) / 480, (y + 0.5) / 360] }),
+          green = !got.covered && got.pole > 0.5
+        if (green && !was) stretches++
+        if (!got.covered && green !== got.meets) off++
+        was = green
+        reads += got.reads
+        pixels++
+      }
+      assert.ok(stretches < 2, `row ${y} shows the part under the water ${stretches} times`)
+      assert.ok(off <= 2, `row ${y}: ${off} pixels off where the law bends the pole`)
+      rows += stretches
+    }
+    assert.ok(rows > (pyramid ? 3 : 20), `the pole is seen under the water on ${rows} rows`)
+    assert.ok(reads < (pyramid ? 12 : 9) * pixels, `${reads / pixels} reads a pixel`)
+  })
+
+/** Pixels spread over the lower part of a 1920 by 1080 image. */
+const SPREAD = [310, 500, 690, 880].flatMap((y) =>
+  [200, 700, 1300].map((x) => [(x + 0.5) / 1920, (y + 0.5) / 1080]),
+)
+
+test('over an open bed the depth pyramid spares the way: few reads however deep the water, the same bed shown', () => {
+  for (const pitch of [30, 50])
+    for (const depth of [0.5, 2]) {
+      const shot = { depth, pitch, display: [1920, 1080] as const }
+      let [spared, walked] = [0, 0]
+      for (const at of SPREAD) {
+        const helped = seen({ ...shot, at }),
+          without = seen({ ...shot, at, pyramid: 'none' })
+        assert.ok(helped.blocks <= 4, `${helped.blocks} cells of the pyramid`)
+        assert.ok(helped.reads <= without.reads, `${helped.reads} reads, not ${without.reads}`)
+        for (const i of [0, 1])
+          assert.ok(Math.abs(helped.got[i]! - without.got[i]!) < 0.5, 'another place of the bed')
+        spared += helped.reads + helped.blocks
+        walked += without.reads
+      }
+      if (depth === 2)
+        assert.ok(spared < 0.7 * walked, `${spared} reads with the pyramid, ${walked} without`)
+    }
+})
+
+test('a pyramid that holds the water, or none, leaves the ray followed place after place', () => {
+  const shot: Shot = { depth: 2, pitch: 30, display: [1920, 1080], at: [0.5, 0.5] },
+    none = seen({ ...shot, pyramid: 'none' }),
+    water = seen({ ...shot, pyramid: 'water' })
+  assert.deepEqual([water.blocks, none.blocks], [0, 0])
+  assert.deepEqual([water.reads, water.got], [none.reads, none.got])
+})
+
+test('the settings give how far apart the ray is looked for, and how many times at most', () => {
+  const reads = (settings: Shot['settings']) =>
+    seen({
+      ...{ depth: 2, pitch: 30, display: [1920, 1080], at: [0.5, 0.5] },
+      ...{ pyramid: 'none', settings },
+    }).reads
+  const usual = reads({})
+  assert.equal(reads({ thinWaterRefractionReads: 12, thinWaterRefractionStride: 6 }), usual)
+  assert.ok(
+    reads({ thinWaterRefractionReads: 4 }) <= 6,
+    'at most four places, the pixel and one more over a level bed',
+  )
+  assert.ok(reads({ thinWaterRefractionStride: 60 }) < usual)
+  assert.ok(reads({ thinWaterRefractionReads: 24, thinWaterRefractionStride: 3 }) > usual)
+})
+
+test('the light the surface reflects is not let in: what lies behind loses it, by the share the composite adds', () => {
+  const under = (shot: Partial<Shot>) => seen({ depth: 2, pitch: 45, fresnel: 0.6, ...shot }).light
+  assert.ok(Math.abs(under({ fresnel: 0 }) - 1) < 1e-6, 'the bed is seen whole through clear water')
+  assert.ok(Math.abs(under({}) - 0.4) < 1e-6, `${under({})} of the bed's light`)
+  // The reflection fades in over the first fifty centimetres of water the pixel looks through.
+  const shore = under({ depth: 0.25 * Math.SQRT1_2 })
+  assert.ok(Math.abs(shore - 0.7) < 1e-3, `${shore} of the bed's light near the shore`)
+  const off = under({ reflection: WATER_REFLECTION_CODE.disabled })
+  assert.ok(Math.abs(off - 1) < 1e-6, 'with no reflection, nothing is taken')
 })
