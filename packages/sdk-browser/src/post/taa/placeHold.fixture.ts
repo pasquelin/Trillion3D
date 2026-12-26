@@ -2,6 +2,7 @@
 // text: each tile's texels read, then its layers, then each texel's answer, as the barriers part them.
 import { REJECTION_BITS } from './rejectionBits.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { HELD, HOLD_READS, HOLD_TILE, placeHoldShader, STAYS } from './placeHoldWgsl.ts'
 
 type Texel = readonly number[]
@@ -20,6 +21,10 @@ export interface HeldImage {
   readonly added?: Texels
   /** The bed's vector of a texel, device units: none said none. */
   readonly vector?: Texels
+  /** Whether the bed of a texel moves by itself: none said each does. */
+  readonly moves?: (at: number[]) => boolean
+  /** The camera is one that moves, though it stays where it was: none said it stands. */
+  readonly moved?: boolean
   readonly drawn?: readonly [number, number]
   /** The device depth of a texel, nearer is more: none said all alike. */
   readonly depth?: Texels
@@ -32,10 +37,7 @@ type Parts = {
   readWater: (i: number, group: number[]) => void
   readLayers: (i: number, group: number[]) => void
   holds: (lane: number) => number
-  carried: (at: Texel, own: number, surface: Texel) => boolean
-  bedSlides: () => boolean
-  surfaceVector: (at: Texel, own: number) => Texel
-  vectorOwn: (at: Texel, own: number) => boolean
+  surfaceInstead: (at: Texel, own: number, said: number) => Texel
   encodeOwnVector: (vector: Texel, own: boolean) => number
 }
 
@@ -44,7 +46,7 @@ const PROGRAM = `${placeHoldShader()}
 fn begun(){atomicStore(&tells,0u);atomicStore(&laid,0u);}`
 
 /** What the pass says of each texel of `image`, asked by its place: `held`, its bed stays at its centre; `stays`, its history follows the
- *  water's surface. */
+ *  water's surface; with how many places of the layers' targets it `sampled` and how many `depths` and `vectors` it read. */
 export function heldTexels(image: HeldImage) {
   const { render, drawn } = image
   const texture = (load: Texels | undefined, none: Texel, size: Texel = render) => ({
@@ -54,29 +56,20 @@ export function heldTexels(image: HeldImage) {
   const layers = drawn ?? render
   const each = <T>(value: () => T) => Array.from({ length: HOLD_READS }, value)
   const wet = each(() => 0)
-  const layered = !!(image.translucency ?? image.modulation ?? image.tint ?? image.added)
-  let sampled = 0
+  let [sampled, depths, vectors] = [0, 0, 0]
   const parts: Parts = shaderRun<Parts>(
     PROGRAM,
-    [
-      'begun',
-      'readWater',
-      'readLayers',
-      'holds',
-      'carried',
-      'bedSlides',
-      'surfaceVector',
-      'vectorOwn',
-      'encodeOwnVector',
-    ],
+    ['begun', 'readWater', 'readLayers', 'holds', 'surfaceInstead', 'encodeOwnVector'],
     {
       view: {
         render: [...render, 1 / render[0], 1 / render[1]],
         resurrection: [0, 0, ...(drawn ?? [0, 0])],
         // A still image: the view's word of the refraction is 0 there, whatever a glass bends.
         layers: [0, 0, 0, 0],
-        // No camera moves: the surface's vector is none.
-        draws: [0, 1, 0, 0],
+        // The camera stays: the surface's vector is none.
+        draws: [0, image.moved ? 0 : 1, 0, 0],
+        invViewProj: STILL,
+        prevViewProj: STILL,
         // A near plane at 1 alone, and a pixel's radius of a thousandth of its depth.
         depth: [0, 1, 1, 0],
         radius: [0.001, 0, 1, 0],
@@ -89,7 +82,7 @@ export function heldTexels(image: HeldImage) {
       current: texture(image.current, [0, 0, 0, 1]),
       filterNow: texture(image.tint, [1, 1, 1, 1]),
       addNow: texture(image.added, [0, 0, 0, 0]),
-      depth: { size: render, load: (at: number[]) => image.depth?.(at)[0] ?? 0.5 },
+      depth: { size: render, load: (at: number[]) => (depths++, image.depth?.(at)[0] ?? 0.5) },
       rejection: {
         load: (at: number[]) => {
           const a = image.resurrected?.(at) ? REJECTION_BITS.resurrected / 255 : 0
@@ -98,7 +91,10 @@ export function heldTexels(image: HeldImage) {
       },
       vectors: {
         size: image.vector ? render : [1, 1],
-        load: (at: number[]) => [parts.encodeOwnVector(image.vector?.(at) ?? [0, 0], true)],
+        load: (at: number[]) => {
+          vectors++
+          return [parts.encodeOwnVector(image.vector?.(at) ?? [0, 0], image.moves?.(at) ?? true)]
+        },
       },
       textureLoad: (t: { load: Texels }, p: number[]) => t.load(p),
       textureSampleLevel: (t: { size: Texel; load: Texels }, _: unknown, uv: Texel) => {
@@ -142,16 +138,11 @@ export function heldTexels(image: HeldImage) {
         const at = [x * HOLD_TILE + col, y * HOLD_TILE + row]
         if (at[0]! >= render[0] || at[1]! >= render[1]) continue
         const own = (row + 1) * (HOLD_TILE + 2) + col + 1
-        const stays =
-          parts.bedSlides() &&
-          layered &&
-          (wet[own]! & 3) === 2 &&
-          ((told[lane]! & STAYS) !== 0 || parts.carried(at, own, parts.surfaceVector(at, own)))
-        const kept = stays && parts.vectorOwn(at, own) ? STAYS : 0
+        const kept = parts.surfaceInstead(at, own, told[lane]!)[2] ? STAYS : 0
         said.set(at[1]! * render[0] + at[0]!, (told[lane]! & HELD) | kept)
       }
     }
   const says = (bit: number) => (at: Texel) =>
     ((said.get(at[1]! * render[0] + at[0]!) ?? 0) & bit) !== 0
-  return { held: says(HELD), stays: says(STAYS), sampled }
+  return { held: says(HELD), stays: says(STAYS), sampled, depths, vectors }
 }
