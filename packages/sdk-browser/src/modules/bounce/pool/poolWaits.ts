@@ -124,8 +124,6 @@ const newWaits = () => ({
   unread: new Set<View>(),
   drawn: undefined as View | undefined,
   given: 0,
-  /** The frame of the last pass that carries statistics back: a view drawn since may have opened cells none will tell of. */
-  counted: 0,
 })
 type Waits = ReturnType<typeof newWaits>
 
@@ -140,9 +138,8 @@ function drawView(s: Waits, view: object, moved: boolean, turned: boolean) {
 }
 
 /** `PoolWaits.encoded`. */
-function encodePass(s: Waits, frame: number, change: Taken, told: boolean) {
+function encodePass(s: Waits, frame: number, change: Taken) {
   const { world, drawn, waiting, unread } = s
-  if (told) s.counted = frame
   // A full update a setting forces at every image changes no light: waited for, each would ask the next.
   if (change.restart || change.inputs || (change.discard && !change.forced)) raise(world, frame, 2)
   if (!drawn) return
@@ -164,13 +161,13 @@ function isOpen({ world, waiting }: Waits) {
 }
 
 /** `PoolWaits.waits`. */
-function viewWaits({ views, world, counted, waiting, unread }: Waits, asked: Asked, view: object) {
+function viewWaits({ views, world, waiting, unread }: Waits, asked: Asked, view: object) {
   const it = views.get(view)
   if (!it?.wants) return false
   if (asked.restart || asked.inputs || asked.discard) return true
   // Back before the statistics of its last passes: they may still tell of cells it opened.
   if (it.left && unread.has(it)) return true
-  return it.last < world.settled || it.last > counted || owes(waiting, it)
+  return it.last < world.settled || owes(waiting, it)
 }
 
 /**
@@ -210,8 +207,8 @@ export function createPoolWaits(asked: Asked) {
     get drawn() {
       return s.drawn
     },
-    /** The pass of `frame` is encoded, and took `change`; `told`, whether a buffer was free to carry its statistics back. */
-    encoded: (frame: number, change: Taken, told: boolean) => encodePass(s, frame, change, told),
+    /** The pass of `frame` is encoded, and took `change`. No view waits for its statistics alone: they come later (`tellLast`). */
+    encoded: (frame: number, change: Taken) => encodePass(s, frame, change),
     /** The statistics of the pass of `frame` are back: the cells given since the last ones are of the views that drew meanwhile. */
     read(frame: number, reading: PoolReading) {
       claimCells(unread, waiting, frame, reading.given !== s.given)
