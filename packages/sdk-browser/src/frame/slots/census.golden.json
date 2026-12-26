@@ -82,7 +82,7 @@
     "full opaque with the bounce": {
       "bindGroupLayouts": "pWawNFAD7ZbX 4",
       "pipelineLayouts": "s0sRTK4vYiSy 9",
-      "pipelines": "rJY8EZutSKVW 9"
+      "pipelines": "IP-1jsE1WUPk 9"
     },
     "lobeless blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
@@ -97,7 +97,7 @@
     "lobeless opaque with the bounce": {
       "bindGroupLayouts": "6UYKIQ2KPL_a 4",
       "pipelineLayouts": "dsObmfMvH2c0 9",
-      "pipelines": "jxqbUHe0J8NI 9"
+      "pipelines": "UZmcr3ixDg4F 9"
     },
     "sampled blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
@@ -112,7 +112,7 @@
     "sampled opaque with the bounce": {
       "bindGroupLayouts": "PzHYzOwL4B8q 4",
       "pipelineLayouts": "6HwoJUamJGM0 9",
-      "pipelines": "6jFbATgoIM8y 9"
+      "pipelines": "NbzuhjFgWLKx 9"
     },
     "volumeShadow blend": {
       "bindGroupLayouts": "7mGTfdlE42YB 4",
@@ -127,7 +127,7 @@
     "volumeShadow opaque with the bounce": {
       "bindGroupLayouts": "dyTFS0_Qd51Q 8",
       "pipelineLayouts": "Tn3S7K_trHPf 18",
-      "pipelines": "ZnHTMFn1-b2F 18"
+      "pipelines": "RP8nOpZUoqqJ 18"
     }
   },
   "scenes": {
@@ -219,7 +219,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "y39vYpuHFrw- 102",
       "pipelineLayouts": "nyEa9xnbqirG 230",
-      "pipelines": "XoN9sGxxre0d 314"
+      "pipelines": "wqOiu-gyz5e0 314"
     },
     "S3 the lit view, the ambient occlusion off": {
       "bindGroupLayouts": "BaCr3phkNucx 233",
@@ -534,7 +534,7 @@
       "liveAfterRelease": "T1PNoYwrqgwD 0",
       "metrics": "Sul2GKBHSkYO 102",
       "pipelineLayouts": "G91ylbSfCyK6 231",
-      "pipelines": "IP40nI7OCmYK 317"
+      "pipelines": "nVQ0N7yi2Ilq 317"
     }
   }
 }
