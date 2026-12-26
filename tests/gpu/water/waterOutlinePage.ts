@@ -58,11 +58,11 @@ const paint = (color: readonly [number, number, number], as: Paint = 'opaque') =
       })
 const grey = (shade: number) => paint([shade, shade, shade])
 
-/** Lays the bed, the water and the plates in `world`, and stands the eye. */
-function laid(world: World, bed: Bed) {
+/** Lays the bed, the water, which reads it on a copy `copy` times smaller than the image, and the plates in `world`, and stands the eye. */
+function laid(world: World, bed: Bed, copy: number) {
   world.temporalAntialiasing = true
   world.loadingDisplay = { loadingDither: false }
-  world.thinWater = { thinWaterReflection: 'disabled' }
+  world.thinWater = { thinWaterReflection: 'disabled', thinWaterRefractionDownsample: copy }
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
   world.scene.add(flat(12, 12, [0, 0, 0], grey(0.2)))
   if (bed !== 'plain')
@@ -135,12 +135,15 @@ export async function run() {
     { bed: 'rolled', scale: 0.5 },
     { bed: 'rippled', scale: 0.5 },
     { bed: 'rippled', scale: 1 },
+    { bed: 'rippled', scale: 0.5, copy: 2 },
   ] as const
   return {
-    images: await inTurn(worlds, async ({ bed, scale }) => {
+    images: await inTurn(worlds, async (seen) => {
+      const { bed, scale } = seen
+      const copy = 'copy' in seen ? seen.copy : 1
       let zones: Awaited<ReturnType<typeof followed>> | undefined
       const told = await shown(bed, CANVAS, scale, watch, async (world) => {
-        const ripples = laid(world, bed)
+        const ripples = laid(world, bed, copy)
         let time = 0
         // None is presented before the programs land.
         const canvas = world.canvas.getContext('webgpu') as unknown as { current: unknown }
@@ -174,7 +177,7 @@ export async function run() {
           }
         }
       })
-      return { ...told, bed, scale, zones }
+      return { ...told, bed, scale, copy, zones }
     }),
   }
 }

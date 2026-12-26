@@ -27,7 +27,7 @@ import type { Shown } from './waterTargetSizePage.ts'
 
 type Bands = ReturnType<typeof bandsOf>
 type Zone = { name: string; dots: number; change: number }
-type Image = Shown & { bed: Bed; scale: number; zones?: Zone[] }
+type Image = Shown & { bed: Bed; scale: number; copy: number; zones?: Zone[] }
 
 /** The most a band five display pixels wide along a side may lie off the full-size one, levels, on the mean. */
 const OFF = 2
@@ -57,16 +57,17 @@ const DEVELOP_HIDDEN: Record<string, Hidden> = {
 /** How far the striped bed seen through the lens (`LENS`) lies off the full-size one on `develop`, levels: 9.05 to 9.09. */
 const DEVELOP_LENS = 9.1
 /** Of the pixels about the sides of a dark plate before a bed under strong ripples, those on its other side at full size: the most on
- *  `develop`, three plays. Carried by the bed, the outlines waved: 315 to 317. */
+ *  `develop`, three plays. Carried by the bed, the outlines waved: 315 to 317. The coloured glass has no
+ *  bound here: the striped bed seen through it lies about `DARK` itself, so its count tells the stripes, not its sides. */
 const DEVELOP_EDGES: Record<string, number> = { filter: 47, shade: 54 }
 /** The level a dark plate lies under, and the bed over. */
 const DARK = 70
-const keep = ({ bed, scale, pixels }: Image) => {
+const keep = ({ bed, scale, copy, pixels }: Image) => {
   const folder = process.env.TRILLION3D_WATER_DOTS_SHOTS
   if (!folder || !pixels) return
   mkdirSync(folder, { recursive: true })
   writeFileSync(
-    join(folder, `outline-${bed}-${scale}.png`),
+    join(folder, `outline-${bed}-${scale}${copy > 1 ? `-copy${copy}` : ''}.png`),
     encodePng(...CANVAS, Uint8Array.from(pixels), true),
   )
 }
@@ -78,16 +79,16 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     'run',
   )) as PageProofResult & { images?: Image[] }
   images.forEach(keep)
-  for (const { bed, scale, failed, errors, passes, drawn } of images) {
+  for (const { bed, scale, copy, failed, errors, passes, drawn } of images) {
     assert.deepEqual([failed ?? null, errors], [null, []], bed)
     const sides = CANVAS.map((side) => side * scale)
-    assert.deepEqual(drawn, sides, `${bed}: ${scale} of the display's side`)
+    assert.deepEqual(drawn, sides, `${bed}: ${scale} of the display's side, ${copy}`)
     assert.ok(passes.length, `${bed}: the water is drawn`)
   }
-  const imageOf = (bed: Bed, scale: number) =>
-    images.find((image) => image.bed === bed && image.scale === scale)!
-  const green = (bed: Bed, scale: number) => {
-    const { pixels } = imageOf(bed, scale)
+  const imageOf = (bed: Bed, scale: number, copy = 1) =>
+    images.find((image) => image.bed === bed && image.scale === scale && image.copy === copy)!
+  const green = (bed: Bed, scale: number, copy = 1) => {
+    const { pixels } = imageOf(bed, scale, copy)
     return (i: number) => pixels![i * 4 + 1]!
   }
   const [small, full] = [green('plain', 0.5), green('plain', 1)]
@@ -132,13 +133,16 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     truly: imageOf('rippled', 1).zones![k]!.change,
     off: apart(green('rippled', 0.5), green('rippled', 1), boxOf(HIDDEN[zone.name]!)),
   }))
-  const [bent, truly] = [green('rippled', 0.5), green('rippled', 1)]
-  const edges = PLATES.filter(({ name }) => name in DEVELOP_EDGES).map((plate) => ({
-    name: plate.name,
-    strays: Object.values(bandsOf(plate, -4, 4))
-      .flat()
-      .filter((i) => bent(i) < DARK !== truly(i) < DARK).length,
-  }))
+  const truly = green('rippled', 1)
+  const edges = [1, 2].flatMap((copy) => {
+    const bent = green('rippled', 0.5, copy)
+    return PLATES.filter(({ name }) => name in DEVELOP_EDGES).map((plate) => ({
+      ...{ name: plate.name, copy },
+      strays: Object.values(bandsOf(plate, -4, 4))
+        .flat()
+        .filter((i) => bent(i) < DARK !== truly(i) < DARK).length,
+    }))
+  })
   const seen = boxOf(LENS_BOX)
   const lens = {
     off: apart(green('striped', 0.5), green('striped', 1), seen),
@@ -157,8 +161,11 @@ test('a rock that comes out of clear water, a board and a pane before it keep th
     nearer(`${name}, rippled`, rippled[k]!.off, most.off)
   })
   nearer('through the lens', lens.off, DEVELOP_LENS)
-  for (const { name, strays } of edges)
-    assert.ok(strays <= DEVELOP_EDGES[name]!, `${name}, rippled: ${strays} pixels off its outline`)
+  for (const { name, copy, strays } of edges)
+    assert.ok(
+      strays <= DEVELOP_EDGES[name]!,
+      `${name}, rippled, copy ${copy}: ${strays} pixels off its outline`,
+    )
   for (const { name, off, dots, within } of told) {
     const [beside, inside] = DEVELOP[name]!
     noMore(`beside the ${name}`, dots, beside)
