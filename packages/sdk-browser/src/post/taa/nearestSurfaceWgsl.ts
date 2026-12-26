@@ -226,6 +226,10 @@ fn tileMotionAt(c:vec2i)->vec2f{return tileMotion[tileSlot(c)];}`,
   )
 }
 
+/** @internal Of the depths about a texel, the word whose greatest is the nearest: the depth but its last two bits, then the offset. */
+export const PACK_DEPTH_OFFSET =
+  'fn packDepthOffset(o:vec2i,z:f32)->u32{return ((bitcast<u32>(z)<<2u)&~0xfu)|u32(1+o.x)|(u32(1+o.y)<<2u);}'
+
 /**
  * The nearest surface of a render texel (`nearestSurface`), what the temporal pass's analysis starts
  * from, read from the workgroup's tile (`velocityTileWgsl`, which the program lists beside):
@@ -250,7 +254,7 @@ fn tileMotionAt(c:vec2i)->vec2f{return tileMotion[tileSlot(c)];}`,
 export const NEAREST_SURFACE_WGSL = wgslBlock(
   'NEAREST_SURFACE_WGSL',
   [NEAREST_INPUTS_WGSL, CAMERA_MOTION_WGSL, REPROJECTION_VECTOR_WGSL, DEPTH_WGSL, TILE_CLAMP_WGSL],
-  `fn packDepthOffset(o:vec2i,z:f32)->u32{return ((bitcast<u32>(z)<<2u)&~0xfu)|u32(1+o.x)|(u32(1+o.y)<<2u);}
+  `${PACK_DEPTH_OFFSET}
 fn thinRidge(z:array<f32,9>,zError:f32)->bool{
  let least=zError*${RIDGE_DEPTH_ERRORS}.0;
  return z[4]-max(z[3],z[5])>least||z[4]-max(z[1],z[7])>least;

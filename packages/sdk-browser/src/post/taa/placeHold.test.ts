@@ -113,7 +113,7 @@ test('the bit that holds a texel is one the reprojection leaves', () => {
 /** The columns of a row past a tile's edge whose history follows the water's surface, under a pane over the columns `covers` tells. */
 const staying = (covers: (x: number) => boolean, image: Partial<HeldImage> = {}) => {
   const pane = ([x]: number[]) => (covers(x!) ? LAYERS['a pane']!.translucency! : [0, 0, 0, 1])
-  const { stays } = heldTexels({ ...SCENE, translucency: pane, ...image })
+  const { stays } = heldTexels({ ...SCENE, translucency: pane, vector: () => [0, 0], ...image })
   return Array.from({ length: SIDE }, (_, x) => x).filter((x) => stays([x, 9]))
 }
 
@@ -140,10 +140,29 @@ test('a texel in a trough keeps the vector of the nearest of the four beside it,
   const pane = (x: number) => x < EDGE - 1
   assert.ok(staying(pane, depths(0.7, 0.8)).includes(EDGE - 1), 'the water’s')
   assert.ok(!staying(pane, depths(0.8, 0.7)).includes(EDGE - 1), 'the rock’s')
+  assert.ok(staying(pane, depths(0.7, 0.7)).includes(EDGE - 1), 'alike, the one the analysis takes')
 })
 
 test('a history that lay beside a layer a texel wide follows the surface', () => {
   // The bed slid 2.6 texels right: the texel two past the layer reads its history astride it.
   const slid = { vector: () => [(2 * 2.6) / SIDE, 0] }
   assert.ok(staying((x) => x === 10, slid).includes(12))
+})
+
+test('a history is asked of its layers wherever it lies, by four means of each target at the most, and where layers are alone', () => {
+  const slid = (texels: number) => ({ vector: () => [(2 * texels) / SIDE, 0] })
+  const pane = ([x]: number[]) => (x! < 3 ? LAYERS['a pane']!.translucency! : [0, 0, 0, 1])
+  const asked = (image: Partial<HeldImage>) => heldTexels({ ...SCENE, ...image }).sampled
+  assert.equal(asked(slid(6)), 0, 'no layer is drawn')
+  assert.equal(asked({ translucency: pane, ...slid(0) }), 0, 'the bed does not slide')
+  assert.ok(asked({ translucency: pane, ...slid(6) }) <= 4 * SIDE * SIDE)
+  // Seven texels away, in another tile.
+  assert.ok(staying((x) => x === 10, slid(7)).includes(17))
+})
+
+test('where the bed’s motion is not drawn, no vector is written again', () => {
+  assert.deepEqual(
+    staying((x) => x >= EDGE, { vector: undefined }),
+    [],
+  )
 })

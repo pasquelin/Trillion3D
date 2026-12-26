@@ -4,7 +4,7 @@ import { TAA_VIEW_WGSL } from './bindingsWgsl.ts'
 import { SCENE_COLOR_WORDS, SCENE_TEXEL_WORDS } from './colorSpaceWgsl.ts'
 import { HELD_BIT, SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { REDUCED_LAYERS_WGSL, TRANSLUCENCY_WGSL } from './translucencyWgsl.ts'
-import { CAMERA_MOTION_WGSL } from './nearestSurfaceWgsl.ts'
+import { CAMERA_MOTION_WGSL, PACK_DEPTH_OFFSET } from './nearestSurfaceWgsl.ts'
 import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
 import { ANALYSIS_CELL_WGSL } from './analysisGridWgsl.ts'
 import { DEPTH_WGSL } from './depthWgsl.ts'
@@ -27,6 +27,7 @@ export const HOLD_BINDINGS = {
   vectors: 11,
   layerMotion: 12,
   rejection: 13,
+  sampler: 14,
 } as const
 /** The side of the pass's workgroup, in render texels. */
 export const HOLD_TILE = 8
@@ -38,6 +39,9 @@ export const HOLD_READS = SPAN * SPAN
  *  them, a pre-exposed image's white at the most, for the light they add; a share of the most they let through; and of the whole display
  *  for the display layers. Half a texel of it is some one level of 255 at the most. */
 const STEADY = 0.01
+/** How far, in render texels, the bed's history must lie from the surface's for the layers there to be asked: under it the nine about the
+ *  texel tell (`holds`). */
+const SLIDE_LEAST = 0.05
 
 /** The pass's bindings, and what a tile keeps of the texels it reads. */
 const HOLD_BINDINGS_TEXT = `
@@ -55,6 +59,7 @@ const HOLD_BINDINGS_TEXT = `
 @group(0) @binding(${HOLD_BINDINGS.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${HOLD_BINDINGS.layerMotion}) var layerMotion:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.rejection}) var rejection:texture_2d<f32>;
+@group(0) @binding(${HOLD_BINDINGS.sampler}) var layersSampler:sampler;
 // Of each texel read: 0 no water; 1 water; 2 water that shows its bed; 4 more where a layer bends the scene there. Then the light the layers add, the share of the scene they
 // let through, the brightest channel of the image, and the display layers' tint and what they add.
 var<workgroup> wet:array<u32,${HOLD_READS}>;
@@ -67,8 +72,6 @@ var<workgroup> added:array<vec3f,${HOLD_READS}>;
 var<workgroup> tells:atomic<u32>;
 /** Whether a layer covers a texel read: the layers' targets hold none where nothing is drawn. */
 var<workgroup> laid:atomic<u32>;
-/** Whether a layer begins at a texel of the tile. */
-var<workgroup> begins:atomic<u32>;
 `
 
 /** What a tile reads of a texel: the water, then, where a texel shows its bed, the layers over it. */
@@ -85,6 +88,8 @@ fn layersOver()->bool{return textureDimensions(translucency).x>1u;}
 // Whether a glass bends the scene: by its target, since the view's word is 0 in a still image, which it bends as well.
 fn bentOver()->bool{return textureDimensions(distortionOffsets).x>1u;}
 fn filtersOver()->bool{return textureDimensions(filterNow).x>1u;}
+// Whether the vectors hold the bed's motion: one texel stands for them where they do not.
+fn bedSlides()->bool{return textureDimensions(vectors).x>1u;}
 fn readLayers(i:u32,group:vec2u){
  if(atomicLoad(&tells)==0u){return;}
  let p=texelRead(i,group);
@@ -121,7 +126,8 @@ export const STAYS = 2
 
 /** What the layers do over some texels, whether they do it alike, what is said of a texel from those about it (`holds`), whether its
  *  history lay under other layers (`carried`), and the pass. */
-const HOLD_TEXT = `struct Over{most:f32,lit:vec3f,dim:vec3f,clear:vec3f,veiled:vec3f,tintMost:vec3f,tintLeast:vec3f,addedMost:vec3f,addedLeast:vec3f}
+const HOLD_TEXT = `${PACK_DEPTH_OFFSET}
+struct Over{most:f32,lit:vec3f,dim:vec3f,clear:vec3f,veiled:vec3f,tintMost:vec3f,tintLeast:vec3f,addedMost:vec3f,addedLeast:vec3f}
 fn overOne(i:u32)->Over{return Over(bright[i],light[i],light[i],through[i],through[i],tint[i],tint[i],added[i],added[i]);}
 fn overBoth(a:Over,b:Over)->Over{
  return Over(max(a.most,b.most),max(a.lit,b.lit),min(a.dim,b.dim),max(a.clear,b.clear),min(a.veiled,b.veiled),max(a.tintMost,b.tintMost),min(a.tintLeast,b.tintLeast),max(a.addedMost,b.addedMost),min(a.addedLeast,b.addedLeast));
@@ -146,16 +152,41 @@ fn holds(lane:u32)->u32{
  if(layered&&layersPart(over)){return ${HELD | STAYS}u;}
  return select(0u,${HELD}u,apart);
 }
-fn carried(lane:u32,at:vec2i)->bool{
- let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
- if((wet[own]&3u)!=2u){return false;}
- let slid=round(vec2f(cell)-pixelVelocity(decodeVector(textureLoad(vectors,at,0).r)));
+// The layers of a target as the four texels about the corner \`corner\` of the image hold them on the mean, at the size they were drawn at.
+fn layersAbout(layers:texture_2d<f32>,corner:vec2f,drawn:vec2f)->vec4f{
+ let at=clamp(corner*view.render.zw*drawn,vec2f(0.5),drawn-0.5);
+ return textureSampleLevel(layers,layersSampler,at/vec2f(textureDimensions(layers)),0.0);
+}
+// Whether the history of the texel \`p\` lay under other layers than it does: the bed's vector led it aside of where the surface's leads, and
+// the four texels by four about that place are read as four means. Nothing is read where they are of the tile and no layer covers it.
+fn carried(p:vec2i,own:u32,surface:vec2f)->bool{
+ let word=textureLoad(vectors,p,0).r;
+ if(!hasOwnMotion(word)){return false;}
+ let slid=pixelVelocity(decodeVector(word)-surface);
+ if(all(abs(slid)<vec2f(${SLIDE_LEAST}))){return false;}
+ let first=floor(vec2f(p)-slid)-1.0;
+ let cell=vec2f(vec2u(own%${SPAN}u,own/${SPAN}u))+first-vec2f(p);
+ if(atomicLoad(&laid)==0u&&all(cell>=vec2f(0.0))&&all(cell<=vec2f(${SPAN - 4}.0))){return false;}
+ let modulated=textureDimensions(modulation).x>1u;
+ let drawn=select(view.render.xy,view.resurrection.zw,view.resurrection.z>0.0);
  var over=overOne(own);
- for(var k=0;k<9;k++){
-  let q=vec2u(clamp(slid+vec2f(vec2i(k%3,k/3)-1),vec2f(0.0),vec2f(${SPAN - 1}.0)));
-  over=overBoth(over,overOne(q.y*${SPAN}u+q.x));
+ for(var k=0u;k<4u;k++){
+  let corner=first+1.0+2.0*vec2f(vec2u(k&1u,k>>1u));
+  var there=over;
+  if(layersOver()){
+   let lay=layersAbout(translucency,corner,drawn);
+   var times=vec3f(1.0);
+   if(modulated){times=layersAbout(modulation,corner,drawn).rgb;}
+   there.lit=lay.rgb;there.dim=lay.rgb;there.clear=lay.a*times;there.veiled=there.clear;
+  }
+  if(filtersOver()){
+   there.tintMost=layersAbout(filterNow,corner,view.render.xy).rgb;there.tintLeast=there.tintMost;
+   there.addedMost=layersAbout(addNow,corner,view.render.xy).rgb;there.addedLeast=there.addedMost;
+  }
+  over=overBoth(over,there);
+  if(layersPart(over)){return true;}
  }
- return layersPart(over);
+ return false;
 }
 // Whether the vector of a texel is the surface's to write again: not where the texel takes an older image's history, whose reprojection the
 // rejection wrote, nor where it took the vector of what stands nearer beside it (\`nearestSurface\`), which may move by itself.
@@ -164,14 +195,14 @@ fn vectorOwn(p:vec2i,own:u32)->bool{
  if((wet[own+1u]&3u)!=0u&&(wet[own-1u]&3u)!=0u&&(wet[own+${SPAN}u]&3u)!=0u&&(wet[own-${SPAN}u]&3u)!=0u){return true;}
  let most=vec2i(view.render.xy)-1;
  let z=textureLoad(depth,p,0);let zError=pixelDeviceZError(z);
- var nearest=z;var beside=own;
+ var packed=packDepthOffset(vec2i(0),z);
  for(var axis=0;axis<2;axis++){
-  let aside=select(vec2i(0,1),vec2i(1,0),axis==0);let by=u32(aside.x+aside.y*${SPAN});
+  let aside=select(vec2i(0,1),vec2i(1,0),axis==0);
   let z0=textureLoad(depth,min(p+aside,most),0);let z1=textureLoad(depth,max(p-aside,vec2i(0)),0);
   if((z0+z1)*0.5-z<=max(abs(z1-z0)*0.25,zError)){continue;}
-  if(z0>nearest){nearest=z0;beside=own+by;}
-  if(z1>nearest){nearest=z1;beside=own-by;}
+  packed=max(packed,max(packDepthOffset(aside,z0),packDepthOffset(-aside,z1)));
  }
+ let beside=i32(own)+i32(packed&3u)-1+(i32((packed>>2u)&3u)-1)*${SPAN};
  return (wet[beside]&3u)!=0u;
 }
 fn surfaceVector(p:vec2i,own:u32)->vec2f{
@@ -192,17 +223,16 @@ fn surfaceVector(p:vec2i,own:u32)->vec2f{
  workgroupBarrier();
  let at=id.xy*${HOLD_TILE}u+vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u);
  let inside=all(at<vec2u(view.render.xy));
- var said=holds(lane);
- if((said&${STAYS}u)!=0u){atomicStore(&begins,1u);}
- workgroupBarrier();
+ let said=holds(lane);
  if(!inside){return;}
  let p=vec2i(at);
- if((said&${STAYS}u)==0u&&atomicLoad(&begins)!=0u&&carried(lane,p)){said|=${STAYS}u;}
  if((said&${HELD}u)!=0u){sceneColor[(at.y*u32(view.analysisGrid.x)+at.x)*${SCENE_TEXEL_WORDS}u+${SCENE_COLOR_WORDS}u]|=${HELD_BIT}u;}
- if((said&${STAYS}u)==0u){return;}
  let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
+ if(!bedSlides()||(wet[own]&3u)!=2u||!(layersOver()||filtersOver())){return;}
+ let surface=surfaceVector(p,own);
+ if((said&${STAYS}u)==0u&&!carried(p,own,surface)){return;}
  if(!vectorOwn(p,own)){return;}
- textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(surfaceVector(p,own)),0u,0u,0u));
+ textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(surface),0u,0u,0u));
  if(view.fraction.w!=0.0){textureStore(fieldOut,p,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(vec2f(0.0),vec2f(0.0)),0u,0u,0u));}
 }`
 
@@ -217,12 +247,15 @@ fn surfaceVector(p:vec2i,own:u32)->vec2f{
  * values (`../../blend/display/displayFilter.ts`), their tint and what they add, which the update resolves by the same kernel. Under a layer
  * all alike, the bed moves as in the open.
  *
- * Where a layer begins, or where the texel's history lay under other layers than it does (`carried`), the history follows the water's
+ * Where a layer begins, or where the texel's history lies under other layers than it does (`carried`), wherever the bed's vector leads it,
+ * the history follows the water's
  * surface, or the layer that covers it, as it does without the bed's own motion (`waterBedMotionWgsl.ts`): the layer stands over a bed that
  * ripples slide, and a history that slid with it carried the layer's edge away. The vector the reprojection wrote is written again, where it is
- * the texel's own (`vectorOwn`). The analysis ran before: its rejection measured the history the bed's vector led to. In a tile where a layer
- * begins alone: one read of the vectors a texel; and, a texel whose vector is written again, one of the rejection, three at the most of the
- * depth, the layers' motion and the image, and five more of the depth beside something out of the water.
+ * the texel's own (`vectorOwn`). The analysis ran before: its rejection measured the history the bed's vector led to. Where the bed's vectors
+ * are not drawn (`bedSlides`), nothing is written again. In an image that draws layers alone, a texel of the bed: one read of the vectors,
+ * one of the depth, and two more where a layer moves by itself; where its history lies aside and a layer covers a texel of the tile, or that
+ * place leaves the tile, one to four bilinear reads of each of the layers' targets; and, a texel whose vector is written again, one of the
+ * rejection, and five more of the depth beside something out of the water.
  *
  * Reads a render texel, shared by the tile: 1.6 of the normals; in a tile that shows a bed, 1.6 of the offsets where the image bends its
  * scene, 1.6 of the image and of each of the layers' targets where it draws layers — four times that of layers drawn smaller, read

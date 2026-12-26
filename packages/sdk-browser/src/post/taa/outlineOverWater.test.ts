@@ -54,21 +54,25 @@ type Side = 'left' | 'right' | 'top' | 'bottom'
 
 /** How far, levels, the outline of `cover` standing on the `side` of `edge` lies from its true coverage, on the mean, drawn by `program`:
  *  a rock, whose texels draw no water, or a layer over the water, which draws under it; `held` false, no texel held at its centre;
- *  `slides`, how far the bed's history slides under ripples, render pixels, and whether it `stays` where a layer begins. */
+ *  `slides`, how far the bed's history slides under ripples, render pixels, whether it `stays` where a layer begins, or follows the
+ *  `surface` everywhere, as it does without the bed's own motion. */
 function outlineOff(
   program: string,
   side: Side,
   edge: number,
   cover: Cover,
-  { held = true, slides = 0, stays = true } = {},
+  { held = true, slides = 0, stays = true, surface = false } = {},
 ) {
   const axis = side === 'left' || side === 'right' ? 0 : 1
   const after = side === 'right' || side === 'bottom'
   const phases = upscalePhases(SIDE, RATIO * SIDE)
   const jitter = new Float64Array(2)
   const covers = (at: number[]) => at[axis]! >= edge === after
-  // The pixels two rendered ones about the edge, over eight along it.
-  const across = Array.from({ length: 4 * RATIO }, (_, i) => Math.floor((edge - 2) * RATIO) + i)
+  // The pixels two rendered ones about the edge, over eight along it; the whole way across where a history that slides may come of it.
+  const near = Math.floor((edge - 2) * RATIO)
+  const across = slides
+    ? Array.from({ length: SIDE * RATIO }, (_, i) => i)
+    : Array.from({ length: 4 * RATIO }, (_, i) => near + i)
   const pixels = across.flatMap((a) =>
     Array.from({ length: 8 }, (_, i) => (axis ? ([8 + i, a] as const) : ([a, 8 + i] as const))),
   )
@@ -126,7 +130,7 @@ function outlineOff(
         },
         layersKept: n > 0,
         held: held ? kept.held : undefined,
-        vector: (t) => (stays && kept.stays(t) ? [0, 0] : slide(t)),
+        vector: (t) => (surface || (stays && kept.stays(t)) ? [0, 0] : slide(t)),
         words: [1, 1, 0, 0],
         colour: [BED, BED, BED, 1],
         validity: 0,
@@ -144,7 +148,8 @@ function outlineOff(
     )
     ;[tintPast, tintNext] = [tintNext, tintPast]
   }
-  const off = pixels.map((p, i) => {
+  const off = pixels.flatMap((p, i) => {
+    if (p[axis]! < near || p[axis]! >= near + 4 * RATIO) return []
     const past = Math.min(1, Math.max(0, p[axis]! + 1 - edge * RATIO))
     const share = after ? past : 1 - past
     const seen = levelOf(BED + (cover.front - BED) * share)
@@ -181,3 +186,17 @@ for (const [what, cover] of Object.entries(COVERS).slice(1))
       )
     }
   })
+
+test('a layer keeps the outline a history of the surface gives it, wherever it stands and however far ripples slide the bed', () => {
+  // The edge at a tile's limit and past it, slides of more than the texel read around a tile.
+  const cover = COVERS['a layer that multiplies']!
+  for (const side of ['left', 'right'] as const)
+    for (const edge of [7.1, 8.6])
+      for (const slides of [1.2, 2]) {
+        const now = outlineOff(PLAIN[1], side, edge, cover, { slides })
+        const follows = { slides, surface: true, held: false }
+        const surface = outlineOff(PLAIN[0], side, edge, cover, follows)
+        const how = `${side} of ${edge}, slid ${slides}`
+        assert.ok(now <= 1.1 * surface + 0.1, `${how}: ${now} levels, ${surface} with the surface`)
+      }
+})

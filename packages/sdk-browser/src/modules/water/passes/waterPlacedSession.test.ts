@@ -31,6 +31,13 @@ async function played(
       compiled.add(descriptor.label)
     return module(descriptor)
   }
+  // The texel that stands for the vectors where the bed's motion is not drawn.
+  let still = false
+  const texture = device.createTexture.bind(device)
+  device.createTexture = (descriptor) => {
+    still ||= descriptor.label === 'Trillion3D zero rg32uint'
+    return texture(descriptor)
+  }
   // The groups the pass that holds the bed binds, made at its first dispatch.
   let holds = 0
   const layouts = new Set<object>()
@@ -70,7 +77,7 @@ async function played(
     await pause(4)
     world.render()
   }
-  return { compiled: [...compiled], asked, holds }
+  return { compiled: [...compiled], asked, holds, still }
 }
 
 test('drawn smaller than its display, the water reads the nearest texel once the pass takes it', async (t) => {
@@ -86,6 +93,13 @@ test('drawn smaller than its display, the water reads the nearest texel once the
   assert.equal(asked[0], 0, 'not before it is compiled')
   assert.equal(asked.at(-1), 1)
   assert.ok(holds > 0, 'the bed beside something else is held')
+})
+
+test('the bed is held where its motion is not drawn, and no vector is asked of its layers', async (t) => {
+  const { holds, still } = await played(t, { vectors: false })
+  assert.ok(holds > 0, 'beside something else')
+  assert.ok(still, 'one texel stands for the vectors')
+  assert.ok(!(await played(t)).still, 'the motion drawn, they are read')
 })
 
 test('over a copy smaller than the image, the water reads between four texels and says that it shows its bed', async (t) => {
