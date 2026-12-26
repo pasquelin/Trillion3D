@@ -6,6 +6,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { SEPARATE_COMPOSE_ENTRY, separateComposeWgsl } from '../../lighting/fog/separateWgsl.ts'
 import { SKY_SHARE_WGSL } from '../../lighting/fog/scatterShareWgsl.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { waterWgsl } from './waterStageWgsl.ts'
 import { WATER_FOG_COPY_ENTRY, waterFogCopyShader } from './passes/waterFogCopyWgsl.ts'
 
 type Four = [number, number, number, number]
@@ -178,4 +179,20 @@ test('the fog’s own textures hold at clear water what they hold at the sky bes
   near(water.fog[0]!, sky.fog[0]!, 'the light the blur mixes')
   near(water.side[0]! / sky.side[0]!, 1, 'its spread')
   near(water.fog[0]! + water.side[1]! * copy, sky.fog[0]! + sky.side[1]! * SKY, 'the image')
+})
+
+test('the clouds before the water dim its sky and the sky’s share alike, ahead of the bound on its light', () => {
+  const code = wgslModule(waterWgsl({}, undefined, { clouds: true, fog: true }))
+  const at = (text: string) => {
+    const found = code.indexOf(text)
+    assert.ok(found > 0, text)
+    return found
+  }
+  const dimmed = at('rgb=cloudFogged(rgb,in);')
+  assert.ok(at('rgb+=volume.luminance;') < dimmed, 'the sky is in the colour the clouds dim')
+  assert.ok(dimmed < at('{skyShare*=cloudFogLayer(in).a;}'))
+  assert.ok(dimmed < at('select(preExposedClipped(rgb)'))
+  assert.ok(
+    code.indexOf('skyShare*=cloudFogLayer(in).a;') < code.indexOf('skySharePack(f0,skyShare)'),
+  )
 })
