@@ -36,7 +36,6 @@ import {
   FILLED_MODULE_NAMES,
   SLOT_MODULES,
   SLOT_MODULE_NAMES,
-  type FilledModule,
   type SlotModule,
 } from './slotModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
@@ -49,7 +48,6 @@ import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
 import { createPartitionLife } from '../../modules/worldGrid/life/engine.ts'
 import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
-import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
@@ -364,43 +362,26 @@ const worldDeformationOf = (
     return state.disposed || !!runtime().explorer
   })
 
-/** What the life of a module behind a row of the pass slots is told at each turn (`on`): the
- *  world's open session asked an image — on, its views drawn again once first
- *  (`Engine.passSlotStarted`), so a view at rest, whose hold the gate's word does not move, reads
- *  the word again, the row's code asked where the image wants it —, and, off, made first to give
- *  back all that code holds (`Engine.releasePassSlot`), an image asked whether it held some or not:
- *  a still image's predicates read the row's word. A session told as it `opened` while the module
- *  is off read the gate as it was prepared: its views marked and an image asked only where it held
- *  some (`releasePassSlot`'s `mark` false). A world being
- *  disposed releases nothing here: its session's close gives it back. */
-const slotTurned =
-  (state: WorldState, runtime: () => WorldParts['runtime'], family: PassSlotFamily) =>
-  (on: boolean, opened = false) =>
-    giveBack(state, runtime, (engine) => {
-      if (!on) return engine.releasePassSlot(family, !opened) || !opened
-      engine.passSlotStarted()
-      return true
-    })
-
-/** What the life of a module the renderer's own frame fills for — the light profiles', the light
- *  patterns', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
- *  the world's open session follows the word of the module `name` (`Engine.followModule`) — off,
- *  what it holds of the module given back; on, its views drawn again where the module has
- *  something to draw — and is asked an image where the follow says it may change: a stop that held
- *  nothing, a start with nothing to wear, a session told as it `opened` while the module is off
- *  holding nothing ask none. A world being disposed releases nothing here: its session's close
- *  gives it back. */
-const followTurned =
-  (state: WorldState, runtime: () => WorldParts['runtime'], name: FilledModule) => () =>
-    giveBack(state, runtime, (engine) => engine.followModule(name))
-
 /** The lives of the world's slot modules over their gates on its sessions (`createSlotLife`,
- *  `SLOT_MODULES`): those behind a row of the pass slots, each turn told as a slot module's
- *  (`slotTurned`, the instruments' row being the debug views') — off also as a session opens after
- *  the stop (`SlotLife.opened`), the shadows' told to the quality too (`shadowsTurned`) —, and
- *  those the renderer's own frame fills for — the light profiles, the light patterns, the rect light
- *  pictures, the virtual textures' streaming and the baked light —, each turn followed by the open
- *  session (`followTurned`). One for every module of the table, in its order. */
+ *  `SLOT_MODULES`). One for every module of the table, in its order. A world being disposed releases
+ *  nothing here: its session's close gives everything back.
+ *
+ *  Those behind a row of the pass slots, the instruments' row being the debug views': a turn asks the
+ *  world's open session an image — on, its views drawn again once first (`Engine.passSlotStarted`),
+ *  so a view at rest, whose hold the gate's word does not move, reads the word again, the row's code
+ *  asked where the image wants it —, and, off, made first to give back all that code holds
+ *  (`Engine.releasePassSlot`), an image asked whether it held some or not: a still image's predicates
+ *  read the row's word. A session told as it `opened` while the module is off (`SlotLife.opened`)
+ *  read the gate as it was prepared: its views marked and an image asked only where it held some
+ *  (`releasePassSlot`'s `mark` false). The shadows' turn is told to the quality too (`shadowsTurned`).
+ *
+ *  Those the renderer's own frame fills for, which draw no row of the pass slots — the light
+ *  profiles, the light patterns, the rect light pictures, the virtual textures' streaming and the
+ *  baked light —: the world's open session follows the module's word (`Engine.followModule`) — off,
+ *  what it holds of the module given back; on, its views drawn again where the module has something
+ *  to draw — and is asked an image where the follow says it may change: a stop that held nothing, a
+ *  start with nothing to wear, a session told as it `opened` while the module is off holding nothing
+ *  ask none. */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -411,14 +392,19 @@ const worldSlotLivesOf = (
   for (const name of SLOT_MODULE_NAMES) {
     const module = SLOT_MODULES[name]
     if (!('family' in module)) continue
-    const turned = slotTurned(state, runtime, module.family)
-    lives[name] = createSlotLife(held[`${name}Gate`], (on, opened) => {
-      turned(on, opened)
+    lives[name] = createSlotLife(held[`${name}Gate`], (on, opened = false) => {
+      giveBack(state, runtime, (engine) => {
+        if (!on) return engine.releasePassSlot(module.family, !opened) || !opened
+        engine.passSlotStarted()
+        return true
+      })
       if (name === 'shadows') switches.shadowsTurned()
     })
   }
   for (const name of FILLED_MODULE_NAMES)
-    lives[name] = createSlotLife(held[`${name}Gate`], followTurned(state, runtime, name))
+    lives[name] = createSlotLife(held[`${name}Gate`], () =>
+      giveBack(state, runtime, (engine) => engine.followModule(name)),
+    )
   return lives
 }
 

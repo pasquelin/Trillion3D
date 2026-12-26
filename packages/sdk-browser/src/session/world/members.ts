@@ -148,25 +148,23 @@ function cameBack(members: Members, changed: Set<Object3D>, node: Object3D) {
 
 type Diff = {
   parent: Object3D
-  inScene: boolean
   before: readonly Object3D[]
-  now: readonly Object3D[]
+  /** The children it holds, false for a parent the scene no longer holds. */
+  now: readonly Object3D[] | false
 }
 
 /** The nodes of `from` that `out` does not hold, in their order. */
-function without<T extends Object3D>(from: readonly T[], out: readonly T[]) {
-  const held = new Set(out)
-  return from.filter((node) => !held.has(node))
-}
+const without = <T extends Object3D>(from: readonly T[], out: { has(node: T): boolean }) =>
+  from.filter((node) => !out.has(node))
 
 /** Every subtree that left a changed parent leaves first, then every one that entered a parent still
  *  in the scene enters. */
 function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
   for (const { before, now } of diffs)
-    for (const child of without(before, now)) leave(members, child, taken)
-  for (const { parent, inScene, before, now } of diffs) {
-    if (!inScene) continue
-    for (const child of without(now, before)) enter(members, child, taken)
+    for (const child of without(before, new Set(now || []))) leave(members, child, taken)
+  for (const { parent, before, now } of diffs) {
+    if (!now) continue
+    for (const child of without(now, new Set(before))) enter(members, child, taken)
     members.known.set(parent, now)
   }
 }
@@ -184,31 +182,27 @@ function takeMembers(
   const taken: Taken = { added: [], removed: [], moved: [], entered: [], left: [] }
   members.lit = false
   // A parent destroyed since it was heard holds nothing in the scene any more.
-  const diffs = [...changed].map((parent) => {
-    const inScene = parent._alive && rooted(parent)
-    return {
-      parent,
-      inScene,
-      before: known.get(parent) ?? [],
-      now: inScene ? parent.children : [],
-    }
-  })
+  const diffs = [...changed].map((parent) => ({
+    parent,
+    before: known.get(parent) ?? [],
+    now: parent._alive && rooted(parent) && parent.children,
+  }))
   if (changed.size) members.shape++
   changed.clear()
   applyDiffs(members, diffs, taken)
   retypeMembers(members, taken)
   const { entered, left, added, removed } = taken
   // What left and came back: a mesh is moved, its row kept; a model, neither.
-  const anew = without(added, removed)
+  const anew = without(added, new Set(removed))
   return {
     added: anew,
-    moved: taken.moved.concat(without(added, anew)),
-    removed: removed.filter((mesh) => !meshes.has(mesh)),
+    moved: taken.moved.concat(without(added, new Set(anew))),
+    removed: without(removed, meshes),
     lights: members.lit,
     /** The loaded models that entered and those that left, a model moved neither. */
     models: {
-      added: without(entered, left),
-      removed: left.filter((model) => !models.has(model)),
+      added: without(entered, new Set(left)),
+      removed: without(left, models),
     },
   }
 }
