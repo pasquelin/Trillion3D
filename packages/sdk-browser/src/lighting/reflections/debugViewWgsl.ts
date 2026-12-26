@@ -92,3 +92,13 @@ fn reflectionHistoryAt(pixel:vec2i)->vec4f{
 }`,
   [REFLECTION_TEXEL_WGSL, REFLECTION_PIXEL_TRACES_WGSL, surfaceReflects, FULLSCREEN_VERTEX],
 )
+
+/** The two views drawn of the transparents' front surface (`frontLayer.ts`), the same program compiled for its layer (`REFLECTION_LAYER` 1):
+ *  its blocks (`reflectionBlock`, the front's side) and its trace's flags read; drawn over the opaque surface's where a front pixel reflects,
+ *  over the front's own surface, fresh texels and histories (`encodeReflectionDebug`). Without it a glass showed the stages and the history of
+ *  the surface behind it. */
+export const REFLECTION_FRONT_DEBUG_WGSL = (() => {
+  const opaque = 'override REFLECTION_LAYER:u32=0u;'
+  if (!REFLECTION_DEBUG_WGSL.includes(opaque)) throw new Error('the views name no surface layer')
+  return REFLECTION_DEBUG_WGSL.replace(opaque, 'override REFLECTION_LAYER:u32=1u;')
+})()

@@ -5,6 +5,9 @@ import { HOLD_FRAME_LIMIT } from '../harness/measurePage.ts'
 import { upscalePhases } from '../../../packages/sdk-browser/src/post/taa/jitter.ts'
 import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 
+/** Whether the image is held for good: no view beside may still have it drawn again. */
+const settled = (image: Partial<FrameMetrics>) => image.frameHeld === true && !image.besideAwaited
+
 interface TrajectoryPort {
   render(pose: CameraPose): Partial<FrameMetrics>
   nextFrame(): Promise<unknown>
@@ -47,12 +50,12 @@ export async function walkTrajectory(
   const settle = async (pose: CameraPose, index: number) => {
     port.resetHistory()
     const first = await render(pose, index)
-    if (first.frameHeld === true) return 1
+    if (settled(first)) return 1
     const display = port.displayWidth(),
       phases = upscalePhases(first.renderWidth ?? display, display),
       frames = alignUp(HOLD_FRAME_LIMIT, phases)
     for (let count = 2; count <= frames; count++)
-      if ((await render(pose, index)).frameHeld === true) return count
+      if (settled(await render(pose, index))) return count
     return frames
   }
   if (!poses.length) throw new Error('empty trajectory')
