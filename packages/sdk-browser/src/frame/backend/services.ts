@@ -102,6 +102,8 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     syncClusters: clusterSync.sync,
     /** Whether the pass is owed: the cache moved a page, or the surfaces did. */
     clustersOwed: () => clusterSync.owed,
+    /** Whether the cut under way lacks a page the pool holds; a surface alone never says so. */
+    clustersMissing: () => clusterSync.missing,
     /** Whether a row that arrived is still dithered in (`../../visibility/arrival.ts`). */
     clustersArriving: () => clusterSync.arriving,
     /** The frame's streaming update over the views' readbacks (`../../geometry/residency/queue.ts`),
