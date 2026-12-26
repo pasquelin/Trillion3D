@@ -1,7 +1,7 @@
 /**
  * THE MATERIALS A PLACEMENT OF A COMPILED MODEL WEARS IN ITS STEAD, drawn by a world
- * (`LoadedModel.setMaterial`): override materials, where the
- * mesh's own sections stay shared by every other placement.
+ * (`LoadedModel.setMaterial`): override materials, where the mesh's own sections stay shared by
+ * every other placement.
  *
  * A placement wearing material M in slot S draws each mesh of its record that wears S from a
  * VARIANT of that mesh's source (`ModelMeshSource.variant`): the same mesh, primitive and pages, a
@@ -14,12 +14,17 @@
  * A variant made while a session runs joins it as a world's batch does (`addPlacements`), once the
  * record's own join settled; the placement keeps drawing from its source until the variant draws
  * with every page resident (`sourceResident`), then both rows are written at once — no image shows
- * neither. A session opened since draws every variant from its open (`opened`), which also lets go
- * of those no placement in the scene wears. A slot whose meshes a partition's cells place, or that
- * the compile's flattened HLOD actors draw far away, keeps the file's material there, and the
- * world says so by name (`noticeOverrideNotDrawn`).
+ * neither. A placement no image drew yet has nothing on the screen to keep: it is held hidden till
+ * a dress asked since it was added has joined (`unseen`), never shown in its file's material first.
+ * A dress asked while another waits lets that one be worn meanwhile, should it draw sooner: a
+ * material that changes every frame is seen, in the last of its looks that joined, as a mesh's is.
+ * A session opened since draws every variant from its open (`opened`), which also lets go of those
+ * no placement in the scene wears. A slot whose meshes a partition's cells place, or that the
+ * compile's flattened HLOD actors draw far away, keeps the file's material there, and the world
+ * says so by name (`noticeOverrideNotDrawn`).
  */
 import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import type { ModelSession } from './modelJoin.ts'
@@ -58,6 +63,11 @@ export type PlacedMaterialsInputs = {
   /** Whether the scene lost `model` and the world draws it still, till what replaces it draws
    *  (`../contentsHeld.ts`, `stays`). */
   keeps: (model: LoadedModel) => boolean
+  /** The models no image drew yet (`../unseen.ts`): each is held hidden for its dress. One is taken
+   *  out as a dress of it is worn or refused, or once it waited `LIVE_MS`. */
+  unseen: Set<Object3D>
+  /** Whether a model's own join ended (`ModelJoins.settled`): its wait for a dress starts there. */
+  settled: (model: LoadedModel) => boolean
   /** The session's join of `record`, while it holds or takes it (`ModelJoins.record`). */
   record: (record: ModelRecord) => Promise<boolean> | undefined
   /** Told, by name, what the session refuses. */
@@ -73,14 +83,18 @@ const PLAIN: SurfaceRead = { colors: null }
 /** What a variant wears and whose record it is of. */
 type Worn = { entry: MaterialEntry; record: ModelRecord }
 
+/** How long a placement waited on the dress it asks (`LIVE_MS`), and the one it asked before that
+ *  is on its way still, worn meanwhile if it draws first. */
+type Wait = { waited: number; earlier?: ModelDress }
+
 /** What the placed materials hold: the dress each placement asks, the placements to read again
- *  (`restyled`: a material written, or listed by the world) and those waiting to wear their dress
- *  with the time each waited on its pages (`LIVE_MS`), the opening each variant joined and what
+ *  (`restyled`: a material written, or listed by the world), those waiting to wear their dress,
+ *  the opening each variant joined and what
  *  each wears. */
 type DressState = PlacedMaterialsInputs & {
   wanted: WeakMap<LoadedModel, ModelDress>
   restyled: Set<LoadedModel>
-  waiting: Map<LoadedModel, number>
+  waiting: Map<LoadedModel, Wait>
   joined: WeakMap<ModelMeshSource, number>
   refusedBy: WeakSet<ModelMeshSource>
   joining: JoinFlights
@@ -170,8 +184,8 @@ async function join(
 
 /** Whether `model` can be shown in `dress` in `session` — every variant joined, its pages
  *  resident for the model's row, the row it leaves drawing until then, or waited on them
- *  `LIVE_MS`, `dt` more counted (`../residentWait.ts`) —, must wait, or never can: a variant was
- *  refused. */
+ *  `LIVE_MS`, `dt` more counted (`../residentWait.ts`); one no image drew (`unseen`) waits on their
+ *  joins alone —, must wait, or never can: a variant was refused. */
 function readiness(
   state: DressState,
   model: LoadedModel,
@@ -179,15 +193,17 @@ function readiness(
   session: ModelSession,
   dt: number,
 ) {
-  const row = placementIndex(model)
-  let waited: number | undefined
+  const row = placementIndex(model),
+    fresh = state.unseen.has(model),
+    wait = state.waiting.get(model)!
   for (const variant of dress.values()) {
     if (state.refusedBy.has(variant)) return 'refused'
     if (state.joined.get(variant) !== state.openings) return 'wait'
-    if (!session.sourceResident || session.sourceResident(variant.rows, row)) continue
+    if (fresh || !session.sourceResident || session.sourceResident(variant.rows, row)) continue
     // Counted once a step, whatever the variants it waits on.
-    if (waited === undefined) state.waiting.set(model, (waited = state.waiting.get(model)! + dt))
-    if (waited < LIVE_MS) return 'wait'
+    wait.waited += dt
+    dt = 0
+    if (wait.waited < LIVE_MS) return 'wait'
   }
   return 'ready'
 }
@@ -221,6 +237,12 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
       seatDresses(state, members, session),
     /** `handDressesOver`, `dt` the time since the world's last step (`../residentWait.ts`). */
     handOver: (session?: ModelSession, dt = 0) => handDressesOver(state, dt, session),
+    /** Whether `model`, which no image drew, is held hidden for its dress: read at the next seat, or
+     *  waiting to be worn, `LIVE_MS` at most. */
+    dressing: (model: LoadedModel) =>
+      state.unseen.has(model) &&
+      (state.waiting.has(model) ||
+        (state.restyled.has(model) && placementMaterials(model).worn.size > 0)),
     /** Whether a placement waits to wear its dress. */
     get waiting() {
       return state.waiting.size > 0
@@ -250,12 +272,22 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
     if (!placementMaterials(model).worn.size && !state.wanted.has(model)) continue
     const made: ModelMeshSource[] = []
     const dress = dressOf(state, model, made)
-    if (!made.length && sameDress(state.wanted.get(model), dress)) continue
+    const wait = state.waiting.get(model),
+      before = state.wanted.get(model)
+    if (!made.length && sameDress(before, dress)) {
+      if (!wait) state.unseen.delete(model)
+      continue
+    }
     state.wanted.set(model, dress)
-    state.waiting.set(model, 0)
+    // One held hidden keeps its count: dressed again every frame, it is shown all the same.
+    state.waiting.set(model, {
+      waited: wait && state.unseen.has(model) ? wait.waited : 0,
+      earlier: wait && (wait.earlier ?? before),
+    })
     if (!session) continue
     if (!session.addPlacements) {
       state.waiting.delete(model)
+      state.unseen.delete(model)
       state.refused(`the materials of ${model.record.manifestUrl}`, 'no source joins the session')
       continue
     }
@@ -264,19 +296,37 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
   state.restyled.clear()
 }
 
-/** `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in
- *  `session` is shown in it, its rows written whole; one a refusal keeps from it is left in what
- *  it wears. One the world keeps drawn as it leaves (`keeps`) stays as it is: written, it would be
- *  hidden, out of the scene, before what replaces it draws. True while one still waits. A frame
- *  where none waits walks nothing: a walk of an empty table makes its iterator still. */
+/**
+ * `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in `session`
+ * — else the one it asked before (`Wait`) — is shown in it, its rows written whole; one a refusal
+ * keeps from it is left in what it wears. One the world keeps drawn as it leaves (`keeps`) stays as
+ * it is: written, it would be hidden, out of the scene, before what replaces it draws. True while
+ * one still waits. A frame where none waits walks nothing: a walk of an empty table makes its
+ * iterator still.
+ */
 function handDressesOver(state: DressState, dt: number, session?: ModelSession) {
   if (!session || !state.waiting.size) return false
   for (const model of state.waiting.keys()) {
     if (state.keeps(model)) continue
-    const dress = state.wanted.get(model)
-    const now = model._alive && dress ? readiness(state, model, dress, session, dt) : 'refused'
-    if (now === 'wait') continue
-    state.waiting.delete(model)
+    const wait = state.waiting.get(model)!
+    let dress = state.wanted.get(model)
+    const last = model._alive && dress ? readiness(state, model, dress, session, dt) : 'refused'
+    let now = last
+    if (last !== 'ready' && model._alive && wait.earlier) {
+      dress = wait.earlier
+      now = readiness(state, model, dress, session, 0)
+      if (now !== 'wait') wait.earlier = undefined
+    }
+    if (last !== 'wait' && now !== 'wait') state.waiting.delete(model)
+    else if (now !== 'ready') {
+      if (state.unseen.has(model) && state.settled(model) && (wait.waited += dt) >= LIVE_MS) {
+        // On the screen from now on: its dress waits on its pages, as any other's.
+        wait.waited = 0
+        state.unseen.delete(model)
+      }
+      continue
+    }
+    state.unseen.delete(model)
     if (now === 'refused') continue
     state.models.dress(model, dress)
     state.write(model)
