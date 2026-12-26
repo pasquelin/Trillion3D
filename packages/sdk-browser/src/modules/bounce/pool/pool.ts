@@ -557,15 +557,13 @@ function poolPasses(kit: PoolKit) {
       const staging = (kit.staging = ring.take(frame))
       encoder.clearBuffer(buffers.marks)
       const flight = kit.changes.flight()
-      commitOnSubmit(encoder, () => {
-        flight.submitted()
-        kit.untold = staging ? 0 : frame
-      })
+      commitOnSubmit(encoder, flight.submitted)
       onSettled(encoder, () => {
         flight.settled()
-        if (!staging || isSubmittedEncoder(encoder)) return
+        if (isSubmittedEncoder(encoder)) kit.untold = staging ? 0 : frame
         // Dropped: nothing was copied to its buffer, which the last pass submitted may have wanted.
-        ring.dropped(staging)
+        else if (staging) ring.dropped(staging)
+        // An image held before its submit may come after the last read.
         tellLast(kit)
       })
     },
