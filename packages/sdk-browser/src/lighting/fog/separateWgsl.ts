@@ -8,7 +8,7 @@ import { SURFACE_MODEL_MASK } from '../../materials/surface/surfaceModelWord.ts'
 import { SURFACE_WORDS } from '../../materials/surface/surfaceOutputs.ts'
 import { WATER_LAID } from '../deferred/worldAtWgsl.ts'
 import { FOG_SCATTER_AMOUNT_WGSL, SKY_SHARE_WGSL } from './scatterShareWgsl.ts'
-import { fogOverModules, fogOverText } from './fogPassWgsl.ts'
+import { fogOverModules, fogOverText, marchedHazeText } from './fogPassWgsl.ts'
 
 /**
  * THE FOG DRAWN INTO TEXTURES OF ITS OWN, and laid over the image by a last pass: the composition
@@ -85,9 +85,16 @@ fn spreadWidth(absorption:f32,scattering:f32,s:f32)->f32{
  var whole=vec4f(0.0,0.0,0.0,1.0);
  if(fogsBare()){whole=fogOverBare(pixel,view.display.yzw);}
  let factor=ceil(f32(textureDimensions(words).x)/f32(textureDimensions(waterCopy).x));
- let sky=textureLoad(waterCopy,vec2i(pixel.xy/factor),0).rgb;
- let raw=select(sky/fogSkyLeft(whole.a,transmittance,scatter.xy),background,overSky);
- let water=max(scene-share*sky,vec3f(0.0));
+ var sky=textureLoad(waterCopy,vec2i(pixel.xy/factor),0).rgb;
+ // The haze marched on its own lies over the image by now, but where the textures come before it: the copy had it taken out.
+ if(!overSky){
+  let haze=marchedHaze(worldAt(pixel.xy,textureLoad(depth,coord,0)),view.display.yzw);
+  sky=preExposed(haze.rgb)+haze.a*sky;
+ }
+ // At the edge of a bed the water shows the sky by a bent ray, and the copy holds the bed at the pixel itself: no colour of the sky.
+ let covered=flag!=0u;
+ let raw=select(sky/fogSkyLeft(whole.a,transmittance,scatter.xy),background,overSky||covered);
+ let water=select(max(scene-share*sky,vec3f(0.0)),scene,covered);
  let far=preExposed(whole.rgb)+whole.a*fogScatterAmount(whole.a,scatter.xy)*raw;
  out.fog=vec4f(preExposed(over.rgb)*(1.0-share)+transmittance*amount*water+share*far,1.0);
  let wide=spreadWidth(0.0,-log(max(1e-7,whole.a))/${wgslF32(SKY_DEPTH)},${wgslF32(SKY_DEPTH)});
@@ -107,7 +114,7 @@ export const separateComposeWgsl = (fogSphere: boolean) =>
       FOG_SCATTER_AMOUNT_WGSL,
       SKY_SHARE_WGSL,
     ],
-    `${fogOverText}${composeText}`,
+    `${fogOverText}${marchedHazeText}${composeText}`,
   )
 
 /** The composition's entry point. */
