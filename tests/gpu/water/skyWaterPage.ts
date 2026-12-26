@@ -58,7 +58,10 @@ function stand(world: World, air: Air, [water, floor]: Case) {
     thinWaterUnderwaterFogWhenCameraIsAboveWater: fogged,
   }
   if (water !== 'none' && water !== 'unshafted') {
-    const paint = clear ? waterMaterial([0, 0, 0], 1) : absorbing(water === 'layer')
+    const paint = clear
+      ? // The sun stands before the camera there: its glint would lie on the sky the water shows.
+        waterMaterial([0, 0, 0], 1, 0, air === 'farShafts' ? 0 : undefined)
+      : absorbing(water === 'layer')
     const mesh = flat(sideOf(air), sideOf(air), [0, water === 'upright' ? 12 : 0, 0], paint)
     if (water === 'upright') mesh.rotation.x = 0
     stood.push(mesh)
