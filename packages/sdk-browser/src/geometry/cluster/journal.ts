@@ -1,3 +1,4 @@
+import type { PageRec } from '../selection/types.ts'
 import { createDenseKeySet, type DenseKeySet } from '../cut/adoption/denseKeys.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import { createChangedRuns, type ChangedRuns } from '../residency/ranges.ts'
@@ -47,14 +48,7 @@ export function createClusterJournal() {
     taken = taken.subarray(0, 0)
   }
   const touchedSet = createDenseKeySet()
-  const touched = joined({
-    get pages() {
-      return touchedSet.list
-    },
-    get count() {
-      return touchedSet.count
-    },
-  })
+  const touched = touchedPages(touchedSet)
   let watcher: ((page: number) => void) | undefined
   /** Advanced by every page named: what a reader of the pages' bytes and slots compares. */
   let touchRevision = 0
@@ -63,6 +57,7 @@ export function createClusterJournal() {
     touchedSet.add(page)
     if (watcher) watcher(page)
   }
+  const rewrites = createRewrites(touchPage)
   return {
     residencyChanges,
     noteResidencyChange: (page: number) => changed.mark(page),
@@ -77,10 +72,40 @@ export function createClusterJournal() {
       if (watcher) throw new Error('CLUSTER_JOURNAL_WATCHED_TWICE')
       watcher = watch
     },
-    clearTouched: touchedSet.clear,
+    clearTouched: () => (touchedSet.clear(), rewrites.clear()),
+    rewritten: rewrites.records,
+    rewritePage: rewrites.rewritePage,
     /** The pages noted and named so far follow a compaction (`renumberJournal`). */
     renumber: (r: Renumbering) =>
       renumberJournal(settled(), clearResidencyChanges, changed, touchedSet, r),
+  }
+}
+
+/** The pages `named` holds and how many, read as they stand. */
+const touchedPages = (named: DenseKeySet) =>
+  joined({
+    get pages() {
+      return named.list
+    },
+    get count() {
+      return named.count
+    },
+  })
+
+/** The records whose own words moved while their page stayed in its slot, until `clear`. */
+function createRewrites(touchPage: (page: number) => void) {
+  const records = new Set<PageRec>()
+  return {
+    records: records as ReadonlySet<PageRec>,
+    /** Record `rec` of page `page` reads otherwise: its cluster record is written again, alone. */
+    rewritePage(page: number, rec: PageRec) {
+      records.add(rec)
+      touchPage(page)
+    },
+    // `Set.clear` makes a table anew even for an empty set: an image that streams pages makes none.
+    clear() {
+      if (records.size) records.clear()
+    },
   }
 }
 

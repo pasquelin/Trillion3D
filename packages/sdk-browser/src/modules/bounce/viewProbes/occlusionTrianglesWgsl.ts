@@ -19,6 +19,7 @@ import { sceneTraceWgsl } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_BENT_WGSL } from '../../../lighting/bounce/screen/historyWgsl.ts'
 import { SP_OCCLUSION_CELLS, type OcclusionShape } from './occlusionWgsl.ts'
+import { spOcclusionTileList } from './tileListWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
@@ -38,6 +39,8 @@ export const OCCLUSION_TRIANGLES_BINDINGS = bindingTable({
 const B = OCCLUSION_TRIANGLES_BINDINGS.at
 /** The binding of the closure's region of the closure tiles' list (`closureRegionOf`) in the group of the pass over the overflow tiles of a closure past the first. */
 export const OCCLUSION_TRIANGLES_OVERFLOW_BINDING = 25
+/** The binding of the list of the occlusion's tiles the placement fills (`spListOcclusionTiles`), which the first closure's pass runs over. */
+export const OCCLUSION_TRIANGLES_LISTED_BINDING = 26
 /** The scene trace's group and its first binding in it. */
 export const OCCLUSION_TRIANGLES_SCENE = { group: 2, first: 0 } as const
 /** The entry point of the program. */
@@ -51,9 +54,10 @@ export const occlusionTrianglesEntries = (bentNormal: boolean, overflow = false)
       : entry,
   ),
   ...dagReadLayoutEntries(),
-  ...(overflow
-    ? [computeBufferEntry(OCCLUSION_TRIANGLES_OVERFLOW_BINDING, 'read-only-storage')]
-    : []),
+  computeBufferEntry(
+    overflow ? OCCLUSION_TRIANGLES_OVERFLOW_BINDING : OCCLUSION_TRIANGLES_LISTED_BINDING,
+    'read-only-storage',
+  ),
 ]
 /** The layout of its scene trace group. */
 export const occlusionTrianglesSceneEntries = () =>
@@ -83,7 +87,11 @@ ${
  let entry=overflowTileAt(group);
  if(entry.z==0u||any(local.xy>=vec2u(8u/SP_OCCLUSION_DOWNSAMPLE))){return;}
  let id=vec3u(entry.xy*(8u/SP_OCCLUSION_DOWNSAMPLE)+local.xy,0u);`
-    : `fn ${OCCLUSION_TRIANGLES_ENTRY}(@builtin(global_invocation_id) id:vec3u){`
+    : `fn ${OCCLUSION_TRIANGLES_ENTRY}(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
+ // A tile of the occlusion the placement listed (\`spListedOcclusionTile\`): eight by eight texels, a thread each.
+ let listed=spListedOcclusionTile(group,groups);
+ if(listed.z==0u){return;}
+ let id=vec3u(listed.xy*8u+local.xy,0u);`
 }
  if(any(id.xy*SP_OCCLUSION_DOWNSAMPLE>=sp.size.xy)){return;}
  let pixel=spOcclusionPixel(id.xy);
@@ -112,7 +120,8 @@ ${
 }`
 
 /** The program of the pass over the occlusion's `shape`, `samples` of a probe's tile, casting `rays` rays a pixel that cut the surfaces by the graph masks `programs`; with `overflow`, over the overflow tiles of a closure past
- *  the first (dispatched over the closure tiles, not the view), the closure's region of the closure tiles' list bound at `OCCLUSION_TRIANGLES_OVERFLOW_BINDING`. */
+ *  the first (dispatched over the closure tiles, not the view), the closure's region of the closure tiles' list bound at `OCCLUSION_TRIANGLES_OVERFLOW_BINDING`;
+ *  else over the tiles of the occlusion the placement listed (`spListOcclusionTiles`), bound at `OCCLUSION_TRIANGLES_LISTED_BINDING`. */
 export const occlusionTrianglesProgram = (
   shape: OcclusionShape,
   samples: readonly [number, number],
@@ -126,7 +135,9 @@ export const occlusionTrianglesProgram = (
 ${wgslConsts({ SP_OCCLUSION_DOWNSAMPLE: shape.downsample })}
 ${occlusionTrianglesKernel(shape, rays, bias, overflow)}`,
     [
-      ...(overflow ? [overflowTilesBlock(OCCLUSION_TRIANGLES_OVERFLOW_BINDING)] : []),
+      overflow
+        ? overflowTilesBlock(OCCLUSION_TRIANGLES_OVERFLOW_BINDING)
+        : spOcclusionTileList(OCCLUSION_TRIANGLES_LISTED_BINDING),
       spCommon(samples),
       spSurface(B.normals, B.flags),
       blueNoiseWgsl(0, B.blue),
