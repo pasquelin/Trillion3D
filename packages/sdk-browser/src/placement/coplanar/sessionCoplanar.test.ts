@@ -170,7 +170,7 @@ test('the copies of two files in one plane are stacked by their models, then by 
 function cellRoot(model: Object3D, mesh: number, from: number, to: number) {
   const root = square(from, to)
   Object.assign(root.pages[0].drawSource, { mesh })
-  return at(root, { sources: [new PlacedRow(model as LoadedModel, box())] }, 0)
+  return at(root, { sources: [new PlacedRow(model as LoadedModel, box(1))] }, 0)
 }
 
 test('a streamed model’s own objects take its place against another model', () => {
