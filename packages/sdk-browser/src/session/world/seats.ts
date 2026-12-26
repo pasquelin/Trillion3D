@@ -81,6 +81,11 @@ export type BatchState = {
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
   flights: JoinFlights
+  /** Rows taken, freed or reallocated so far, a merged cell's own left out: its mesh hangs from no
+   *  parent and is no body, so nothing that keeps a row by it reads the count. */
+  rowChanges: number
+  /** The meshes of the merged cells (`assemblies/stepping.ts`). */
+  cells: WeakSet<Mesh>
   /** Batches made so far: the next one's `order`. */
   made: number
   /** Each resource's batches, by the way its meshes wear it: a resource cut anew under the key of
@@ -117,13 +122,15 @@ export function takeRows(batch: Batch, mesh: Mesh) {
 }
 
 /** `mesh` holds the rows of `seat`. */
-export function own(mesh: Mesh, { batch, row }: Seat) {
+export function own(state: BatchState, mesh: Mesh, { batch, row }: Seat) {
+  if (!state.cells.has(mesh)) state.rowChanges++
   if (batch.rows) seatRowSources(batch.rows, batch.owners, row, row + rowsOf(mesh), mesh)
 }
 
 /** Parks the rows of `mesh`'s seat: they keep their place in the session, their flag down. */
 function park(state: BatchState, mesh: Mesh, { batch, row: first }: Seat) {
   if (first < 0 || !batch.rows) return
+  if (!state.cells.has(mesh)) state.rowChanges++
   const end = first + rowsOf(mesh)
   seatRowSources(batch.rows, batch.owners, first, end, null)
   batch.rows.live.fill(0, first, end)
@@ -219,7 +226,7 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   batch.wearers.add(mesh)
   const seat: Next = { batch, row: takeRows(batch, mesh), waited: 0 }
   if (seat.row < 0) state.short.add(batch)
-  else own(mesh, seat)
+  else own(state, mesh, seat)
   if (drawn && drawn.row >= 0) {
     const moving = state.next.get(mesh)
     if (moving) moving.push(seat)
@@ -232,6 +239,12 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   if (seat.row < 0) return false
   state.touched(batch, seat.row, seat.row + rowsOf(mesh) - 1)
   return true
+}
+
+/** Seats the mesh of a merged cell (`BatchState.cells`). */
+export function seatCell(state: BatchState, mesh: Mesh, batch: Batch) {
+  state.cells.add(mesh)
+  return seatOn(state, mesh, batch)
 }
 
 /** A mesh no longer drawn: every row it holds is parked, those it moved to included. */
