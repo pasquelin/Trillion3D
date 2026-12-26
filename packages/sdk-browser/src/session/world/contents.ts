@@ -13,7 +13,7 @@ import { createWorldModels } from './models/models.ts'
 import { createWorldPoses } from './poses/poses.ts'
 import type { Handed } from './poses/poseState.ts'
 import type { Batch } from './seats.ts'
-import { rootedUnder } from '../../scene/host/world/rooted.ts'
+import { rootedUnder, shownUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { ListedSet, heldContents, readAgain, stays, type Counted } from './contentsHeld.ts'
@@ -302,7 +302,10 @@ function contentsModels(
   const joins = createModelJoins({ scene, models: worldModels, poses, refused })
   const dressing = createPlacedMaterials({
     ...{ models: worldModels, materials, refused, record: joins.record },
-    write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
+    write: (model) => {
+      poses.writeModel(worldModels, model, rootedUnder(model, scene, true))
+      if (shownUnder(model, scene) === undefined) worldModels.leave(model)
+    },
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
     keeps,
   })
@@ -674,7 +677,10 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
     return true
   }
   if (session) state.joins.park(model, session)
-  else state.poses.writeModel(state.models, model, false)
+  else {
+    state.poses.writeModel(state.models, model, false)
+    state.models.leave(model)
+  }
   return false
 }
 
