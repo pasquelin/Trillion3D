@@ -45,6 +45,21 @@ fn cosineRay(viewN:vec3f,e:vec2f)->vec3f{
  let d=uniformDiskConcentric(e);
  return outOfFrame(vec3f(d,sqrt(max(1.0-dot(d,d),0.0))),frameAround(viewN));
 }
+/** Whether a ray along viewDir comes out through the face the image shows at uv: it met the solid from behind, by a face no
+ *  pixel holds. */
+fn leavesFace(uv:vec2f,viewDir:vec3f)->bool{
+ let size=vec2i(textureDimensions(surfaceNormals));
+ let N=textureLoad(surfaceNormals,clampToExtent(vec2i(floor(uv*ssView.size.xy)),size),0).xyz;
+ return dot((ssView.worldToView*vec4f(N,0.0)).xyz,viewDir)>0.0;
+}
+/** The light a cast along viewDir brings, weighted by one over one plus its luminance, and one; nothing where it met no surface, or met
+ *  one from behind: the light of the face shown leaves on its own side, never through the solid. */
+fn lightMet(marched:SsCast,viewDir:vec3f)->vec4f{
+ if(!marched.found||leavesFace(marched.hit.xy,viewDir)){return vec4f(0.0);}
+ let uv=min(marched.hit.xy*ssView.reduced.xy+ssView.reduced.zw,ssView.reducedLimit.xy);
+ let scene=unPreExposed(textureSampleLevel(colorImage,colorSampler,uv,marched.level).rgb);
+ return vec4f(scene/(1.0+dot(scene,vec3f(0.3,0.59,0.11))),1.0);
+}
 `
 }
 
@@ -81,15 +96,11 @@ fn diffuseCompute(@builtin(workgroup_id) group3:vec3u,@builtin(local_invocation_
   let stepOffset=interleavedGradientNoise(vec2f(pixel)+vec2f(0.5),f32(ssView.frame.x))-0.9;
   let random=rand3dPcg16(vec3i(vec2i(pixel),i32(ssView.frame.x))).xy;
   let e=hammersley16(rayId,RAYS,random);
-  let ray=ssRayFromView(screen,deviceZ,cosineRay(viewN,e));
+  let along=cosineRay(viewN,e);
+  let ray=ssRayFromView(screen,deviceZ,along);
   let marched=ssCast(ray,1.0,${steps}u,stepOffset,1.0);
-  if(marched.found){
-   let uv=min(marched.hit.xy*ssView.reduced.xy+ssView.reduced.zw,ssView.reducedLimit.xy);
-   let sampled=textureSampleLevel(colorImage,colorSampler,uv,marched.level);
-   let scene=unPreExposed(sampled.rgb);
-   let diffuse=scene/(1.0+dot(scene,vec3f(0.3,0.59,0.11)));
-   color=vec2u(pack2x16float(diffuse.rg),pack2x16float(vec2f(diffuse.b,1.0)));
-  }
+  let met=lightMet(marched,along);
+  color=vec2u(pack2x16float(met.rg),pack2x16float(met.ba));
  }
 `
 
@@ -126,7 +137,8 @@ const DIFFUSE_AVERAGE_TEXT = ` let dest=pixelId+rayId*TILE_PIXELS;
  * first lanes gather the tile's surfaces (the normal in the view, packed on three bytes, and the depth, negative where nothing is traced)
  * into the workgroup memory; each lane then casts the cosine-weighted ray its Hammersley point (scrambled per pixel and frame) draws
  * about the pixel's normal, through the depth pyramid, and where it hits reads the reduced chain of the last lit image at the level the
- * march ended on, weighted by one over one plus its luminance (the scene's: its pre-exposure taken out); the first lanes then average a pixel's rays (an unhit ray brings nothing,
+ * march ended on, weighted by one over one plus its luminance (the scene's: its pre-exposure taken out); the first lanes then average a pixel's rays (a ray that hit nothing, or a solid by a
+ * face the image does not show, brings nothing,
  * and the occlusion is the share that hit), the weight undone, and write the light under the image's pre-exposure and the occlusion (one less the share).
  * The image is traced at 1 or 2 pixels per texel (reducedLimit.z, the offset w).
  */
