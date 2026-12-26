@@ -54,12 +54,14 @@ fn distortionOffset(ior:f32,N:vec3f,P:vec3f,pixel:vec2f)->vec4f{
  d*=fade*${DISTORTION_SCALE}.0;
  return vec4f(max(d,vec2f(0.0)),abs(min(d,vec2f(0.0))));
 }
-// Whether every texel a bilinear read at \`a\` or at \`b\` weighs shows water: four to nine of them. What stands out of it was read at its
+// Whether every texel a bilinear read at \`a\` or at \`b\` weighs shows water: four to nine of them, but the one the place told by \`read\` is
+// known of. What stands out of it was read at its
 // texels' centres, and either read alone would move its edge.
-fn bedAbout(a:vec2f,b:vec2f)->bool{
+fn bedAbout(a:vec2f,b:vec2f,read:vec2i)->bool{
  let first=vec2i(floor(min(a,b)-0.5));let last=vec2i(floor(max(a,b)-0.5))+1;
  for(var y=first.y;y<=last.y;y++){
   for(var x=first.x;x<=last.x;x++){
+   if(all(vec2i(x,y)==read)){continue;}
    let N=textureLoad(distortionPlace,clampToExtent(vec2i(x,y),vec2i(view.viewport.xy)),0).xyz;
    if(dot(N,N)<0.25){return false;}
   }
@@ -79,7 +81,7 @@ fn distortedScene(pixel:vec2f)->vec4f{
  if(textureDimensions(distortionPlace).x>1u){
   let off=placeOf(textureLoad(distortionPlace,vec2i(moved*size),0).xyz).xy;
   let there=clamp(moved*size-off,vec2f(0.5),size-0.5);
-  if(any(off!=vec2f(0.0))&&bedAbout(moved*size,there)){moved=there*texel;}
+  if(any(off!=vec2f(0.0))&&bedAbout(moved*size,there,vec2i(moved*size))){moved=there*texel;}
  }
  // Bilinear by the sampler (rgba16float filters), on the copy's whole texture, which may be larger
  // than the image drawn: inside the border above, no texel past the image is weighed.
