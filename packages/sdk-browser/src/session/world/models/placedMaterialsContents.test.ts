@@ -13,7 +13,8 @@ import { linkOf } from '../contentsLinked.fixture.ts'
 import { buildWorldSource } from '../source.ts'
 import type { ModelSession } from './modelJoin.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
-import { placeModel } from './loadedModel.ts'
+import { placeModel, placementIndex, type LoadedModel } from './loadedModel.ts'
+import { ModelInstances } from './modelInstances.ts'
 import { paintedModel } from './placedMaterials.fixture.ts'
 import { LIVE_MS } from '../residentWait.ts'
 import { rowFree } from '../../../placement/rows/rows.ts'
@@ -96,6 +97,103 @@ test('a placement dressed while a session runs joins it, and is shown in it once
   contents.poses.apply(second.parent!, new Map(), contents.models, () => {})
   assert.equal(rail.rows.live[1], 1, 'shown in blue')
   assert.equal(rail.base!.rows.live[1], 0, 'its file’s rail parked')
+})
+
+/** What a page replaces, dressed: a placement of a model, or its copies. */
+const REPLACED: [string, (model: LoadedModel) => LoadedModel][] = [
+  ['a placement', placeModel],
+  ['its copies', (model) => new ModelInstances(model, 2)],
+]
+
+// Mutant: `keeps` out of `handDressesOver` (`placedMaterials.ts`), red: neither is drawn.
+test('one replaced while its dress loads stays drawn as it stood till the other draws, and wears the dress once back (#1833)', async () => {
+  for (const [what, make] of REPLACED) {
+    const { scene, second, contents } = await dressedScene()
+    const kept = make(second),
+      { model: copy } = await paintedModel()
+    const change = async (removed: LoadedModel | undefined, added: LoadedModel) => {
+      if (removed) scene.remove(removed)
+      scene.add(added)
+      contents.changed(scene)
+      await contents.resolve()
+      contents.seat(session)
+      await contents.joining
+    }
+    const rowed = (model: LoadedModel) => contents.models.drawsOf(model).rowed as ModelMeshSource[]
+    let landed = false
+    const session: ModelSession = {
+      growsInPlace: () => true,
+      growPlacements() {},
+      addPlacements: async () => undefined,
+      // The dress's pages land at `landed`; those of the other's own sources never do: it is
+      // swapped in coarse once warmed (`leaving.ts`).
+      sourceResident: (rows) =>
+        (landed || !rowed(kept).some((of) => !!of.base && of.rows === rows)) &&
+        !rowed(copy).some((of) => !of.base && of.rows === rows),
+    }
+    contents.plan()
+    await change(undefined, kept)
+    contents.handOver(session)
+    /** The rows `model` draws from: of its file's sources, and of its variants. */
+    const live = (model: LoadedModel) =>
+      [false, true].map(
+        (variants) =>
+          rowed(model).filter(
+            ({ base, rows }) => !!base === variants && rows.live[placementIndex(model)],
+          ).length,
+      )
+    assert.deepEqual(live(kept), [3, 0], `${what}: drawn in its file’s materials`)
+    const dress = (model: LoadedModel) => {
+      model.setMaterial('trim', material.meshStandard({ color: 0x0000ff }))
+      contents.restyle(model)
+      contents.seat(session)
+      return contents.joining
+    }
+    await dress(kept)
+    assert.equal(contents.handOver(session), true, `${what}: its dress waits on its pages`)
+    await change(kept, copy)
+    landed = true
+    contents.handOver(session)
+    assert.deepEqual(
+      [live(kept), live(copy)],
+      [
+        [3, 0],
+        [0, 0],
+      ],
+      `${what}: kept as it stood`,
+    )
+    // The one that replaces it given another material meanwhile: held hidden still.
+    await dress(copy)
+    let frames = 0
+    for (; !live(copy)[0] && frames < 20; frames++) {
+      assert.deepEqual(
+        [live(kept), live(copy)],
+        [
+          [3, 0],
+          [0, 0],
+        ],
+        `${what}: at frame ${frames}`,
+      )
+      contents.handOver(session)
+    }
+    assert.deepEqual(
+      [live(kept), live(copy)],
+      [
+        [0, 0],
+        [2, 1],
+      ],
+      `${what}: the other draws`,
+    )
+    // Hidden, back in the scene, then shown.
+    kept.visible = false
+    await change(copy, kept)
+    for (frames = 0; contents.handOver(session) && frames < 20; frames++);
+    assert.deepEqual(live(kept), [0, 0], `${what}: back, hidden`)
+    kept.visible = true
+    contents.moved(kept)
+    contents.poses.apply(scene, new Map(), contents.models, () => {})
+    assert.deepEqual(live(kept), [2, 1], `${what}: shown in its dress`)
+  }
 })
 
 // Mutant: `listed` out of `cameBack` (`members.ts`), red: no rail in blue is made.
