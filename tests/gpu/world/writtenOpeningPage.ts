@@ -9,7 +9,8 @@ import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld } from './appendProof.ts'
 
-/** What is written before every image: nothing, a colour of a material, the place of a mesh, the clock of a material's graph on
+/** What is written before every image. Only the water's clock ages the clusters' records (its surface is blended); the others are
+ *  witnesses: nothing, a colour of a material, the place of a mesh, the clock of a material's graph on
  *  an opaque box, the same clock on a water. */
 export const WRITES = ['nothing', 'colour', 'place', 'clock', 'water'] as const
 export type Write = (typeof WRITES)[number]
@@ -23,10 +24,9 @@ export interface Opened {
   failed?: string
 }
 
-/** Openings of each write, and the milliseconds and images one may take once its session is made: programs compile first. */
+/** Openings of each write, and the milliseconds one may take once its session is made: programs compile first. */
 const TIMES = 10,
-  OPENING_MS = 90_000,
-  IMAGES = 2000
+  OPENING_MS = 90_000
 
 /** A surface whose graph reads a clock: an opaque one, or a water that absorbs nothing. */
 function clocked(water: boolean) {
@@ -63,7 +63,7 @@ async function open(write: Write, watch: ReturnType<typeof watchDevices>): Promi
       world.scene.add(plate)
     }
     const until = performance.now() + OPENING_MS
-    while (!shown && images < IMAGES && performance.now() < until) {
+    while (!shown && performance.now() < until) {
       await animationFrame()
       if (write === 'colour') {
         surface.color.setRGB(1, 0.5 + (images % 2) / 4, 1)
@@ -78,7 +78,7 @@ async function open(write: Write, watch: ReturnType<typeof watchDevices>): Promi
       const run = runtime()?.run
       if (!run) continue
       images++
-      shown = !run.initialLoad && !run.imageWithheld
+      shown = !run.initialLoad && !run.imageWithheld && run.frameVerdict !== 'notDrawn'
     }
     return told()
   } catch (error) {
@@ -101,5 +101,5 @@ export async function run() {
     if (!told.shown) closed.add(write)
     return [told]
   })
-  return { opened: opened.flat() }
+  return { opened: opened.flat(), late: watch.take().errors }
 }

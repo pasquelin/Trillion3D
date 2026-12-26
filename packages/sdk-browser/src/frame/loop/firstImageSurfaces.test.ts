@@ -1,4 +1,4 @@
-// A scene that writes a surface at every image from its opening on — a clock of its material, a colour — shows its first
+// A scene that writes a surface at every image from its opening on — the clock of a blended surface, a water's — shows its first
 // image (#1822). The write ages the clusters' records (`ClusterState.infoEpoch`), which the image under way writes again before its
 // cut (`syncRecords`): read at the image's entry, that pass was owed for ever, and no image was ever shown. A page the
 // pool took since the cut, or records never written, still hold it.

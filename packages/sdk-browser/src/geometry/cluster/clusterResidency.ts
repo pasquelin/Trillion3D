@@ -455,8 +455,8 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
       return clusters.touched.count > 0 || r.epochHeld !== clusters.infoEpoch
     },
     /** Whether the cut under way was taken without a page the pool holds: one the cache moved since, or all of
-     *  them, no record written yet. The surfaces' epoch is not of it: a surface rewritten asks no other cluster,
-     *  and the pass writes its records before the cut of the same image. */
+     *  them, no record written yet. A cut taken again into another buffer lacks nothing, and the surfaces' epoch is
+     *  not of it either: the same image writes those records before its cut. */
     get missing() {
       if (!r.target()) return false
       return clusters.touched.count > 0 || r.bufferHeld === undefined

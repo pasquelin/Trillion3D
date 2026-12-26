@@ -11,10 +11,12 @@ import type { Opened } from './writtenOpeningPage.ts'
 
 interface Result extends PageProofResult {
   opened?: Opened[]
+  /** The device errors told after the last opening. */
+  late?: string[]
 }
 
 test('a world written before every image shows its first image, as one that nothing writes', async () => {
-  const { opened = [] } = (await soundPageProof(
+  const { opened = [], late } = (await soundPageProof(
     resolve(import.meta.dirname, 'writtenOpeningPage.ts'),
     'writtenOpening',
     'run',
@@ -25,4 +27,5 @@ test('a world written before every image shows its first image, as one that noth
     [],
   )
   assert.equal(opened.length, 50)
+  assert.deepEqual(late, [])
 })
