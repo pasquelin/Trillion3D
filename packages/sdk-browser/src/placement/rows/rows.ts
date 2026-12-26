@@ -81,6 +81,9 @@ export type PlacementRows = {
       }
     | undefined
   )[]
+  /** Per row of a loaded model's mesh, 1 from the placement that took it to its destruction: a parked row names the file's mesh whether
+   *  its placement is hidden or gone. A column of its own, absent for any other rows; kept by a growth. */
+  taken?: Uint8Array
   /** The rows whose cell moved since a backend last linked them to the HLOD 0 cell they lie in
    *  (`../../geometry/partition/rowCells.ts`, `takeCellsMoved`): one changed list, kept by a growth. */
   cellsMoved?: ChangedRuns
@@ -148,6 +151,7 @@ const ROW_COLUMN_KINDS = {
     make: (length: number) => new Float32Array(length),
   },
   farField: { stride: 1, make: (length: number) => new Uint8Array(length) },
+  taken: { stride: 1, make: (length: number) => new Uint8Array(length) },
   rootParent: { stride: ROOT_PARENT_STRIDE, make: (length: number) => new Float32Array(length) },
   instanceData: {
     stride: INSTANCE_DATA_STRIDE,
@@ -235,14 +239,15 @@ export type PlacementOf = { rows: PlacementRows; index: number }
 export const rowParked = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.live[placement.index] === 0
 
-/** True when `placement` names a parked row no mesh holds: the one it drew left the scene, or none took it yet. Nothing of it shows
- *  again but by a mesh that takes the row. A mesh only hidden holds its row still; a row a cell places (`cells`) may be held and name
- *  no mesh, and is never said free. */
-export const rowFree = (placement: PlacementOf | undefined) =>
-  !!placement &&
-  rowParked(placement) &&
-  !placement.rows.cells &&
-  placement.rows.sources?.[placement.index] === null
+/** True when `placement` names a parked row nothing holds: what it drew left the scene, or nothing took it yet. Nothing of it shows
+ *  again but by what takes the row next. What is only hidden holds its row still: a cell by `cells`, a loaded model's placement by
+ *  `taken`, a mesh by `sources`. A copy past its mesh's `count` is held: the page may raise the count again. */
+export function rowFree(placement: PlacementOf | undefined) {
+  if (!placement || !rowParked(placement)) return false
+  const { rows, index } = placement
+  if (rows.cells) return rows.cells[index] === undefined && !rows.taken?.[index]
+  return rows.taken ? rows.taken[index] === 0 : rows.sources?.[index] === null
+}
 
 /** How `placement`'s row casts, as its mesh says (`nodeCasting`). */
 export const rowCasting = (placement: PlacementOf) => placement.rows.casting[placement.index]

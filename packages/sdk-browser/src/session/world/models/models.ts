@@ -338,7 +338,10 @@ function placementMethods(
       const row = placementIndex(model)
       // Its flags alone: no world is read, none written.
       if (isModelInstances(model)) parkInstanceRows(draws, model)
-      else for (const source of grownOf(draws)) source.write(row, null, false, false)
+      else {
+        for (const source of grownOf(draws)) source.write(row, null, false, false)
+        for (const source of draws.rowed) source.forget(row, row + 1)
+      }
       return draws as ModelDraws
     },
   }
