@@ -2,6 +2,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { FALLBACK_REFRESH_MS } from '../scale/scaleTargets.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewLoading } from './unsettled.ts'
+import { firstImageWaits } from './firstImageWaits.ts'
 import { noteFirstImage, programsAsked } from '../../lighting/deferred/compileLedger.ts'
 import { contextReader } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { LOADING_RULES } from '../../../../sdk-core/src/contracts/loadingOptions.ts'
@@ -21,6 +22,9 @@ const readLoading = contextReader(LOADING_RULES)
  * The fields of the meshes made at run time are waited for by no image: asked as the preparation
  * started, they build at the load's pace till those asked before the first image end, its traces
  * meeting each mesh as its field lands (`../../lighting/distanceField/runtime/sessionFields.ts`).
+ * Loaded, the view waits still while it would be drawn with a part missing — the list of visible
+ * clusters its roots ask, the code of a pass it shows, thin water's, and its programs —, a bounded
+ * time (`firstImageWaits.ts`), then is shown as it is.
  * Every view's images are withheld with the main view's. During it the partition holds no cell
  * back from loading and weighs no slow streaming (`Engine.initialLoad`), and no HLOD switch waits
  * on a warm-up; it ends with the first image (`WorldCells.firstImageShown`).
@@ -33,7 +37,7 @@ const readLoading = contextReader(LOADING_RULES)
  *
  * With `loadingVeil` off (`world.loading`), no image is withheld: each is shown as it is drawn,
  * the world filling in on screen, at the display's pace; the load keeps its other ways, and the
- * opening is said once the view has loaded, as with the veil.
+ * opening is said once the view has loaded, as with the veil, with no wait past it.
  *
  * The first image is the first drawn once the view has loaded; from then on every image is
  * presented, but while a partition's load blocks on slow streaming (`Engine.streamingBlocks`,
@@ -50,7 +54,10 @@ export function followFirstImage(rt: WebgpuPagesRuntime) {
   if (views.active !== views.main || capture.capturing) return
   const veiled = readLoading(rt, 'loadingVeil')
   if (!run.initialLoad) return followBlockingLoad(rt, veiled)
-  if (viewLoading(rt)) {
+  // Unveiled, the image on screen waits for no more than the view's load: the programs asked after it
+  // hold no frame.
+  const loading = viewLoading(rt)
+  if (veiled ? firstImageWaits(rt, loading) : loading) {
     // Unveiled (`loadingVeil` off), each image is shown as it is drawn, at the display's pace.
     run.imageWithheld = veiled
     if (veiled) clock.widen(FALLBACK_REFRESH_MS)

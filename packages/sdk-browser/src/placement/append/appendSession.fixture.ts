@@ -1,6 +1,7 @@
 // What the proofs of a source added to a running WebGPU session share: a world of placements of
 // one primitive on a mocked device, and the join of one source of placements into it, the bytes
 // written to the device counted.
+import type { EngineContext } from '../../session/engine/types.ts'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -88,6 +89,7 @@ export async function session(
   placements: number,
   before?: (device: GPUDevice) => void,
   surface = G.basicSurface({ color: 0xff0000, side: G.DOUBLE_SIDE }),
+  context: Partial<EngineContext> = {},
 ) {
   installGpuGlobals()
   const geometry = triangleGeometry()
@@ -112,6 +114,7 @@ export async function session(
     draws: graphDraws(source, associations),
     maxResidentPages: 4096,
     viewport: [1, 1],
+    ...context,
   } as never)
   await prepareWebgpuBackend(rt, gpu.device)
   let made = 0

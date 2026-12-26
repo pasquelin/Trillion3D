@@ -16,10 +16,12 @@ import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { WorldRanks } from './ranks.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { LIVE_MS } from './residentWait.ts'
 import type { Arrival } from './leaving.ts'
+import { unseenDraws } from './unseen.ts'
 
 /**
  * A drawn resource: one geometry resource worn with one material entry; it is what the session
@@ -56,7 +58,7 @@ export type Seat = { batch: Batch; row: number }
 
 /** A seat a mesh drawn from another moves to: its rows taken hidden, drawn from once they draw
  *  (`handOver`); `waited` the time it waited on their pages (`LIVE_MS`). */
-type Next = Seat & { waited: number }
+export type Next = Seat & { waited: number }
 
 /** The surface a resource is worn as by a material entry (`MaterialsTable.surfaceOf`). */
 export type BatchWear = (entry: MaterialEntry, cut: Cut, twoSided: boolean) => PageSurface
@@ -77,10 +79,18 @@ export type BatchState = {
    *  left, or was handed over to a newer row —: the camera's cut walks it no more, and a mesh that
    *  takes it again is asked for anew (`EngineSceneUpdates.sourceLetGo`). */
   released: (seat: Seat) => void
+  /** Whether the scene lost `mesh` and the world draws it still, till what replaces it draws
+   *  (`contentsHeld.ts`, `stays`). */
+  keeps: (mesh: Mesh) => boolean
   /** The batches the session refused and said, until the next opening. */
   refusals: Set<Batch>
   /** The batches handed to the session, not yet taken or refused. */
   flights: JoinFlights
+  /** Rows taken, freed or reallocated so far, a merged cell's own left out: its mesh hangs from no
+   *  parent and is no body, so nothing that keeps a row by it reads the count. */
+  rowChanges: number
+  /** The meshes of the merged cells (`assemblies/stepping.ts`). */
+  cells: WeakSet<Mesh>
   /** Batches made so far: the next one's `order`. */
   made: number
   /** Each resource's batches, by the way its meshes wear it: a resource cut anew under the key of
@@ -90,6 +100,8 @@ export type BatchState = {
   seats: Map<Mesh, Seat>
   /** The seats each mesh drawn from a row moved to since, oldest first, hidden until one draws. */
   next: Map<Mesh, Next[]>
+  /** The meshes seated that no image drew yet (`unseen.ts`), a merged cell's left out. */
+  unseen: Set<Object3D>
   /** Batches a mesh waits in. */
   short: Set<Batch>
   /** The batches handed to the session, their join not settled yet. */
@@ -117,13 +129,15 @@ export function takeRows(batch: Batch, mesh: Mesh) {
 }
 
 /** `mesh` holds the rows of `seat`. */
-export function own(mesh: Mesh, { batch, row }: Seat) {
+export function own(state: BatchState, mesh: Mesh, { batch, row }: Seat) {
+  if (!state.cells.has(mesh)) state.rowChanges++
   if (batch.rows) seatRowSources(batch.rows, batch.owners, row, row + rowsOf(mesh), mesh)
 }
 
 /** Parks the rows of `mesh`'s seat: they keep their place in the session, their flag down. */
 function park(state: BatchState, mesh: Mesh, { batch, row: first }: Seat) {
   if (first < 0 || !batch.rows) return
+  if (!state.cells.has(mesh)) state.rowChanges++
   const end = first + rowsOf(mesh)
   seatRowSources(batch.rows, batch.owners, first, end, null)
   batch.rows.live.fill(0, first, end)
@@ -219,7 +233,7 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   batch.wearers.add(mesh)
   const seat: Next = { batch, row: takeRows(batch, mesh), waited: 0 }
   if (seat.row < 0) state.short.add(batch)
-  else own(mesh, seat)
+  else own(state, mesh, seat)
   if (drawn && drawn.row >= 0) {
     const moving = state.next.get(mesh)
     if (moving) moving.push(seat)
@@ -229,14 +243,22 @@ export function seatOn(state: BatchState, mesh: Mesh, batch: Batch) {
   }
   leave(state, mesh)
   state.seats.set(mesh, seat)
+  if (!state.cells.has(mesh)) state.unseen.add(mesh)
   if (seat.row < 0) return false
   state.touched(batch, seat.row, seat.row + rowsOf(mesh) - 1)
   return true
 }
 
+/** Seats the mesh of a merged cell (`BatchState.cells`). */
+export function seatCell(state: BatchState, mesh: Mesh, batch: Batch) {
+  state.cells.add(mesh)
+  return seatOn(state, mesh, batch)
+}
+
 /** A mesh no longer drawn: every row it holds is parked, those it moved to included. */
 export function unseat(state: BatchState, mesh: Mesh) {
   dropMoves(state, mesh)
+  state.unseen.delete(mesh)
   const seat = leave(state, mesh)
   if (seat) park(state, mesh, seat)
 }
@@ -289,11 +311,14 @@ export function seatArrival(
 
 /**
  * Each mesh moving is handed over to the newest seat it moved to that draws (`draws`), `seated`
- * told with the seat it leaves: it is drawn from it from now on, the seat it leaves and those it
- * moved to before parked in the same write — no frame draws it nowhere, nor twice. A seat whose
- * batch the session refused never draws: the mesh draws as it did, the refusal said by name, until
- * the next opening opens on it (`handAllOver`). True while a seat still waits on its pages: a
- * frame moves it on.
+ * told with the seat it leaves — one no image drew, to the newest that joined (`unseen.ts`) —: it
+ * is drawn from it from now on, the seat it leaves and those it moved to before parked in the same
+ * write — no frame draws it nowhere, nor twice. A seat whose batch the session refused never draws:
+ * the mesh draws as it did, the refusal said by name, until the next opening opens on it
+ * (`handAllOver`). A mesh the world keeps drawn as it leaves (`BatchState.keeps`) stays on the seat
+ * it is drawn from: written in another, it would be hidden, out of the scene, before what replaces
+ * it draws. True while a seat of any other still waits on its pages: a frame moves it on; what a
+ * kept one waits on, its change set asks (`leaving.ts`).
  */
 export function handOver(
   state: BatchState,
@@ -304,9 +329,20 @@ export function handOver(
 ) {
   let waiting = false
   for (const [mesh, moves] of state.next) {
+    if (state.keeps(mesh)) continue
+    const unseen = state.unseen.has(mesh)
     let at = moves.length - 1
-    while (at >= 0 && !draws(state, moves[at], resident, dt, asked)) at--
-    if (at >= 0) seated(mesh, moveTo(state, mesh, at))
+    while (
+      at >= 0 &&
+      !(unseen
+        ? unseenDraws(state, mesh, moves[at], dt)
+        : draws(state, moves[at], resident, dt, asked))
+    )
+      at--
+    if (at >= 0) {
+      state.unseen.delete(mesh)
+      seated(mesh, moveTo(state, mesh, at))
+    }
     for (const seat of moves) waiting ||= waitsOnPages(state, seat)
   }
   return waiting
@@ -317,6 +353,8 @@ export function handOver(
 export function handAllOver(state: BatchState) {
   for (const [mesh, moves] of state.next) moveTo(state, mesh, moves.length - 1)
   state.emptied.clear()
+  // The next session's first image draws them all.
+  state.unseen.clear()
 }
 
 /**

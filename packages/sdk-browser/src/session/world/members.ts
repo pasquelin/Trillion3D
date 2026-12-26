@@ -15,8 +15,7 @@ type Members = {
   known: Map<Object3D, readonly Object3D[]>
   meshes: RevisedSet<Mesh>
   models: RevisedSet<LoadedModel>
-  /** The meshes wearing a volume material: voxelised into the fog's volume, drawn as no surface.
-   *  `retyped` holds those whose material was written since the last `take`. */
+  /** The meshes wearing a volume material: voxelised into the fog's volume, drawn as no surface. */
   volumes: Set<Mesh>
   /** The meshes wearing a decal material: projected onto the surfaces in their box, drawn as no
    *  surface. */
@@ -24,47 +23,66 @@ type Members = {
   /** The planar reflections, cube captures and fog spheres: nodes the session draws an object of its own for, kept as
    *  they enter and leave, never looked for through the scene. */
   placedObjects: Set<PlacedObject<object>>
+  /** The members written, or gone and back, since the last `take`: their domain is read again
+   *  there, and those drawn are said `moved`. */
   retyped: Set<Mesh>
   /** Raised when a light entered or left: the session's light store is written again. */
   lit: boolean
   /** How many times a `take` found the scene's shape changed: a node entered, left or moved to
    *  another parent — where a loaded model hangs among the page's nodes may differ since. */
   shape: number
+  /** The children found under a parent that did not hold them at the last take, so far; but for one
+   *  that brings only nodes with no row yet, counted as they take theirs. */
+  hung: number
+  /** Whether the session draws a mesh or a model from rows it holds already. */
+  draws: (node: Object3D) => boolean
   /** Told each loaded model the scene holds once it is listed. */
   listed: (model: LoadedModel) => void
 }
 
-/** What a `take` found entered and left: the drawn meshes, and the loaded models. */
+/** What a `take` found entered and left: the drawn meshes, and the loaded models; and the meshes
+ *  drawn all along that are read again (`moved`). */
 type Taken = {
   added: Mesh[]
   removed: Mesh[]
+  moved: Mesh[]
   entered: LoadedModel[]
   left: LoadedModel[]
-  /** The meshes and models of both, in the order they entered: the one they are placed in (`enteredWorld`). */
-  placed: (Mesh | LoadedModel)[]
 }
 
-const enter = (members: Members, node: Object3D, taken: Taken) =>
+/** `node`'s subtree joins the members. What hangs from its parent is counted (`Members.hung`). */
+function enter(members: Members, node: Object3D, taken: Taken) {
+  let drawn = false,
+    coming = false
+  const row = (child: Object3D) => {
+    if (members.draws(child)) drawn = true
+    else coming = true
+  }
   node.traverse((child) => {
     members.known.set(child, child.children)
     members.lit ||= isLightNode(child)
     if (child instanceof PlacedObject) members.placedObjects.add(child)
     if ((child as Mesh).isMesh) {
       const apart = apartOf(members, child)
+      if (!apart) row(child)
       if (apart) apart.add(child as Mesh)
       else if (!members.meshes.has(child as Mesh)) {
         members.meshes.add(child as Mesh)
         taken.added.push(child as Mesh)
-        taken.placed.push(child as Mesh)
+        enteredWorld(child)
       }
     }
-    if ((child as LoadedModel).isLoadedModel && !members.models.has(child as LoadedModel)) {
-      members.models.add(child as LoadedModel)
-      taken.placed.push(child as LoadedModel)
-      taken.entered.push(child as LoadedModel)
-      members.listed(child as LoadedModel)
-    }
+    if (!(child as LoadedModel).isLoadedModel) return
+    row(child)
+    if (members.models.has(child as LoadedModel)) return
+    members.models.add(child as LoadedModel)
+    // A model moved to another parent keeps its number: no row of it is looked at again.
+    if (!taken.left.includes(child as LoadedModel)) enteredWorld(child)
+    taken.entered.push(child as LoadedModel)
+    members.listed(child as LoadedModel)
   })
+  if (drawn || !coming) members.hung++
+}
 
 /** What left with `node`: the subtree as it was known, never read again from the node, which may
  *  be destroyed by now. */
@@ -86,9 +104,9 @@ function leave(members: Members, node: Object3D, taken: Taken) {
 const apartOf = (members: Members, node: object) =>
   isVolumeNode(node) ? members.volumes : isDecalNode(node) ? members.decals : undefined
 
-/** A mesh whose material was written moves between the drawn meshes, the volumes and the decals
- *  where the material's domain changed. */
-function retypeMembers(members: Members, { added, removed, placed }: Taken) {
+/** A mesh whose material may have been written moves between the drawn meshes, the volumes and the
+ *  decals where the material's domain changed; one drawn as before is read again. */
+function retypeMembers(members: Members, { added, removed, moved }: Taken) {
   const { meshes, volumes, decals, retyped } = members
   for (const mesh of retyped) {
     const apart = apartOf(members, mesh)
@@ -100,10 +118,30 @@ function retypeMembers(members: Members, { added, removed, placed }: Taken) {
     } else if (wasVolume || wasDecal) {
       meshes.add(mesh)
       added.push(mesh)
-      placed.push(mesh)
-    }
+      enteredWorld(mesh)
+    } else moved.push(mesh)
   }
   retyped.clear()
+}
+
+/** `mesh`, a member, is read again at the next `take`. */
+function retype({ meshes, volumes, decals, retyped }: Members, mesh: Mesh) {
+  if (meshes.has(mesh) || volumes.has(mesh) || decals.has(mesh)) retyped.add(mesh)
+}
+
+/** `node` entered the scene: compared at the next `take` when it is known — it left and came back
+ *  since —, otherwise entered whole with its parent, at no cost of its own. One back under the same
+ *  parent neither left nor entered by the children compared, yet nobody was told what was written
+ *  to it meanwhile: a mesh is read again and placed after the others, a model listed again. The children it had
+ *  at the last `take`, none for one not known. */
+function cameBack(members: Members, changed: Set<Object3D>, node: Object3D) {
+  const before = members.known.get(node)
+  if (!before) return
+  changed.add(node)
+  retype(members, node as Mesh)
+  if (members.meshes.has(node as Mesh)) enteredWorld(node)
+  if (members.models.has(node as LoadedModel)) members.listed(node as LoadedModel)
+  return before
 }
 
 type Diff = {
@@ -131,14 +169,14 @@ function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
 /** What entered and left the scene since the last take, the parents whose children changed
  *  (`changed`) compared with what they held; the shape moved when one did (`Members.shape`). A
  *  node that moved to another parent is no node that left nor one that entered: a mesh is said
- *  `moved`, read again. */
+ *  `moved`, read again, as one that came back to the same parent or was written is. */
 function takeMembers(
   members: Members,
   changed: Set<Object3D>,
   rooted: (node: Object3D) => boolean,
 ) {
   const { known, meshes, models } = members
-  const taken: Taken = { added: [], removed: [], entered: [], left: [], placed: [] }
+  const taken: Taken = { added: [], removed: [], moved: [], entered: [], left: [] }
   members.lit = false
   // A parent destroyed since it was heard holds nothing in the scene any more.
   const diffs = [...changed].map((parent) => {
@@ -158,22 +196,34 @@ function takeMembers(
   // A mesh that left and came back: moved, its row kept.
   const back = added.length && removed.length ? new Set(removed) : undefined
   // A model that left and came back: moved, neither.
-  const moved = entered.length && left.length ? new Set(left) : undefined
-  // What only moved to another parent keeps the place it was given in the scene's order.
-  for (const node of taken.placed)
-    if (!back?.has(node as Mesh) && !moved?.has(node as LoadedModel)) enteredWorld(node)
+  const backModels = entered.length && left.length ? new Set(left) : undefined
   return {
     added: back ? added.filter((mesh) => !back.has(mesh)) : added,
-    moved: back ? added.filter((mesh) => back.has(mesh)) : [],
+    moved: back ? taken.moved.concat(added.filter((mesh) => back.has(mesh))) : taken.moved,
     removed: removed.filter((mesh) => !meshes.has(mesh)),
     lights: members.lit,
     /** The loaded models that entered and those that left, a model moved neither. */
     models: {
-      added: moved ? entered.filter((model) => !moved.has(model)) : entered,
+      added: backModels ? entered.filter((model) => !backModels.has(model)) : entered,
       removed: left.length ? left.filter((model) => !models.has(model)) : left,
     },
   }
 }
+
+/** The members of a scene nothing entered yet. */
+const noMembers = (listed: Members['listed'], draws: Members['draws']): Members => ({
+  known: new Map(),
+  meshes: new RevisedSet(),
+  models: new RevisedSet(),
+  volumes: new Set(),
+  decals: new Set(),
+  placedObjects: new Set(),
+  retyped: new Set(),
+  lit: false,
+  shape: 0,
+  hung: 0,
+  ...{ listed, draws },
+})
 
 /**
  * Who a world's scene draws — its meshes and its loaded models —, kept up to date from the
@@ -181,20 +231,13 @@ function takeMembers(
  * subtrees that left or entered are walked. Adding one mesh to a scene of ten thousand reads
  * the scene root's list of children, never the ten thousand subtrees.
  */
-export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel) => void) {
-  const members: Members = {
-    known: new Map(),
-    meshes: new RevisedSet(),
-    models: new RevisedSet(),
-    volumes: new Set(),
-    decals: new Set(),
-    placedObjects: new Set(),
-    retyped: new Set(),
-    lit: false,
-    shape: 0,
-    listed,
-  }
-  const { known, meshes, models, volumes, decals, retyped } = members
+export function createWorldMembers(
+  scene: Object3D,
+  listed: Members['listed'],
+  draws: Members['draws'] = () => false,
+) {
+  const members = noMembers(listed, draws)
+  const { meshes, models, volumes, decals, retyped } = members
   const changed = new Set<Object3D>()
   const rooted = (node: Object3D) => rootedUnder(node, scene)
   return joined({
@@ -203,7 +246,8 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     decals,
     placedObjects: members.placedObjects,
     models,
-    /** Whether a `take` would find a change: a parent's children, or a material's domain. */
+    /** Whether a `take` would find a change: a parent's children, or a mesh to read
+     *  again (`retyped`). */
     get pending() {
       return changed.size > 0 || retyped.size > 0
     },
@@ -211,10 +255,12 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     get shape() {
       return members.shape
     },
-    /** `mesh`'s material was written: its domain is read again at the next `take`. */
-    retype(mesh: Mesh) {
-      if (meshes.has(mesh) || volumes.has(mesh) || decals.has(mesh)) retyped.add(mesh)
+    /** `Members.hung`: what hangs from a parent is posed by it from now on (`SceneLink.seatEpoch`). */
+    get hung() {
+      return members.hung
     },
+    /** `mesh`'s material was written: its domain is read again at the next `take`. */
+    retype: (mesh: Mesh) => retype(members, mesh),
     /** `model` was destroyed: no member any more, at once — the scene's shape moved —, whatever
      *  the next `take` finds. Whether it was one. */
     drop(model: LoadedModel) {
@@ -226,11 +272,8 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     changed(parent: Object3D) {
       changed.add(parent)
     },
-    /** `node` entered the scene: compared at the next `take` when it is known — it left and came
-     *  back since —, otherwise entered whole with its parent, at no cost of its own. */
-    entered(node: Object3D) {
-      if (known.has(node)) changed.add(node)
-    },
+    /** `node` entered the scene (`cameBack`). */
+    entered: (node: Object3D) => cameBack(members, changed, node),
     /**
      * What entered the scene and what left it since the last call. Every subtree that left any
      * changed parent leaves first, then every one that entered a parent still in the scene

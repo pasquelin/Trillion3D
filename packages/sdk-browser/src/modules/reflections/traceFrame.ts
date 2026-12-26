@@ -18,7 +18,7 @@ import { demandSurfaceAtlas, surfaceHitOf } from '../../lighting/surfaceAtlas/fr
 import { mostClosures } from '../../frame/prepare/closures.ts'
 import { encodeReflectionTrace, type ClosureInputs } from './trace/traceEncode.ts'
 import { closureTilesOf } from '../../visibility/closureTiles/closureTiles.ts'
-import { reflectionMeshesOf } from './trace/meshes.ts'
+import { reflectionFrontMeshesOf, reflectionMeshesOf } from './trace/meshes.ts'
 import { probeCacheStage } from './probeCache/stage.ts'
 import { viewProbeVectors } from '../../lighting/bounce/screen/vectorSource.ts'
 import { layerMotionTarget, noLayerMotion } from '../../blend/layerMotionHeld.ts'
@@ -209,7 +209,6 @@ export function traceReflections(
   const { lit, hardware, hitRun, own } = hitShadingOf(rt, staged, blocks, grid)
   // The rays count this image's alone: the counters emptied before the trace, copied after it.
   reflection.census.clear(encoder)
-  // The meshes' fields stage of the opaque rays (`trace/meshes.ts`): none while the trace is off.
   const meshes = reflectionMeshesOf(
     rt,
     reflection.device,
@@ -238,6 +237,7 @@ export function traceReflections(
     probeCacheStage(rt, traced, traced.inputs, settings),
     hitRun,
     closuresOf(rt, surfaces),
+    reflectionFrontMeshesOf(rt, reflection, stages, settings, meshes),
   )
   reflection.depthImage = reflection.frame.image ?? NEVER_SEEN
   reflection.census.copy(encoder, rt.run.frame)

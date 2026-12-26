@@ -29,7 +29,7 @@ function whole({ rough = 0, eye = 10, runs = true, layer = 0 } = {}) {
       REFLECTION_LAYER: layer,
       reflectionDone: (bit: number) => bit !== TRIANGLES || runs,
       viewEyeDistance: () => eye,
-      reflectionEdgeNoise: () => 0.5,
+      reflectionPixelNoise: () => 0.5,
     },
   )
   return run.reflectionTrianglesWhole({ P: [0, 0, 0], top: rough }, [3, 4])

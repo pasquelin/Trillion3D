@@ -221,10 +221,11 @@ export function encodeCloudsBehindWater(f: WaterFrame) {
 /** The mask of the refraction, where a culling asks for it. Returns the draws encoded. */
 export function encodeRefractionMask(f: WaterFrame) {
   const pipeline = f.stages.mask.pipeline.get()
-  if (!(f.masked && f.prepass) || !pipeline) return 0
+  const { mask } = f.targets.views
+  if (!mask || !pipeline) return 0
   const pass = f.encoder.beginRenderPass({
     label: WATER_MASK_PASS,
-    colorAttachments: [colour(f.targets.views.mask)],
+    colorAttachments: [colour(mask)],
   })
   pass.setViewport(0, 0, f.width, f.height, 0, 1)
   pass.setPipeline(pipeline)
@@ -242,7 +243,7 @@ function shadeAttachments(f: WaterFrame) {
     f.rt.vis.writesFeedback ? feedbackAttachment(f.rt) : null,
     colour(views.normals),
     colour(views.specular),
-    ...(f.pipelines.separate ? [colour(views.sun!)] : []),
+    ...(f.separated ? [colour(views.sun!)] : []),
   ]
 }
 
@@ -265,7 +266,7 @@ export function encodeShading(f: WaterFrame) {
     f.rt,
     f.device,
     pass,
-    { at: (rank) => f.pipelines.shade(rank, !prepass) },
+    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated) },
     // The part of the blend group the shading reads (`waterBlendLayout`).
     { water: 'only', group: waterBlendGroup(f.rt, f.device, 'shade') },
   )
