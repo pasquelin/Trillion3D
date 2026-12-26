@@ -6,11 +6,11 @@ import { compiledFrame } from '../../kit/device/frame.ts'
 import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, imageOf, type World } from '../world/appendProof.ts'
-import { AIRS, CANVAS, LAYER, LOOK, PATCHES, WATERS, apart, meanOf } from './skyWaterCases.ts'
+import { AIRS, CANVAS, LAYER, LOOK, PALE, PATCHES, WATERS, apart, meanOf } from './skyWaterCases.ts'
 import { flat, waterMaterial } from './waterTargetSizePage.ts'
 
 type Air = keyof typeof AIRS
-type Water = (typeof WATERS)[number] | 'upright'
+type Water = (typeof WATERS)[number] | 'upright' | 'clearFogged'
 
 /** Water that absorbs, under the layer of `skyWaterCases.ts` where `layered`. */
 function absorbing(layered: boolean) {
@@ -33,8 +33,12 @@ function stand(world: World, air: Air, [water, floor]: Case) {
   if (floor) stood.push(flat(60, 60, [0, -1, 0], grey()))
   // An image with no opaque surface at all draws no cloud: one tile, beside the patches read.
   else if (air === 'clouds') stood.push(flat(1, 1, [-4, 1, 6], grey()))
-  const clear = water === 'clear' || water === 'upright'
-  world.thinWater = { thinWaterReflection: clear ? 'disabled' : null }
+  const fogged = water === 'clearFogged',
+    clear = water === 'clear' || water === 'upright' || fogged
+  world.thinWater = {
+    thinWaterReflection: clear ? 'disabled' : null,
+    thinWaterUnderwaterFogWhenCameraIsAboveWater: fogged,
+  }
   if (water !== 'none') {
     const paint = clear ? waterMaterial([0, 0, 0], 1) : absorbing(water === 'layer')
     const mesh = flat(20, 20, [0, water === 'upright' ? 12 : 0, 0], paint)
@@ -74,7 +78,11 @@ async function steady(world: World) {
 
 /** The views of one air, in one world: its sky and its programs are made once. */
 async function show([air, views]: readonly [Air, readonly Case[]]) {
-  const { world, canvas, ready } = flatWorld('#000000', { freezeTemporalSequences: true }, CANVAS)
+  const { world, canvas, ready } = flatWorld(
+    air === 'scatteredFogOverPale' ? PALE : '#000000',
+    { freezeTemporalSequences: true },
+    CANVAS,
+  )
   const shown = []
   try {
     await ready
@@ -105,6 +113,7 @@ export async function run() {
   const bare = WATERS.map((water): Case => [water])
   const more: Partial<Record<Air, Case[]>> = {
     sky: [['upright'], ...WATERS.map((water): Case => [water, true])],
+    fog: [['clearFogged']],
     marchedHaze: [
       ['none', true],
       ['pure', true],

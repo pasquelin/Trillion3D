@@ -2,6 +2,7 @@ import { measureBeforeTranslucency } from '../../post/taa/frame.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { skyDrawn } from './skyRoots.ts'
+import { WATER_LAID } from '../../lighting/deferred/worldAtWgsl.ts'
 import { encodeOpaqueHaze, encodeSky } from './encodeAtmosphere.ts'
 import { encodeHeightFog } from './encodeHeightFog.ts'
 import { encodeSeparateFog, finishSeparateFog, planSeparateFog } from './encodeFogSeparate.ts'
@@ -25,7 +26,7 @@ const holdsForWater = (rt: WebgpuPagesRuntime) => waterViewOf(rt).stage === 'aft
 const afterWater = new WeakMap<WebgpuPagesRuntime, { lay: () => void; finish: () => void }>()
 
 /** The sky where no surface was drawn, the fog and the haze, in the order of the image. With no separate fog: the sky, the fog over the lit image and the sky, then the haze.
- *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: the sky is drawn only where a dome was drawn (`dome`); else the textures come first and the
+ *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: the sky is drawn only where a dome was drawn (no `airSky`); else the textures come first and the
  *  sky is drawn over the image whole, the fog laid over it afterwards (`finishSeparateFog`). `water`: the thin water was shaded since the
  *  sky was drawn, which is not drawn again: it would cover the water where no surface lies behind it. */
 function layAtmosphere(
@@ -33,22 +34,20 @@ function layAtmosphere(
   encoder: GPUCommandEncoder,
   air: boolean,
   separate: ReturnType<typeof planSeparateFog>,
-  dome: boolean,
+  airSky: boolean,
   water: boolean,
 ) {
-  // The sky pixels are the dome's where one was drawn: the atmosphere draws none of its own there.
-  const fogFirst = air && !dome,
-    sky = fogFirst && !water
+  const sky = airSky && !water
   if (!separate) {
     if (sky) encodeSky(rt, encoder)
     encodeHeightFog(rt, encoder, air)
-    if (air) encodeOpaqueHaze(rt, encoder, water)
+    if (air) encodeOpaqueHaze(rt, encoder)
     return
   }
-  if (fogFirst) encodeSeparateFog(rt, encoder)
+  if (airSky) encodeSeparateFog(rt, encoder)
   if (sky) encodeSky(rt, encoder)
-  if (air) encodeOpaqueHaze(rt, encoder, water)
-  if (!fogFirst) encodeSeparateFog(rt, encoder)
+  if (air) encodeOpaqueHaze(rt, encoder)
+  if (!airSky) encodeSeparateFog(rt, encoder)
 }
 
 /** The sky where no surface was drawn (`air`: the image shows an atmosphere), the fog over the lit image
@@ -68,19 +67,20 @@ export function encodeSkyAndClouds(
   // (the scene has a sky material for this view), else before them (`lay`), so the share of the image its scattering takes holds them or
   // not, and is laid over the image once the clouds are in it (`finishSeparateFog`).
   const separate = planSeparateFog(rt, device, cam, air)
-  const dome = skyDrawn(rt)
+  // The sky pixels are the dome's where one was drawn: the atmosphere draws none of its own there.
+  const airSky = air && !skyDrawn(rt)
   const water = holdsForWater(rt)
   // An image's held work never outlives it: one an earlier image left unplayed is dropped here.
   afterWater.delete(rt)
-  const sky = air && !dome
-  rt.gpu.deferred?.setWaterLaid(!water ? 0 : sky ? 2 : 1)
+  const { none, water: shaded, overSky } = WATER_LAID
+  rt.gpu.deferred?.setWaterLaid(!water ? none : airSky ? overSky : shaded)
   if (water) {
-    if (sky) encodeSky(rt, encoder)
+    if (airSky) encodeSky(rt, encoder)
     afterWater.set(rt, {
-      lay: () => layAtmosphere(rt, encoder, air, separate, dome, true),
+      lay: () => layAtmosphere(rt, encoder, air, separate, airSky, true),
       finish: () => finishSeparateFog(rt, encoder),
     })
-  } else layAtmosphere(rt, encoder, air, separate, dome, false)
+  } else layAtmosphere(rt, encoder, air, separate, airSky, false)
   // The clouds are the sky's code's: none while it is absent.
   skyCode()?.encodeClouds(rt, device, encoder, cam, air, water)
   if (!water) finishSeparateFog(rt, encoder)

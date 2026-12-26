@@ -13,7 +13,7 @@ import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
  * the up: `forward`, `left` and `up` are the table's three axes in the scene. `hidden.x` is 1 for the
  * image of a view the air is not drawn in (the atmosphere's `inMainView` off), 0 otherwise; `hidden.y`
  * is 1 where the atmosphere holds its light out (`SceneAtmosphere.holdout`, with the alpha holdout on); `hidden.z`
- * is 1 once the thin water was shaded over the image, written ahead of the haze marched on it (`createOpaqueHaze`).
+ * is 1 where the haze is marched after the thin water is shaded over the image (`waterViewOf`).
  */
 export const FRAME_LAYOUT = fieldLayout('AirFrame', [
   ['inverseViewProj', 'mat4x4f'],
