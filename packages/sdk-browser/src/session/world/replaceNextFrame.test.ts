@@ -19,6 +19,8 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
 import { askedOn, drawnIn, handedOn, imagesOf, meshSeen, pageFrames } from './replaced.fixture.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import type { PlacementRows } from '../../placement/rows/rows.ts'
 import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
 
 /** `world` drawing a mesh of `shape`. */
@@ -81,6 +83,34 @@ function missingPages(world: World, kept: Mesh, missing: () => boolean = () => t
     rows = world.seatOf(kept)!.batch.rows
   explorer.sourceResident = (at, row) => (at === rows || !missing()) && resident(at, row)
 }
+
+// Mutant: `keeps` out of `handOver` (`seats.ts`), red: neither mesh from the image its new
+// material lands in.
+test('a mesh given another material, then replaced before that material draws, stays drawn as it stood until its copy draws (#1833)', async (t) => {
+  const world = engineWorld(t)
+  const mesh = await drawing(world, geometry.box(1, 1, 1)),
+    copy = object.mesh(geometry.sphere(1, 16, 8), material.meshStandard())
+  const explorer = world.runtime.explorer!,
+    resident = explorer.sourceResident!.bind(explorer),
+    asked = explorer.sourceAsked!.bind(explorer),
+    rows = world.seatOf(mesh)!.batch.rows
+  let dressed = false,
+    landed = false
+  const missing = (at: PlacementRows) =>
+    at !== rows && !(at === world.seatOf(copy)?.batch.rows ? landed : dressed)
+  explorer.sourceResident = (at, row) => !missing(at) && resident(at, row)
+  explorer.sourceAsked = (at, row) => (missing(at) ? 'waiting' : asked(at, row))
+  mesh.material = material.meshStandard({ color: 0xff0000 })
+  await framesOf(world, () => [mesh])
+  assert.equal(world.seatOf(mesh)!.batch.rows, rows, 'its new material not drawn yet')
+  world.scene.remove(mesh)
+  world.scene.add(copy)
+  dressed = true
+  const led = await framesOf(world, () => [mesh, copy])
+  landed = true
+  appendAll(led, await framesOf(world, () => [mesh, copy]))
+  handedOn(led, mesh, copy, 'dressed')
+})
 
 test('a drawn mesh moved to another parent in the frame that takes another away is in every image, no copy held', async (t) => {
   const world = engineWorld(t)
