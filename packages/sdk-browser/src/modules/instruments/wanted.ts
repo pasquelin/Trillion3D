@@ -173,10 +173,14 @@ function sceneViewsAsked(rt: WebgpuPagesRuntime) {
  * holds where it is not asked, which a code absent never made. None while the instruments module
  * is off (`debugViewsDrawn`), whatever the mode and the settings say. Allocation-free.
  */
-export function debugViewsWanted(rt: WebgpuPagesRuntime) {
+export const debugViewsWanted = (rt: WebgpuPagesRuntime) =>
+  (debugViewsDrawn(rt) && reflectionViewAsked(rt)) || displayViewsWanted(rt)
+
+/** `debugViewsWanted` without the reflections' state: that one is drawn only over grids a traced image made
+ *  (`reflectionDebugDrawn`), and its mode hides none of these. */
+export function displayViewsWanted(rt: WebgpuPagesRuntime) {
   if (!debugViewsDrawn(rt)) return false
   return (
-    reflectionViewAsked(rt) ||
     shadowCastersAsked(rt) ||
     clipmapVirtualSpaceAsked(rt) ||
     shadowStatsAsked(rt) ||

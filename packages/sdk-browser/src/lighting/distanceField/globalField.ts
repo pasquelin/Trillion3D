@@ -6,6 +6,7 @@ import type { GlobalPipelines } from './globalPipelines.ts'
 import { createGlobalResources, resourceShape, type GlobalResources } from './globalResources.ts'
 import { encodeGlobalUpdate } from './globalUpdate.ts'
 import { GDF_VIEW } from './globalReadWgsl.ts'
+import { holdPlacements, holdStanding, type HeldBox } from './heldBox.ts'
 import type { MeshFieldState } from './meshFieldScene.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
@@ -68,6 +69,8 @@ interface FieldState {
   groups: GlobalGroups | undefined
   generation: number
   forcedOnceBefore: boolean
+  /** The box of what the field holds, for the marches to end past it. */
+  readonly held: HeldBox
 }
 
 /** Frees the resources and forgets the field: the next time it is wanted it is composited whole. */
@@ -154,17 +157,18 @@ function encodeFrame(
   })
 }
 
-/** Whether `plan` composites a clipmap whole (`ClipmapPlan.reason`): its first composite, its
- *  resources made anew, its settings or extent changed, too many regions. Walked by index: no
+/** How many clipmaps of its caches `plan` composites whole (`ClipmapPlan.reason`): its first composite,
+ *  its resources made anew, its settings or extent changed, too many regions. Walked by index: no
  *  iterator, no closure. */
-function composesWhole({ caches }: RegionPlan) {
+function wholeCount({ caches }: RegionPlan) {
+  let whole = 0
   for (let cache = 0; cache < caches.length; cache++)
-    for (let at = 0; at < caches[cache].length; at++) if (caches[cache][at].reason) return true
-  return false
+    for (let at = 0; at < caches[cache].length; at++) if (caches[cache][at].reason) whole++
+  return whole
 }
 
 /** Updates the field for `frame` on `encoder`: planned, encoded and its view block written. Returns
- *  whether a clipmap was composited whole (`composesWhole`): a fill, which the image's cut ends its
+ *  whether a clipmap was composited whole (`wholeCount`): a fill, which the image's cut ends its
  *  part after (`../../frame/render/imageCut.ts`). */
 function updateField(
   state: FieldState,
@@ -175,6 +179,7 @@ function updateField(
 ) {
   const { device, pipelines, viewWords, viewBuffer } = state
   const clipmaps = numClipmaps(settings)
+  holdPlacements(state.held, mesh)
   if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
@@ -191,6 +196,9 @@ function updateField(
   const plan = planFrame(state, mesh, frame, settings, clipmaps, reallocated)
   const encoded = encodeFrame(state, encoder, mesh, frame, settings, plan)
   endFrame(state.region, frame.frame, encoded)
+  const whole = encoded ? wholeCount(plan) : 0
+  if (whole && whole === plan.caches[0].length + plan.caches[1].length)
+    holdStanding(state.held, mesh)
   writeGdfView(
     viewWords,
     0,
@@ -199,9 +207,10 @@ function updateField(
     frame.origin,
     frame.occlusionDistance,
     state.res!,
+    state.held.box,
   )
   device.queue.writeBuffer(viewBuffer, 0, viewWords)
-  return encoded && composesWhole(plan)
+  return whole > 0
 }
 
 /** The uniform buffer of the view block. */
@@ -222,6 +231,7 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     groups: undefined,
     generation: 0,
     forcedOnceBefore: false,
+    held: { box: undefined, grew: false },
   }
 
   return {
