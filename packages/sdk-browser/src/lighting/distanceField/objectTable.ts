@@ -25,11 +25,11 @@ export interface TrackedRoot {
   /** An HLOD actor's cell (`DagRoot.hlod`): it places no mesh itself (`hlodObjects.ts`). */
   readonly hlod?: { readonly cell: number; readonly layer: number }
   /** A stand-in for it (`hlodObjects.ts`): the field of its HLOD cell it places, the instance
-   *  of the world's chain it lies in and the rank of the cut's root it stands for. */
+   *  of the world's chain it lies in and the rank of its cell's actor's root, which it stands for. */
   readonly field?: MeshField
   readonly instance?: number
   readonly standsFor?: number
-  /** Its own id among the world DAG's stand-ins: the instance of the world and the cell's field, numbered once (`hlodObjects.ts`). */
+  /** Its own id among the HLOD actors' stand-ins: the instance of the chain and the cell's field, numbered once (`hlodObjects.ts`). */
   readonly standIn?: number
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`), and the tree its triangles are walked by: a field is built over them
    *  where none was compiled (`runtime/runtimeFields.ts`). */
