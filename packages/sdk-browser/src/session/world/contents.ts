@@ -286,24 +286,25 @@ function worldBatches(
 /** The models of a world's contents: their graphs and rows, the watch on their destroy, their
  *  joins to the session and the materials their placements wear. */
 function contentsModels(
-  held: HeldContents,
+  { scene, notices }: HeldContents,
   {
     ranks,
     poses,
     materials,
     refused,
+    keeps,
   }: Pick<ContentsState, 'ranks' | 'poses' | 'materials'> & {
     refused: (what: string, reason: string) => void
+    keeps: (model: LoadedModel) => boolean
   },
 ) {
-  const { scene, notices } = held
   const worldModels = createWorldModels(ranks)
   const joins = createModelJoins({ scene, models: worldModels, poses, refused })
   const dressing = createPlacedMaterials({
     ...{ models: worldModels, materials, refused, record: joins.record },
     write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
-    keeps: (model) => stays(held, model),
+    keeps,
   })
   return { worldModels, joins, dressing }
 }
@@ -313,19 +314,19 @@ function contentsModels(
  *  runtime by `hooks`. */
 function newContentsState(held: HeldContents): ContentsState {
   const { scene, notices, clock, hooks, hidden, members, cuts } = held
+  const keeps = (node: Object3D) => stays(held, node)
   const materials = materialsTelling(notices),
     poses = createWorldPoses({
       held: hidden,
-      keeps: (model) => stays(state, model),
+      keeps,
       // The rows a mesh moves to follow it with the one it is drawn from, hidden.
       movesOf: (mesh) => batches.movesOf(mesh),
     })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
-  const parts = { ranks, poses, materials, refused }
+  const parts = { ranks, poses, materials, refused, keeps }
   const { worldModels, joins, dressing } = contentsModels(held, parts)
   const letGone: Seat[] = []
-  const keeps = (mesh: Mesh) => stays(held, mesh)
   const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks, keeps)
   const state: ContentsState = Object.assign(held, {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
