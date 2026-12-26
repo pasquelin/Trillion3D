@@ -58,6 +58,9 @@ export async function dressedWorld({ cells = false } = {}) {
   const notices: string[] = []
   const materials = createWorldMaterials((parameter) => notDrawn.push(parameter))
   const resident = { now: true }
+  /** The models no image drew, and whether each one's own join ended. */
+  const unseen = new Set<LoadedModel>(),
+    ended = { now: true }
   world.session.sourceResident = () => resident.now
   const written: LoadedModel[] = []
   const dressing = createPlacedMaterials({
@@ -67,7 +70,7 @@ export async function dressedWorld({ cells = false } = {}) {
       world.scene.updateMatrixWorld(true)
       world.models.pose(model, true)
     },
-    keeps: () => false,
+    ...{ keeps: () => false, unseen, settled: () => ended.now },
     refused: (what, reason) => world.said.push([what, reason]),
     notDrawn: (what, reason) => notices.push(`${what}: ${reason}`),
   })
@@ -96,7 +99,7 @@ export async function dressedWorld({ cells = false } = {}) {
     for (const model of [first, second]) world.models.pose(model, true)
   }
   return {
-    ...{ ...world, first, second, paint, trim, materials, dressing, resident },
+    ...{ ...world, first, second, paint, trim, materials, dressing, resident, unseen, ended },
     ...{ notDrawn, notices, written, shown, pose, wear },
   }
 }
