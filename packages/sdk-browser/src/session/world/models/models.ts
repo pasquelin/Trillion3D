@@ -228,8 +228,11 @@ function writePose(
   placing.model = model
   // Each mesh in the one source it is dressed by: its file's, or the variant it wears; each row
   // posed, flagged and drawn as this placement holds it (`ModelMeshSource.write`).
-  for (const source of draws.rowed)
-    source.write(row, world, shown && source.shows(dress), matrices, placing)
+  for (const source of draws.rowed) {
+    const worn = source.shows(dress)
+    source.write(row, world, shown && worn, matrices, placing)
+    source.hold(row, row + 1, worn)
+  }
   placing.model = undefined
   placing.hides = NOTHING_HIDDEN
   draws.world?.write(row, world, shown, matrices)
@@ -329,6 +332,12 @@ function placementMethods(
         joined(model, why ?? families.modelCopies.get()?.takeCellRows(model, grow))
       }
     },
+    /** `model` out of the scene, its rows written hidden: they are held by none until it is written back. */
+    leave(model: LoadedModel) {
+      const first = placementIndex(model),
+        end = first + (isModelInstances(model) ? placementRows(model) : 1)
+      for (const source of held.get(model.record)?.rowed ?? []) source.hold(first, end, false)
+    },
     /** `model` destroyed: its rows hidden, its world never read, its row no placement's; its
      *  record's draws, rows at its row written, or nothing for a model never placed. */
     unplace(model: LoadedModel) {
@@ -338,7 +347,10 @@ function placementMethods(
       const row = placementIndex(model)
       // Its flags alone: no world is read, none written.
       if (isModelInstances(model)) parkInstanceRows(draws, model)
-      else for (const source of grownOf(draws)) source.write(row, null, false, false)
+      else {
+        for (const source of grownOf(draws)) source.write(row, null, false, false)
+        for (const source of draws.rowed) source.forget(row, row + 1)
+      }
       return draws as ModelDraws
     },
   }
