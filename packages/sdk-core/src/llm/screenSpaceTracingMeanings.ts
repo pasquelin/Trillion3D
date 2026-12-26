@@ -50,7 +50,7 @@ export const SCREEN_SPACE_TRACING_MEANINGS: Readonly<Record<ScreenSpaceTracingFi
   diffuseBounceHalfResolution:
     'Whether the screen indirect light is traced at half the size of the image (on by default).',
   screenGiDenoiser:
-    'Whether the screen indirect light goes through the screen denoiser (on by default): a reconstruction that mixes the neighbouring pixels of the same surface, then the accumulation over the images. Off, the mean of the rays is the light and no surface is occluded.',
+    'Whether the screen indirect light goes through the screen denoiser (on by default): a reconstruction that mixes the neighbouring pixels of the same surface, then the accumulation over the images. Off, the light and the occlusion are the mean of the rays, unfiltered.',
   screenGiDenoiserSamples:
     'The most samples the screen indirect light denoiser reads in its reconstruction, from 1 to 56 (8 by default).',
   screenGiDenoiserTemporal:

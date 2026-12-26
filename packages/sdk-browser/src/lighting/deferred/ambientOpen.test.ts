@@ -15,6 +15,7 @@ import { wordsMode } from '../bounce/screen/indirectWords.ts'
 import { SP_BENT_WGSL } from '../bounce/screen/historyWgsl.ts'
 import { indirectPassWgsl } from './indirectPassWgsl.ts'
 import { TILE_CLASS } from './tileClass.ts'
+import { screenView } from '../screenSpaceTracing/screenView.fixture.ts'
 
 const { packLight: pack } = shaderRun<{ packLight: (rgb: number[]) => number }>(
   packLight,
@@ -91,4 +92,10 @@ test('the indirect pass that reads the gathered light puts every ambient light u
   assert.match(read, /environmentLighting\(albedo,base\.a,N,ambientOpen\)/)
   assert.match(read, /bakedLightVolumeLighting\(coord,albedo,base\.a,ambientOpen\)/)
   assert.doesNotMatch(wgslModule(indirectPassWgsl({ ...base, bounce: false })), /ambientOpen/)
+})
+
+// Mutant, red: a white texture handed in the place of the rays' own openness (`stage.ts`): the ambient light came whole.
+test('without its denoiser, the screen’s light still hands the openness its rays wrote', () => {
+  const { handed, written } = screenView({ screenGiDenoiser: false }).openness()
+  assert.equal(handed, written)
 })
