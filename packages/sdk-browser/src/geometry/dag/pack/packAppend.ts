@@ -1,4 +1,4 @@
-import { atOnce } from '../../../frame/scheduling.ts'
+import { atOnce } from '../../../frame/atOnce.ts'
 import type { DagRoot, PackedDag } from '../types.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import { coldBase } from '../layout.ts'

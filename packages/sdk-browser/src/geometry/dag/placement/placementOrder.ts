@@ -1,7 +1,7 @@
 import { filedCell, placementCell } from '../../partition/rowCells.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
-import { atOnce } from '../../../frame/scheduling.ts'
+import { atOnce } from '../../../frame/atOnce.ts'
 import type { DagRoot } from '../types.ts'
 import { sortSteps } from './sortSteps.ts'
 

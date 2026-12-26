@@ -37,7 +37,7 @@
  * or a mark moved, over the leaves the GPU writes from the worlds it holds
  * (`../../../placement/tree/treeLeaves.ts`), bottom up. The CPU holds no box of it.
  */
-import { atOnce } from '../../../frame/scheduling.ts'
+import { atOnce } from '../../../frame/atOnce.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
