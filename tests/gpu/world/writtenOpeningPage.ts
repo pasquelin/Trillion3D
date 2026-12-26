@@ -9,8 +9,9 @@ import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld } from './appendProof.ts'
 
-/** What is written before every image: nothing, a colour of a material, the place of a mesh. */
-export const WRITES = ['nothing', 'colour', 'place'] as const
+/** What is written before every image: nothing, a colour of a material, the place of a mesh, the clock of a material's graph on
+ *  an opaque box, the same clock on a water. */
+export const WRITES = ['nothing', 'colour', 'place', 'clock', 'water'] as const
 export type Write = (typeof WRITES)[number]
 
 export interface Opened {
@@ -27,6 +28,21 @@ const TIMES = 10,
   OPENING_MS = 90_000,
   IMAGES = 2000
 
+/** A surface whose graph reads a clock: an opaque one, or a water that absorbs nothing. */
+function clocked(water: boolean) {
+  const g = material.graph('surface')
+  const wave = g.multiply(g.scalarParameter('clock', 0), 0.01)
+  g.output('baseColor', g.appendVector(g.appendVector(wave, g.constant(1)), g.constant(1)))
+  g.output('roughness', g.add(wave, 0.05))
+  if (water) {
+    g.output('opacity', g.constant(0))
+    g.output('scatteringCoefficients', g.constant(0, 0, 0))
+    g.output('absorptionCoefficients', g.constant(0, 0, 0))
+    g.output('refraction', g.constant(1.33))
+  }
+  return { graph: g, surface: material.meshStandard({ graph: g }) }
+}
+
 async function open(write: Write, watch: ReturnType<typeof watchDevices>): Promise<Opened> {
   const runtime = keepWorldRuntime()
   const { world, canvas, ready } = flatWorld('#000000', {}, [256, 160])
@@ -40,6 +56,12 @@ async function open(write: Write, watch: ReturnType<typeof watchDevices>): Promi
     const surface = material.meshBasic({ color: '#ffffff' }),
       box = object.mesh(geometry.box(1, 1, 1), surface)
     world.scene.add(box)
+    const clock = write === 'clock' || write === 'water' ? clocked(write === 'water') : undefined
+    if (clock) {
+      const plate = object.mesh(geometry.plane(3, 3), clock.surface)
+      plate.position.z = 1
+      world.scene.add(plate)
+    }
     const until = performance.now() + OPENING_MS
     while (!shown && images < IMAGES && performance.now() < until) {
       await animationFrame()
@@ -51,6 +73,7 @@ async function open(write: Write, watch: ReturnType<typeof watchDevices>): Promi
         box.position.x = (images % 16) / 16
         box.updateMatrixWorld(true)
       }
+      clock?.graph.set('clock', images / 60)
       world.render()
       const run = runtime()?.run
       if (!run) continue
@@ -67,9 +90,16 @@ async function open(write: Write, watch: ReturnType<typeof watchDevices>): Promi
   }
 }
 
-/** Every write's openings, one world after another. */
+/** Every write's openings, one world after another; a write that kept a world closed once is not tried again. */
 export async function run() {
   const watch = watchDevices(() => false),
     turns = WRITES.flatMap((write) => Array.from({ length: TIMES }, () => write))
-  return { opened: await inTurn(turns, (write) => open(write, watch)) }
+  const closed = new Set<Write>()
+  const opened = await inTurn(turns, async (write) => {
+    if (closed.has(write)) return []
+    const told = await open(write, watch)
+    if (!told.shown) closed.add(write)
+    return [told]
+  })
+  return { opened: opened.flat() }
 }
