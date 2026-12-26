@@ -147,6 +147,18 @@ export function appendUnder<E>(
 /** The roots a layout holds, and their index by node, its slots made at its first read. */
 export type RootsOwner = { readonly selectionRoots: Roots; rootIndex: NodeIndex }
 
+/** Calls `visit` on the rank of each selection root of `layout` that draws the node at `slot` of
+ *  `tree`, read as `appendUnder` reads it, its subtree apart. */
+export function eachRootAt(
+  { selectionRoots, rootIndex }: RootsOwner,
+  tree: TransformTree,
+  slot: number,
+  visit: (rank: number) => void,
+) {
+  const { first, next } = bySlot(selectionRoots, rootSource, tree, rootIndex)
+  for (let rank = first[slot] ?? 0; rank; rank = next[rank - 1]) visit(rank - 1)
+}
+
 /** `appendUnder` over the selection roots of `layout`, by the node each draws (`rootSource`). */
 export const appendRootsUnder = (layout: RootsOwner, node: Object3D, out: number[], at: number) =>
   appendUnder(layout.selectionRoots, rootSource, node, out, at, layout.rootIndex)

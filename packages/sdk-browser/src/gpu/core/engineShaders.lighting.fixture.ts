@@ -8,7 +8,6 @@ import {
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { REFLECTION_DEBUG_WGSL } from '../../lighting/reflections/debugViewWgsl.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,
@@ -214,8 +213,6 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   SSS_RASTER: sssRasterProgram(SSS_SHAPE),
   SSS_DEBUG_PIXEL: sssDebugPixelWgsl(SSS_SHAPE),
   SSS_VISUALIZE: SSS_VISUALIZE_WGSL,
-  // The views of the reflections' stages and histories (`../../lighting/reflections/debugView.ts`).
-  REFLECTION_DEBUG: REFLECTION_DEBUG_WGSL,
   // The reservoirs' resampling and pixels, the field's probe offsets, the marks of the eye and of the strands, the probes' list of the scene view.
   RESERVOIR_RESAMPLE: resampleProgram(),
   RESERVOIR_IMAGE: imageProgram(),

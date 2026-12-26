@@ -14,7 +14,7 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import { matrixAtRenderOrigin } from '../../../../../../math/src/projection/renderOrigin.ts'
 import { viewMarking, type PagedShadowMarkingFront } from '../markingPass.ts'
-import { waterDepthPrepassWanted } from '../../../water/engine.ts'
+import { waterDepthPrepassWanted, waterShown } from '../../../water/engine.ts'
 import { viewState } from '../../../../frame/backend/state/viewState.ts'
 
 /** The image the marking last ran for: its number among the images counted (`WebgpuRun.images`,
@@ -83,9 +83,9 @@ export const marksWater = (rt: WebgpuPagesRuntime, marking: PagedShadowViewMarki
   marking !== 'none' && marking !== 'dense' && waterDepthPrepassWanted(rt)
 
 /** Whether the water's depth is to be drawn before this image's marking: a sun's pages are marked
- *  (`marksSunPages`) at the water's surface (`marksWater`). */
+ *  (`marksSunPages`) at the water's surface (`marksWater`), which is in view (`waterShown`). */
 export const drawsWaterBeforeMarking = (rt: WebgpuPagesRuntime) =>
-  marksSunPages(rt) && marksWater(rt, viewMarkingOf(rt))
+  marksSunPages(rt) && marksWater(rt, viewMarkingOf(rt)) && waterShown(rt)
 
 /**
  * Whether the transparents' front pass is to be drawn before this image's marking: a sun's pages are
