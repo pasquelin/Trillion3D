@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { placeShader } from '../../modules/bounce/kit.fixture.ts'
+import { adaptiveShader } from '../../modules/bounce/kit.fixture.ts'
 
 /** The point of the screen at pixel `at` and device depth `z` (the inverse of the depth, metres): its pixel times a 200th of the
  *  depth, at minus the depth — a pixel's footprint 5 cm at 10 m. */
@@ -61,7 +61,7 @@ const SP = {
 
 // ---- The placement ----
 
-const place = placeShader([4, 2])
+const place = adaptiveShader([4, 2])
 
 /** The pixels of the uniform probes of tiles (0, 0), (1, 0), (0, 1), (1, 1): the wheel's at corner 1, the face's elsewhere. */
 const UNIFORM = [FACE, WHEEL, [4, 2], [6, 2]]

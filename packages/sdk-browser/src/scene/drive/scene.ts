@@ -227,6 +227,8 @@ function loadedScene(parts: {
      *  manifest naming their chains and the folder its levels are read against
      *  (`materials/texture/textureCaches.ts`). */
     textureCaches: [{ ranks, shown, metadata, base }],
+    /** The first rank of its meshes among a world's: none, its cache stands alone. */
+    meshOffset: undefined as number | undefined,
     /** The lot the camera framing takes the scene's bounds in, `null` when no node is bounded;
      *  the caller returns it. */
     framingLot,

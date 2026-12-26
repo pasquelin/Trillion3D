@@ -154,6 +154,7 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.coverageReady = services.bootstrapState.ready
   out.coverageBudgetLimited = run.coverageBudgetLimited
   out.frameHeld = run.frameHeld
+  out.besideAwaited = run.besideAwaited
   out.frameVerdict = run.frameVerdict
   out.frame = timing.mainFrame
   out.image = timing.mainImage

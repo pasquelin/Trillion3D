@@ -22,6 +22,7 @@ import { REFLECTION_PRESET_LEVELS } from '../contracts/reflectionLevels.ts'
 import { SHADOW_PRESET_LEVELS } from '../contracts/shadowOptions.ts'
 import { TEXTURE_FILTERING_PRESET_LEVELS } from '../contracts/textureFilteringOptions.ts'
 import { SUBSURFACE_SCATTERING_PRESET_LEVELS } from '../contracts/subsurfaceScatteringOptions.ts'
+import { THIN_WATER_PRESET_LEVELS } from '../contracts/thinWaterOptions.ts'
 import { TRANSLUCENT_BOUNCE_PRESET_LEVELS } from '../contracts/translucentBounceOptions.ts'
 import { TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS } from '../contracts/translucentLightVolumeOptions.ts'
 import { VOLUMETRIC_FOG_PRESET_LEVELS } from '../contracts/volumetricFogOptions.ts'
@@ -79,28 +80,33 @@ export const QUALITY_LEVELS: QualityLevels = {
   // The sky's effects levels write the atmosphere's eleven settings (`SKY_PRESET_LEVELS`): the
   // levels 0, 1 and 2, and the fifth; the clouds' and the sky light's other settings stay
   // at their defaults at every level. They write the translucent light volume's cells a side and
-  // its blur too (`TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS`): the first two levels' alone.
+  // its blur too (`TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS`): the first two levels' alone;
+  // and how closely the ray the water bends is followed (`THIN_WATER_PRESET_LEVELS`).
   effects: {
     smooth: {
       ...SKY_PRESET_LEVELS.effects.smooth,
       ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.smooth,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.smooth,
+      ...THIN_WATER_PRESET_LEVELS.smooth,
     },
     balanced: {
       ...SKY_PRESET_LEVELS.effects.balanced,
       ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.balanced,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.balanced,
+      ...THIN_WATER_PRESET_LEVELS.balanced,
     },
     fine: {
       ...SKY_PRESET_LEVELS.effects.fine,
       ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.fine,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.fine,
+      ...THIN_WATER_PRESET_LEVELS.fine,
     },
     max: {},
     cinematic: {
       ...SKY_PRESET_LEVELS.effects.cinematic,
       ...TRANSLUCENT_LIGHT_VOLUME_PRESET_LEVELS.cinematic,
       ...SUBSURFACE_SCATTERING_PRESET_LEVELS.cinematic,
+      ...THIN_WATER_PRESET_LEVELS.cinematic,
     },
   },
   // The view distance's levels write the scale every object's draw distance is multiplied by

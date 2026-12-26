@@ -427,8 +427,19 @@ function updateTables(
   return grown
 }
 
-/** The tables of a surface atlas on the GPU. */
-export function createSurfaceTables(device: GPUDevice) {
+/** Gives the buffer and its staging back, retired: the cache is let go in the middle of an image (`release`, `frame.ts`), whose
+ *  passes encoded before it may bind the tables — destroyed at once, the image's submit named a destroyed buffer and the device was
+ *  lost. They go once that image is submitted, as the atlases' do. */
+function retireTables(state: TableState) {
+  if (state.buffer) retire(state.device, state.buffer)
+  state.buffer = undefined
+  if (state.staging) retire(state.device, state.staging)
+  state.staging = state.stagedFor = undefined
+  state.source.cache = undefined as unknown as SurfaceAtlas
+}
+
+/** What the tables keep between two updates, nothing made on the GPU yet. */
+function createTableState(device: GPUDevice): TableState {
   /** What the records are written from. */
   const source: TableSource = {
     where: layoutOf({ meshImprints: 0, imprints: 0, pages: 0, placements: 0 }),
@@ -436,7 +447,7 @@ export function createSurfaceTables(device: GPUDevice) {
     side: 0,
   }
   const header = new Uint32Array(TABLE_HEADER_WORDS)
-  const state: TableState = {
+  return {
     device,
     upload: createUpload(),
     header,
@@ -451,7 +462,11 @@ export function createSurfaceTables(device: GPUDevice) {
     stagedFor: undefined,
     stagedAt: 0,
   }
+}
 
+/** The tables of a surface atlas on the GPU. */
+export function createSurfaceTables(device: GPUDevice) {
+  const state = createTableState(device)
   // The buffer, its generation and the bytes held in data fields, written again by the two calls
   // that move them, never an accessor: one would make the tables a dictionary.
   const tables = {
@@ -481,12 +496,9 @@ export function createSurfaceTables(device: GPUDevice) {
         shown()
       }
     },
+    /** Gives the buffer and its staging back (`retireTables`). */
     dispose() {
-      state.buffer?.destroy()
-      state.buffer = undefined
-      state.staging?.destroy()
-      state.staging = state.stagedFor = undefined
-      source.cache = undefined as unknown as SurfaceAtlas
+      retireTables(state)
       shown()
     },
   }

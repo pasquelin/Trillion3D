@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Light, light } from '../../../../sdk-core/src/world/light/light.ts'
+import { camera } from '../../../../sdk-core/src/world/camera/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -126,6 +127,8 @@ test('a pose written after a change of structure is judged on the scene as it st
   const { scene, lights, calls, car, parked, lamp } = street()
   scene.add(object.mesh(box))
   parked.add(lamp) // the lamp moves from the car to the parked group
+  assert.equal(calls.relight, 1, 'the lamp moved')
+  calls.relight = 0
   car.position.x = 1
   assert.equal(calls.relight, 0, 'the car no longer holds it')
   parked.position.x = 1
@@ -167,6 +170,39 @@ test('a node edited off the scene is read as it comes back', () => {
     kept.add(kept.children[0]) // reordered while nobody hears it
     scene.add(kept)
   })
+})
+
+test('a lamp, alone or in a group, given from one parent to another lights from its new place', () => {
+  const { lights, calls, car, parked, lamp, api } = street()
+  parked.position.x = 40
+  const rack = object.group()
+  car.add(rack)
+  for (const [given, to] of [
+    [lamp, parked],
+    [lamp, rack],
+    [rack, parked],
+  ] as const) {
+    calls.relight = 0
+    to.add(given)
+    lights.sync(api)
+    const at = lamp.updateWorldMatrix(true, false).matrixWorld.elements[12]
+    assert.equal(api.held.get('world-light-2')!.position![0], at)
+    assert.equal(calls.relight, 1, 'a frame is asked, its lights written')
+  }
+})
+
+test('a camera given from one parent to another asks a frame, seen from its new place', () => {
+  const { scene, calls } = wiredLights(),
+    car = object.group(),
+    parked = object.group(),
+    eye = camera.perspective()
+  car.add(eye)
+  scene.add(car, parked)
+  parked.position.x = 40
+  calls.invalidate = calls.relight = 0
+  parked.add(eye)
+  assert.deepEqual([calls.invalidate, calls.relight], [1, 0])
+  assert.equal(eye.updateWorldMatrix(true, false).matrixWorld.elements[12], 40)
 })
 
 test('a destroyed lamp leaves the store, and no later write reads it', () => {

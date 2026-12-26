@@ -11,6 +11,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { CATMULL_ROM_TAPS_WGSL, historySampleLaws } from './historyWgsl.ts'
 import { taaWindowWgsl } from './filterWeights.ts'
 import { FULL_PRECISION } from './colorSpaceWgsl.ts'
+import { bilinearTexels } from './stillView.fixture.ts'
 
 type Taps = { uv: number[][]; weight: number[] }
 const { catmullRomTaps } = shaderRun<{
@@ -44,20 +45,11 @@ function response(point: number[], w: number[], scale = 1) {
   let re = 0,
     im = 0
   uv.forEach((tap, k) => {
-    const [x, y] = tap.map((t, i) => t * size[i] - 0.5)
-    const [x0, y0] = [Math.floor(x), Math.floor(y)]
-    for (const [dx, wx] of [
-      [0, 1 - (x - x0)],
-      [1, x - x0],
-    ])
-      for (const [dy, wy] of [
-        [0, 1 - (y - y0)],
-        [1, y - y0],
-      ]) {
-        const phase = w[0] * (x0 + dx + 0.5 - point[0]) + w[1] * (y0 + dy + 0.5 - point[1])
-        re += weight[k] * wx * wy * Math.cos(phase)
-        im += weight[k] * wx * wy * Math.sin(phase)
-      }
+    for (const [x, y, share] of bilinearTexels(tap.map((t, i) => t * size[i]))) {
+      const phase = w[0] * (x + 0.5 - point[0]) + w[1] * (y + 0.5 - point[1])
+      re += weight[k] * share * Math.cos(phase)
+      im += weight[k] * share * Math.sin(phase)
+    }
   })
   return Math.hypot(re, im)
 }

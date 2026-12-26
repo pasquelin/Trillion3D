@@ -12,6 +12,9 @@ import {
   type CoplanarSource,
 } from './coplanarLayers.ts'
 import { flatFacesOf } from './flatFaces.ts'
+import { placedAgain, placedAgainSince } from './placedAgain.ts'
+import { eachRootAt } from '../../frame/render/movedNode.ts'
+import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { renumberCoplanar } from './coplanarRanks.ts'
 import { holdRanks, keptBefore } from '../ranks/rankMap.ts'
 import { placedSerial } from './placedSerial.ts'
@@ -66,10 +69,24 @@ const sourceOf = (rt: WebgpuPagesRuntime): CoplanarSource => ({
 const drawnOver = (root: Roots[number] | undefined) =>
   !!root?.runtime && (root.pages[0]?.depthLayer ?? 0) > 0
 
+/** The placements of the nodes that left the scene and came back since count `from` looked at again:
+ *  the scene placed them last, whether a row of theirs was written or none. O(them); every root once
+ *  the journal no longer holds them all. The count read up to. */
+function followPlaced(rt: WebgpuPagesRuntime, layers: CoplanarLayers, from: number) {
+  const to = placedAgain()
+  if (from === to) return to
+  const { selectionRoots } = rt.layout,
+    tree = Object3D._treeOf(rt.setup.source),
+    look = (rank: number) => layers.place(rank)
+  if (!placedAgainSince(from, (slot) => eachRootAt(rt.layout, tree, slot, look)))
+    for (let rank = 0; rank < selectionRoots.length; rank++) look(rank)
+  return to
+}
+
 /**
  * THE SESSION'S COPLANAR LAYERS (`coplanarLayers.ts`): a placement is looked at when its root joins the session (`layOut`), when a
  * row is seated on another object (`seated`), and when its root moves, is shown or hidden, or its object's `renderOrder` changes
- * (`looked`); two of equal order show the one the scene placed later (`placedSerial.ts`); the layers that changed are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
+ * (`looked`), and when its node left the scene and came back (`followPlaced`); two of equal order show the one the scene placed later (`placedSerial.ts`); the layers that changed are written into the placements' records before the cut reads them (`flushCoplanarLayers`). The primitives the detector does
  * not read — compiled ones, which carry no flat-face table yet, blended or deformed surfaces — stay on layer 0, a compiled one's
  * clusters on the layers the compiler stacked its surfaces to; lines take the deepest layer a face is drawn on, placed or
  * compiled (`drawnOver`, `compiled`), their own lifting them over every face.
@@ -77,7 +94,8 @@ const drawnOver = (root: Roots[number] | undefined) =>
 function createSessionCoplanar(rt: WebgpuPagesRuntime) {
   let layers: CoplanarLayers = createCoplanarLayers(sourceOf(rt))
   let known = 0,
-    compiled = 0
+    compiled = 0,
+    placed = placedAgain()
   /** Root `rank` placed, or seated on another object: its node takes its number now, where it holds
    *  none; the look reads it (`CoplanarSource.placed`). */
   const place = (rank: number) => {
@@ -120,7 +138,8 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
      *  object — a recycled row, a spare one first used —: its keys read again when it is looked at. */
     looked: (rank: number) => layers.move(rank),
     /** The roots the session holds now looked at: those that joined it take the serials their nodes were placed with
-     *  (`placedSerial.ts`), whatever order their loads ended in; the roots laid again from none, every one. */
+     *  (`placedSerial.ts`), whatever order their loads ended in; the roots laid again from none, every one; then
+     *  the placements placed again since (`followPlaced`). */
     layOut(count: number) {
       if (count < known) {
         layers = createCoplanarLayers(sourceOf(rt))
@@ -131,6 +150,7 @@ function createSessionCoplanar(rt: WebgpuPagesRuntime) {
         ownLayer(rank)
       }
       known = count
+      placed = followPlaced(rt, layers, placed)
     },
   }
 }

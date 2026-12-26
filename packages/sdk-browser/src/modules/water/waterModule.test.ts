@@ -26,7 +26,7 @@ import {
 import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** Whether a resource the device made is one the water's passes hold in the session, by its label:
- *  its targets, the separated sun's stand-in, the sun's masks on the water; not the session's
+ *  its targets, the sun's masks on the water; not the session's
  *  exclusion table, which stays. */
 const heldLabel = (label: string | undefined) =>
   !!label &&
@@ -71,20 +71,6 @@ test('on: the water drawn; off: all its passes held given back, nothing drawn; o
   world.modules.page.set('water', true)
   await session.draw(3)
   assert.ok(session.waterCommands() > drawn, 'back on: drawn again')
-})
-
-// The separated sun's stand-in is made only where the programs keep no sun apart (`waterSeparates`:
-// neither project switch on), the composite binding it in the sun's place (`waterGroups.ts`).
-test("where the programs keep no sun apart, the stop gives back the separated sun's stand-in", async (t) => {
-  const world = waterWorld(t, { thinWaterShadersSupportFieldShadow: false })
-  const session = await prepared(world, world.open())
-  await session.draw(3)
-  const { gpu } = session
-  const standIns = () => madeAlive(gpu, 'Trillion3D water stand-in', gpu.textures).length
-  assert.ok(session.waterCommands() > 0, 'the water drawn')
-  assert.equal(standIns(), 1, 'the composite read the stand-in')
-  world.modules.page.set('water', false)
-  assert.equal(standIns(), 0, 'given back by the stop')
 })
 
 test('a session opened after the stop, its setting on, is told so, asks no code and draws no water', async (t) => {

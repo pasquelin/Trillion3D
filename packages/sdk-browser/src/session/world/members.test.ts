@@ -6,7 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
 import { placedSerial } from '../../placement/coplanar/placedSerial.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
@@ -32,8 +34,8 @@ test('a mesh moved between parents stays drawn when its former parent changes la
   assert.equal(drawn(mesh), true, 'the former parent no longer lists it')
 })
 
-// The coplanar layers read that place (`placedSerial.ts`): a new one at a move, nothing looked at again for it, changed the faces' order later, at the next pose (#1679).
-test('a mesh moved to another parent keeps the place it was given', () => {
+// The coplanar layers read that place (`placedSerial.ts`), told of it as it comes (`returns.ts`).
+test('a mesh moved to another parent is placed after the others, as one gone and back is', () => {
   const { scene, members } = world()
   const [a, b] = [object.group(), object.group()],
     [first, second] = [box(), box()]
@@ -45,10 +47,13 @@ test('a mesh moved to another parent keeps the place it was given', () => {
   scene.add(a, b)
   a.add(first, second)
   members.take()
-  const at = [serial(first), serial(second)]
+  assert.ok(serial(first) < serial(second))
   b.add(first)
   members.take()
-  assert.deepEqual([serial(first), serial(second)], at)
+  assert.ok(serial(first) > serial(second), 'moved')
+  a.remove(second)
+  a.add(second)
+  members.take()
   scene.remove(b)
   members.take()
   scene.add(b)
@@ -136,4 +141,72 @@ test('a drawn mesh moved to another parent is said moved, read again, never one 
   b.add(mesh)
   const { added, removed, moved } = members.take()
   assert.deepEqual([added.length, removed.length, moved], [0, 0, [mesh]])
+})
+
+// Mutant: `retype` out of `cameBack`, red on each but a volume or a decal that stays one: the mesh is
+// left where its former material put it.
+const DOMAINS = {
+  surface: () => material.meshStandard(),
+  volume: () => material.volume(),
+  decal: () => material.deferredDecal(),
+}
+type Domain = keyof typeof DOMAINS
+for (const from of Object.keys(DOMAINS) as Domain[])
+  for (const to of Object.keys(DOMAINS) as Domain[])
+    test(`a ${from} removed, given a ${to} material and added back in one turn is a ${to} (#1787)`, () => {
+      const { scene, members } = world()
+      const group = object.group(),
+        mesh = object.mesh(geometry.box(1, 1, 1), DOMAINS[from]()) as Mesh
+      scene.add(group.add(mesh))
+      members.take()
+      scene.remove(group)
+      mesh.material = DOMAINS[to]()
+      scene.add(group)
+      const { added, moved, removed } = members.take()
+      const kept = { surface: members.meshes, volume: members.volumes, decal: members.decals }
+      assert.deepEqual(
+        (Object.keys(kept) as Domain[]).filter((domain) => kept[domain].has(mesh)),
+        [to],
+      )
+      const was = from === 'surface',
+        is = to === 'surface'
+      assert.deepEqual(
+        [added, moved, removed].map((list) => list.length),
+        [is && !was, was && is, was && !is].map(Number),
+      )
+      assert.equal(members.pending, false, 'nothing left to read')
+    })
+
+test('only the nodes that came back are read again, and one that left again is not (#1787)', () => {
+  const { scene, members, drawn } = world()
+  const [back, still, gone] = [box(), box(), box()]
+  scene.add(back, still, gone)
+  members.take()
+  scene.remove(back, gone)
+  scene.add(back, gone)
+  scene.remove(gone)
+  const { added, moved, removed } = members.take()
+  assert.deepEqual([added.length, removed.length, moved.length], [0, 1, 1])
+  assert.ok(moved[0] === back && removed[0] === gone && !drawn(gone))
+  assert.deepEqual(members.take().moved, [], 'read again once')
+})
+
+test('a mesh that came back in one turn, then left, is held by nothing of the members (#1787)', async () => {
+  const { scene, members } = world()
+  const ref = (() => {
+    const mesh = box()
+    scene.add(mesh)
+    members.take()
+    scene.remove(mesh)
+    mesh.geometry = geometry.box(2, 1, 1)
+    scene.add(mesh)
+    assert.equal(members.take().moved.length, 1)
+    scene.remove(mesh)
+    scene.add(mesh)
+    scene.remove(mesh)
+    members.take()
+    return new WeakRef(mesh)
+  })()
+  assert.ok(await collectUntil(() => !ref.deref()), 'the mesh let go')
+  assert.equal(members.meshes.size, 0)
 })
