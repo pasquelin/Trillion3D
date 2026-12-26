@@ -1,10 +1,11 @@
-/** The character code of digit `value`, 0 to 15. */
-const digit = (value: number) => value + (value < 10 ? 48 : 87)
+/** The 256 bytes in hexadecimal, written once and for all. */
+const HEX: string[] = []
+for (let i = 0; i < 256; i++) HEX.push(i.toString(16).padStart(2, '0'))
 
-/** `bytes` — a digest's, a colour's: a few — in lowercase hexadecimal, two digits a byte: one flat
- *  string made at once. Glued a byte at a time, it would hold every piece it was glued from. */
+/** `bytes` in lowercase hexadecimal, two digits a byte: one flat string, joined at once. Glued a
+ *  byte at a time, it would hold every piece it was glued from. */
 export function hexOfBytes(bytes: ArrayLike<number>) {
-  const codes: number[] = []
-  for (let i = 0; i < bytes.length; i++) codes.push(digit(bytes[i] >> 4), digit(bytes[i] & 15))
-  return String.fromCharCode(...codes)
+  const pairs: string[] = []
+  for (let i = 0; i < bytes.length; i++) pairs.push(HEX[bytes[i]])
+  return pairs.join('')
 }
