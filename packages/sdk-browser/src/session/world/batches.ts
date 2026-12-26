@@ -32,6 +32,7 @@ import {
   own,
   rowsOf,
   seatIn,
+  seatCell,
   seatOn,
   seatArrival,
   takeEmptied,
@@ -103,6 +104,8 @@ const newBatchState = (
 ): BatchState => ({
   ...{ touched, wear, ranks, refused: refused ?? (() => {}), landed: landed ?? (() => {}) },
   hidden: hidden ?? (() => {}),
+  rowChanges: 0,
+  cells: new WeakSet(),
   released: released ?? (() => {}),
   ...{
     refusals: new Set(),
@@ -179,9 +182,18 @@ export function createWorldBatches(
   )
 }
 
-/** The joins of the batches handed to the session, as what waits for them reads them. */
-function batchJoins({ flights }: BatchState) {
+/** The joins of the batches handed to the session, as what waits for them reads them, the count of
+ *  the rows' changes, and the seats of the merged cells. */
+function batchJoins(state: BatchState) {
+  const { flights } = state
   return {
+    /** Rows taken, freed or reallocated so far (`SceneLink.seatEpoch`). */
+    get rowChanges() {
+      return state.rowChanges
+    },
+    /** Seats the mesh of a merged cell (`BatchState.cells`). */
+    seatCell: (mesh: Mesh, cut: Cut, entry: MaterialEntry) =>
+      seatCell(state, mesh, batchOf(state, cut, entry, mesh)),
     /** Settles once the batches handed to the session have been taken or refused; none, nothing. */
     get flying() {
       return flights.flying
@@ -294,6 +306,7 @@ function size(state: BatchState, batch: Batch, grow?: PlacementGrowth) {
   if (needed <= held) return null
   if (before && grow && !grow.growsInPlace([before], grownLength(held, needed))) return false
   const rows = growPlacementRows(before, needed)
+  if (before) state.rowChanges++
   const { capacity } = rows
   for (let row = capacity - 1; row >= held; row--) batch.free.push(row)
   // Its owners as long as its rows, each new one drawing none.
@@ -320,7 +333,7 @@ function fit(
     const seat = seatIn(state, mesh, batch)
     if (seat.row >= 0) continue
     seat.row = takeRows(batch, mesh)
-    own(mesh, seat)
+    own(state, mesh, seat)
     if (state.seats.get(mesh) === seat) seated?.(mesh)
     else state.hidden(mesh, seat)
   }

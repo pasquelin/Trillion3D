@@ -8,6 +8,7 @@ import type { LoadedModel } from '../models/loadedModel.ts'
 import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import type { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 import type { SlotHistories } from './poseSlots.ts'
+import type { DrawnFrom } from './drawnFrom.ts'
 
 /** Rows a session composes on the GPU under their parent (`placement/compose/gpuCompose.ts`). */
 export type PoseComposer = {
@@ -96,11 +97,13 @@ export type PoseState = {
    *  written, outside one —, in the order they were made: told at the next frame's write, before
    *  its own (`poseInstances.ts`, `sendHeldMoves`). */
   heldMoves: HeldMoves[]
-  /** How each instanced mesh, or what each loaded model's rows take of it (`rootCasting`), the
-   *  session composes cast when it was linked, and the distance it was drawn within
-   *  (`maxDrawDistance`): a flip of either writes it whole. */
-  composedCasting: WeakMap<Object3D, number>
-  composedDistance: WeakMap<Object3D, number>
+  /** What the rows of each instanced mesh and loaded model were last written or linked from: a flag
+   *  that differs writes them whole (`drawnFrom.ts`). */
+  drawnFrom: WeakMap<Object3D, DrawnFrom>
+  /** Where each composed parent stood as its children's rows were written, while it stands there. */
+  linkedAt: WeakMap<Object3D, Float64Array>
+  /** The meshes whose rows a composed parent left behind the image, till they are written. */
+  stale: WeakSet<Object3D>
   /** The nodes written hidden whatever their chain: a copy the change set that brought it took
    *  others away for, until it draws (`../leaving.ts`), and a model brought, until the prologue
    *  applies its set (`../contents.ts`, `queue`). */

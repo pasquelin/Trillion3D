@@ -19,6 +19,7 @@ import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Skeleton } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { updateTransformTree } from '../../../../../sdk-core/src/world/transform/pass.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
+import { sameElements } from '../../../../../math/src/matrix/matrixElements.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import type { ModelRecord } from './loadedModel.ts'
 
@@ -194,6 +195,36 @@ export function posePlacement(
   block.nodes[slot - block.top] = node
   block.written[slot - block.top] = 1
   pose.stale = true
+}
+
+/** Whether a pose of `model`'s placement was written since the last read of it. */
+export const poseWaits = (model: object) => poses.get(model)?.stale ?? false
+
+/** Scratch of `poseStands`. */
+const placed = new Float64Array(MATRIX_VALUES)
+
+/** Whether `node`, the scene node of `model` for `graph`, stands at the pose last composed for it:
+ *  its file's while the placement wrote none (`moved`, as `posePlacement`), else the product its
+ *  block holds. False while a write of it waits. */
+export function poseStands(
+  model: object,
+  node: Object3D,
+  graph: Object3D,
+  moved: (node: Object3D, graph: Object3D) => boolean,
+) {
+  const pose = poses.get(model),
+    slot = pose?.order.slotOf.get(graph) ?? -1,
+    block = pose && blockAt(pose.blocks, slot)
+  if (!pose || !block?.nodes[slot - block.top]) return !moved(node, graph)
+  const { top, views, written } = block
+  if (written[slot - top]) return false
+  // Read, the world brings the local matrix up to date.
+  void node.worldMatrix
+  const above = pose.order.parent[slot],
+    local = node._matrixElements as Float64Array
+  if (above < 0) return sameElements(views[slot - top], local)
+  const parent = above < top ? pose.order.objects[above].matrixWorld.elements : views[above - top]
+  return sameElements(views[slot - top], multiplyMatrix4(placed, parent as Float64Array, local))
 }
 
 /** One object of a placement's graph as the placement poses it (`placedObject`): the block that
