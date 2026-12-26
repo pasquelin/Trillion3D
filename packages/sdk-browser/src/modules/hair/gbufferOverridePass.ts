@@ -142,6 +142,7 @@ export function encodeHairGbufferOverride(
   compute.end()
   if (!depthDraw || !depth) return
   depthPass.depthStencilAttachment.view = depth
+  view.depthRect = view.rect
   const pass = encoder.beginRenderPass(depthPass)
   pass.setViewport(0, 0, inputs.size[0], inputs.size[1], 0, 1)
   pass.setPipeline(depthDraw)
