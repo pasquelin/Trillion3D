@@ -38,7 +38,8 @@ import {
   localsPipeline,
   sunsHairPass,
   pipelinesFor,
-  sunsPipeline,
+  opaqueSunsPipeline,
+  type sunsPipeline,
   tablesGroup,
   type LocalsPass,
   type Pipelines,
@@ -47,6 +48,7 @@ import type { onePassMaskFormat } from '../../../../lighting/shadows/pagedShadow
 import { pagedShadowProjectionReserve, type PagedShadowProjectionState } from './projectionStore.ts'
 import type { HeldGroup } from '../../../../gpu/bind/bindIdentity.ts'
 import { writePagedShadowProjectionView } from './projectionViewWrite.ts'
+import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import {
   registeredToonProfiles,
   toonShadowExtinctions,
@@ -528,7 +530,7 @@ export function encodeOpaqueShadowProjection(
     p,
     p.pagedShadowLayout,
   )
-  const { suns, sunsLayout, locals } = opaqueProjectionStages(p, frame.lights, source, target)
+  const { suns, sunsLayout, locals } = opaqueProjectionStages(p, frame, source, target)
   // Both asked, whatever the other answers (`stageSwapped`).
   const swapped = stageSwapped(device, suns, frame.gate)
   if (!(stageSwapped(device, locals?.pipeline, frame.gate) && swapped)) return false
@@ -552,11 +554,11 @@ export function encodeOpaqueShadowProjection(
   return true
 }
 
-/** The stages the opaque projection of `lights` runs: the suns' where the frame holds one, with the strands' shadow in its group
+/** The stages the opaque projection of the frame's `lights` runs: the suns' where the frame holds one, with the strands' shadow in its group
  *  where `target` binds it (`sunsLayout`), and the local lights' where they are projected in one pass (`projectsLocals`). */
 function opaqueProjectionStages(
   p: Pipelines,
-  lights: readonly PagedShadowProjectionLight[],
+  { lights, trace = PAGED_SHADOW_DEFAULT_SHADOWS }: PagedShadowProjectionFrame,
   source: PagedShadowProjectionSource,
   target: PagedShadowProjectionTarget,
 ) {
@@ -566,7 +568,11 @@ function opaqueProjectionStages(
   const hair = !!target.hairShadow
   const sunsHair = suns && hair ? sunsHairPass(p) : undefined
   return {
-    suns: suns ? (sunsHair ? sunsHair.pipeline : sunsPipeline(p)) : undefined,
+    suns: suns
+      ? sunsHair
+        ? sunsHair.pipeline
+        : opaqueSunsPipeline(p, trace.shadowRayCountDirectional)
+      : undefined,
     sunsLayout: sunsHair?.groupLayout ?? p.sunsLayout,
     locals: projected
       ? localsPipeline(p, target.localFormat, 'gbuffer', !!target.capsule, hair)

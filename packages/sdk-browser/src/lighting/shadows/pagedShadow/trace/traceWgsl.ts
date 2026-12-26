@@ -115,6 +115,13 @@ const SCREEN_RAY_TEXT = /* wgsl */ `
    startOffset=pagedShadowScreenRayFrom(receiver.screen,P,axis,pixel.screenRayWorld,select(pixel.noise,0.5,rays==0u));
   }`
 
+/** A pipeline of suns that trace no ray, by its constant: known of no ray as it compiles, it holds their filtered read alone
+ *  and not the march, whose registers every lane would keep though none marches. */
+const RAYLESS_WGSL = 'override PAGED_SHADOW_RAYLESS:bool=false;\n'
+
+/** The rays of that pipeline's suns, 0 before the branch that reads them. */
+const RAYLESS_RAYS_TEXT = '  let rays=select(rays,0u,PAGED_SHADOW_RAYLESS);\n'
+
 const traceLightSetupText = (
   lone: boolean,
   rays?: number,
@@ -154,9 +161,9 @@ ${
 
 /** The rest of the light's setup for a receiver that is traced: the screen segment, the filtered read of a
  *  light with no ray, then the ray's reach, its disk, its slopes and its dither. */
-const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
+const traceLightTracedText = (screenRay: boolean, rayless: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
-  // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`), its share alone read but by a subsurface receiver (\`pagedShadowSubsurfaceShadow\`). A
+${rayless ? RAYLESS_RAYS_TEXT : ''}  // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`), its share alone read but by a subsurface receiver (\`pagedShadowSubsurfaceShadow\`). A
   // lane that read holds its result and does not march.
   if(rays==0u){
    if(directional){result=pagedShadowSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0);}
@@ -280,6 +287,14 @@ export const pagedShadowTraceWgsl = (host: PagedShadowTraceHost) => {
     visualize = false,
     disk = false,
   } = host
+  // The suns' projection over the surfaces alone has a pipeline without the march (`PAGED_SHADOW_RAYLESS`).
+  const rayless =
+    !lone &&
+    !visualize &&
+    !classic &&
+    !disk &&
+    input === 'gbuffer' &&
+    kinds === PAGED_SHADOW_TRACE_KINDS_SUN
   // The edge test answers a sun's window alone (`pagedShadowPcfEdge`): a trace of no sun compiles none.
   const edge = !!host.edge && (kinds & PAGED_SHADOW_TRACE_KINDS_SUN) !== 0
   return wgslBlock(
@@ -310,7 +325,7 @@ export const pagedShadowTraceWgsl = (host: PagedShadowTraceHost) => {
           ]),
     ],
     `/** 'participating' = the lane takes part in the trace. */
-${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : disk ? traceDiskText(input !== 'strands') : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}
+${rayless ? RAYLESS_WGSL : ''}${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : disk ? traceDiskText(input !== 'strands') : `${traceLightTracedText(input !== 'strands', rayless)}${traceLightRaysText}`}
 `,
   )
 }
