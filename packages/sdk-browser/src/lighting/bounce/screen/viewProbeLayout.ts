@@ -372,6 +372,11 @@ export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>) =>
  *  the lighting then reads a closure past the first from its layer of the history (`SCREEN_INDIRECT_CLOSURES_WGSL`). */
 export const SCREEN_CLOSURES_GATHERED = 8
 
+/** The bit of the same word that says the pixels' openness is the share of the very rays that gathered their light which met no surface
+ *  (the screen's own indirect light): the ambient light comes through that share alone, a direction a ray met a surface along having given
+ *  that surface's light already. */
+export const SCREEN_RAYS_OPENNESS = 16
+
 /** The tiles of a view of the geometry's size whose integration runs at the reduction `downsample`: a list of the integration holds that many for each of its three modes. */
 export const integrateTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>, downsample = 1) => {
   const [along, across] = integrateTileGrid(g, downsample)
