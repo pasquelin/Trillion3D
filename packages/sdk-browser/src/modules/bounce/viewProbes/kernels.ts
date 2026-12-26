@@ -45,7 +45,7 @@ import {
 } from './traceTracedWgsl.ts'
 import type { MarchLanes } from '../../../visibility/hiz/gpu/screenMarchLanes.ts'
 import { type SceneCompaction } from '../../../lighting/rays/compactWgsl.ts'
-import { TRACE_SCREEN_BINDINGS, traceScreenShader } from './traceWgsl.ts'
+import { traceScreenEntries, traceScreenShader } from './traceWgsl.ts'
 
 /** What the kernels' code depends on: the rays a side of a probe's octahedron and the texels a side they are gathered into, the
  *  samples of a tile an adaptive probe may stand on, the near occlusion's shape. A view's settings that agree on these share
@@ -79,6 +79,8 @@ export interface KernelShape {
   nearBounce: boolean
   /** The format the probe cache's final maps are read in: the kernels that read the cache are written for it. */
   light: LightAtlasFormat
+  /** Whether the probes are traced a share an image (`viewProbeAmortizedTracing`): the kernels that keep or read who reuses the last image. */
+  amortized: boolean
 }
 
 /** The shape of the kernels `settings` need. */
@@ -111,6 +113,7 @@ export const kernelShapeOf = (
   hierarchical: settings.values.viewProbeScreenTracesHZBTraversal,
   nearBounce: settings.nearBounce,
   light,
+  amortized: settings.tracePeriod > 1,
 })
 
 /** The key of the rays a side of a probe, the samples of a tile and whether the fog is laid over the light, which the scene stage cast through the scene's triangles depends on alone. */
@@ -120,6 +123,9 @@ export const raysKey = (shape: Pick<KernelShape, 'side' | 'samples' | 'heightFog
 /** The key of the probes' grids, the rays a side, the texels a side they are gathered into and the samples of a tile, which the kernels over the probes depend on. */
 const probesKey = (shape: Pick<KernelShape, 'side' | 'gather' | 'samples'>) =>
   `${shape.side}x${shape.gather}x${shape.samples.join('x')}`
+
+/** What a kernel's key adds for the text `name` it holds only where `on`: nothing off, so the key is that of the kernel without it. */
+export const variantKey = (name: string, on: boolean) => (on ? `|${name}` : '')
 
 /** The key of the whole shape: two shapes that agree on it share a set of kernels. */
 export const shapeKey = (shape: KernelShape) =>
@@ -145,6 +151,7 @@ export const shapeKey = (shape: KernelShape) =>
     shape.hierarchical,
     shape.nearBounce,
     shape.light,
+    shape.amortized,
   ].join('|')
 
 /** A kernel's source: its WGSL, the entries of its group 0, its entry points, the pipeline constants it needs, and the key
@@ -196,9 +203,17 @@ const traceSources = (
   return {
     traceScreen: withList(
       sourceOf(
-        `${probes}|${march}|${shape.hierarchical}|${compaction}`,
-        traceScreenShader(side, samples, march, shape.hierarchical, compaction),
-        TRACE_SCREEN_BINDINGS.entries,
+        `${probes}|${march}|${shape.hierarchical}|${compaction}${variantKey('amortized', shape.amortized)}${variantKey('extraAo', shape.amortized && shape.extraAo)}`,
+        traceScreenShader(
+          side,
+          samples,
+          march,
+          shape.hierarchical,
+          compaction,
+          shape.amortized,
+          shape.extraAo,
+        ),
+        traceScreenEntries(shape.amortized, shape.extraAo),
         'traceScreen',
       ),
       width,
@@ -206,8 +221,16 @@ const traceSources = (
     traceScene: withList(
       {
         ...sourceOf(
-          `${probes}|${heightFog}|${shape.light}|${filterableMip}`,
-          traceSceneShader(side, samples, heightFog, [], shape.light, filterableMip),
+          `${probes}|${heightFog}|${shape.light}|${filterableMip}${variantKey('amortized', shape.amortized)}`,
+          traceSceneShader(
+            side,
+            samples,
+            heightFog,
+            [],
+            shape.light,
+            filterableMip,
+            shape.amortized,
+          ),
           traceSceneEntries(heightFog, shape.light, filterableMip),
           'traceScene',
           'traceFar',
@@ -253,8 +276,8 @@ const castHeadSources = (shape: KernelShape, width: number) => {
       width,
     ),
     screenData: sourceOf(
-      `${samples}`,
-      screenDataShader(samples),
+      `${samples}${variantKey('amortized', shape.amortized)}`,
+      screenDataShader(samples, shape.amortized),
       SCREEN_DATA_BINDINGS.entries,
       'screenData',
     ),
@@ -276,14 +299,14 @@ const castFilterSources = (shape: KernelShape, waves: number) => {
   const levels = Array.from({ length: gatherMips - 1 }, (_, at) => at + 1)
   return {
     composite: sourceOf(
-      `${probes}|${extraAo}`,
-      compositeShader(side, gather, samples, extraAo),
+      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}`,
+      compositeShader(side, gather, samples, extraAo, shape.amortized),
       compositeEntries(extraAo),
       'composite',
     ),
     spatial: sourceOf(
-      `${probes}|${extraAo}`,
-      spatialFilterShader(gather, samples, extraAo),
+      `${probes}|${extraAo}${variantKey('amortized', shape.amortized)}`,
+      spatialFilterShader(gather, samples, extraAo, shape.amortized),
       spatialEntries(extraAo),
       'spatialFilter',
     ),
@@ -510,7 +533,7 @@ export interface CastKernels {
  *  gathered radiance holds, the reduction the integration runs at, and whether the fog's reads are bound to the scene stages. */
 export type KernelFeatures = Pick<
   KernelShape,
-  'extraAo' | 'gatherMips' | 'integrate' | 'heightFog' | 'nearBounce' | 'light'
+  'extraAo' | 'gatherMips' | 'integrate' | 'heightFog' | 'nearBounce' | 'light' | 'amortized'
 >
 
 /** The view probes' kernels, compiled: the pixels' (the occlusion, the temporal pass, the young history's filter and the copy of the words

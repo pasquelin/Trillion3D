@@ -96,7 +96,7 @@ test('view probes still building their history keep the frame drawn, a whole one
   const rt = settledRt()
   type Read = NonNullable<typeof rt.bounce.screenSettings>
   type View = NonNullable<typeof rt.gpu.viewProbes>
-  const settings = { values: { viewProbeTemporal: true }, maxFramesAccumulated: 10 }
+  const settings = { values: { viewProbeTemporal: true }, maxFramesAccumulated: 10, tracePeriod: 1 }
   rt.bounce.screenSettings = (() => settings) as unknown as Read
   const view = { indirect: {}, frame: 3 }
   rt.gpu.viewProbes = view as unknown as View
@@ -119,6 +119,8 @@ test('view probes follow a change by blending: a view changed (a tile landed) is
   rt.bounce.screenSettings = (() => ({
     values: { viewProbeTemporal: true },
     maxFramesAccumulated: 10,
+    // The period resolved with the amortized tracing off: every probe traced at every image.
+    tracePeriod: 1,
   })) as unknown as Read
   rt.gpu.viewProbes = { indirect: {}, frame: 500 } as unknown as View
   assert.equal(unsettledMask(rt), 0, 'a view that never changed, its history whole')
