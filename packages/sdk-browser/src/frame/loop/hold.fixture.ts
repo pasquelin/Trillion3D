@@ -133,6 +133,7 @@ export function settledRt() {
       bootstrapState: { ready: true },
       // No cluster owes its record.
       clustersOwed: () => false,
+      clustersMissing: () => false,
       residency: { busy: false, progress: async () => {} },
       // Count of cut pages still waiting for their bytes, held by the difference.
       cutPending: { count: 0 },
