@@ -1,3 +1,4 @@
+import { rayNoiseTexel } from './reuseWgsl.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
@@ -81,9 +82,9 @@ ${wgslConsts({ SP_TRACE: side })}`,
  * the distance with `SP_MESH_HIT`, moving where the mesh's placement moves against the probe (`spHitPlacementMoving`, as the field's march tells its hits). A ray that hit nothing keeps the
  * distance it was marched to as its start for the scene stage, which marches the world field from there.
  */
-const traceMeshesBlock = () =>
+const traceMeshesBlock = (amortized: boolean) =>
   wgslBlock(
-    'SP_TRACE_MESHES',
+    `SP_TRACE_MESHES${amortized ? '(amortized)' : ''}`,
     [meshTraceWgsl(TRACE_MESH_GROUP, 0), SP_MESH_HIT, spListedRays(0, MESH_RAYS)],
     `const MESH_IMPRINT_RADIUS:f32=${IMPRINT_INTERPOLATION_RADIUS}.0;
 @compute @workgroup_size(WORKGROUP_THREADS)
@@ -105,7 +106,7 @@ fn traceMeshes(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) 
  let reach=min(spLocalReachBiased(probe.P,0u,spCacheDither(index)),farthest);
  if(begin>=reach){return;}
  let pixel=probePixels[index];
- let traced=MsdfRay(start*100.0,d,begin*100.0,reach*100.0,true,0.0,true,vec2f(spRayNoiseTexel(index,t)));
+ let traced=MsdfRay(start*100.0,d,begin*100.0,reach*100.0,true,0.0,true,vec2f(${rayNoiseTexel(amortized)}));
  let hit=msdfTraceCell(traced,msdfCellIndex(vec2u(pixel&0xffffu,pixel>>16u),probe.depth*100.0));
  // The scene stage starts where this march left the ray, as it starts where the screen left it: a distance from the ray's start; the light and the fog measure from the probe's point (the bias is the difference).
  let leftOff=length(start-probe.P);
@@ -138,4 +139,5 @@ export const traceMeshShader = (
   samples: readonly [number, number],
   fog: boolean,
   light: LightAtlasFormat = WORD_LIGHT_FORMAT,
-) => traceSceneShader(side, samples, fog, [traceMeshesBlock()], light, false)
+  amortized = false,
+) => traceSceneShader(side, samples, fog, [traceMeshesBlock(amortized)], light, false, amortized)

@@ -133,6 +133,15 @@ export function formatPrograms(format: LightAtlasFormat): (readonly [string, str
     ],
     [`VIEW_PROBE_TRACE_SCENE_FOG_${format}`, traceSceneShader(8, [4, 4], true, [], format, false)],
     [`VIEW_PROBE_TRACE_MESHES_${format}`, traceMeshShader(8, [4, 4], false, format)],
+    // The same where a probe is traced once in a period of images.
+    [
+      `VIEW_PROBE_TRACE_SCENE_AMORTIZED_${format}`,
+      traceSceneShader(8, [4, 4], false, [], format, false, true),
+    ],
+    [
+      `VIEW_PROBE_TRACE_MESHES_AMORTIZED_${format}`,
+      traceMeshShader(8, [4, 4], false, format, true),
+    ],
     // A stage of the view probes' pass, which reads the cache in the format (`screenStageShader`): the strands' environment's.
     [
       `HAIR_ENVIRONMENT_SH_CACHE_${format}`,

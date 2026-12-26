@@ -20,7 +20,7 @@ import { bothStarted, type MeshStageKernel } from '../../../lighting/bounce/scre
  */
 export function meshStageKernel(
   device: GPUDevice,
-  shape: Pick<KernelShape, 'side' | 'samples' | 'heightFog' | 'light'>,
+  shape: Pick<KernelShape, 'side' | 'samples' | 'heightFog' | 'light' | 'amortized'>,
   kernels: Pick<CastKernels, 'traceScene'>,
 ): MeshStageKernel {
   const label = `Trillion3D VIEW_PROBE_MESHES ${raysKey(shape)}|${shape.light}`
@@ -50,7 +50,7 @@ export function meshStageKernel(
       ],
       write
         ? compactMeshShader(shape.side, shape.samples, compaction)
-        : traceMeshShader(shape.side, shape.samples, shape.heightFog, shape.light),
+        : traceMeshShader(shape.side, shape.samples, shape.heightFog, shape.light, shape.amortized),
       write ? 'compactMeshRays' : 'traceMeshes',
     )
     return {

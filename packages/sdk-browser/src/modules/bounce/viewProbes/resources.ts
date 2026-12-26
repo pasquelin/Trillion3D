@@ -31,14 +31,17 @@ function irradianceSize(geometry: ViewProbeGeometry, bordered: boolean): [number
 
 /** The settings that shape the probes' textures: the irradiance's format, the texture of the extra ambient occlusion and the levels of detail the gather
  *  holds. */
-type ProbeSettings = Pick<ViewProbeSettings, 'irradianceFormat' | 'extraAo' | 'gatherMips'>
+type ProbeSettings = Pick<
+  ViewProbeSettings,
+  'irradianceFormat' | 'extraAo' | 'gatherMips' | 'tracePeriod'
+>
 
 /** The textures of the probes: their records (this image's and the last's, whose depths and light the importance
  *  sampling reads), the rays, the trace's radiance and ends (read and written in place, stage after stage), the
  *  gathered radiance — the composite's and the spatial filter's passes taking turns, the last image's final one kept for the importance
  *  sampling —, the levels of the gathered radiance with their border, the irradiance (with the extra ambient occlusion by normal in its alpha
  *  where the probes keep one), and, where the settings ask it, the extra ambient occlusion by direction (the filter's passes taking turns).
- *  What a setting leaves off is a texel. */
+ *  What a setting leaves off is a texel, or, the light and the occlusion before the filter that reused probes read, no texture. */
 function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: ProbeSettings) {
   const probes: [number, number] = [g.tilesX, g.rows]
   const traced: [number, number] = [g.tilesX * g.tracing, g.rows * g.tracing]
@@ -54,6 +57,14 @@ function probeTextures(a: ResourceAllocator, g: ViewProbeGeometry, settings: Pro
     radiance: a.texture('trace radiance', traced, F.trace),
     hit: a.texture('trace ends', traced, F.hit),
     gather: pair((side) => a.texture(`gather ${side}`, gathered, F.gather)),
+    // The composite's own, before the filter, where probes reuse the last image's light: what they reuse is filtered once an image, never again
+    // at each (`gatheredFirst`).
+    unfiltered:
+      settings.tracePeriod > 1 ? a.texture('gather unfiltered', gathered, F.gather) : undefined,
+    unfilteredAo:
+      settings.tracePeriod > 1 && settings.extraAo
+        ? a.texture('extra ambient occlusion unfiltered', gathered, F.extraAo)
+        : undefined,
     extraAo: pair((side) =>
       a.texture(`extra ambient occlusion ${side}`, where(settings.extraAo, gathered), F.extraAo),
     ),
@@ -217,7 +228,7 @@ function placedLists(a: ResourceAllocator, capacity: ViewProbeGeometry, settings
  * What a view's view probes keep, at the sizes of `capacity` (`viewProbeGeometry`, of the size the view's targets are made at):
  * the probes' records, the rays' words, the trace's radiance and ends, the gathered radiance, the probes' irradiance, the pixels'
  * history (with the shading and depth it was found at), the young history's filtered words with the list and marks of the tiles its filter runs over,
- * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded, its share of
+ * what the integration leaves them, and the occlusion; and the buffers: each probe's pixel, its cosine lobes, whether it is disoccluded (and whether a pixel of it is young, `YOUNG_PIXELS_BIT`), its share of
  * rays that move, the placement's mask, counts and lists, the list of the rays the screen left to the scene (and the head that empties it),
  * the indirect arguments of the kernels over the probes in use and the tiles of pixels each integration is dispatched over (and their
  * arguments). All written by compute passes, so every texture is a storage texture and a sampled one.

@@ -3,6 +3,8 @@ import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 /** What an image with all of it can read: its screen, history, field and vectors. */
 export const IMAGE_READS = {
   frame: 1,
+  cast: 1,
+  sequence: 1,
   history: true,
   screen: true,
   cache: true,

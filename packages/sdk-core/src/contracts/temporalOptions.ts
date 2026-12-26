@@ -37,6 +37,46 @@ const SHADING_REJECTION_MODES = ['responsive', 'stability'] as const
 /** The shading ranges the thin geometry detection counts as thin geometry, by the number the measure reads. */
 export const THIN_GEOMETRY_SHADING_RANGES = ['foliage', 'foliageAndHair', 'all', 'varying'] as const
 
+/** The settings of the temporal pass's history: how it is kept and read back, and the samples it
+ *  holds. */
+const HISTORY_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Whether the temporal anti-aliasing's history keeps its colour in the 11-11-10 format where
+     *  the device stores to it, four bytes a pixel (true by default); false keeps half floats,
+     *  eight bytes a pixel, a finer blue and shadows: the cinematic preset's value. @defaultValue
+     *  true */
+    temporalHistoryPacked: flag('temporalHistoryPacked', true),
+    /** Whether the temporal anti-aliasing reads its history's validity back by one bilinear tap
+     *  instead of the colour's five Catmull-Rom taps (false by default): four texture reads fewer a
+     *  moving display pixel, the colour read as before. @defaultValue false */
+    temporalHistoryValidityBilinear: flag('temporalHistoryValidityBilinear', false),
+    /** The most samples a display pixel's history holds in the temporal anti-aliasing, 8 to 32 (16
+     *  by default): higher is steadier on highlights of a still image but ghosts more on fireflies.
+     *  Takes a number from 8 to 32. @defaultValue 16 */
+    temporalHistorySampleCount: number('temporalHistorySampleCount', 16, [8, 32]),
+    /** The most samples a display pixel's history keeps after a total shading rejection (2 by
+     *  default): lower is clearer after a rejection but less steady while the pixel accumulates its
+     *  new details. Takes a finite number of at least 0. @defaultValue 2 */
+    temporalShadingRejectionSampleCount: nonNegative('temporalShadingRejectionSampleCount', 2),
+    /** The samples a history pixel keeps once its pixel moves at
+     *  temporalVelocityWeightClampingPixelSpeed (4 by default): higher is steadier on a movement at
+     *  the cost of blur from each resampling of the history. Takes a finite number of at least 0.
+     *  @defaultValue 4 */
+    temporalVelocityWeightClampingSampleCount: nonNegative(
+      'temporalVelocityWeightClampingSampleCount',
+      4,
+    ),
+    /** The speed, in half display pixels an image (the motion vector spans two per image), at which
+     *  temporalVelocityWeightClampingSampleCount holds (1 by default); a slower pixel is clamped
+     *  less, in proportion. Takes a finite number of half display pixels an image above 0.
+     *  @defaultValue 1 */
+    temporalVelocityWeightClampingPixelSpeed: positive(
+      'temporalVelocityWeightClampingPixelSpeed',
+      1,
+      'a finite number of half display pixels an image above 0',
+    ),
+  }))()
+
 /** The temporal pass's settings by field, each with its default:
  *  `temporalResurrection`, `temporalReprojectionField` and `temporalShadingRejectionFlickering`,
  *  `'level'` — whether the history keeps older frames to bring a pixel's detail back after a
@@ -64,6 +104,8 @@ export const THIN_GEOMETRY_SHADING_RANGES = ['foliage', 'foliageAndHair', 'all',
  *  not, in 32 bits. `temporalHistoryPacked`, true — whether the history keeps its colour in the
  *  11-11-10 format where the device stores to it, four bytes a pixel; `false`, half floats, eight
  *  bytes: the cinematic preset's value. Read when the pass is made, and made again when it changes.
+ *  `temporalHistoryValidityBilinear`, false — whether the history update reads its validity by one
+ *  bilinear tap rather than five Catmull-Rom taps, four reads fewer a moving pixel —, read each image.
  *
  *  `temporalShadingRejectionMode`, `'stability'` — whether the clamp of the flicker measure (the
  *  rejection that finds the texels that oscillate, `temporalShadingRejectionFlickering`) widens by the
@@ -177,36 +219,7 @@ export const TEMPORAL_RULES = /* @__PURE__ */ (() =>
      *  anti-aliaser) compute in it, where the device grants 16-bit shader floats (true by default);
      *  false, or a device without them, computes in 32 bits. @defaultValue true */
     temporalHalfPrecision: flag('temporalHalfPrecision', true),
-    /** Whether the temporal anti-aliasing's history keeps its colour in the 11-11-10 format where
-     *  the device stores to it, four bytes a pixel (true by default); false keeps half floats,
-     *  eight bytes a pixel, a finer blue and shadows: the cinematic preset's value. @defaultValue
-     *  true */
-    temporalHistoryPacked: flag('temporalHistoryPacked', true),
-    /** The most samples a display pixel's history holds in the temporal anti-aliasing, 8 to 32 (16
-     *  by default): higher is steadier on highlights of a still image but ghosts more on fireflies.
-     *  Takes a number from 8 to 32. @defaultValue 16 */
-    temporalHistorySampleCount: number('temporalHistorySampleCount', 16, [8, 32]),
-    /** The most samples a display pixel's history keeps after a total shading rejection (2 by
-     *  default): lower is clearer after a rejection but less steady while the pixel accumulates its
-     *  new details. Takes a finite number of at least 0. @defaultValue 2 */
-    temporalShadingRejectionSampleCount: nonNegative('temporalShadingRejectionSampleCount', 2),
-    /** The samples a history pixel keeps once its pixel moves at
-     *  temporalVelocityWeightClampingPixelSpeed (4 by default): higher is steadier on a movement at
-     *  the cost of blur from each resampling of the history. Takes a finite number of at least 0.
-     *  @defaultValue 4 */
-    temporalVelocityWeightClampingSampleCount: nonNegative(
-      'temporalVelocityWeightClampingSampleCount',
-      4,
-    ),
-    /** The speed, in half display pixels an image (the motion vector spans two per image), at which
-     *  temporalVelocityWeightClampingSampleCount holds (1 by default); a slower pixel is clamped
-     *  less, in proportion. Takes a finite number of half display pixels an image above 0.
-     *  @defaultValue 1 */
-    temporalVelocityWeightClampingPixelSpeed: positive(
-      'temporalVelocityWeightClampingPixelSpeed',
-      1,
-      'a finite number of half display pixels an image above 0',
-    ),
+    ...HISTORY_RULES,
     /** The period, in images, at which a luma oscillation, or a faster one, is taken for a flicker
      *  the temporal anti-aliasing lets ghost to steady the image (2 by default); 0 runs no flicker
      *  measure. Takes a finite number of at least 0. @defaultValue 2 */
