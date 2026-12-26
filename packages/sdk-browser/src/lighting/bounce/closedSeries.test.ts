@@ -27,6 +27,8 @@ function countAs(
   words[POOL_WORK.live] = counted.live
   words[POOL_WORK.unfilled] = counted.unfilled ?? 0
   words[POOL_WORK.refreshing] = counted.refreshing ?? 0
+  // Those short of a trace were last traced before the first pass, as the GPU says it: none where none is.
+  words[POOL_WORK.behind] = counted.refreshing ? ~0 >>> 0 : 0
   words[POOL_WORK.queued] = counted.queued ?? 0
 }
 

@@ -90,6 +90,7 @@ function takeAsked(resources: DagResources, state: DagRuntimeState): GrowthAsked
   state.reshaping = reshape
   state.growList = 0
   state.growVisible = 0
+  state.makingVisible = visible > resources.visibleCap ? visible : 0
   return { reshape, visible, ranks, slots: reshape ? 0 : (state.slots?.ask() ?? 0) }
 }
 
@@ -117,6 +118,7 @@ function queueDagGrowth(resources: DagResources, state: DagRuntimeState) {
   const settle = () => {
     state.growing = undefined
     state.reshaping = undefined
+    state.makingVisible = 0
     // What it made is the cut's own now, or freed; every view's cut stood on the old tables.
     resources.beside.bytes = 0
     recutMain(resources.owner, state)

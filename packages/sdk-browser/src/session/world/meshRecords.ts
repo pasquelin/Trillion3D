@@ -2,7 +2,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { shownPlacements } from '../../../../sdk-core/src/world/object/instancedMesh.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
-import { instanceWorld } from './poses/poseSeat.ts'
+import { instanceWorld } from './poses/instanceWorld.ts'
 
 /** Whether `node` and every node above it is visible: an object of a hidden branch is not in the
  *  volume, nor projected as a decal. */

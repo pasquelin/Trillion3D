@@ -86,6 +86,11 @@ export type Collected = {
   roots: ClusterRoot<PageRec>[]
   allPages: PageRec[]
 }
+/** Whether the pages of `draw`, whose mesh has a distance field where `fielded`, say so
+ *  (`PageRec.distanceField`): a source that casts, and lets its field stand for it. */
+export const carriesField = (draw: DrawSource, fielded: boolean) =>
+  fielded && !(draw.casting & (SHADOWLESS_ROOT | NO_DISTANCE_FIELD_ROOT))
+
 /** An empty collection. */
 export const collectedSink = (): Collected => ({
   roots: [],
@@ -111,9 +116,10 @@ export function createCollector(
     allowMissing?: boolean
     /** Leaves out a mesh placed by rows whose primitive is not read yet, mounted later (#751). */
     pendingPlaced?: boolean
-    /** The compiled meshes that have a distance field (`distanceFieldMeshes`): their pages carry
+    /** The compiled meshes that have a distance field now (`distanceFieldMeshes`), asked for each
+     *  source: a model joined brings its own (`lighting/meshLight.ts`). Their pages carry
      *  `PageRec.distanceField` where their source casts a shadow. */
-    distanceFieldMeshes?: ReadonlySet<number>
+    distanceFieldMeshes?: () => ReadonlySet<number> | undefined
     /** Whether a mesh cut at run time that has a tree gets a field built for it (`runtimeMeshFields`): its pages carry the flag too. */
     runtimeDistanceFields?: boolean
   } = {},
@@ -137,10 +143,11 @@ export function createCollector(
     const template = templates.pagesOf(primitive)
     const transparent = pagesBlend(primitive, surface)
     const shape = templates.shapeOf(primitive, template)
-    const distanceField =
-      (!!options.distanceFieldMeshes?.has(primitive.mesh) ||
-        (!!options.runtimeDistanceFields && !!primitive.runtime && !!primitive.rayTracing)) &&
-      !(draw.casting & (SHADOWLESS_ROOT | NO_DISTANCE_FIELD_ROOT))
+    const distanceField = carriesField(
+      draw,
+      !!options.distanceFieldMeshes?.()?.has(primitive.mesh) ||
+        (!!options.runtimeDistanceFields && !!primitive.runtime && !!primitive.rayTracing),
+    )
     const pages = createPageRecords(
       primitive,
       template,

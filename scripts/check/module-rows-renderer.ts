@@ -19,9 +19,11 @@ export const RENDERER_MODULES = [
     ],
     held: true,
   },
-  // The thin water, a drawing module behind the renderer's pass slots too: its code the
-  // `water` family (`passes/`), its doors what the renderer reads of it and the world's word on its
-  // images (`world/`).
+  // The thin water, a drawing module behind the renderer's pass slots too: its code two
+  // families: `water` (`passes/`), which the renderer asks at the first image that may draw water,
+  // and `waterSight` (`sight/`), which a world asks at its first frame whose water moves
+  // (`waterSightOf`, `session/world/worldParts.ts`), a sheet of any material on its waves included.
+  // Its doors what the renderer reads of it and the world's word on its images (`world/`).
   {
     name: 'water',
     folders: ['packages/sdk-browser/src/modules/water/', 'packages/sdk-core/src/modules/water/'],

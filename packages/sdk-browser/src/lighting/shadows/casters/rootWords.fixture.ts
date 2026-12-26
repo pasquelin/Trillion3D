@@ -18,7 +18,11 @@ const roomOf = (buffer: GPUBuffer) => (buffer.size / 4 - 1) / Object.keys(ROOT_S
 export function rootWordsTwin(count: number, pages = 1) {
   const roots: Array<{
     world: { elements: Float64Array }
-    pages: { material: { displacement?: object; displacementMap?: object } }[]
+    pages: {
+      material: { displacement?: object; displacementMap?: object }
+      transparent?: boolean
+      frosted?: boolean
+    }[]
     deformReach?: number
   }> = Array.from({ length: count }, () => ({
     world: { elements: new Float64Array(16) },

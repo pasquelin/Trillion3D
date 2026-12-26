@@ -1,7 +1,8 @@
 import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import { commitGrownTables, dropGrownTables, holdListCaps } from '../queueGrowth.ts'
-import { recutMain } from './runtimeState.ts'
+import { recutMain, recutView } from './runtimeState.ts'
+import { MAIN_VIEW } from '../owner/cutOwner.ts'
 import { createAsideCut } from '../aside.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { DRAW_MARKS, ROOT_PARENT_MARK } from '../frameTable.ts'
@@ -39,6 +40,8 @@ type TablesFace = JoinedObject &
     | 'hostBytes'
     | 'visible'
     | 'visibleCap'
+    | 'unread'
+    | 'visibleAsked'
     | 'info'
     | 'edges'
     | 'infoWritten'
@@ -56,7 +59,7 @@ type TablesFace = JoinedObject &
 
 /** The cut's tables the passes beside it bind, and their sizes. */
 export function selectionTables(run: DagRun): TablesFace {
-  const { resources, uploadResidency, links } = run
+  const { resources, state, uploadResidency, links } = run
   const { packed, pageCount, frames } = resources
   return joined({
     // The tables its growth made beside it and not in place yet among them, from their making.
@@ -74,6 +77,12 @@ export function selectionTables(run: DagRun): TablesFace {
     },
     get visibleCap() {
       return resources.visibleCap
+    },
+    get unread() {
+      return !state.last
+    },
+    get visibleAsked() {
+      return Math.max(state.growVisible, state.makingVisible)
     },
     // Made wider as the packing takes more slots (`../slotGrowth.ts`), as each table read here.
     get info() {
@@ -325,6 +334,7 @@ type CutFace = Pick<
   | 'isReady'
   | 'isChildReady'
   | 'recut'
+  | 'measured'
   | 'dispatch'
   | 'encodePost'
   | 'bindPyramid'
@@ -344,6 +354,8 @@ export function selectionCut(run: DagRun, live: () => boolean, syncTables: () =>
     finer: uploadResidency.finer,
     isReady: (page) => uploadResidency.isReady(page),
     isChildReady: (page) => uploadResidency.isChildReady(page),
+    // The cluster cull reads the edges: the main view's cut in hand stands no more (`../cutStands.ts`).
+    measured: () => recutView(resources.owner, MAIN_VIEW),
     recut() {
       if (live()) recutMain(resources.owner, state)
     },

@@ -39,9 +39,10 @@ function publishImageMetrics(into: FrameMetrics, from: EngineMetrics) {
 }
 
 /** What became of the image, its number, the images held empty, the programs asked late and the
- *  images cut at their fills, and the triangles and see-through items it sent. */
+ *  images cut at their fills. */
 function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.frameHeld = from.frameHeld ?? null
+  into.besideAwaited = from.besideAwaited ?? null
   into.frameVerdict = from.frameVerdict ?? null
   into.frame = from.frame ?? null
   into.image = from.image ?? null
@@ -56,6 +57,10 @@ function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.lastProgramAskedLate = from.lastProgramAskedLate ?? null
   into.imagesCut = from.imagesCut ?? null
   into.imageCutParts = from.imageCutParts ?? null
+}
+
+/** The triangles and see-through items the image sent. */
+function publishSentMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.submittedTriangles = from.submittedTriangles ?? null
   into.transparentMeshes = from.transparentMeshes ?? null
   into.transparentFrustumRejected = from.transparentFrustumRejected ?? null
@@ -175,6 +180,7 @@ function publishSlotMetrics(into: FrameMetrics, from: EngineMetrics) {
 function publishEngineMetrics(into: FrameMetrics, from: EngineMetrics) {
   publishImageMetrics(into, from)
   publishVerdictMetrics(into, from)
+  publishSentMetrics(into, from)
   publishGpuMetrics(into, from)
   publishWorldGraphMetrics(into, from)
   publishTextureMetrics(into, from)

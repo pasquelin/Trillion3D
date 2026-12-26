@@ -52,6 +52,7 @@ export const VIEW_RUN_KEYS = [
   'lodLevel',
   'occluded',
   'postHidden',
+  'cutOcclusion',
   'selectionUniforms',
   'asideCut',
   // What became of the view's last image and why it was drawn (`recordDrawn`): the main view's
@@ -222,6 +223,10 @@ export interface WebgpuView {
    *  (`../../prepare/timing.ts`) —, and its last image's metrics (`./persistentView.ts`). */
   every?: number
   drawnBeside?: number
+  /** Whether its host draws it at its turn till it is removed (`WebgpuViewOptions.scheduled`), and its last
+   *  asks that had no targets to draw into (`./viewAsked.ts`). */
+  scheduled?: boolean
+  refusedAsks?: number
   metrics?: ViewFrameMetrics
   /** Whether the view draws nothing for now (a planar reflection not seen): it stays among the
    *  persistent views, so every sweep over them still reaches its state, but its cut, its stale
