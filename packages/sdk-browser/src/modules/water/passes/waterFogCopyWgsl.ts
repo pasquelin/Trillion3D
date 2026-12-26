@@ -6,8 +6,8 @@ import {
   fogOverBareText,
   fogOverModules,
   loadingMistOverText,
+  marchedHazeText,
 } from '../../../lighting/fog/fogPassWgsl.ts'
-import { AIR_SHOWN } from '../../../lighting/fogBlockAccess.ts'
 import { FOG_SCATTER_AMOUNT_WGSL } from '../../../lighting/fog/scatterShareWgsl.ts'
 import { FOG_FREE_SURFACE_FLAG } from '../../../materials/surface/surfaceModel.ts'
 import { AS_IS_FLAG, SURFACE_MODEL_MASK } from '../../../materials/surface/surfaceModelWord.ts'
@@ -40,11 +40,6 @@ const fogCopyText = `
 @group(1) @binding(${B.params}) var<uniform> water:WaterParams;
 @group(1) @binding(${B.linear}) var sceneLinear:texture_2d<f32>;
 @group(1) @binding(${B.water}) var waterDepth:texture_depth_2d;
-// The haze up to \`P\` where it is marched on its own over the fog (\`opaqueHazeMain\`), read in its volume; none elsewhere.
-fn marchedHaze(P:vec3f,eye:vec3f)->vec4f{
- if(!(${AIR_SHOWN})||!opaqueHazeMarched()){return vec4f(0.0,0.0,0.0,1.0);}
- return fogHeld(aerialPerspective(P,eye));
-}
 fn skyBehindWater(full:vec2f,flag:u32,eye:vec3f)->vec4f{
  let clear=vec4f(0.0,0.0,0.0,1.0);
  var whole=clear;
@@ -99,7 +94,7 @@ export const waterFogCopyShader = (fogSphere: boolean) =>
         FOG_SCATTER_AMOUNT_WGSL,
         waterTileVertexWgsl(1, B.tiles),
       ],
-      `${fogOverBareText}${loadingMistOverText}${fogCopyText}`,
+      `${fogOverBareText}${loadingMistOverText}${marchedHazeText}${fogCopyText}`,
     ),
     FULLSCREEN_VERTEX,
   )

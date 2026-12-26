@@ -99,8 +99,6 @@ export const DEFERRED_BINDINGS = {
   ambientCube: 72,
   ambientCubeSampler: 73,
   ambientCubeColour: 74,
-  /** The scene without the water's linear depth (the clip w, the water pass's copy), which the fog behind the water reads in place of the
-   *  device depth (`fogPassWgsl.ts`). */
   /** The screen-space contact shadows' array (`contactShadowMethod` 1, `contactBendWgsl`), a layer a marched light, 1 where lit: the passes of lights of a scene
    *  that holds contact shadow code, a one-texel stand-in where the image marched none. */
   contactBend: 77,

@@ -25,7 +25,7 @@ const holdsForWater = (rt: WebgpuPagesRuntime) => waterViewOf(rt).stage === 'aft
 /** What the image lays over the lit image after the thin water, held until then (`encodeAfterWater`): by image, none once played. */
 const afterWater = new WeakMap<
   WebgpuPagesRuntime,
-  { lay: () => void; finish: () => void; fogs: boolean }
+  { lay: (water: boolean) => void; finish: () => void; fogs: boolean }
 >()
 
 /** Whether a fog, a haze or the loading mist waits for the thin water in this image, laid over it once it is shaded. */
@@ -34,7 +34,8 @@ export const waterFogWaits = (rt: WebgpuPagesRuntime) => !!afterWater.get(rt)?.f
 /** The sky where no surface was drawn, the fog and the haze, in the order of the image. With no separate fog: the sky, the fog over the lit image and the sky, then the haze.
  *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: a dome drawn (no `airSky`) stands for the sky, none of the atmosphere's is drawn; else the textures come first and the
  *  sky is drawn over the image whole, the fog laid over it afterwards (`finishSeparateFog`). `water`: the thin water was shaded since the
- *  sky was drawn, which is not drawn again: it would cover the water where no surface lies behind it. */
+ *  sky was drawn, which is not drawn again: it would cover the water where no surface lies behind it;
+ *  `shaded`, whether that water was drawn, its programs compiled: else its surface is an earlier image's, which the textures leave. */
 function layAtmosphere(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
@@ -42,6 +43,7 @@ function layAtmosphere(
   separate: ReturnType<typeof planSeparateFog>,
   airSky: boolean,
   water: boolean,
+  shaded = water,
 ) {
   const sky = airSky && !water
   if (!separate) {
@@ -50,10 +52,10 @@ function layAtmosphere(
     if (air) encodeOpaqueHaze(rt, encoder)
     return
   }
-  if (airSky) encodeSeparateFog(rt, encoder, water)
+  if (airSky) encodeSeparateFog(rt, encoder, shaded)
   if (sky) encodeSky(rt, encoder)
   if (air) encodeOpaqueHaze(rt, encoder)
-  if (!airSky) encodeSeparateFog(rt, encoder, water)
+  if (!airSky) encodeSeparateFog(rt, encoder, shaded)
 }
 
 /** The sky where no surface was drawn (`air`: the image shows an atmosphere), the fog over the lit image
@@ -83,7 +85,7 @@ export function encodeSkyAndClouds(
   if (water) {
     if (airSky) encodeSky(rt, encoder)
     afterWater.set(rt, {
-      lay: () => layAtmosphere(rt, encoder, air, separate, airSky, true),
+      lay: (drew) => layAtmosphere(rt, encoder, air, separate, airSky, true, drew),
       finish: () => finishSeparateFog(rt, encoder),
       fogs: fogLays(rt, air),
     })
@@ -121,7 +123,7 @@ export function encodeAfterWater(rt: WebgpuPagesRuntime, water?: GPUTextureView)
   const held = afterWater.get(rt)
   if (held) {
     afterWater.delete(rt)
-    held.lay()
+    held.lay(!!water)
   }
   composeDeferredClouds(rt, 'water', water)
   held?.finish()
