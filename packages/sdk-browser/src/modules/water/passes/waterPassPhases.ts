@@ -76,9 +76,10 @@ const velocityInPrepass = (f: WaterFrame) =>
 /** The depth pass's descriptor, held: the copy of the scene's depth loaded and stored, its view the image's. */
 const DEPTH_PREPASS = frameRecord(depthOnlyPass(WATER_DEPTH_PASS))
 
-/** The water's depth: the scene's copied, the water drawn into the copy. Returns the draws encoded. */
+/** The water's depth: the scene's copied, the water drawn into the copy. Without the depth pass, only where the fog behind the water is laid,
+ *  which reads it before the shading writes it. Returns the draws encoded. */
 export function encodeDepthPrepass(f: WaterFrame) {
-  if (!f.prepass) return 0
+  if (!f.prepass && !f.fogCopy) return 0
   const { encoder, rt, device, width, height } = f
   copySceneDepth(f)
   DEPTH_PREPASS.depthStencilAttachment.view = f.targets.views.waterDepth
@@ -173,8 +174,10 @@ export function encodeColourCopy(f: WaterFrame) {
   pass.setBindGroup(0, f.scene.copy)
   if (tiledCopy) pass.drawIndirect(targets.tileArgs, 0)
   else pass.draw(3)
-  // Over the tiles that hold water wherever they are listed by now, though the copy is whole.
-  if (f.fogCopy) drawWaterFogCopy(f.device, pass, f.fogCopy, targets, f.listed && f.prepass)
+  // Over the tiles that hold water wherever they are listed by now, though the copy is whole: but for the fog of the beds, which the
+  // water may read beyond its tiles.
+  const tiled = tiledCopy || (f.listed && f.prepass && !f.fogsBeds)
+  if (f.fogCopy) drawWaterFogCopy(f.device, pass, f.fogCopy, targets, tiled)
   pass.end()
   return f.fogCopy ? 2 : 1
 }

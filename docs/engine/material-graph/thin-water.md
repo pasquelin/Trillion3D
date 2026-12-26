@@ -10,7 +10,7 @@ that may draw water (`waterWanted`) and drawn without meanwhile, as an image who
 still compile; its own programs (the copies, the mask, the tiles' kernels, the sun's shadow draw) are
 asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipelines staying in it:
 
-1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`);
+1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`; without it, only where a fog lies behind the water);
 2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;

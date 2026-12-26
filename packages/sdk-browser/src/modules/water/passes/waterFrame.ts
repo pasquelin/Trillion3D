@@ -59,6 +59,8 @@ export interface WaterFrame {
   copyHeight: number
   /** The fog that lies behind the water, laid on the copy of the scene; none where the image lays none after the water. */
   fogCopy: ReturnType<typeof waterFogCopy>
+  /** That fog lies on the surfaces behind the water too, which a bent ray may read beyond the water's tiles. */
+  fogsBeds: boolean
   /** The water's depth is drawn before the shading (`thinWaterDepthPrepass`). */
   prepass: boolean
   /** The reflection composite is drawn: the water reflects something. */
@@ -116,6 +118,7 @@ function writeWaterSun(
   targets: WaterTargets,
   settings: WaterSettings,
   pipelines: WaterPipelines,
+  fogs: ReturnType<typeof waterFogsOf>,
 ) {
   // Asked beside the shadow's own programs, so that they compile together.
   const landed = waterKeepsSun(rt) && waterSunLanded(device, pipelines, rt.run.gate)
@@ -142,7 +145,7 @@ function writeWaterSun(
     layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
     projected: sunLayer >= 0,
   }
-  writeWaterParams(rt, device, targets, settings, separated, sun, waterFogsOf(rt, settings))
+  writeWaterParams(rt, device, targets, settings, separated, sun, fogs)
 }
 
 /** The targets a view beside the main one drew water in, for as long as the view lives: let go, it leaves them to the main one. */
@@ -211,12 +214,12 @@ function waterFrameOf(
   // The settings of the image, one reading.
   const settings = targets.watch.read(rt.context)
   const prepass = settings.thinWaterDepthPrepass
-  writeWaterSun(rt, device, targets, settings, pipelines)
+  const fogs = waterFogsOf(rt, settings)
+  writeWaterSun(rt, device, targets, settings, pipelines, fogs)
   const { separated, sunLayer, fieldSunLayer, fieldSun } = waterSun
   const [width, height] = rt.gpu.targetSize
   // Its programs are asked with the water's own, whether a fog shows or not.
   const fogCopy = waterFogCopy(rt, device)
-  const words = waterFogsOf(rt, settings)
   const reflects = settings.thinWaterReflection !== 'disabled'
   const tiling = tilingOf(
     settings,
@@ -238,7 +241,8 @@ function waterFrameOf(
     stages: waterScenePipelines(device),
     scene: waterSceneGroups(device, targets, hdrView, depthView),
     settings,
-    fogCopy: words[0] || words[1] ? fogCopy : undefined,
+    fogCopy: fogs[0] || fogs[1] ? fogCopy : undefined,
+    fogsBeds: fogs[1] !== 0,
     width,
     height,
     copyWidth: ceilDiv(width, targets.factor),

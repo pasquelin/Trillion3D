@@ -72,6 +72,14 @@ fn fogOverBare(pixel:vec4f,eye:vec3f)->vec4f{
  return fogBeyondAt(dir,eye,pixel.xy);
 }`
 
+/** The haze up to `P` where it is marched on its own over the fog (`opaqueHazeMain`), read in its volume, its light held out there already
+ *  where the atmosphere holds it; none elsewhere. */
+export const marchedHazeText = `
+fn marchedHaze(P:vec3f,eye:vec3f)->vec4f{
+ if(!(${AIR_SHOWN})||!opaqueHazeMarched()){return vec4f(0.0,0.0,0.0,1.0);}
+ return aerialPerspective(P,eye);
+}`
+
 /** The fog of a pixel: the light it scatters toward the eye and, in the alpha, the transmittance of the
  *  way; a pixel the fog leaves is discarded. */
 export const fogOverText = `${fogOverBareText}

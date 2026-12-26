@@ -52,15 +52,16 @@ function fogCopyStage(device: GPUDevice, fogLayout: GPUBindGroupLayout, fogSpher
  *  world takes later compiles nothing. */
 const stages = new WeakMap<GPUBindGroupLayout, ReturnType<typeof fogCopyStage>>()
 
-/** The draw of the fog on the scene's copy of this image, its programs asked: with the fog pass's group, none while they compile. */
+/** The draw of the fog on the scene's copy of this image, its programs asked, with the fog pass's group; not `ready` while they compile. None
+ *  where the image has no fog pass, which then lays no fog over the water either. */
 export function waterFogCopy(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const fog = rt.gpu.deferred?.fogBinding?.()
+  const fog = rt.gpu.deferred?.fogBinding()
   if (!fog) return undefined
   let stage = stages.get(fog.layout)
   if (!stage) stages.set(fog.layout, (stage = fogCopyStage(device, fog.layout, fog.fogSphere)))
   const whole = programSwapped(device, stage.whole, rt.run.gate)
   const tiled = programSwapped(device, stage.tiled, rt.run.gate)
-  return whole && tiled ? { stage, fog: fog.group } : undefined
+  return { stage, fog: fog.group, ready: whole && tiled }
 }
 
 /** Draws the fog on the scene's copy, `pass` drawing into it over the whole copy or, `tiled`, the listed tiles. */

@@ -28,6 +28,8 @@ function copied({
   haze = [0, 0, 0, 1] as Four,
   mist = 0,
   covered = true,
+  view = 0,
+  front = FRONT,
 }) {
   let laid = 0
   const words = {},
@@ -43,7 +45,7 @@ function copied({
         camera: [0, 0, 0, 1],
         display: [1, 0, 0, 0],
         preExposure: [1, 1, 0, 0],
-        views: [0, 0, 0, 0],
+        views: [view, 0, 0, 0],
         viewProjection: {},
       },
       ...{ words, waterDepth, sceneLinear: 'linear' },
@@ -59,10 +61,11 @@ function copied({
       depthRow: () => [0, 0, 0, 10],
       lightShaftMask: () => shaft,
       fogBeyondWith: () => WHOLE,
-      fogOpaque: () => (laid++, FRONT),
+      fogOpaque: () => (laid++, front),
       opaqueHazeMarched: () => haze[3] < 1,
       aerialPerspective: () => haze,
-      fogHeld: (over: Four) => over,
+      // A height fog that holds its light out: the haze's is held in its volume, not here.
+      fogHeld: ([, , , a]: Four) => [0, 0, 0, a],
       loadingMistAt: () => mist,
     },
   )
@@ -87,6 +90,14 @@ test('the sky behind the water, under the fog up to it, is the fog without end o
 
 test('the light shafts mask the light of the fog behind the water, as they do the sky beside it', () => {
   near(shown(copied({ shaft: 0.3 }).out!), WHOLE[0] * 0.3 + WHOLE[3] * SKY)
+})
+
+test('a view of one lighting term, whose water shows unfogged, takes the whole fog under its sky; a bed under a fog that lets all through nothing', () => {
+  const { out, laid } = copied({ view: 1, haze: [0.2, 0.2, 0.2, 0.8] })
+  near(out![0]! + (1 - out![3]!) * SKY, WHOLE[0] + WHOLE[3] * SKY)
+  assert.equal(laid, 1)
+  const bed = copied({ linear: 5, fogs: [0, 1, 0, 1], front: [0, 0, 0, 1] }).out!
+  assert.deepEqual([...bed], [0, 0, 0, 0])
 })
 
 test('a copy that asks no fog under the sky, or none over the surfaces, keeps it and works none out', () => {
@@ -135,51 +146,79 @@ test('the sky’s share of a water pixel is read back beside its reflectance, a 
   assert.deepEqual([...run.skyShareOf([10, 10, 10, 255], 0.2)], [0, 0, 0], 'water with no sky')
 })
 
-test('the fog’s own textures hold at clear water what they hold at the sky beside it, and the image ends the same', () => {
-  const compose = (depth: number, scene: number, copy: number) => {
-    const depthTexture = {}
-    const loaded: Record<string, number[]> = {
-      scene: [scene, scene, scene, 1],
-      surface: [10, 255, 255, 254],
-      normals: [0, 1, 0, -0.1],
-      copy: [copy, copy, copy, 1],
-    }
-    const run = shaderRun<Record<string, (pixel: number[]) => { fog: number[]; side: number[] }>>(
-      wgslModule(separateComposeWgsl(false)),
-      [SEPARATE_COMPOSE_ENTRY],
-      {
-        view: {
-          viewport: [8, 8, 0, 0],
-          camera: [0, 0, 0, 1],
-          display: [1, 0, 0, 0],
-          preExposure: [1, 1, 0, 0],
-          views: [0, 0, 0, 0],
-          reflection: [1, 1, 2, 0],
-          background: [0.5, 0.5, 0.5, 1],
-          viewProjection: {},
-        },
-        textureDimensions: () => [8, 8],
-        textureLoad: (of: unknown) =>
-          of === depthTexture ? depth : (loaded[of as string] ?? [0, 0, 0, 0]),
-        ...{ words: {}, depth: depthTexture, sceneColor: 'scene', scatter: [...SCATTER, 0, 0] },
-        ...{ waterSurface: 'surface', waterNormals: 'normals', waterCopy: 'copy' },
-        directLights: { atmosphere: [[1, 0, 0, 0]] },
-        worldAt: () => [0, 0, 1],
-        depthRow: () => [0, 0, 0, 10],
-        fogBeyondAt: () => WHOLE,
-        fogOpaque: () => FRONT,
-      },
-    )
-    return run[SEPARATE_COMPOSE_ENTRY]!([4, 4, 0, 1])
+/** What the fog's own textures take of a pixel at `depth` whose image holds `scene` and whose copy holds `copy`: its surface's `flag`, the
+ *  haze marched over the image and whether the image shows the sky's own dome (`overSky`: 2). */
+function composed(
+  depth: number,
+  scene: number,
+  copy: number,
+  { flag = 0, haze = [0, 0, 0, 1] as Four, over = 2 } = {},
+) {
+  const depthTexture = {}
+  const loaded: Record<string, number[]> = {
+    words: [flag, 0, 0, 0],
+    scene: [scene, scene, scene, 1],
+    surface: [10, 255, 255, 254],
+    normals: [0, 1, 0, -0.1],
+    copy: [copy, copy, copy, 1],
   }
+  const run = shaderRun<Record<string, (pixel: number[]) => { fog: number[]; side: number[] }>>(
+    wgslModule(separateComposeWgsl(false)),
+    [SEPARATE_COMPOSE_ENTRY],
+    {
+      view: {
+        viewport: [8, 8, 0, 0],
+        camera: [0, 0, 0, 1],
+        display: [1, 0, 0, 0],
+        preExposure: [1, 1, 0, 0],
+        views: [0, 0, 0, 0],
+        reflection: [1, 1, over, 0],
+        background: [0.5, 0.5, 0.5, 1],
+        viewProjection: {},
+      },
+      textureDimensions: () => [8, 8],
+      textureLoad: (of: unknown) =>
+        of === depthTexture ? depth : (loaded[of as string] ?? [0, 0, 0, 0]),
+      ...{ words: 'words', depth: depthTexture, sceneColor: 'scene', scatter: [...SCATTER, 0, 0] },
+      ...{ waterSurface: 'surface', waterNormals: 'normals', waterCopy: 'copy' },
+      directLights: { atmosphere: [[1, 0, 0, 0]] },
+      worldAt: () => [0, 0, 1],
+      depthRow: () => [0, 0, 0, 10],
+      fogBeyondAt: () => WHOLE,
+      fogOpaque: () => FRONT,
+      opaqueHazeMarched: () => haze[3] < 1,
+      aerialPerspective: () => haze,
+    },
+  )
+  return run[SEPARATE_COMPOSE_ENTRY]!([4, 4, 0, 1])
+}
+
+test('the fog’s own textures hold at clear water what they hold at the sky beside it, and the image ends the same', () => {
   const taken = copied({ fogs: [2, 0, ...SCATTER] }).out!
   const copy = taken[0]! + (1 - taken[3]!) * SKY
   near(copy, (SKY * left(WHOLE[3])) / left(FRONT[3]), 'what is left of the sky')
-  const sky = compose(0, SKY, 0),
-    water = compose(0.5, copy, copy)
+  const sky = composed(0, SKY, 0),
+    water = composed(0.5, copy, copy)
   near(water.fog[0]!, sky.fog[0]!, 'the light the blur mixes')
   near(water.side[0]! / sky.side[0]!, 1, 'its spread')
   near(water.fog[0]! + water.side[1]! * copy, sky.fog[0]! + sky.side[1]! * SKY, 'the image')
+})
+
+test('over a dome under a marched haze, those textures take the sky with the haze it holds, as the sky beside it', () => {
+  const haze: Four = [0.2, 0.2, 0.2, 0.8],
+    dome = { haze, over: 1 }
+  const taken = copied({ fogs: [2, 0, ...SCATTER], haze }).out!
+  const copy = taken[0]! + (1 - taken[3]!) * SKY,
+    scene = haze[0] + haze[3] * copy
+  const sky = composed(0, SKY, 0, dome),
+    water = composed(0.5, scene, copy, dome)
+  near(water.fog[0]!, sky.fog[0]!, 'the light the blur mixes')
+  near(water.fog[0]! + water.side[1]! * scene, sky.fog[0]! + sky.side[1]! * SKY, 'the image')
+})
+
+test('at the edge of a bed, where the copy holds the bed and the water the sky, no colour of the bed is taken for the sky’s', () => {
+  const of = (bed: number) => composed(0.5, SKY, bed, { flag: 1, over: 1 }).fog[0]!
+  near(of(100), of(0))
 })
 
 test('the clouds before the water dim its sky and the sky’s share alike, ahead of the bound on its light', () => {
