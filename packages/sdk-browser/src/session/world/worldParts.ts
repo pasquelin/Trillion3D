@@ -257,9 +257,9 @@ type SightedWorld = Parameters<
 function waterSightOf(world: SightedWorld): WaterSight {
   let sight: WaterSight | undefined
   return (meshes, surface) => {
-    if (!waterMoves(meshes, surface.crest, world.switches)) return false
-    sight ??= families.waterSight.get()?.createWaterSight(world)
-    return sight?.(meshes, surface) ?? true
+    const moves = waterMoves(meshes, surface.crest, world.switches)
+    if (moves) sight ??= families.waterSight.get()?.createWaterSight(world)
+    return moves && (sight?.(meshes, surface) ?? true)
   }
 }
 
@@ -360,11 +360,8 @@ const worldDeformationOf = (
   runtime: () => WorldParts['runtime'],
 ) =>
   createDeformationLife(switches.held.deformationGate, () => {
-    if (state.disposed) return true
-    const session = runtime().explorer
-    if (!session) return false
-    if (session.engine.followDeformation()) session.invalidate()
-    return true
+    giveBack(state, runtime, (engine) => engine.followDeformation())
+    return state.disposed || !!runtime().explorer
   })
 
 /** What the life of a module behind a row of the pass slots is told at each turn (`on`): the

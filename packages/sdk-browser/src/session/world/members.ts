@@ -153,17 +153,20 @@ type Diff = {
   now: readonly Object3D[]
 }
 
+/** The nodes of `from` that `out` does not hold, in their order. */
+function without<T extends Object3D>(from: readonly T[], out: readonly T[]) {
+  const held = new Set(out)
+  return from.filter((node) => !held.has(node))
+}
+
 /** Every subtree that left a changed parent leaves first, then every one that entered a parent still
  *  in the scene enters. */
 function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
-  for (const { before, now } of diffs) {
-    const kept = new Set(now)
-    for (const child of before) if (!kept.has(child)) leave(members, child, taken)
-  }
+  for (const { before, now } of diffs)
+    for (const child of without(before, now)) leave(members, child, taken)
   for (const { parent, inScene, before, now } of diffs) {
     if (!inScene) continue
-    const held = new Set(before)
-    for (const child of now) if (!held.has(child)) enter(members, child, taken)
+    for (const child of without(now, before)) enter(members, child, taken)
     members.known.set(parent, now)
   }
 }
@@ -196,16 +199,15 @@ function takeMembers(
   retypeMembers(members, taken)
   const { entered, left, added, removed } = taken
   // What left and came back: a mesh is moved, its row kept; a model, neither.
-  const gone = new Set<Object3D>([...removed, ...left])
-  const anew = (node: Object3D) => !gone.has(node)
+  const anew = without(added, removed)
   return {
-    added: added.filter(anew),
-    moved: taken.moved.concat(added.filter((mesh) => gone.has(mesh))),
+    added: anew,
+    moved: taken.moved.concat(without(added, anew)),
     removed: removed.filter((mesh) => !meshes.has(mesh)),
     lights: members.lit,
     /** The loaded models that entered and those that left, a model moved neither. */
     models: {
-      added: entered.filter(anew),
+      added: without(entered, left),
       removed: left.filter((model) => !models.has(model)),
     },
   }
