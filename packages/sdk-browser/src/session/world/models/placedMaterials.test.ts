@@ -3,6 +3,7 @@
 // nothing of the model's pages or tables copied for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { microtaskTurns } from '../../../../../../tests/kit/turns.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLink.ts'
 import type { ModelMeshSource } from './modelMeshSource.ts'
@@ -155,6 +156,55 @@ test('a variant the session refuses is said by name, the placement left in its f
     [`a material of a placement of ${URL}`, 'a catalogue past its keys'],
   ])
   assert.deepEqual(world.shown(), ['file 11', 'file 11', 'file 11', 'variant 00'])
+})
+
+// Mutant: the wait dropped as its last dress is refused (`handDressesOver`), red: `variant 00`.
+test('a material the session refuses leaves the one asked before it, on its way still, to be worn (#1836)', async () => {
+  const world = await dressedWorld()
+  world.joins.opened(world.members)
+  world.dressing.opened(world.members)
+  world.pose()
+  let join = () => {}
+  const answers = [
+    new Promise<undefined>((settle) => void (join = () => settle(undefined))),
+    Promise.resolve('a catalogue past its keys'),
+  ]
+  world.session.addPlacements = () => answers.shift()!
+  for (const color of [0xff0000, 0x0000ff]) {
+    world.wear(world.first, 'trim', material.meshStandard({ color }))
+    world.dressing.seat(world.members, world.session)
+  }
+  while (!world.said.length) await new Promise((settle) => setImmediate(settle))
+  assert.equal(world.dressing.handOver(world.session), true, 'the first joins still')
+  join()
+  await world.dressing.flying
+  assert.equal(world.dressing.handOver(world.session), false)
+  assert.deepEqual(world.shown().slice(1), ['file 01', 'file 11', 'variant 10', 'variant 00'])
+})
+
+// Mutants: `settled` out of `handDressesOver`, or `waited` not begun again, red.
+test('the wait of a model no image drew starts as its own join ends, and its pages are waited for after it (#1836)', async () => {
+  const world = await dressedWorld()
+  world.joins.opened(world.members)
+  world.dressing.opened(world.members)
+  world.pose()
+  let join = () => {}
+  world.session.addPlacements = () => new Promise((settle) => void (join = () => settle(undefined)))
+  world.unseen.add(world.first)
+  world.wear(world.first, 'trim', red())
+  world.dressing.seat(world.members, world.session)
+  await microtaskTurns(20)
+  world.ended.now = false
+  world.dressing.handOver(world.session, LIVE_MS)
+  assert.equal(world.dressing.dressing(world.first), true, 'joining itself: no wait counted')
+  world.ended.now = true
+  world.dressing.handOver(world.session, LIVE_MS)
+  assert.equal(world.dressing.dressing(world.first), false, 'held `LIVE_MS`, no more')
+  join()
+  await world.dressing.flying
+  world.resident.now = false
+  assert.equal(world.dressing.handOver(world.session, 16), true, 'on the screen: its pages awaited')
+  assert.equal(world.shown()[3], 'variant 00')
 })
 
 test('a variant whose join a closing session ended is said by no one: the next opening takes it', async () => {

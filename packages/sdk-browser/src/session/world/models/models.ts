@@ -405,6 +405,8 @@ function dressMethods(
       if (made.made) drawsOf(model).rowed.push(made.source)
       return made
     },
+    /** The variants `model` is shown in, none in its file's materials. */
+    dressed: (model: LoadedModel) => dresses.get(model),
     /** `model` is shown in the variants of `dress` in place of the sources they stand in for, in
      *  its record's own sources where it names none, from its rows' next write. */
     dress(model: LoadedModel, dress: ModelDress | undefined) {
