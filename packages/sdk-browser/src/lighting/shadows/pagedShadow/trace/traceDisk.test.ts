@@ -6,8 +6,10 @@ import assert from 'node:assert/strict'
 import { NOISES, above, exact, left, mapOf, type Sheet } from './traceDisk.fixture.ts'
 
 /** The mean error, of 255, over the pixels of a row from `from` to `to`: of one image, of eight averaged, of the filtered read. */
-function errors(sheets: Sheet[], from: number, to: number) {
-  const map = mapOf(sheets)
+const errors = (sheets: Sheet[], from: number, to: number) =>
+  errorsOf(mapOf(sheets), sheets, from, to)
+/** The same, of the reads `map` makes. */
+function errorsOf(map: ReturnType<typeof mapOf>, sheets: Sheet[], from: number, to: number) {
   const sum = { one: 0, eight: 0, filtered: 0 }
   for (let i = from; i < to; i++) {
     const [x, y] = [i + 0.37, 128.2 + ((i * 7) % 5)]
@@ -109,6 +111,30 @@ test('a receiver wholly lit or wholly hidden is told by the first round of texel
   assert.equal(grid.texels(), 56)
 })
 
+// The default reads 16 texels where the filter over the screen that drew the penumbra before read 17 and 16 pixels of the mask, their
+// depths and normals. An edge's bound is under that filter's own mean error, its program run on the processor, image by image; a post's,
+// 20.6 for that filter, once the images are averaged.
+test('the default’s 16 texels draw an edge and a post nearer the exact disk than the screen’s filter did', () => {
+  const ONE = { 12: 18.7, 24: 34.3 }
+  for (const reach of [12, 24] as const) {
+    const map = mapOf([{ reach, covers: left(128) }], [0, 0], undefined, 4)
+    const e = errorsOf(map, [{ reach, covers: left(128) }], 128 - reach, 128 + reach)
+    assert.ok(e.one < ONE[reach] - 3 && e.eight < 6, JSON.stringify(e))
+  }
+  const post = [{ reach: 12, covers: between(128.3, 133.3) }]
+  const e = errorsOf(mapOf(post, [0, 0], undefined, 4), post, 116, 142)
+  assert.ok(e.one < e.filtered / 2 && e.eight < 8, JSON.stringify(e))
+})
+
+test('the disk is read by the steps a sun’s trace is asked, four half lines at least and eight at most', () => {
+  const texels = (asked: number) => {
+    const map = mapOf([{ reach: 12, covers: left(128) }], [0, 0], undefined, asked)
+    map.disk(128, 128)
+    return map.texels()
+  }
+  assert.deepEqual([0, 2, 4, 5, 8, 64].map(texels), [16, 16, 16, 25, 56, 56])
+})
+
 test('an oblique receiver never shadows itself, whatever the half lines’ turn', () => {
   // The steepest plane a sun's read carries: 87° from facing it.
   for (const slope of [
@@ -116,9 +142,11 @@ test('an oblique receiver never shadows itself, whatever the half lines’ turn'
     [-0.11, 0.17],
   ]) {
     const map = mapOf([], slope)
+    const fewest = mapOf([], slope, undefined, 4)
     for (const noise of NOISES)
       for (let i = 0; i < 40; i++)
-        assert.equal(map.disk(120 + i * 0.37, 131 + i * 0.21, noise).shadowFactor, 1)
+        for (const read of [map, fewest])
+          assert.equal(read.disk(120 + i * 0.37, 131 + i * 0.21, noise).shadowFactor, 1)
   }
 })
 

@@ -233,8 +233,9 @@ fn pagedShadowPenumbraOf(k:u32,at:vec3f,n:vec3f)->PagedShadowPenumbra{
  let apart=vec2f(0.5*(xx-yy),dot(x,y));
  let spread=length(apart);
  let major=sqrt(0.5*(xx+yy)+spread);
- let turn=0.5*atan2(apart.y,apart.x);
- let axis=cos(turn)*x+sin(turn)*y;
+ // The major axis' turn is half that of \`apart\`: its cosine and sine, without the angle.
+ let lies=0.5*apart.x/max(spread,1e-20);
+ let axis=sqrt(max(0.5+lies,0.0))*x+select(-1.0,1.0,apart.y>=0.0)*sqrt(max(0.5-lies,0.0))*y;
  return PagedShadowPenumbra(tangent*major,tangent*sqrt(max(0.5*(xx+yy)-spread,0.0)),tangent*facingEye,axis/max(length(axis),1e-20));
 }
 `,
@@ -309,13 +310,15 @@ fn pagedShadowDiskTile(rank:u32)->vec3u{
 }
 /** The disk of the sun \`k\` at a pixel a penumbra of the size \`size\` (the tile's flag) comes to, on the plane of normal \`n\` at
  *  \`at\`, its half lines turned and slid by \`noise\` (\`pagedShadowDisk\`). Its penumbra is held to ${PENUMBRA_REACH} pixels along the axes that pass
- *  them, those the tiles are listed to: a sun low over the ground keeps its width across the light. */
+ *  them, those the tiles are listed to: a sun low over the ground keeps its width across the light. It is read by the steps the view
+ *  asks of a sun's trace (\`pagedShadowDiskCounts\`). */
 fn pagedShadowDiskOf(k:u32,size:u32,at:vec3f,n:vec3f,noise:vec2f)->PagedShadowDisk{
  let sine=min(bitcast<f32>(pagedShadowView.lights[k].sourceWord),${PENUMBRA_MOST_SINE});
  let unit=pagedShadowPenumbraOf(k,at,n);
  let farthest=exp2(f32(size)/${PENUMBRA_SIZE_STEPS}.0-${PENUMBRA_SIZE_OCTAVES}.0)/max(unit.facing,1e-9);
  let held=min(vec2f(${PENUMBRA_REACH}.0)/max(vec2f(unit.major,unit.minor)*farthest,vec2f(1e-9)),vec2f(1.0));
- return PagedShadowDisk(farthest,sine/sqrt(1.0-sine*sine),noise,select(vec3f(0.0),unit.axis,held.x<held.y),held);
+ let counts=pagedShadowDiskCounts(pagedShadowView.traceRays.z);
+ return PagedShadowDisk(farthest,sine/sqrt(1.0-sine*sine),noise,select(vec3f(0.0),unit.axis,held.x<held.y),held,counts.x,counts.y);
 }
 `,
 )
