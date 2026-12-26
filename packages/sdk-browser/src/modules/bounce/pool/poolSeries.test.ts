@@ -34,8 +34,8 @@ async function poolImages() {
     pool.copy(encoder)
     return encoder
   }
-  const draw = () => {
-    const encoder = encode()
+  const draw = () => submit(encode())
+  const submit = (encoder: GPUCommandEncoder) => {
     device.queue.submit([encoder.finish()])
     commitSubmitted(encoder)
     pool.submitted()
@@ -44,7 +44,7 @@ async function poolImages() {
     draw()
     await pool.settled()
   }
-  return { pool, buffers, submits, draw, image, encode }
+  return { pool, buffers, submits, draw, submit, image, encode }
 }
 
 // Mutant: the pass that took the inputs not counted till its statistics are read (`encoded` raising nothing for `inputs`), red.
@@ -193,6 +193,19 @@ test('a still view holds though no buffer was free for its last passes, and wake
   assert.equal(staging(buffers).length, made, 'no buffer more')
   await pool.settled()
   assert.equal(pool.stats.reads, reads + 4, 'told once')
+  pool.dispose()
+})
+
+// Mutant: the late copy asked by a read alone (`onSettled`), red: an image held for its slot on the canvas (`frame/loop/slot.ts`) is never told of.
+test('a pass submitted once every read is back is told of, though no buffer was free as it was encoded', async () => {
+  const { pool, draw, submit, encode } = await poolImages()
+  for (let k = 0; k < 3; k++) draw()
+  const held = encode()
+  await pool.settled()
+  const { reads } = pool.stats
+  submit(held)
+  await pool.settled()
+  assert.equal(pool.stats.reads, reads + 1)
   pool.dispose()
 })
 
