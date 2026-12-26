@@ -10,7 +10,7 @@ import { latestMade, listenToWorldDevices } from '../../kit/device/worldErrors.t
 import { familyCase, gridPixels } from './runtimeFamilyCases.ts'
 import { texelBytesOf } from '../../../packages/sdk-browser/src/gpu/core/textureBytes.ts'
 import { familyWorld } from './runtimeFamilyWorld.ts'
-import { openedSession } from '../world/proofWorld.ts'
+import { openedDevice } from '../world/proofWorld.ts'
 import { rgbAt } from './rigFrame.ts'
 
 type FamilyReading = {
@@ -56,14 +56,15 @@ async function draw(index: number, limit: number) {
   // Disposed whatever the case met: a world left drawing keeps its loop, and the proof's process, alive.
   try {
     await world.ready
-    // Its session opened first: a cold compile on a busy machine eats the frames a hold counts, the canvas unconfigured past them.
-    await openedSession(world, { what: `case ${index}` })
-    const holds = [await hold(world, canvasDevice(canvas), limit)]
+    // Its session opened first: a cold compile on a busy machine eats the frames a hold counts. The device is the session's own:
+    // the canvas names one only once an image was shown.
+    const device = await openedDevice(world, `case ${index}`)
+    const holds = [await hold(world, device, limit)]
     if (c.shapes.some((s) => s.move.some((v) => v !== 0))) {
       moved()
       await animationFrame()
       await animationFrame()
-      holds.push(await hold(world, canvasDevice(canvas), limit))
+      holds.push(await hold(world, device, limit))
     }
     const frames = holds.reduce((sum, [n]) => sum + n, 0)
     const target = latestMade(textures, (label) =>
@@ -71,7 +72,7 @@ async function draw(index: number, limit: number) {
     )
     if (!target) throw new Error(`no reflection target among ${[...textures.keys()].join(' | ')}`)
     const { width, height } = target
-    const raw = await readTexture(canvasDevice(canvas), target, texelBytesOf(target.format))
+    const raw = await readTexture(device, target, texelBytesOf(target.format))
     const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2)
     const samples = gridPixels(width, height).flatMap(([i, j]) => rgbAt(half, j * width + i))
     const last = lastFrameOf(world)
@@ -82,11 +83,6 @@ async function draw(index: number, limit: number) {
     canvas.remove()
   }
 }
-
-const canvasDevice = (canvas: Canvas) =>
-  (
-    canvas.getContext('webgpu') as unknown as { getConfiguration(): { device: GPUDevice } }
-  ).getConfiguration().device
 
 export const run = ({ index, limit }: { index: number; limit: number }) =>
   runOnDevice<FamilyReading>(async (_device, _events, result) => {
