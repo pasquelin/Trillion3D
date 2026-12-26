@@ -10,7 +10,7 @@ export const PATCHES = { water: [240, 300, 160, 120], sky: [240, 10, 160, 60] } 
 /** The parts of the sky module each air shows, and the settings of the world. */
 export const AIRS = {
   sky: { clouds: false, heightFog: false },
-  clouds: { clouds: { baseAltitudeKm: 1, thicknessKm: 4 }, heightFog: false },
+  clouds: { clouds: { baseAltitudeKm: 1, thicknessKm: 4, coverageBias: 0.6 }, heightFog: false },
   fog: { clouds: false, heightFog: { baseDensity: 0.02 } },
   scatteredFog: { clouds: false, heightFog: { baseDensity: 0.02, screenSpaceScattering: true } },
   marchedHaze: { clouds: false, heightFog: false },

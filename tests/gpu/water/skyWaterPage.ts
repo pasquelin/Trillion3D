@@ -27,7 +27,10 @@ function build(world: World, air: Air, water: Water, floor: boolean) {
   world.exposure = 1
   world.scene.sky = { sun: { intensity: 4 }, ...AIRS[air] }
   if (air === 'marchedHaze') world.skyQuality = { aerialFastOnOpaque: false }
-  if (floor) world.scene.add(flat(60, 60, [0, -1, 0], material.meshBasic({ color: 0x808080 })))
+  const grey = () => material.meshBasic({ color: 0x808080 })
+  if (floor) world.scene.add(flat(60, 60, [0, -1, 0], grey()))
+  // An image with no opaque surface at all draws no cloud: one tile, beside the patches read.
+  else if (air === 'clouds') world.scene.add(flat(1, 1, [-4, 1, 6], grey()))
   if (water === 'none') return
   const clear = water === 'clear' || water === 'upright'
   if (clear) world.thinWater = { thinWaterReflection: 'disabled' }
