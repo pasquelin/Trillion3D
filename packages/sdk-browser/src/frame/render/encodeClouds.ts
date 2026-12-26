@@ -26,7 +26,7 @@ const holdsForWater = (rt: WebgpuPagesRuntime) => waterViewOf(rt).stage === 'aft
 const afterWater = new WeakMap<WebgpuPagesRuntime, { lay: () => void; finish: () => void }>()
 
 /** The sky where no surface was drawn, the fog and the haze, in the order of the image. With no separate fog: the sky, the fog over the lit image and the sky, then the haze.
- *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: the sky is drawn only where a dome was drawn (no `airSky`); else the textures come first and the
+ *  In the fog's textures (`separate`) the atmosphere is one pass ahead of the fog: a dome drawn (no `airSky`) stands for the sky, none of the atmosphere's is drawn; else the textures come first and the
  *  sky is drawn over the image whole, the fog laid over it afterwards (`finishSeparateFog`). `water`: the thin water was shaded since the
  *  sky was drawn, which is not drawn again: it would cover the water where no surface lies behind it. */
 function layAtmosphere(

@@ -3,7 +3,6 @@ import { ripplesGroup } from '../ripples/ripples.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { feedbackAttachment } from '../../../frame/prepare/attachments.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
-import { litImageShown } from '../../../frame/prepare/lit.ts'
 import { bindForwardReflection } from '../../../lighting/reflections/group.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import {
@@ -22,7 +21,7 @@ import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { WATER_GROUP, WATER_TILE_PIXELS } from '../waterLayout.ts'
-import type { WaterFrame } from './waterFrame.ts'
+import { fogAfterWater, type WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
@@ -178,17 +177,12 @@ export function encodeColourCopy(f: WaterFrame) {
 
 /** The height fog laid on the colour copy at the depths of the copy's linear depth (`thinWaterUnderwaterFogWhenCameraIsAboveWater`): the
  *  fog behind the water, the copy being what the water refracts. Not with the camera under the water, whose fog is laid before the water
- *  (`encodeBlend`): it would be laid twice. Returns the draws encoded. */
+ *  (`encodeBlend`): it would be laid twice. The sky seen where no surface lies behind the water is left: the water fogs it itself (`waterSkyFogged`). Returns the draws encoded. */
 export function encodeFogBehindWater(f: WaterFrame) {
   const { rt, targets } = f
   const deferred = rt.gpu.deferred
   if (!f.settings.thinWaterUnderwaterFogWhenCameraIsAboveWater || !deferred) return 0
-  if (waterViewOf(rt).stage !== 'after') return 0
-  if (
-    !litImageShown(rt) ||
-    !(rt.lights.store.environment?.fog || (rt.gpu.fogSphere?.plan.count ?? 0) > 0)
-  )
-    return 0
+  if (!fogAfterWater(rt)) return 0
   deferred.fogBehindWater(
     f.encoder,
     targets.views.sceneColor,
