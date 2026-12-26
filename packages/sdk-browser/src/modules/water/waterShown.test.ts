@@ -11,6 +11,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { createWorldBatches } from '../../session/world/batches.ts'
 import { createWorldRanks } from '../../session/world/ranks.ts'
 import { cutOf, entry, wear } from '../../session/world/batches.fixture.ts'
+import { setRowCell } from '../../geometry/partition/rowCells.ts'
 import { createPlacementRows, type PlacementRows } from '../../placement/rows/rows.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 
@@ -189,7 +190,11 @@ test('each view judges the waters left by its own camera', () => {
   assert.ok(!onlyWaterFar(viewOf(-100, items), 100), 'a view that holds the far one')
 })
 
-test('a hidden row a cell places names no mesh, and is judged where it would show', () => {
-  const rows = { ...createPlacementRows(1, [null]), cells: [] }
-  assert.ok(!onlyWaterFar(viewOf(0, [rowWater(rows, 0)]), 100))
+test('a hidden row a cell holds is judged where it would show; once its cell unloads, not at all', () => {
+  const rows = { ...createPlacementRows(1, [null]), cells: [] as PlacementRows['cells'] }
+  setRowCell(rows, 0, { cell: 0, node: 0, instance: 0, hlod: 0, proxy: false })
+  const far = () => onlyWaterFar(viewOf(0, [rowWater(rows, 0)]), 100)
+  assert.ok(!far())
+  setRowCell(rows, 0, undefined)
+  assert.ok(far())
 })
