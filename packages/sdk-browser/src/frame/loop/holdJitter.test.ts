@@ -47,3 +47,18 @@ test('a cut whose lists moved under the poses and camera in place keeps no view 
     'a cut read under other poses or another camera: the next readback may still ask pages',
   )
 })
+
+// Mutant: the post pass's draws counted in the signature (`gpuDrawCalls` alone), red: a still view whose image is cut in one pass once it
+// rests (`../render/cutRest.ts`) draws the same image as the cut in two passes before it, and would never hold on it (#1598).
+test('a cut in one pass and a cut in two draw one image: the occlusion passes leave the signature as it was', () => {
+  const rt = settledRt()
+  // Two passes: each slot drawn by the main pass and again by the post pass.
+  Object.assign(rt.run, { gpuDrawCalls: 12, postDrawCalls: 5 })
+  const twoPasses = signature(rt)
+  // One pass: every slot drawn once, by the main pass.
+  Object.assign(rt.run, { gpuDrawCalls: 7, postDrawCalls: 0 })
+  assert.deepEqual(signature(rt), twoPasses)
+  // A slot more drawn is another image.
+  rt.run.gpuDrawCalls++
+  assert.notDeepEqual(signature(rt), twoPasses)
+})

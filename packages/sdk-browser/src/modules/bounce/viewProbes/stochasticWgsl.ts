@@ -6,6 +6,7 @@ import { downsampleBase, fourRooksJitter } from '../../../../../math/src/wgsl/sa
 import { spCommon, spParams } from '../../../lighting/bounce/screen/commonWgsl.ts'
 import { SP_INTEGRATE_CELLS } from './integratePassWgsl.ts'
 import { spSurface } from './probesWgsl.ts'
+import { spPixelTileList } from './tileListWgsl.ts'
 import {
   VIEW_PROBE_FORMATS as F,
   bindingTable,
@@ -17,6 +18,7 @@ export const STOCHASTIC_BINDINGS = bindingTable({
   normals: [1, 'float'],
   flags: [2, 'uint'],
   offsets: [3, { store: F.offsets }],
+  pixelTiles: [4, 'buffer-read'],
 })
 
 const S = STOCHASTIC_BINDINGS.at
@@ -90,8 +92,11 @@ fn upOffset(weights:vec4f)->vec2u{
  return vec2u(1u,1u);
 }
 @compute @workgroup_size(${SIDE},${SIDE})
-fn stochasticOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u,@builtin(global_invocation_id) id:vec3u){
- let pixel=id.xy;
+fn stochasticOffsets(@builtin(workgroup_id) group:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_id) local:vec3u){
+ // A workgroup a tile of pixels of the list (\`spListedPixelTile\`): the temporal pass, which alone reads a pixel's texel, runs no other.
+ let listed=spListedPixelTile(group,groups);
+ if(listed.z==0u){return;}
+ let pixel=listed.xy*${SIDE}u+local.xy;
  let inside=all(pixel<sp.size.xy);
  let s=spSurfaceAt(min(pixel,sp.size.xy-vec2u(1u)));
  let lit=inside&&s.lit;
@@ -103,7 +108,7 @@ fn stochasticOffsets(@builtin(workgroup_id) group:vec3u,@builtin(local_invocatio
  let lane=local.x+${SIDE}u*local.y;
  if(lane<${BORDER_CELLS}u){
   let at=upBorderCoord(lane);
-  let cell=group.xy*${SIDE / 2}u-vec2u(1u)+at;
+  let cell=listed.xy*${SIDE / 2}u-vec2u(1u)+at;
   var z=-1.0;
   var n=vec3f(0.0);
   if(all(cell<spIntegrateSize())){
@@ -130,5 +135,11 @@ export const stochasticShader = (samples: readonly [number, number]) =>
   wgslProgram(
     `${spParams(S.params)}
 ${wgslConsts({ SP_INTEGRATE_DOWNSAMPLE: 2 })}`,
-    [spCommon(samples), spSurface(S.normals, S.flags), SP_INTEGRATE_CELLS, STOCHASTIC_KERNEL],
+    [
+      spCommon(samples),
+      spSurface(S.normals, S.flags),
+      SP_INTEGRATE_CELLS,
+      spPixelTileList(S.pixelTiles),
+      STOCHASTIC_KERNEL,
+    ],
   )

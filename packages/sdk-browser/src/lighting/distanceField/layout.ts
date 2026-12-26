@@ -31,6 +31,12 @@ export const INVALID_BRICK_INDEX = 0xffffffff
 export const INDIRECTION_SIDE_BITS = 10
 export const ASSET_MIPS_SHIFT = 30
 
+/** The bit of an object's instance (`ObjectSource.instance`, the object grid's 24 bits) that names an HLOD cell's stand-in by its own id
+ *  (`TrackedRoot.standIn`, `hlodObjects.ts`) in place of a rank of the roots: stable while rows stream in and the ranks after the cut's
+ *  roots move, so no record is written again and no region composited again for it, and each stand-in its own, where they all named the
+ *  world DAG's root and a hit on any found no placement (`../reflections/hitInstances.ts`). */
+export const STAND_IN_OBJECT = 0x800000
+
 /** The flags of an object's bounds record. `castShadow` is the object's own (`castShadow`). */
 export const OBJECT_FLAGS = {
   oftenMoving: 1,
