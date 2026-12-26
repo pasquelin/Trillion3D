@@ -39,6 +39,9 @@ export type HeldContents = {
   /** The copies written hidden whatever their chain till they draw whole (`holdCopies`,
    *  `poses.ts`). */
   hidden: Set<Object3D>
+  /** The meshes seated and the models listed that no image drew yet (`unseen.ts`), a merged cell's
+   *  mesh left out. */
+  unseen: Set<Object3D>
   /** The models destroyed that the world still draws: let go with the change set that takes them
    *  away (`letModelGo`) — at once, or once what it brought draws. */
   destroyed: Set<LoadedModel>
@@ -84,7 +87,8 @@ export function heldContents(
       (model) => (watch.listed(model), held.drawn.restyle(model)),
       (node) => held.drawn.draws(node),
     ),
-    ...{ came: new Set(), went: new Set(), hidden: new Set(), destroyed: new Set(), lit: false },
+    ...{ came: new Set(), went: new Set(), hidden: new Set(), destroyed: new Set() },
+    ...{ unseen: new Set(), lit: false },
     drawn: {
       forget: (mesh) => (stale.delete(mesh), cuts.leave(mesh)),
       told: (model) => gone.add(model),
@@ -361,5 +365,8 @@ function queue(
       else if (!isLoadedModel(node)) state.drawn.forget(node as Mesh)
   // One brought back while it leaves is on the screen still: drawn on.
   for (const model of models.added)
-    if (came.has(model) && !state.drawn.leaves(model)) state.hidden.add(model)
+    if (came.has(model) && !state.drawn.leaves(model)) {
+      state.hidden.add(model)
+      state.unseen.add(model)
+    }
 }

@@ -41,10 +41,10 @@ export type Walk = { source: number; row: number; whole: number }
 export type Walks = Map<Object3D, Walk>
 
 /**
- * Whether `model`, joined and shown in `dress`, draws whole once shown (see the module's comment): its walk, kept in
- * `walks`, goes on from where the last call left it; true once it found every source resident in a
- * row — or every page one misses given up for good (`sourcePages`): none of them ever lands —, and
- * from then on, its walk kept whole; at once on a session that cannot tell.
+ * Whether `model`, joined and shown in `dress`, draws whole once shown (see the module's comment):
+ * its walk, kept in `walks`, goes on from where the last call left it; true once it found every
+ * source resident in a row — or every page one misses given up for good (`sourcePages`): none of
+ * them ever lands —, and from then on, its walk kept whole; at once on a session that cannot tell.
  */
 export function drawnWhole(
   draws: ModelDraws,

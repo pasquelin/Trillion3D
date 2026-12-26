@@ -32,19 +32,9 @@ export function dressing({ unseen, next, seats, refusals }: BatchState, mesh: Me
   return !!batch.rows && !refusals.has(batch)
 }
 
-/** The unseen meshes before an image: each that `waits` for its last material told to `hold`, each
- *  other the image draws — its batch joined, not `hidden` — or never will — its batch refused, or
- *  handed to no session — unseen no more. */
-export function settleUnseen(
-  { unseen, seats, refusals, joining }: BatchState,
-  hidden: (mesh: Mesh) => boolean,
-  waits: (mesh: Mesh) => boolean,
-  hold: (mesh: Mesh) => void,
-) {
-  for (const mesh of unseen) {
-    const { batch, row } = seats.get(mesh)!
-    if (waits(mesh)) hold(mesh)
-    else if (!batch.rows || refusals.has(batch)) unseen.delete(mesh)
-    else if (row >= 0 && !joining.has(batch) && !hidden(mesh)) unseen.delete(mesh)
-  }
+/** Whether the image draws `mesh` from the row it is seated on — its batch joined — or never will —
+ *  its batch refused, or handed to no session. */
+export function settled({ seats, refusals, joining }: BatchState, mesh: Mesh) {
+  const { batch, row } = seats.get(mesh)!
+  return !batch.rows || refusals.has(batch) || (row >= 0 && !joining.has(batch))
 }

@@ -189,6 +189,8 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
       for (const cells of modelPartitions(model)) cells.show(false)
       fates.told(model)
     },
+    /** Whether `model`'s join ended, whatever it ended on. */
+    settled: (model: LoadedModel) => (held.get(model)?.state ?? 'joining') !== 'joining',
     /** Whether the session draws `model` (`Held`, `shown`). */
     shown: (model: LoadedModel) => held.get(model)?.state === 'shown',
     /** How far `model`, which a change set brought, draws (`Arrival`): coming while it joins or

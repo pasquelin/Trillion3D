@@ -6,6 +6,7 @@
 // leads them (`replaced.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
@@ -42,6 +43,23 @@ function lateRows(world: World, late: (rows: PlacementRows) => boolean) {
   return () => void (landed = true)
 }
 
+/** From now on what joins the session settles `frames` calls of the returned step later: a join
+ *  longer than a frame, as a program to compile makes it. */
+function lateJoins(world: World, frames: number) {
+  const explorer = world.runtime.explorer!,
+    add = explorer.addPlacements!.bind(explorer),
+    held: { at: number; go: () => void }[] = []
+  let now = 0
+  explorer.addPlacements = async (...of) => {
+    const reason = await add(...of)
+    await new Promise<void>((go) => held.push({ at: now + frames, go }))
+    return reason
+  }
+  return () => {
+    for (now++; held.length && held[0].at <= now;) held.shift()!.go()
+  }
+}
+
 /** The looks each image draws: `old`, what the node replaces, if anything, then the node's own;
  *  the pages of its new material landing halfway. */
 async function looksLed(world: World, land: () => void, old: () => boolean, look: () => Look) {
@@ -63,20 +81,27 @@ function firstInAsked(seen: { old: boolean; look: Look }[], replaces: boolean, w
   assert.equal(seen.at(-1)?.look, 'after', `${what}: drawn in the end`)
 }
 
-/** How `world` draws `copy` in the slot it was dressed in, from `sources`. */
-function modelLook(sources: readonly DrawSource[], copy: LoadedModel, slot: number) {
+/** The sources of `sources` that draw `copy` in `slot`, its file's and its variants'. */
+function liveIn(sources: readonly DrawSource[], copy: LoadedModel, slot: number) {
   const graph = new Set<object>(meshes(copy.record.scene.source)),
     row = placementIndex(copy)
-  const live = (variant: boolean) =>
-    [...new Set(sources)].some(
-      (source) =>
-        source instanceof ModelMeshSource &&
-        source.slot === slot &&
-        !!source.base === variant &&
-        [...(source.rows.sourceModels ?? [])].some((mesh) => graph.has(mesh)) &&
-        source.rows.live[row] === 1,
-    )
-  return lookOf(live(false), live(true))
+  return [...new Set(sources)].filter(
+    (source): source is ModelMeshSource =>
+      source instanceof ModelMeshSource &&
+      source.slot === slot &&
+      [...(source.rows.sourceModels ?? [])].some((mesh) => graph.has(mesh)) &&
+      source.rows.live[row] === 1,
+  )
+}
+
+/** The variants of them. */
+const variantsOf = (...of: Parameters<typeof liveIn>) => liveIn(...of).filter(({ base }) => base)
+
+/** How `world` draws `copy` in the slot it was dressed in, from `sources`. */
+function modelLook(...of: Parameters<typeof liveIn>) {
+  const live = liveIn(...of),
+    after = live.filter(({ base }) => base).length
+  return lookOf(live.length > after, after > 0)
 }
 
 test('a loaded model added with another material is first drawn in it, alone or in the place of another (#1836)', async (t) => {
@@ -96,6 +121,41 @@ test('a loaded model added with another material is first drawn in it, alone or 
     const seen = await looksLed(world, land, () => draws(model) === true, look)
     firstInAsked(seen, replaces, what)
     assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
+  }
+})
+
+// Mutants: `earlier` out of `handDressesOver`, or `settled` out of `dressing`
+// (`models/placedMaterials.ts`), red: held hidden while its material changes.
+test('a loaded model added with a material that changes every frame is drawn, never in its first one, and its colour moves on (#1836)', async (t) => {
+  for (const replaces of [true, false]) {
+    const what = replaces ? 'in the place of another' : 'added alone'
+    const { world, model, sources, draws } = await drawingModel(t, () =>
+      modelOfSources(t, 'kinetic-garden'),
+    )
+    const copy = await modelOfSources(t, 'kinetic-garden')
+    const late = lateJoins(world, 4)
+    if (replaces) world.scene.remove(model)
+    world.scene.add(copy)
+    let color = 0
+    const paint = () => copy.setMaterial(0, material.meshStandard({ color: ++color }))
+    paint()
+    const seen: { old: boolean; look: Look }[] = [],
+      worn = new Set<DrawSource>()
+    const read = () => {
+      const look = modelLook(sources, copy, 0)
+      seen.push({ old: draws(model) === true, look })
+      for (const of of look === 'after' ? variantsOf(sources, copy, 0) : []) worn.add(of)
+      return false as const
+    }
+    const between = async () => (paint(), late(), await pause(5))
+    await pageFrames(world, () => [0], read, { frames: 40, between })
+    firstInAsked(seen, replaces, what)
+    const first = seen.findIndex(({ look }) => look === 'after')
+    assert.ok(
+      seen.slice(first).every(({ look }) => look === 'after'),
+      `${what}: drawn on`,
+    )
+    assert.ok(worn.size > 1, `${what}: ${worn.size} colours drawn`)
   }
 })
 
@@ -128,4 +188,18 @@ test('a mesh given another material before it is drawn is first drawn in it, alo
     assert.deepEqual(drawnIn(world, [copy], meshSeen(world)) ?? [copy], [copy], 'drawn whole')
     assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
   }
+})
+
+test('a loaded model given another material as its join settled, no image led since, is first drawn in it (#1836)', async (t) => {
+  const { world, sources } = await drawingModel(t, () => modelOfSources(t, 'kinetic-garden'))
+  const copy = await modelOfSources(t, 'kinetic-garden')
+  world.scene.add(copy)
+  world.runtime.render()
+  await world.runtime.settled()
+  const land = lateRows(world, (rows) =>
+    sources.some((of) => of instanceof ModelMeshSource && !!of.base && of.rows === rows),
+  )
+  copy.setMaterial(0, red())
+  const look = () => modelLook(sources, copy, 0)
+  firstInAsked(await looksLed(world, land, () => false, look), false, 'joined')
 })

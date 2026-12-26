@@ -18,6 +18,7 @@ import {
   type EngineSceneUpdates,
   type PlacementGrowth,
 } from '../../placement/engineSceneUpdates.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/engine.ts'
@@ -44,7 +45,7 @@ import {
   type BatchWear,
   type Seat,
 } from './seats.ts'
-import { dressing, settleUnseen } from './unseen.ts'
+import { dressing, settled } from './unseen.ts'
 
 export type { Batch, Seat } from './seats.ts'
 
@@ -99,7 +100,7 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
 
 /** What a world's batches hold before any mesh is seated (`createWorldBatches`). */
 const newBatchState = (
-  ...[touched, wear, ranks, refused, landed, hidden, released, keeps]: Parameters<
+  ...[touched, wear, ranks, refused, landed, hidden, released, keeps, unseen]: Parameters<
     typeof createWorldBatches
   >
 ): BatchState => ({
@@ -116,7 +117,7 @@ const newBatchState = (
     batches: new Map(),
     seats: new Map(),
   },
-  unseen: new Set(),
+  unseen: unseen ?? new Set(),
   ...{ next: new Map(), short: new Set(), joining: new Set(), emptied: new Set() },
 })
 
@@ -133,8 +134,19 @@ export function createWorldBatches(
   hidden?: (mesh: Mesh, seat: Seat) => void,
   released?: (seat: Seat) => void,
   keeps?: (mesh: Mesh) => boolean,
+  unseen?: Set<Object3D>,
 ) {
-  const state = newBatchState(touched, wear, ranks, refused, landed, hidden, released, keeps)
+  const state = newBatchState(
+    touched,
+    wear,
+    ranks,
+    refused,
+    landed,
+    hidden,
+    released,
+    keeps,
+    unseen,
+  )
   return joined(
     {
       seats: state.seats,
@@ -190,7 +202,11 @@ export function createWorldBatches(
 function batchJoins(state: BatchState) {
   const { flights } = state
   return {
-    ...unseenMeshes(state),
+    /** Whether `mesh`, which no image drew, moves to a row worn in the last material it was given
+     *  (`unseen.ts`). */
+    dressing: (mesh: Mesh) => dressing(state, mesh),
+    /** Whether the batch `mesh` is seated in joined the session, or never will (`unseen.ts`). */
+    settled: (mesh: Mesh) => settled(state, mesh),
     /** Rows taken, freed or reallocated so far (`SceneLink.seatEpoch`). */
     get rowChanges() {
       return state.rowChanges
@@ -208,19 +224,6 @@ function batchJoins(state: BatchState) {
     },
   }
 }
-
-/** The meshes no image drew yet (`unseen.ts`). */
-const unseenMeshes = (state: BatchState) => ({
-  /** The meshes seated that no image drew yet. */
-  unseen: state.unseen as ReadonlySet<Mesh>,
-  /** Whether `mesh`, one of them, moves to a row worn in the last material it was given. */
-  dressing: (mesh: Mesh) => dressing(state, mesh),
-  settleUnseen: (
-    hidden: (mesh: Mesh) => boolean,
-    waits: (mesh: Mesh) => boolean,
-    hold: (mesh: Mesh) => void,
-  ) => settleUnseen(state, hidden, waits, hold),
-})
 
 /** The batches the next session opens with, each sized and seated by `fit`, every moving mesh on
  *  the seat it moved to last; one no mesh wears any more is dropped with its rows. */

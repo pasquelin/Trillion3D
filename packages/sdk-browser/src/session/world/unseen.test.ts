@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Batch, BatchState, Next } from './seats.ts'
 import { LIVE_MS } from './residentWait.ts'
-import { dressing, settleUnseen, unseenDraws } from './unseen.ts'
+import { dressing, settled, unseenDraws } from './unseen.ts'
 
 /** A mesh seated in one material, no image having drawn it, moving to a row of `entry`, its batch
  *  joining the session still. */
@@ -45,20 +45,11 @@ test('a refused batch, the same material or an image drawn holds no mesh', () =>
   const same = moving({})
   Object.assign(same.next.batch, { entry: same.seat.batch.entry })
   assert.equal(dressing(same.state, same.mesh), false, 'another geometry')
-  const { mesh, state } = moving({})
-  const held: Mesh[] = []
-  const settle = (hidden: boolean, waits: boolean) =>
-    settleUnseen(
-      state,
-      () => hidden,
-      () => waits,
-      (each) => void held.push(each),
-    )
-  settle(false, true)
-  assert.deepEqual([held.length, state.unseen.size], [1, 1], 'held, unseen still')
-  settle(true, false)
-  assert.equal(state.unseen.size, 1, 'hidden by its change set: unseen still')
-  settle(false, false)
-  assert.equal(state.unseen.size, 0, 'the image draws it')
+  const { mesh, seat, state } = moving({})
+  state.joining.add(seat.batch)
+  assert.equal(settled(state, mesh), false, 'its batch joining')
+  state.joining.delete(seat.batch)
+  assert.equal(settled(state, mesh), true, 'the image draws it')
+  state.unseen.delete(mesh)
   assert.equal(dressing(state, mesh), false, 'on the screen, it keeps the row it draws from')
 })
