@@ -1,4 +1,5 @@
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
+import { noteContentWrite } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { topOf } from '../../../../../sdk-core/src/world/object/hangsUnder.ts'
 import { worldOfScene, worldPartsOf } from '../session.ts'
 import type { WorldSettings } from '../settings.ts'
@@ -39,7 +40,11 @@ export const densityIn = (settings: WorldSettings) =>
  *  module, changes which of them are drawn. */
 function writeAgain(held: ReadonlySet<ModelInstances>) {
   for (const copies of held)
-    if (copies.count > 0) copies._link?.instances?.(copies, 0, copies.count - 1)
+    if (copies.count > 0) {
+      // One out of the scene hears no link: it reads the note as it comes back.
+      noteContentWrite(copies)
+      copies._link?.instances?.(copies, 0, copies.count - 1)
+    }
 }
 
 /** The foliage module of the world whose settings are `settings` turned: the copies that scale with

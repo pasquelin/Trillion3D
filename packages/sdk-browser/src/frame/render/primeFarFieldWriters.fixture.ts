@@ -84,6 +84,8 @@ const stateOf = () =>
     short: new Set(),
     emptied: new Set(),
     batches: new Map(),
+    cells: new WeakSet(),
+    rowChanges: 0,
     touched() {},
     hidden() {},
     released() {},

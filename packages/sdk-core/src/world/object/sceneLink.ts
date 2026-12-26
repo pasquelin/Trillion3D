@@ -49,7 +49,8 @@ export interface SceneLink {
     readonly batch: { readonly rows: { readonly matrices: Float64Array } | null }
     readonly row: number
   } | null
-  /** Moves whenever a row is taken, freed or reallocated: every `seat` answer before it is stale. */
+  /** Moves whenever a row is taken, freed or reallocated — but a merged cell's own — or a node
+   *  changes parent: every `seat` answer before it is stale. */
   seatEpoch?(): number
   /** Rows `from` to `to` of `batch`, every one, were written through `seat`: drawn at the next
    *  frame. An owner writing rows apart names each run, never the rows between. */

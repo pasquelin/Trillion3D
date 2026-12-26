@@ -14,7 +14,8 @@ import { meshFieldWgsl } from './meshFieldWgsl.ts'
 /**
  * THE OBJECT GRID OF THE WORLD FIELD: beside the pages' distances, for each page, 4 × 4 × 4
  * cells of 2 voxels along each axis, each holding the four objects nearest to it — the cell's word
- * of four: the object's row among the scene's placements (`DfObjectData.instance`) in the low 24 bits
+ * of four: the object's instance (`DfObjectData.instance`: its row among the scene's placements, or an HLOD cell's
+ * stand-in by its own id with `STAND_IN_OBJECT`) in the low 24 bits
  * and in the top 8 its distance to the cell's centre, 0 to 255 over from a quarter of the cell's
  * extent under zero to the farthest it is asked (`gdfGridPack`), so that sorted words are sorted by
  * distance; all ones for a place not taken. A ray that meets the field finds, in the cell its hit

@@ -6,6 +6,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { traceMeshShader } from './traceMeshWgsl.ts'
+import { STAND_IN_OBJECT } from '../../../lighting/distanceField/layout.ts'
+import { createInstanceWords } from '../../../lighting/reflections/hitInstances.ts'
+import type { TrackedRoot } from '../../../lighting/distanceField/objectTable.ts'
 
 const PROGRAM = traceMeshShader(8, [4, 4], false, undefined)
 
@@ -28,12 +31,23 @@ interface MeshRay {
   poses?: boolean
   meets?: number
   eye?: number
+  /** The object of the grid the mesh is (`INSTANCE` by default), and the table of instances the stage reads (`hitInstances.ts`, none by default). */
+  instance?: number
+  instances?: Uint32Array
 }
 
 /** What the stage writes for the ray: its word's distance, the meshes' bit and the moving one, the light where it wrote one, and what
  *  `stHitVelocity` was asked. */
 function meshRay(ray: MeshRay = {}) {
-  const { probeSpeed = 0, placement = 0, poses = true, meets = 35, eye = 5 } = ray
+  const {
+    probeSpeed = 0,
+    placement = 0,
+    poses = true,
+    meets = 35,
+    eye = 5,
+    instance = INSTANCE,
+    instances = new Uint32Array(4),
+  } = ray
   const radianceOut = {},
     hitIo = {}
   const written: { light?: number[]; packed?: number; word?: number } = {}
@@ -63,6 +77,7 @@ function meshRay(ray: MeshRay = {}) {
     stHitVelocity: (...args: unknown[]) => (asked.push(args), [placement, 0, 0]),
     spListedMesh: () => ({ ok: true, at: [3, 4], atlas: [0, 0], probe }),
     probePixels: [0],
+    hitInstances: [...instances],
     radianceOut,
     hitIo,
     textureLoad: () => [bitsOf(0.2), 0, 0, 0],
@@ -79,7 +94,7 @@ function meshRay(ray: MeshRay = {}) {
       distance: Math.min(traced.maxTrace, meets),
       object: 0,
     }),
-    msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: INSTANCE, reach: 1 }),
+    msdfTraceDerived: () => ({ normal: [0, 0, -1], instance, reach: 1 }),
     cameraDistanceSq: (v: number[]) => v.reduce((sum, x) => sum + x * x, 0),
     interleavedGradientNoise: () => 0.5,
     scMeshHit: () => ({ radiance: IMPRINTS, valid: true }),
@@ -149,4 +164,26 @@ test('a ray the meshes leave, and a hit the camera distance fades out, go on to 
   const faded = meshRay({ eye: 40, placement: 0.15 })
   assert.ok(!faded.mesh && !faded.moving && faded.light === undefined)
   assert.ok(near(faded.distance, 0.35), `where it hit, from its start: ${faded.distance}`)
+})
+
+// Mutant: a stand-in's own id, `STAND_IN_OBJECT` set, asked as a placement of the poses, read past their tables.
+test('a mesh of an HLOD cell’s stand-in moves as the root it stands for, whose placement is asked; one the table holds no root for is still, and asks none', () => {
+  const stand = (standIn: number, standsFor: number): TrackedRoot => ({
+    world: { elements: [] },
+    standIn,
+    standsFor,
+  })
+  // The world DAG's root at rank 3, its cells' stand-ins 0 and 2; no placement of the cache.
+  const words = createInstanceWords()(
+    [],
+    () => [],
+    () => undefined,
+    [stand(0, 3), stand(2, 3)],
+  )
+  const moved = meshRay({ instance: STAND_IN_OBJECT | 2, instances: words, placement: 0.15 })
+  assert.ok(moved.mesh && moved.moving, 'its world moved: a mover’s')
+  assert.equal((moved.asked[0] as number[])[0], 3, 'the world’s root asked, never its own id')
+  const unheld = meshRay({ instance: STAND_IN_OBJECT | 5, instances: words, placement: 0.15 })
+  assert.ok(unheld.mesh && !unheld.moving, 'a stand-in past the table')
+  assert.deepEqual(unheld.asked, [], 'no speed asked')
 })
