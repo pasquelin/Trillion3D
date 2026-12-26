@@ -8,7 +8,7 @@ import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 
 const SIZE = [64, 48]
-type Behind = { depth: number; weights: number[]; mask: number[] }
+type Behind = { depth: number; weights: number[]; found: boolean }
 const { waterNearest } = shaderRun<{
   waterNearest: (
     uv: number[],
