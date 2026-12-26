@@ -60,6 +60,8 @@ export interface Pipelines extends InputPipelines {
   perLight?: PerLightPipelines
   /** The same of the `hair` cut: a pass that reads the strands' shadow on the surfaces. */
   perLightHair?: PerLightPipelines
+  /** The suns' pass over the opaque surfaces where they trace no ray (`raylessSunsPipeline`). */
+  sunsRayless?: ReturnType<typeof sunsStage>
   /** The passes of the suns' disks over the tiles a penumbra reaches (`sunDisksPass`), by their cut: the surfaces' alone. */
   sunDisks?: Partial<Record<SunDisksCut, SunDisksPass>>
 }
@@ -345,6 +347,19 @@ export function sunsPipeline(p: Pipelines, input: PagedShadowInputType = 'gbuffe
     : (passes.suns ??= sunsStage(p, input))
 }
 
+/** The suns' pipeline of `p` over the opaque surfaces for suns that trace no ray (`PAGED_SHADOW_RAYLESS`), made at its first ask: the
+ *  shares of `sunsPipeline`'s, to the bit, with no march compiled. */
+const raylessSunsPipeline = (p: Pipelines) =>
+  (p.sunsRayless ??= sunsStage(p, 'gbuffer', { PAGED_SHADOW_RAYLESS: 1 }))
+
+/** The suns' pipeline of `p` over the opaque surfaces for suns of `rays` rays: with none, the one without the march, once compiled.
+ *  Both are made with the set, so a change of the count compiles nothing. Classic maps march nothing in either. */
+export function opaqueSunsPipeline(p: Pipelines, rays: number) {
+  if (rays > 0 || p.layout.classic) return sunsPipeline(p)
+  const rayless = raylessSunsPipeline(p)
+  return rayless.ready ? rayless : sunsPipeline(p)
+}
+
 /** The local lights' pipeline of `p` over the pixels of `input` writing a mask of `format`, made at its
  *  first ask. */
 export function localsPipeline(
@@ -431,6 +446,7 @@ export const pagedShadowProjectionStages = (
   const p = pipelinesFor(device, layout)
   return [
     sunsPipeline(p),
+    ...(layout.classic ? [] : [raylessSunsPipeline(p)]),
     localsPipeline(p, format).pipeline,
     ...(front ? [sunsPipeline(p, 'gbuffer', true)] : []),
   ]
