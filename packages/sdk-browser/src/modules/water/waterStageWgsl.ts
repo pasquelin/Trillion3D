@@ -128,9 +128,10 @@ ${ripples ? WATER_RIPPLED_TEXT : ''} if((flags&${FLAG_DIAGNOSTIC_VIEW}u)!=0u){re
  let held=holdoutPrimitive(in);
 `
 
-/** The extinction and the refraction index the water graph wires. */
+/** The extinction and the refraction index the water graph wires, and the specular its reflectance is worked out of. */
 const WATER_GRAPH_REFRACTION_WGSL = `  if((g.graph.flags&${GRAPH_FLAG.water}u)!=0u){extinction=g.graph.scatter+g.graph.absorb;}
   if((g.graph.flags&${GRAPH_FLAG.refraction}u)!=0u){graphIor=g.graph.refraction;}
+  surfaceSpecular=s.specular;
 `
 
 /** What lies behind the water (`waterBed`), looked for ahead of every light, where a volume is lit: the lit image, its lighting view and the

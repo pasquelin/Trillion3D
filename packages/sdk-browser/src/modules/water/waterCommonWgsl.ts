@@ -91,7 +91,7 @@ fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
 }
 struct WaterNearest{color:vec3f,place:vec2f,found:bool,}
 fn waterNearest(uv:vec2f,behind:WaterBehind)->WaterNearest{
- let texel=uv*water.scene.xy-0.5+0.5/256.0;
+ let texel=uv*water.scene.xy-0.5+WATER_GATHER;
  let past=fract(texel);
  let on=select(vec2f(0.0),vec2f(1.0),past>=vec2f(0.5));
  let one=vec4f((1.0-on.x)*on.y,on.x*on.y,on.x*(1.0-on.y),(1.0-on.x)*(1.0-on.y));
