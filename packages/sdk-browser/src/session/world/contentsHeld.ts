@@ -359,5 +359,7 @@ function queue(
     for (const node of list)
       if (!came.delete(node)) went.add(node)
       else if (!isLoadedModel(node)) state.drawn.forget(node as Mesh)
-  for (const model of models.added) if (came.has(model)) state.hidden.add(model)
+  // One brought back while it leaves is on the screen still: drawn on.
+  for (const model of models.added)
+    if (came.has(model) && !state.drawn.leaves(model)) state.hidden.add(model)
 }
