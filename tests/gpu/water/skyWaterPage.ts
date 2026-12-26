@@ -58,7 +58,8 @@ const BATCH = 64,
 
 /** `BATCH` images drawn, the programs in flight waited for before each: the last one. */
 async function drawn(world: World) {
-  for (let i = 0; i < BATCH; i++) {
+  // Counted from the first image the world shows: its session opens on its own time, longer on a busy machine.
+  for (let i = 0; i < BATCH; i += lastFrameOf(world) ? 1 : 0) {
     await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
     world.render()
   }
