@@ -133,7 +133,7 @@ export function openPool(size: Size, settings: WorldSettings = {}) {
 }
 type Pool = ReturnType<typeof openPool>
 
-/** One timed image: the time its submissions cover, each pass's own share of it by label, and each pass's whole span. A pass the device
+/** One timed image: the time its submissions cover, each pass's own share of it by label, each pass's whole span, NaN where it was not read. A pass the device
  *  runs beside one submitted before it has no share of its own: its span alone tells it ran. */
 export interface TimedImage {
   imageMs: number
@@ -155,12 +155,13 @@ export async function timedImages(pool: Pool, count: number) {
     const sample = metrics?.gpuPassMs
     if (!sample || sample.frame <= last || typeof metrics.gpuFrameMs !== 'number') continue
     last = sample.frame
-    // A pass whose time could not be read is no pass of 0 ms: its image is left out.
-    if (sample.passes.some(({ reason }) => reason === 'invalid-timestamps')) continue
     const image: TimedImage = { imageMs: metrics.gpuFrameMs, passes: {}, spans: {} }
-    for (const { name, ownMs = 0, gpuMs } of sample.passes) {
-      image.passes[name] = (image.passes[name] ?? 0) + ownMs
-      image.spans[name] = (image.spans[name] ?? 0) + (gpuMs ?? 0)
+    for (const { name, ownMs = 0, gpuMs, reason } of sample.passes) {
+      // A pass whose time could not be read is no pass of 0 ms: NaN. A card may never tell the time of a pass that draws nothing; the
+      // others of its image stand.
+      const unread = reason === 'invalid-timestamps' ? Number.NaN : 0
+      image.passes[name] = (image.passes[name] ?? 0) + ownMs + unread
+      image.spans[name] = (image.spans[name] ?? 0) + (gpuMs ?? 0) + unread
     }
     images.push(image)
   }
@@ -179,6 +180,18 @@ export async function landing(pool: Pool, pass?: string) {
   throw new Error(`the water shown never landed${pass ? `, or ${pass} never ran` : ''}`)
 }
 
+/** Draws the pool, no water in it yet, until its image is held: the light's probes of a wide view on a busy card close in more images
+ *  than a proof waits (`frame`). */
+async function rested({ world }: Pool, waits = 8) {
+  for (let wait = 1; ; wait++)
+    try {
+      return await frame(world, LOOK)
+    } catch (error) {
+      if (wait === waits) throw error
+      console.log(`wait ${wait}: ${String(error)}`)
+    }
+}
+
 interface CostOptions {
   size: Size
   rounds: number
@@ -192,7 +205,7 @@ export async function run({ size, rounds, warmup, images }: CostOptions) {
     pool = openPool(size)
   try {
     await pool.ready
-    await frame(pool.world, LOOK)
+    await rested(pool)
     const time = await pool.world.diagnostic.time.open({ every: 1, drawStill: true })
     const taken: { round: number; name: Case; images: TimedImage[] }[] = []
     pool.show('whole')
