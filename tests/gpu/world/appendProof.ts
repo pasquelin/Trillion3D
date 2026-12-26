@@ -86,7 +86,8 @@ export async function frame(world: World, look = LOOK_DOWN) {
     world.render()
     return lastFrameOf(world)
   })
-  if (!held) throw new Error('the world was never held')
+  if (!held)
+    throw new Error(`the world was never held, drawn for ${lastFrameOf(world)?.drawnBecause}`)
   const pixels = await sessionOf(world).capture()
   return createHash('sha256').update(pixels).digest('hex')
 }

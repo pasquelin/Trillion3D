@@ -157,13 +157,16 @@ export class ModelMeshSource implements DrawSource {
   draw(row: number, object: PlacedRow | Mesh<object> = this.drawn) {
     const sources = this.rows.sources as readonly (Mesh<object> | PlacedRow | null)[]
     seatRowSources(this.rows, sources, row, row + 1, object)
-    rowColumn(this.rows, 'taken')[row] = 1
+  }
+  /** Rows `from` to `to` (excluded) held by a placement the scene holds, dressed in this source, or by none (`rows.taken`). */
+  hold(from: number, to: number, held: boolean) {
+    if (held || this.rows.taken) rowColumn(this.rows, 'taken').fill(held ? 1 : 0, from, to)
   }
   /** Rows `from` to `to` (excluded) parked, each drawing the file's mesh again: their placement
    *  is gone. */
   forget(from: number, to: number) {
     this.rows.live.fill(0, from, to)
-    this.rows.taken?.fill(0, from, to)
+    this.hold(from, to, false)
     seatRowSources(this.rows, this.rows.sources!, from, to, this.drawn)
   }
   /** Writes row `row` from the mesh as `placed`'s placement poses it: its `world` times the
