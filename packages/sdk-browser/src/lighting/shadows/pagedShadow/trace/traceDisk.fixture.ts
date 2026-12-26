@@ -42,6 +42,8 @@ export function mapOf(
   sheets: Sheet[],
   slope = [0, 0],
   absent: (page: number[]) => boolean = () => false,
+  /** The steps the trace is asked (`shadowSamplesPerRayDirectional`), which its half lines and their texels follow. */
+  asked = 8,
 ) {
   const plane = (x: number, y: number) =>
     GROUND + (slope[0]! * x * PIXEL + slope[1]! * y * PIXEL) / TEXELS
@@ -51,24 +53,25 @@ export function mapOf(
     return plane(x, y) + above(reach) * DEPTH
   }
   let texels = 0
-  const run = shaderRun<{ pagedShadowSunDisk: Read; pagedShadowSunFiltered: Read }>(
-    CODE,
-    ['pagedShadowSunDisk', 'pagedShadowSunFiltered'],
-    {
-      ...K,
-      pagedShadow: { poolRowShift: LAYOUT.poolRowShift },
-      pagedShadowEdgeBoundsLoad: () => 0,
-      pagedShadowProjectionData: [record],
-      pagedShadowTableEntryOf: (_h: unknown, _mip: number, key: number[]) => key,
-      pagedShadowTableWord: (key: number[]) =>
-        absent(key) ? 0 : (MAPPED | (key[1]! << 10) | key[0]!) >>> 0,
-      pagedShadowPoolLoad: ([x, y]: number[]) => {
-        texels++
-        return f32Bits(depth((x! + 0.5) / PIXEL, (y! + 0.5) / PIXEL))
-      },
-      pagedShadowDepthGradientUv: () => slope,
+  const run = shaderRun<{
+    pagedShadowSunDisk: Read
+    pagedShadowSunFiltered: Read
+    pagedShadowDiskCounts: (asked: number) => [number, number]
+  }>(CODE, ['pagedShadowSunDisk', 'pagedShadowSunFiltered', 'pagedShadowDiskCounts'], {
+    ...K,
+    pagedShadow: { poolRowShift: LAYOUT.poolRowShift },
+    pagedShadowEdgeBoundsLoad: () => 0,
+    pagedShadowProjectionData: [record],
+    pagedShadowTableEntryOf: (_h: unknown, _mip: number, key: number[]) => key,
+    pagedShadowTableWord: (key: number[]) =>
+      absent(key) ? 0 : (MAPPED | (key[1]! << 10) | key[0]!) >>> 0,
+    pagedShadowPoolLoad: ([x, y]: number[]) => {
+      texels++
+      return f32Bits(depth((x! + 0.5) / PIXEL, (y! + 0.5) / PIXEL))
     },
-  )
+    pagedShadowDepthGradientUv: () => slope,
+  })
+  const [lines, steps] = run.pagedShadowDiskCounts(asked)
   const map = { handle: { id: 0 }, level: { id: 1 }, pInMap: [0, 0, 0] }
   const at = (x: number, y: number) => [
     (x * PIXEL) / TEXELS,
@@ -94,6 +97,8 @@ export function mapOf(
         noise,
         axis: held ? [Math.cos(held[1]), Math.sin(held[1]), 0] : [0, 0, 0],
         held: held ? [held[0], 1] : [1, 1],
+        lines,
+        steps,
       }),
     filtered: (x: number, y: number) =>
       run.pagedShadowSunFiltered(map, at(x, y), [0, 0, 1], true).shadowFactor,

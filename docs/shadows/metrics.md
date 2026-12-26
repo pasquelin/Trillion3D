@@ -90,13 +90,14 @@ Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's defaul
 edge one to two pixels wide. Where their disk (`angularRadius`) spreads a penumbra, the share is read again as the part
 of the disk the map hides (`trace/traceDiskWgsl.ts`), whatever `shadowDenoise` says: pass `pagedShadow.projection.disks`,
 on the tiles `pagedShadow.denoise.tiles` lists from the words the projection wrote of them, each with the reach of its
-widest penumbra, 32 pixels at most. Eight half lines of the disk, seven texels of the map each: every texel hides the rings
+widest penumbra, 32 pixels at most. Half lines of the disk, as many as `shadowSamplesPerRayDirectional` asks from 4 (the default) to 8,
+of as many texels of the map each, 7 at most: every texel hides the rings
 its own height covers, and the share is what their union leaves. The first texel lies within one of the receiver's own whatever
 the tile's reach, so a contact and a small occluder low over the ground stay sharp beside a wide penumbra; a texel of no page
 is left out of the share. Two occluders of different heights over one pixel so keep
 a penumbra each. The half lines turn with the pixel's blue noise where the temporal antialiasing averages the images,
-and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 32 texels of the pool a sun, 24 more where these leave the receiver
-neither wholly lit nor wholly hidden, and a word of the page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
+and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 16 texels of the pool a sun at the default (at 8, 32, and 24 more where these leave the receiver
+neither wholly lit nor wholly hidden), and a word of the page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
 nearest the sun: one wholly under another is not seen past it.
 
 A penumbra is held to 32 pixels each side of its edge, along the axes that pass them alone: under a sun low over the ground,
