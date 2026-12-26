@@ -208,3 +208,25 @@ The memory of the light:
   angle to a neighbour's hit stays the texel's. Cost: a probe's pairs, a depth read each on the
   plane and a walk off it, per workgroup and pass; each texel reads its neighbour's gathered texel
   alone, where it read the neighbour's record too.
+
+## Fewer rays an image
+
+A setting of `world.bounce` spares rays, off by default. Off, no kernel holds a line of it: the kernels
+are other programs where it is on (`KernelShape.amortized`).
+
+- `viewProbeAmortizedTracing` (`false`): each image traces the probes of one tile in
+  `viewProbeAmortizedTracingPeriod` (4), in an ordered dither. The others read the light the last
+  image's probes hold where their surface stood (`reuseWgsl.ts`). A probe is traced out of its turn
+  where one of its pixels holds a history younger than the period: it was uncovered, or its light
+  changed. A probe is also traced where the last image's probes stand on another plane. The period is
+  held to the images a pixel's light is held over. A reused light is copied texel for texel, with its
+  hit's code, its extra occlusion and its probe's share of moving light, as the composite wrote it
+  before the filter (`gatheredFirst`): it never lands again by the noise, and is filtered once an
+  image. The tiles take their turns by the view's own count of images (`ViewProbeImage.cast`), which
+  neither stops nor begins again with the noise's clock. The ray directions and the marches' noise
+  advance so that a probe meets each of them once in as many periods (`turnOf`): by the image's index
+  alone, a period of four gave a probe two directions of eight for ever. A view at rest is drawn for
+  one period more, so that its last probes take a change in (`viewProbesSettling`). Probes that gather
+  more texels than they trace rays are all traced at every image: a reused ray copies one texel, and
+  would leave the others out. That is `viewProbeGatherScale` from 1.5, unless the tracing already takes
+  the sixteen rays a side the gather is held to (`viewProbeQuality: 4`).
