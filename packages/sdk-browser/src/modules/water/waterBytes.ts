@@ -4,7 +4,7 @@ import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { RIPPLE_LAYOUT, RIPPLE_TEXTURE } from './ripples/layout.ts'
-import { waterSeparates, waterWanted } from './waterTargets.ts'
+import { waterKeepsSun, waterMasks, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   WATER_DEPTH_FORMAT,
@@ -22,9 +22,15 @@ const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)! + RIPPLE_LAYOUT.words * 4
 const TILE_ARGUMENT_BYTES = bindableBytes(16) + bindableBytes(12) + bindableBytes(4)
 
 /** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size, the
- *  water's depth, the refraction mask, the water's surface (normal and reflectance), the sun apart where `separate`, the tiles' buffers
- *  and the uniform. */
-function targetBytes(width: number, height: number, factor: number, separate: boolean) {
+ *  water's depth, the water's surface (normal and reflectance), the refraction mask where `masked`, the sun apart where `separate`, the
+ *  tiles' buffers and the uniform. */
+function targetBytes(
+  width: number,
+  height: number,
+  factor: number,
+  masked: boolean,
+  separate: boolean,
+) {
   const copy = ceilDiv(width, factor) * ceilDiv(height, factor),
     full = width * height,
     tiles = ceilDiv(width, WATER_TILE_PIXELS) * ceilDiv(height, WATER_TILE_PIXELS)
@@ -33,9 +39,9 @@ function targetBytes(width: number, height: number, factor: number, separate: bo
     copy * (texel(HDR_FORMAT) + texel(WATER_DEPTH_FORMAT)) +
     full *
       (texel(DEPTH_FORMAT) +
-        texel(WATER_MASK_FORMAT) +
         texel(WATER_NORMALS_FORMAT) +
         texel(WATER_SPECULAR_FORMAT) +
+        (masked ? texel(WATER_MASK_FORMAT) : 0) +
         (separate ? texel(WATER_SUN_FORMAT) : 0)) +
     bindableBytes(ceilDiv(tiles, 32) * 4) +
     bindableBytes(tiles * 4) +
@@ -57,7 +63,8 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
       width,
       height,
       readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
-      waterSeparates(rt),
+      waterMasks(rt),
+      waterKeepsSun(rt),
     ) + (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
   )
 }

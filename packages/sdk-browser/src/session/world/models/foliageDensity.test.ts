@@ -18,6 +18,10 @@ import { densityOf } from './copyDensity.ts'
 import { copyData, copyRandomOf, keptCopies } from './copyData.ts'
 import { ModelInstances } from './modelInstances.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
+import {
+  contentsWrittenSince,
+  contentWrites,
+} from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLink.ts'
 import type { WorldParts } from '../worldParts.ts'
 
@@ -149,4 +153,18 @@ test('copies that scale with the density draw those it keeps; a new density writ
   models.unplace(grass)
   density(0.2)
   assert.equal(told.length, before, 'copies destroyed hear nothing more')
+})
+
+// Mutant: `noteContentWrite` out of `writeAgain` (`copyDensity.ts`), red: no write to read.
+test('a new density is noted as a write of the copies out of the scene, read as they come back', () => {
+  const { grass, settings } = copies()
+  grass.enableDensityScaling = true
+  densityOf(grass)
+  grass.parent!.remove(grass)
+  grass._link = null
+  const from = contentWrites(),
+    written: number[] = []
+  settings.set('foliageDensityScale', 0.4, 'page')
+  contentsWrittenSince(from, (slot) => void written.push(slot))
+  assert.deepEqual(written, [grass.index])
 })

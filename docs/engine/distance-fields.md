@@ -139,7 +139,16 @@ main-view image calls `encodeDistanceFields`, `frame.ts`):
     `worldFieldNotCoveredExpandSurfaceScale` 0.6), least step
     `worldFieldNotCoveredMinStepScale` (4) where it is 0, a dithered ray stopped there by
     noise under `worldFieldDitheredTransparencyStepThreshold` (0.5) and `…TraceThreshold`
-    (0.9); at most 256 steps per clipmap (`WORLD_FIELD_TRACE_MAX_STEPS`).
+    (0.9); at most 256 steps per clipmap (`WORLD_FIELD_TRACE_MAX_STEPS`); a ray that spends them
+    in the last clipmap within a voxel of a surface meets that surface at its last sample (a ray
+    skimming a floor out of a door, which would otherwise read the sky), if it reads light
+    (`skims`, set by `gdfTraceRay`); a shadow's ray meets nothing there.
+    The coarse mip is read first: a page is looked up only where that mip says a surface is near. A ray
+    ends eight voxels, and the most the settings expand a surface by, past the box of what the field
+    holds (`GdfView.heldLow`, `heldHigh`), where it could meet nothing: a ray for the sky does not
+    cross the outer clipmaps. That box grows with each placement that comes, moves or goes. It is
+    taken again from the placements that stand on an image that composites every clipmap whole, and
+    starts again from none when the scene empties.
   - `gdfNormal` = central difference of the pages; `gdfClipRayOutside` draws a ray out of the
     outermost clipmap.
   - While rays march, the field takes `worldFieldTraceResolution` (252 voxels) and

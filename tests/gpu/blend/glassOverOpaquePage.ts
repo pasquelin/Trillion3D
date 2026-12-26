@@ -4,7 +4,7 @@
 // and the same tile without the glass; the glass moved out of view; and the backdrop alone.
 import { cameraFace } from '../../kit/device/sharedSceneProof.ts'
 import { backdropScene, type Backdrop } from '../../kit/device/backdropScene.ts'
-import { HELD_WITHIN, colorAt, sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { colorAt, HELD_WITHIN, sunlitEngine, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 
@@ -12,9 +12,11 @@ import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compare
  *  the tile behind or beside it would be shown at another exposure; the proof reads light, not that. */
 const FIXED_EXPOSURE = { exposure: 1 }
 
-/** The held image of `layout`: its pixels at the centre, and all of them (kept in the page). The images are compared to the bit,
- *  so each is the one the engine held, drawn up to `HELD_WITHIN` images: one cut off sooner shows its histories where the
- *  load's last change left them, a level apart from one run to the next. */
+/** The held image of `layout`: its pixels at the centre, and all of them (kept in the page). The
+ *  images are compared to the bit, so each is drawn until the view holds (`HELD_WITHIN`): the
+ *  reflections' history forgets a change in more images than the default limit draws, and an image
+ *  not held carries its dither at whatever phase the session's start left, a display step apart
+ *  from one session to the next. */
 async function imageOf(device: GPUDevice, events: unknown[], layout: Backdrop) {
   const camera = cameraFace()
   const { backend, release } = await sunlitEngine(backdropScene(layout), device, events, {

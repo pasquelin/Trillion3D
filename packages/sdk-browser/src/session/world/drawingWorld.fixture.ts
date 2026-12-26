@@ -1,3 +1,4 @@
+import './sessionCode.fixture.ts'
 import assert from 'node:assert/strict'
 import type { TestContext } from 'node:test'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -7,7 +8,7 @@ import { headless } from '../../api/headlessFamily.ts'
 import { canvasOf } from './engineWorld.fixture.ts'
 import { createWorld, type World } from './world.ts'
 import type { WorldOptions } from './options.ts'
-import { stepUntil, turns } from '../../../../../tests/kit/turns.ts'
+import { eventually } from '../../geometry/streaming/eventually.fixture.ts'
 
 /** Each frame lives 10 ms, whatever the wall clock. */
 export const STEP_MS = 10
@@ -40,8 +41,13 @@ export function quietWorld(t: TestContext, options: PageWorldOptions = {}) {
 /** A world that draws: `createWorld` on a mock device, its page leading it, disposed after `t`. */
 export const drawingWorld = (t: TestContext) => quietWorld(t, { fixedTimeStep: STEP_MS })
 
+/** How long a frame nothing draws is waited for before its test fails, saying so: a hang made a red,
+ *  never a margin a slow machine's opening is held to. */
+const HANG_MS = 120_000
+
 /** One frame asked of `world`, waited for until its hooks heard it: a world that draws may draw it
- *  once its session can. `message` says what a frame never heard breaks. */
+ *  once its session can. What its opening waits on runs on other threads (a cut's digest), which no
+ *  count of the event loop's turns bounds. `message` says what a frame never heard breaks. */
 export async function framed(
   world: World,
   log: readonly unknown[],
@@ -49,7 +55,8 @@ export async function framed(
 ) {
   const heard = log.length
   world.render()
-  await stepUntil(() => log.length !== heard, 500, turns, 1)
+  const hung = performance.now() + HANG_MS
+  await eventually(() => log.length > heard || performance.now() > hung)
   assert.ok(log.length > heard, message)
 }
 
