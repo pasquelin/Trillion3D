@@ -255,7 +255,8 @@ function leftBehind({ leavings, went }: ContentsState) {
 /** The batches of a world's contents, worn as its materials make their surfaces; a join that
  *  settles with meshes waiting in its batch asks the seat pass that grows its rows (`hooks.wake`);
  *  the row a mesh moves to is written at its pose as it is taken, hidden until its hand-over, and
- *  noted in `letGone` as it is let go before it, for the session's next hand-over step. */
+ *  noted in `letGone` as it is let go before it, for the session's next hand-over step; one `keeps`
+ *  names is handed over to none. */
 function worldBatches(
   {
     poses,
@@ -265,6 +266,7 @@ function worldBatches(
   }: Pick<ContentsState, 'poses' | 'materials' | 'ranks' | 'letGone'>,
   refused: (what: string, reason: string) => void,
   hooks: AssemblyHooks,
+  keeps: (mesh: Mesh) => boolean,
 ) {
   return createWorldBatches(
     poses.touchRange,
@@ -277,13 +279,14 @@ function worldBatches(
       poses.writeHidden(mesh, seat)
     },
     (seat) => void letGone.push(seat),
+    keeps,
   )
 }
 
 /** The models of a world's contents: their graphs and rows, the watch on their destroy, their
  *  joins to the session and the materials their placements wear. */
 function contentsModels(
-  { scene, notices }: HeldContents,
+  held: HeldContents,
   {
     ranks,
     poses,
@@ -293,12 +296,14 @@ function contentsModels(
     refused: (what: string, reason: string) => void
   },
 ) {
+  const { scene, notices } = held
   const worldModels = createWorldModels(ranks)
   const joins = createModelJoins({ scene, models: worldModels, poses, refused })
   const dressing = createPlacedMaterials({
     ...{ models: worldModels, materials, refused, record: joins.record },
     write: (model) => poses.writeModel(worldModels, model, rootedUnder(model, scene, true)),
     notDrawn: (what, reason) => noticeOverrideNotDrawn(notices, what, reason),
+    keeps: (model) => stays(held, model),
   })
   return { worldModels, joins, dressing }
 }
@@ -320,7 +325,8 @@ function newContentsState(held: HeldContents): ContentsState {
   const parts = { ranks, poses, materials, refused }
   const { worldModels, joins, dressing } = contentsModels(held, parts)
   const letGone: Seat[] = []
-  const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks)
+  const keeps = (mesh: Mesh) => stays(held, mesh)
+  const batches = worldBatches({ poses, materials, ranks, letGone }, refused, hooks, keeps)
   const state: ContentsState = Object.assign(held, {
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: worldAssemblies({
@@ -710,9 +716,10 @@ function keepWornEntries(state: ContentsState) {
  * Each mesh given another batch is handed over to its new row once `session` draws it with the
  * pages the camera asks of it resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
  * the same write, its assemblies told the batch it now draws from, while one moves
- * (`batches.moving`). Its instances are followed from the rows it leaves, which the last drawn
- * frame drew them at, before that write lets them go (`Handed`). Counted on its frames' clock,
- * `dt` since its last step (`stepSpan`). True while one waits on a frame.
+ * (`batches.moving`); one kept drawn as it leaves (`stays`) is left on the row it draws from. Its
+ * instances are followed from the rows it leaves, which the last drawn frame drew them at, before
+ * that write lets them go (`Handed`). Counted on its frames' clock, `dt` since its last step
+ * (`stepSpan`). True while one waits on a frame.
  */
 function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {
   const { batches } = state

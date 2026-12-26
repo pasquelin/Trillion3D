@@ -55,6 +55,9 @@ export type PlacedMaterialsInputs = {
   }
   /** `model`'s rows written whole from it as it stands, linked again at the next frame. */
   write: (model: LoadedModel) => void
+  /** Whether the scene lost `model` and the world draws it still, till what replaces it draws
+   *  (`../contentsHeld.ts`, `stays`). */
+  keeps: (model: LoadedModel) => boolean
   /** The session's join of `record`, while it holds or takes it (`ModelJoins.record`). */
   record: (record: ModelRecord) => Promise<boolean> | undefined
   /** Told, by name, what the session refuses. */
@@ -263,11 +266,13 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
 
 /** `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in
  *  `session` is shown in it, its rows written whole; one a refusal keeps from it is left in what
- *  it wears. True while one still waits. A frame where none waits walks nothing: a walk of an empty
+ *  it wears. One the world keeps drawn as it leaves (`keeps`) stays as it is: written, it would be
+ *  hidden, out of the scene, before what replaces it draws. True while one still waits. A frame where none waits walks nothing: a walk of an empty
  *  table makes its iterator still. */
 function handDressesOver(state: DressState, dt: number, session?: ModelSession) {
   if (!session || !state.waiting.size) return false
   for (const model of state.waiting.keys()) {
+    if (state.keeps(model)) continue
     const dress = state.wanted.get(model)
     const now = model._alive && dress ? readiness(state, model, dress, session, dt) : 'refused'
     if (now === 'wait') continue
