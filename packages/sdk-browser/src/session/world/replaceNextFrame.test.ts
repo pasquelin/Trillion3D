@@ -8,7 +8,7 @@
 // resource is cut and joins — a task between two, as a loaded page's frames come while that work
 // runs —, then once it is done (`runtime.settled`). The engine's own session over the mock device
 // (`engineWorld`).
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -43,8 +43,11 @@ function replaced(world: World, mesh: Mesh, shape: Geometry) {
 const meshesIn = (world: World, meshes: readonly Mesh[]) => drawnIn(world, meshes, meshSeen(world))
 
 /** Frames led a task apart, each read for the meshes of `meshes` it draws (`pageFrames`). */
-const framesOf = (world: World, meshes: () => readonly Mesh[]) =>
-  pageFrames(world, meshes, meshSeen(world))
+const framesOf = (
+  world: World,
+  meshes: () => readonly Mesh[],
+  leading?: Parameters<typeof pageFrames>[3],
+) => pageFrames(world, meshes, meshSeen(world), leading)
 
 /** Shapes a mesh is replaced by: its own content again, other content, a dynamic sheet. */
 const COPIES: [string, () => Geometry][] = [
@@ -84,20 +87,19 @@ function missingPages(world: World, kept: Mesh, missing: () => boolean = () => t
   explorer.sourceResident = (at, row) => (at === rows || !missing()) && resident(at, row)
 }
 
-// Mutant: `keeps` out of `handOver` (`seats.ts`), red: neither mesh from the image its new
-// material lands in.
-test('a mesh given another material, then replaced before that material draws, stays drawn as it stood until its copy draws (#1833)', async (t) => {
-  const world = engineWorld(t)
-  const mesh = await drawing(world, geometry.box(1, 1, 1)),
+/** A mesh drawn, given another material, then replaced by `copy` as the pages of that material land;
+ *  those of `copy` land at `land.copied`. `rows`, those it was drawn from before. */
+async function replacedDressed(t: TestContext) {
+  const world = engineWorld(t),
+    mesh = await drawing(world, geometry.box(1, 1, 1)),
     copy = object.mesh(geometry.sphere(1, 16, 8), material.meshStandard())
   const explorer = world.runtime.explorer!,
     resident = explorer.sourceResident!.bind(explorer),
     asked = explorer.sourceAsked!.bind(explorer),
-    rows = world.seatOf(mesh)!.batch.rows
-  let dressed = false,
-    landed = false
+    rows = world.seatOf(mesh)!.batch.rows,
+    land = { dressed: false, copied: false }
   const missing = (at: PlacementRows) =>
-    at !== rows && !(at === world.seatOf(copy)?.batch.rows ? landed : dressed)
+    at !== rows && !(at === world.seatOf(copy)?.batch.rows ? land.copied : land.dressed)
   explorer.sourceResident = (at, row) => !missing(at) && resident(at, row)
   explorer.sourceAsked = (at, row) => (missing(at) ? 'waiting' : asked(at, row))
   mesh.material = material.meshStandard({ color: 0xff0000 })
@@ -105,11 +107,33 @@ test('a mesh given another material, then replaced before that material draws, s
   assert.equal(world.seatOf(mesh)!.batch.rows, rows, 'its new material not drawn yet')
   world.scene.remove(mesh)
   world.scene.add(copy)
-  dressed = true
+  land.dressed = true
+  return { world, mesh, copy, rows, land }
+}
+
+// Mutant: `keeps` out of `handOver` (`seats.ts`), red: neither mesh from the image its new
+// material lands in.
+test('a mesh given another material, then replaced before that material draws, stays drawn as it stood until its copy draws (#1833)', async (t) => {
+  const { world, mesh, copy, land } = await replacedDressed(t)
   const led = await framesOf(world, () => [mesh, copy])
-  landed = true
+  land.copied = true
   appendAll(led, await framesOf(world, () => [mesh, copy]))
   handedOn(led, mesh, copy, 'dressed')
+  assert.equal(world.seatOf(mesh), null, 'its rows let go, those it moved to too')
+})
+
+test('a mesh given another material, replaced, then back before its copy draws wears that material (#1833)', async (t) => {
+  const { world, mesh, copy, rows } = await replacedDressed(t)
+  await framesOf(world, () => [mesh, copy], { frames: 2 })
+  assert.equal(world.seatOf(mesh)!.batch.rows, rows, 'kept as it stood')
+  world.scene.remove(copy)
+  world.scene.add(mesh)
+  const led = await framesOf(world, () => [mesh])
+  assert.ok(
+    imagesOf(led).every((drawn) => drawn[0] === mesh),
+    'in every image',
+  )
+  assert.notEqual(world.seatOf(mesh)!.batch.rows, rows, 'in its new material')
 })
 
 test('a drawn mesh moved to another parent in the frame that takes another away is in every image, no copy held', async (t) => {
