@@ -92,6 +92,64 @@ test('a placement written in the frame its mesh moves to another batch reaches t
   contents.cuts.dispose()
 })
 
+// Mutant: `keeps` out of `handOver` (`seats.ts`), red: no placement drawn once its new pages land.
+test('an instanced mesh replaced while its new material loads stays drawn, every placement, till the other draws (#1833)', async () => {
+  const scene = object.group(),
+    trees = object.instanced(geometry.box(1, 1, 1), material.meshStandard(), 2),
+    copy = object.mesh(geometry.sphere(1, 8, 8))
+  for (let at = 0; at < 2; at++) trees.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
+  scene.add(trees)
+  const contents = createWorldContents(scene, createWorldNotices())
+  const read = async () => {
+    contents.changed(scene)
+    await contents.resolve()
+    contents.seat(session)
+    await contents.joining
+  }
+  let dressed = false,
+    copied = false
+  const handed: Batch[] = []
+  const rowsOf = (mesh: typeof copy) => contents.seats.get(mesh)?.batch.rows
+  const session: ModelSession = {
+    growsInPlace: () => true,
+    growPlacements() {},
+    addPlacements: async (source) => void handed.push(source as Batch),
+    sourceResident: (rows) => (rows === rowsOf(copy) ? copied : dressed),
+  }
+  contents.changed(scene)
+  await contents.resolve()
+  contents.seat()
+  contents.plan()
+  const { rows } = contents.seats.get(trees)!.batch
+  trees.material = material.meshStandard({ color: 0xff0000 })
+  contents.stale(trees)
+  await read()
+  assert.equal(contents.handOver(session), true, 'its new rows wait on their pages')
+  const [next] = handed
+  scene.remove(trees)
+  scene.add(copy)
+  await read()
+  dressed = true
+  const live = () => [rows!, next.rows!].map((of) => [...of.live.subarray(0, 2)])
+  for (let frame = 0; frame < 3; frame++) {
+    assert.equal(contents.handOver(session), true)
+    assert.deepEqual(
+      live(),
+      [
+        [1, 1],
+        [0, 0],
+      ],
+      `frame ${frame}: kept as it stood`,
+    )
+  }
+  copied = true
+  contents.handOver(session)
+  assert.deepEqual(live().flat(), [0, 0, 0, 0], 'let go, the rows it moved to too')
+  assert.equal(rowsOf(copy)!.live[contents.seats.get(copy)!.row], 1, 'the other drawn')
+  assert.equal(contents.seats.has(trees), false)
+  contents.dispose()
+})
+
 // Mutant: `poses.moved` out of `returns.ts`, red: 0, where it stood before.
 test('nodes gone, moved and back in one turn are drawn where they stand, each instance too (#1787)', async () => {
   const scene = object.group(),

@@ -136,7 +136,7 @@ test('three images and three flushes with no write: the third is held', async ()
   assert.equal(gate.held(), true, 'the witness survived the three flushes')
 })
 
-test('a flush ends once the bounce pools’ statistics in flight have landed, the world’s and the translucency’s', async () => {
+test('a flush ends once the bounce pools’ statistics in flight have landed: the world’s, the translucency’s, the diffuse grid’s', async () => {
   const { rt } = flushState()
   const order: string[] = []
   // Each pool's copy lands a turn of the timers after it is asked whether it has.
@@ -146,10 +146,11 @@ test('a flush ends once the bounce pools’ statistics in flight have landed, th
   Object.assign(rt.bounce, {
     probes: flying('world'),
     translucency: { probes: flying('translucency') },
+    diffuseGrid: { probes: flying('diffuse grid') },
   })
   await flushWebgpuPages(rt)
   order.push('flushed')
-  assert.deepEqual(order, ['world', 'translucency', 'flushed'])
+  assert.deepEqual(order, ['world', 'translucency', 'diffuse grid', 'flushed'])
 })
 
 test('a flush under image: false settles the pages and reads no image back', async () => {
