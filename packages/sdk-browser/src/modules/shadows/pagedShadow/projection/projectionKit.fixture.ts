@@ -9,6 +9,7 @@ import {
   writePagedShadowProjectionFrame,
   type PagedShadowProjectionFrame,
   type PagedShadowProjectionLight,
+  type PagedShadowProjectionTarget,
 } from './projectionPass.ts'
 import { fakeHizDepth } from '../../../../lighting/shadows/pagedShadow/hizDepth.fixture.ts'
 import { camera } from './projectionScene.fixture.ts'
@@ -20,7 +21,7 @@ const PROOF_CAMERA: Frame['camera'] = camera
 
 /** The kit's device and its shadow resources; `project` encodes the projection of `lights` on its
  *  one encoder, the frame `PROOF_CAMERA`'s, frame 1, 64 × 32, unless `frame` says otherwise; the
- *  view uniform the last projection uploaded (`upload`). */
+ *  view uniform the last projection uploaded (`upload`); `also` the target's own. */
 export function projectionKit() {
   const fake = fakeDevice({ limits: { maxStorageBufferBindingSize: 1 << 27 } })
   const res = createPagedShadowResources(fake.device, {
@@ -44,7 +45,11 @@ export function projectionKit() {
   }
   const target = { suns: view, locals: view, localFormat: 'rg32uint' as const, lightGrid: buffer() }
   const encoder = fake.device.createCommandEncoder()
-  const project = (lights: PagedShadowProjectionLight[], frame: Partial<Frame> = {}) => {
+  const project = (
+    lights: PagedShadowProjectionLight[],
+    frame: Partial<Frame> = {},
+    also: Partial<PagedShadowProjectionTarget> = {},
+  ) => {
     const context: Frame = {
       device: fake.device,
       gate: { resourcesChanged() {} },
@@ -55,7 +60,7 @@ export function projectionKit() {
     }
     writePagedShadowProjectionFrame(res, context)
     const steps = new ComputeRun().begin(encoder)
-    encodeOpaqueShadowProjection(steps, res, context, source, target)
+    encodeOpaqueShadowProjection(steps, res, context, source, { ...target, ...also })
     steps.end()
   }
   const upload = () => fake.writes.findLast((w) => w.buffer.label === 'pagedShadow.projection.view')
