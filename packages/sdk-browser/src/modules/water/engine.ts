@@ -51,7 +51,7 @@ export {
   waterWanted,
   type WaterTargets,
 } from './waterTargets.ts'
-export { onlyWaterFar, onlyWaterUnseen, waterShown } from './waterShown.ts'
+export { onlyWater, onlyWaterFar, onlyWaterUnseen, waterShown } from './waterShown.ts'
 export { waterViewOf } from './waterView.ts'
 
 /** Whether a mesh the scene declares, not cut yet, is water. */

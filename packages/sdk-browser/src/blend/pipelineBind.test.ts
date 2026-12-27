@@ -40,6 +40,19 @@ function joue(items: ReturnType<typeof item>[]) {
   return { pipelines, draws, calls: rt.run.blendDrawCalls, entries: blendState.seeds.length }
 }
 
+test('a water with no layer beside it opens no pass of the layers; a pane beside it does', () => {
+  const passes = (waters: number) => {
+    const gpu = fakeDevice()
+    const blendState = plannedBlend(gpu.device, [item(G.FRONT_SIDE), item(G.FRONT_SIDE)])
+    const waterItems = blendState.blendGpu.slice(0, waters)
+    const rt = blendPassRuntime(gpu.device, Object.assign(blendState, { waterItems }))
+    const drawn = drawBlendPass(rt, gpu.device, gpu.device.createCommandEncoder())
+    return [drawn, gpu.passes.length > 0, rt.gpu.translucency!.phase]
+  }
+  assert.deepEqual(passes(2), [false, false, 'idle'])
+  assert.deepEqual(passes(1), [true, true, 'drawn'])
+})
+
 test('items that set the same pipeline fit in ONE draw', () => {
   // That is the whole lot: five items in a row, one draw order. They all read the same page
   // cache, and their instances follow each other in the expanded list, farthest to nearest.

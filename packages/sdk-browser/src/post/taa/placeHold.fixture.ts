@@ -3,7 +3,7 @@
 import { REJECTION_BITS } from './rejectionBits.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { STILL } from '../../materials/texture/shaderRunMatrix.fixture.ts'
-import { HELD, HOLD_READS, placeHoldShader, STAYS } from './placeHoldWgsl.ts'
+import { HELD, HOLD_READS, placeHoldOpenShader, placeHoldShader, STAYS } from './placeHoldWgsl.ts'
 import { HOLD_TILE } from './placeHoldOverWgsl.ts'
 
 type Texel = readonly number[]
@@ -26,6 +26,8 @@ export interface HeldImage {
   readonly moves?: (at: number[]) => boolean
   /** The camera is one that moves, though it stays where it was: none said it stands. */
   readonly moved?: boolean
+  /** Whether the program for an image that draws no layer is run. */
+  readonly open?: boolean
   readonly drawn?: readonly [number, number]
   /** The device depth of a texel, nearer is more: none said all alike. */
   readonly depth?: Texels
@@ -38,6 +40,7 @@ type Parts = {
   readWater: (i: number, group: number[]) => void
   readLayers: (i: number, group: number[]) => void
   holds: (lane: number) => number
+  wordTold: (word: number, own: number, held: boolean) => number
   surfaceInstead: (at: Texel, own: number, said: number) => Texel
   encodeOwnVector: (vector: Texel, own: boolean) => number
 }
@@ -45,6 +48,14 @@ type Parts = {
 /** The program, and what a workgroup's own memory is at its start. */
 const PROGRAM = `${placeHoldShader()}
 fn begun(){atomicStore(&tells,0u);atomicStore(&laid,0u);}`
+
+/** The program for an image that draws no layer, its answers asked as the other's. */
+const OPEN_PROGRAM = `${placeHoldOpenShader()}
+fn begun(){atomicStore(&tells,0u);}
+fn readLayers(i:u32,group:vec2u){readBent(i,group);}
+fn holds(lane:u32)->u32{let own=cellAt(cellOf(lane));return select(0u,${HELD}u,(wet[own]&3u)==2u&&beside(own));}
+fn surfaceInstead(p:vec2i,own:u32,said:u32)->vec3f{return vec3f(0.0);}
+fn encodeOwnVector(vector:vec2f,own:bool)->u32{return 0u;}`
 
 /** What the pass says of each texel of `image`, asked by its place: `held`, its bed stays at its centre; `stays`, its history follows the
  *  water's surface; with how many places of the layers' targets it `sampled` and how many `depths` and `vectors` it read. */
@@ -59,8 +70,8 @@ export function heldTexels(image: HeldImage) {
   const wet = each(() => 0)
   let [sampled, depths, vectors] = [0, 0, 0]
   const parts: Parts = shaderRun<Parts>(
-    PROGRAM,
-    ['begun', 'readWater', 'readLayers', 'holds', 'surfaceInstead', 'encodeOwnVector'],
+    image.open ? OPEN_PROGRAM : PROGRAM,
+    ['begun', 'readWater', 'readLayers', 'holds', 'wordTold', 'surfaceInstead', 'encodeOwnVector'],
     {
       view: {
         render: [...render, 1 / render[0], 1 / render[1]],
@@ -126,6 +137,7 @@ export function heldTexels(image: HeldImage) {
     },
   )
   const said = new Map<number, number>()
+  const words = new Map<number, number>()
   const reads = Array.from({ length: HOLD_READS }, (_, i) => i)
   const lanes = Array.from({ length: HOLD_TILE * HOLD_TILE }, (_, lane) => lane)
   for (let y = 0; y * HOLD_TILE < render[1]; y++)
@@ -139,11 +151,19 @@ export function heldTexels(image: HeldImage) {
         const at = [x * HOLD_TILE + col, y * HOLD_TILE + row]
         if (at[0]! >= render[0] || at[1]! >= render[1]) continue
         const own = (row + 1) * (HOLD_TILE + 2) + col + 1
+        // Laid on a word whose bits are all set.
+        if ((wet[own]! & 3) === 2)
+          words.set(
+            at[1]! * render[0] + at[0]!,
+            parts.wordTold(~0 >>> 0, own, (told[lane]! & HELD) !== 0) >>> 0,
+          )
         const kept = parts.surfaceInstead(at, own, told[lane]!)[2] ? STAYS : 0
         said.set(at[1]! * render[0] + at[0]!, (told[lane]! & HELD) | kept)
       }
     }
   const says = (bit: number) => (at: Texel) =>
     ((said.get(at[1]! * render[0] + at[0]!) ?? 0) & bit) !== 0
-  return { held: says(HELD), stays: says(STAYS), sampled, depths, vectors }
+  /** The word of a texel, its place laid on it; all its bits set where the pass writes none. */
+  const word = (at: Texel) => words.get(at[1]! * render[0] + at[0]!) ?? ~0 >>> 0
+  return { word, held: says(HELD), stays: says(STAYS), sampled, depths, vectors }
 }

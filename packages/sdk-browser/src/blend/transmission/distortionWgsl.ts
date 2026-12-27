@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
 import { DISTORTION_FUDGE, DISTORTION_SCALE } from '../distortionFudge.ts'
 import { DISTORTION_BINDINGS, DISTORTION_GROUP } from '../stagePipelines.ts'
-import { SAMPLE_PLACE_WGSL } from '../../post/taa/samplePlaceWgsl.ts'
+import { SAMPLE_PLACE_WGSL, TOLD_PLACE_WGSL } from '../../post/taa/samplePlaceWgsl.ts'
 import { PAGED_SHADOW_CM_PER_UNIT } from '../../lighting/shadows/pagedShadow/constants.ts'
 
 /**
@@ -22,7 +22,7 @@ import { PAGED_SHADOW_CM_PER_UNIT } from '../../lighting/shadows/pagedShadow/con
  */
 export const DISTORTION_WGSL = wgslBlock(
   'DISTORTION_WGSL',
-  [WORLD_AT_WGSL, clampToExtent, SAMPLE_PLACE_WGSL],
+  [WORLD_AT_WGSL, clampToExtent, SAMPLE_PLACE_WGSL, TOLD_PLACE_WGSL],
   `@group(${DISTORTION_GROUP}) @binding(${DISTORTION_BINDINGS.depth}) var distortionDepth:texture_depth_2d;
 @group(${DISTORTION_GROUP}) @binding(${DISTORTION_BINDINGS.offsets}) var distortionOffsets:texture_2d<f32>;
 @group(${DISTORTION_GROUP}) @binding(${DISTORTION_BINDINGS.scene}) var distortionScene:texture_2d<f32>;
@@ -79,7 +79,7 @@ fn distortedScene(pixel:vec2f)->vec4f{
  if(any(moved<0.5*texel)||any(moved>1.0-0.5*texel)){moved=uv;}
  // One texel where no water of the image tells a place.
  if(textureDimensions(distortionPlace).x>1u){
-  let off=placeOf(textureLoad(distortionPlace,vec2i(moved*size),0).xyz).xy;
+  let off=toldPlace(toldBits(textureLoad(distortionPlace,vec2i(moved*size),0).xyz)).xy;
   let there=clamp(moved*size-off,vec2f(0.5),size-0.5);
   if(any(off!=vec2f(0.0))&&bedAbout(moved*size,there,vec2i(moved*size))){moved=there*texel;}
  }

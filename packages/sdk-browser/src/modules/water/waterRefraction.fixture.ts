@@ -15,7 +15,6 @@ const IOR = 1.33
 /** The shift the gather's place takes, in texels of the copy. */
 const SHIFT = 0.5 / 256
 type Vec = readonly number[]
-type Bed = { bend: number; place: Vec }
 const dot = (a: Vec, b: Vec) => a.reduce((sum, value, i) => sum + value * b[i]!, 0)
 const along = (from: Vec, by: Vec, t: number) => from.map((value, i) => value + by[i]! * t)
 const unit = (v: Vec) => v.map((c) => c / Math.sqrt(dot(v, v)))
@@ -166,7 +165,7 @@ export function seen(shot: Shot) {
   const places: number[][] = [],
     waterDepth = {},
     waterColor = {}
-  let [shown, loaded]: [Vec, Vec?] = [[]]
+  let shown: Vec = []
   // A whole read, the depths weighed as the surface about them, asks once what a texel covers.
   let whole = 0
   const held = water.refraction.with(3, shot.nearest === undefined ? 0 : 1)
@@ -174,8 +173,12 @@ export function seen(shot: Shot) {
     get: () => (whole++, water.refraction[2]),
   })
   const { waterBed, waterVolume } = shaderRun<{
-    waterBed: (...args: unknown[]) => Bed
-    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
+    waterBed: (...args: unknown[]) => object
+    waterVolume: (...args: unknown[]) => {
+      depth: number
+      luminance: number[]
+      seen: { bend: number; place: Vec }
+    }
   }>(WATER_VOLUME_WGSL(true), ['waterBed', 'waterVolume'], {
     uni: {
       viewProj: new Mat([...viewProj]),
@@ -189,9 +192,6 @@ export function seen(shot: Shot) {
       jitter: [...(shot.jitter ?? [0, 0]), 0, 0],
     },
     ...{ waterDepth, waterColor, waterMask: {}, waterPoint: null, textureDimensions: () => [1, 1] },
-    environmentBrdf: () => Array(3).fill(shot.fresnel ?? 0),
-    envBrdfF90: () => 1,
-    textureLoad: (_: object, texel: Vec) => ((loaded = texel), [1, 0, 0, 1]),
     ...{ dpdxFine: () => [shot.nearest, 0, 1, 0], dpdyFine: () => [0, 0, 0, 1] },
     hizLevels: {
       count: [shot.pyramid === 'none' ? 1 : 12, shot.pyramid === 'water' ? 1 : 0, 0, 0],
@@ -245,8 +245,7 @@ export function seen(shot: Shot) {
   const none = [0, 0, 0],
     light = { illuminance: none, toward: N, shadow: 1, color: none },
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
-  const over = { f0: none, rough: 0, extinction: none, visibility: 1 }
-  const bed = waterBed(pixel, depthOf(P), slope, N, toEye, 0.5, ior, over)
+  const bed = waterBed(pixel, depthOf(P), slope, N, toEye, 0.5, ior)
   const out = waterVolume(
     bed,
     ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
@@ -270,7 +269,7 @@ export function seen(shot: Shot) {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
     ...{ read, reads: places.length, whole, blocks, light: out.luminance[0]! },
     /** The index the bed is seen through, 0 where it is not most of what is shown; the texel read alone, and how far off it lies. */
-    ...{ bend: bed.bend, loaded, place: bed.place },
+    ...{ bend: out.seen.bend, place: out.seen.place },
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,

@@ -7,7 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
+import { SAMPLE_PLACE_WGSL, TOLD_MASK, TOLD_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { type BedRead, dotsOf, slidingBed, strayOf } from './slidingBed.fixture.ts'
 
 const [IMAGES, SETTLED] = [44, 36]
@@ -51,10 +51,21 @@ const half = (v: number) => {
 }
 
 test("a normal's length tells the place as half floats keep it, and a unit normal tells none", () => {
-  const { withPlace, placeOf } = shaderRun<{
+  const { withPlace, toldBits, toldPlace } = shaderRun<{
     withPlace: (N: number[], place: number[]) => number[]
-    placeOf: (carried: number[]) => number[]
-  }>(wgslProgram('', [SAMPLE_PLACE_WGSL]), ['withPlace', 'placeOf'], {})
+    toldBits: (carried: number[]) => number
+    toldPlace: (word: number) => number[]
+  }>(
+    wgslProgram('', [SAMPLE_PLACE_WGSL, TOLD_PLACE_WGSL]),
+    ['withPlace', 'toldBits', 'toldPlace'],
+    {},
+  )
+  // Laid on a word whose other bits are all set.
+  const placeOf = (carried: number[]) => {
+    const told = toldBits(carried)
+    assert.equal(told & ~TOLD_MASK, 0)
+    return toldPlace((~TOLD_MASK | told) >>> 0)
+  }
   for (let n = 0; n < 400; n++) {
     const [up, turn] = [0.02 + 0.98 * ((n * 0.618) % 1), n * 2.4]
     const flat = Math.sqrt(1 - up * up)

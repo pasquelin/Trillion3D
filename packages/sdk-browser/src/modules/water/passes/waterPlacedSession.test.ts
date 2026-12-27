@@ -108,7 +108,8 @@ test('over a copy smaller than the image, the water reads between four texels an
   assert.equal(asked.at(-1), 2)
   assert.ok(holds > 0, 'the edge of a layer over it is looked for')
   const still = await played(t, { copy: 2, vectors: false })
-  assert.deepEqual([still.asked.at(-1), still.holds], [2, 0], 'nothing follows the bed: no edge')
+  assert.equal(still.asked.at(-1), 2)
+  assert.ok(still.holds > 0, 'the update reads that it shows its bed off what the pass lays')
 })
 
 for (const [name, options] of Object.entries<{

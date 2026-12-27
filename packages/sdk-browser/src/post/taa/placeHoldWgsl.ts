@@ -2,7 +2,7 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { NO_LAYER_MOTION } from '../../blend/responsive.ts'
 import { TAA_VIEW_WGSL } from './bindingsWgsl.ts'
 import { SCENE_COLOR_WORDS, SCENE_TEXEL_WORDS } from './colorSpaceWgsl.ts'
-import { HELD_BIT, SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
+import { SAMPLE_PLACE_WGSL, TOLD_BIT, TOLD_MASK } from './samplePlaceWgsl.ts'
 import { REDUCED_LAYERS_WGSL, TRANSLUCENCY_WGSL } from './translucencyWgsl.ts'
 import { CAMERA_MOTION_WGSL, PACK_DEPTH_OFFSET } from './nearestSurfaceWgsl.ts'
 import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
@@ -36,12 +36,20 @@ export const HOLD_READS = SPAN * SPAN
  *  texel tell (`holds`). */
 const SLIDE_LEAST = 0.05
 
-/** The pass's bindings, and what a tile keeps of the texels it reads. */
+/** What the pass binds and keeps of the texels a tile reads, whatever lies over the water. */
 const HOLD_BINDINGS_TEXT = `
 @group(0) @binding(${HOLD_BINDINGS.view}) var<uniform> view:TaaView;
 @group(0) @binding(${HOLD_BINDINGS.sceneColor}) var<storage,read_write> sceneColor:array<u32>;
 @group(0) @binding(${HOLD_BINDINGS.place}) var place:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.distortion}) var distortionOffsets:texture_2d<f32>;
+// Of each texel read: 0 no water; 1 water; 2 water that shows its bed, with where it was read (\`toldBits\`); 4 more where a layer bends the scene there.
+var<workgroup> wet:array<u32,${HOLD_READS}>;
+/** Whether a texel read shows its bed. */
+var<workgroup> tells:atomic<u32>;
+`
+
+/** The same for the layers over the water. */
+const LAYERS_BINDINGS_TEXT = `
 @group(0) @binding(${HOLD_BINDINGS.translucency}) var translucency:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.modulation}) var modulation:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.current}) var current:texture_2d<f32>;
@@ -53,43 +61,79 @@ const HOLD_BINDINGS_TEXT = `
 @group(0) @binding(${HOLD_BINDINGS.layerMotion}) var layerMotion:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.rejection}) var rejection:texture_2d<f32>;
 @group(0) @binding(${HOLD_BINDINGS.sampler}) var layersSampler:sampler;
-// Of each texel read: 0 no water; 1 water; 2 water that shows its bed; 4 more where a layer bends the scene there. Then the light the layers add, the share of the scene they
-// let through, the brightest channel of the image, and the display layers' tint and what they add.
-var<workgroup> wet:array<u32,${HOLD_READS}>;
+// Of each texel read, the light the layers add, the share of the scene they let through, the brightest channel of the image, and the display layers' tint and what they add.
 var<workgroup> light:array<vec3f,${HOLD_READS}>;
 var<workgroup> through:array<vec3f,${HOLD_READS}>;
 var<workgroup> bright:array<f32,${HOLD_READS}>;
 var<workgroup> tint:array<vec3f,${HOLD_READS}>;
 var<workgroup> added:array<vec3f,${HOLD_READS}>;
-/** Whether a texel read shows its bed. */
-var<workgroup> tells:atomic<u32>;
 /** Whether a layer covers a texel read: the layers' targets hold none where nothing is drawn. */
 var<workgroup> laid:atomic<u32>;
 `
 
-/** What a tile reads of a texel: the water, then, where a texel shows its bed, the layers over it. */
+/** What a tile reads of the water, whether a glass bends it, and what the pass lays on a texel's word. */
 const HOLD_READS_TEXT = `fn texelRead(i:u32,group:vec2u)->vec2i{
  return clamp(vec2i(group*${HOLD_TILE}u+vec2u(i%${SPAN}u,i/${SPAN}u))-1,vec2i(0),vec2i(view.render.xy)-1);
 }
 fn readWater(i:u32,group:vec2u){
  let N=textureLoad(place,texelRead(i,group),0).xyz;
  var seen=select(0u,1u,dot(N,N)>0.25);
- if(placeOf(N).z!=0.0){seen=2u;atomicStore(&tells,1u);}
+ let told=toldBits(N);
+ if(told!=0u){seen=2u|told;atomicStore(&tells,1u);}
  wet[i]=seen;
 }
-fn layersOver()->bool{return textureDimensions(translucency).x>1u;}
 // Whether a glass bends the scene: by its target, since the view's word is 0 in a still image, which it bends as well.
 fn bentOver()->bool{return textureDimensions(distortionOffsets).x>1u;}
+fn readBent(i:u32,group:vec2u){
+ if(atomicLoad(&tells)==0u||!bentOver()){return;}
+ let o=textureLoad(distortionOffsets,texelRead(i,group),0);
+ if(any(o.rg!=o.ba)){wet[i]+=4u;}
+}
+fn cellOf(lane:u32)->vec2u{return vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u)+1u;}
+fn cellAt(cell:vec2u)->u32{return cell.y*${SPAN}u+cell.x;}
+// Whether one of the nine texels about \`own\` shows no water, or the scene bent.
+fn beside(own:u32)->bool{
+ var apart=false;
+ for(var k=0u;k<9u;k++){
+  let i=own-${SPAN + 1}u+k%3u+(k/3u)*${SPAN}u;
+  apart=apart||(wet[i]&3u)==0u||(wet[i]&4u)!=0u;
+ }
+ return apart;
+}
+// The word of a texel that shows its bed, with where the bed was read laid on it (\`toldBits\`): its centre where it is held.
+fn wordTold(word:u32,own:u32,held:bool)->u32{
+ return (word&~${TOLD_MASK}u)|select(wet[own]&${TOLD_MASK}u,${TOLD_BIT}u,held);
+}
+fn layWord(at:vec2u,own:u32,held:bool){
+ let word=(at.y*u32(view.analysisGrid.x)+at.x)*${SCENE_TEXEL_WORDS}u+${SCENE_COLOR_WORDS}u;
+ sceneColor[word]=wordTold(sceneColor[word],own,held);
+}
+`
+
+/** The pass where no layer is drawn. */
+const OPEN_TEXT = `@compute @workgroup_size(${HOLD_TILE},${HOLD_TILE}) fn holdOpen(@builtin(workgroup_id) id:vec3u,@builtin(local_invocation_index) lane:u32){
+ let more=lane+${HOLD_TILE * HOLD_TILE}u;
+ readWater(lane,id.xy);
+ if(more<${HOLD_READS}u){readWater(more,id.xy);}
+ workgroupBarrier();
+ readBent(lane,id.xy);
+ if(more<${HOLD_READS}u){readBent(more,id.xy);}
+ workgroupBarrier();
+ let at=id.xy*${HOLD_TILE}u+vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u);
+ let own=cellAt(cellOf(lane));
+ if((wet[own]&3u)!=2u||any(at>=vec2u(view.render.xy))){return;}
+ layWord(at,own,beside(own));
+}`
+
+/** What a tile reads of the layers over the water, where a texel shows its bed. */
+const LAYERS_READS_TEXT = `fn layersOver()->bool{return textureDimensions(translucency).x>1u;}
 fn filtersOver()->bool{return textureDimensions(filterNow).x>1u;}
 // Whether the vectors hold the bed's motion: one texel stands for them where they do not.
 fn bedSlides()->bool{return textureDimensions(vectors).x>1u;}
 fn readLayers(i:u32,group:vec2u){
  if(atomicLoad(&tells)==0u){return;}
  let p=texelRead(i,group);
- if(bentOver()){
-  let o=textureLoad(distortionOffsets,p,0);
-  if(any(o.rg!=o.ba)){wet[i]+=4u;}
- }
+ readBent(i,group);
  if(filtersOver()){
   tint[i]=textureLoad(filterNow,p,0).rgb;added[i]=textureLoad(addNow,p,0).rgb;
   if(any(tint[i]!=vec3f(1.0))||any(added[i]!=vec3f(0.0))){atomicStore(&laid,1u);}
@@ -120,21 +164,15 @@ export const STAYS = 2
 /** What is said of a texel from those about it (`holds`), whether its
  *  history lay under other layers (`carried`), and the pass. */
 const HOLD_TEXT = `${PACK_DEPTH_OFFSET}
-${OVER_TEXT}fn cellOf(lane:u32)->vec2u{return vec2u(lane%${HOLD_TILE}u,lane/${HOLD_TILE}u)+1u;}
-fn holds(lane:u32)->u32{
- let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
+${OVER_TEXT}fn holds(lane:u32)->u32{
+ let own=cellAt(cellOf(lane));
  if((wet[own]&3u)!=2u){return 0u;}
- let layered=atomicLoad(&laid)!=0u;
- var apart=false;
- var over:Over;
- if(layered){over=overOne(own);}
- for(var k=0u;k<9u;k++){
-  let i=own-${SPAN + 1}u+k%3u+(k/3u)*${SPAN}u;
-  apart=apart||wet[i]==0u||wet[i]>=4u;
-  if(layered){over=overBoth(over,overOne(i));}
+ if(atomicLoad(&laid)!=0u){
+  var over=overOne(own);
+  for(var k=0u;k<9u;k++){over=overBoth(over,overOne(own-${SPAN + 1}u+k%3u+(k/3u)*${SPAN}u));}
+  if(layersPart(over)){return ${HELD | STAYS}u;}
  }
- if(layered&&layersPart(over)){return ${HELD | STAYS}u;}
- return select(0u,${HELD}u,apart);
+ return select(0u,${HELD}u,beside(own));
 }
 // Whether the history of a texel lay under other layers than it does, the bed's vector leading it \`slid\` texels aside of where the surface's
 // leads: the four texels by four about that place, as four means, differ by more than \`STEADY\` (\`layersPart\`), or the texel's own differs from
@@ -213,8 +251,8 @@ fn surfaceInstead(p:vec2i,own:u32,said:u32)->vec3f{
  let said=holds(lane);
  if(!inside){return;}
  let p=vec2i(at);
- if((said&${HELD}u)!=0u){sceneColor[(at.y*u32(view.analysisGrid.x)+at.x)*${SCENE_TEXEL_WORDS}u+${SCENE_COLOR_WORDS}u]|=${HELD_BIT}u;}
- let cell=cellOf(lane);let own=cell.y*${SPAN}u+cell.x;
+ let own=cellAt(cellOf(lane));
+ if((wet[own]&3u)==2u){layWord(at,own,(said&${HELD}u)!=0u);}
  let taken=surfaceInstead(p,own,said);
  if(taken.z==0.0){return;}
  textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(taken.xy),0u,0u,0u));
@@ -247,14 +285,25 @@ fn surfaceInstead(p:vec2i,own:u32,said:u32)->vec3f{
  * bilinearly as the image composed them —, 1.6 of each of the display layers where it has any.
  */
 export const placeHoldShader = () =>
-  wgslProgram(`${HOLD_BINDINGS_TEXT}${HOLD_READS_TEXT}${HOLD_TEXT}`, [
+  wgslProgram(
+    `${HOLD_BINDINGS_TEXT}${LAYERS_BINDINGS_TEXT}${HOLD_READS_TEXT}${LAYERS_READS_TEXT}${HOLD_TEXT}`,
+    [
+      TAA_VIEW_WGSL,
+      ANALYSIS_CELL_WGSL,
+      DEPTH_WGSL,
+      SAMPLE_PLACE_WGSL,
+      REDUCED_LAYERS_WGSL,
+      TRANSLUCENCY_WGSL,
+      CAMERA_MOTION_WGSL,
+      REPROJECTION_VECTOR_WGSL,
+      REPROJECTION_FIELD_WGSL,
+    ],
+  )
+
+/** The same where the image draws no layer: only the water and a glass that bends it hold a texel, and no history leaves the bed's. It
+ *  keeps a word of a texel read, and reads 1.6 of the normals a render texel, and as many of the offsets where the image bends its scene. */
+export const placeHoldOpenShader = () =>
+  wgslProgram(`${HOLD_BINDINGS_TEXT}${HOLD_READS_TEXT}${OPEN_TEXT}`, [
     TAA_VIEW_WGSL,
-    ANALYSIS_CELL_WGSL,
-    DEPTH_WGSL,
     SAMPLE_PLACE_WGSL,
-    REDUCED_LAYERS_WGSL,
-    TRANSLUCENCY_WGSL,
-    CAMERA_MOTION_WGSL,
-    REPROJECTION_VECTOR_WGSL,
-    REPROJECTION_FIELD_WGSL,
   ])

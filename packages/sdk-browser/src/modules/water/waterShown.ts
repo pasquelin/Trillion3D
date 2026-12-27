@@ -52,7 +52,7 @@ function anySurfaceInView(rt: WebgpuPagesRuntime) {
 export const waterShown = (rt: WebgpuPagesRuntime) => waterWanted(rt) && anySurfaceInView(rt)
 
 /** Whether every transparent the pass draws is a water, and there is one. The waters a class move retired are left out of both counts. */
-function onlyWater(rt: WebgpuPagesRuntime) {
+export function onlyWater(rt: WebgpuPagesRuntime) {
   if (!waterWanted(rt)) return false
   const { waterItems } = rt.blendState
   let waters = 0
