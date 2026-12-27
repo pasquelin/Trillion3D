@@ -87,7 +87,7 @@ function descent(culled?: string, stubs: object = {}) {
     ...{ outsideFrustum: culls('frustum'), sightOf: () => 1 },
     ...{ acceptNode: () => kept.push('accepted'), postNode: () => 0 },
     // A node below it.
-    ...{ worldNodeHides: () => false, viewWorld: () => 0, sphereEdges: () => [1, 1] },
+    ...{ viewWorld: () => 0, sphereEdges: () => [1, 1] },
     ...{ subtreeNeeded: () => true, floorPrunes: () => false, leafClosed: () => true },
     ...{ infoOf: () => 0, pageBaseOf: () => 0 },
     ...{ heldBack: () => false, reachOf: () => 0 },
@@ -157,23 +157,6 @@ test('a node below a root is tested by its plane, then its frustum', () => {
   run.testNode(0, 5, 0)
   assert.deepEqual(calls, ['plane', 'frustum'])
   assert.deepEqual(kept, ['accepted'])
-})
-
-// A node's record and the world's gate are read side by side (`testNode`, `levelWgsl.ts`): the record
-// first, whatever the gate answers, so it never waits behind the gate's reads. Mutant, red here: the
-// gate asked first, the record behind it (`if(worldNodeHides(c,w))` before `let node=nodeAt(c)`).
-test('a node’s record is asked before the world’s gate, whatever the gate answers, and the gate still culls', () => {
-  const record = { minimum: [0, 0, 0], maximum: [1, 1, 1], childCount: 0 }
-  for (const hides of [true, false]) {
-    const asked: string[] = []
-    const { run, kept } = descent(undefined, {
-      nodeAt: () => (asked.push('record'), record),
-      worldNodeHides: () => (asked.push('gate'), hides),
-    })
-    assert.equal(run.testNode(0, 5, 0), false)
-    assert.deepEqual(asked, ['record', 'gate'], `the gate ${hides ? 'hides' : 'shows'}`)
-    assert.deepEqual(kept, hides ? [] : ['accepted'])
-  }
 })
 
 test('the post pass tests no filter, distance, parent group nor plane again: what it holds passed them in the main pass', () => {

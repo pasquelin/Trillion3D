@@ -10,6 +10,9 @@ import { functionsOf, wgslConstants } from '../../../../materials/texture/shader
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { Mat3 } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { DAG_AXIS_SCALES_WGSL } from '../../../../geometry/dag/shader/primitiveWgsl.ts'
+import { f32Bits } from '../../../../../../math/src/float/bits.ts'
+import { ROOT_BOX_DOUBLES } from '../../../../placement/roots/rootWorldSends.ts'
+import { DRAW_DISTANCE_MARK, DRAW_FAR_WORD } from '../../../../geometry/dag/frameTable.ts'
 import { pagedShadowRenderCandidatesWgsl } from './renderCandidatesWgsl.ts'
 import { PAGED_SHADOW_OFFSET_GROWS_WGSL } from '../invalidation/boxCullWgsl.ts'
 import { pagedShadowRenderRasterWgsl } from './renderRasterWgsl.ts'
@@ -137,4 +140,50 @@ test('a masked row is tested against the pool before its cutout in either raster
   assert.ok(fragment.indexOf('pagedShadowRenderBeats(') < fragment.indexOf('maskKeep('))
   const pixel = functionsOf(pagedShadowRenderSoftwareWgsl(LAYOUT), ['pixelKeeps'])
   assert.ok(pixel.indexOf('pagedShadowRenderBeats(') < pixel.indexOf('triCutout'))
+})
+
+test('at the draw distance’s limit an HLOD actor casts whole or not at all, by its own box and no other’s', () => {
+  // Two actors of one model on the x axis, 20 m wide, their centres one metre either side of the limit.
+  const LIMIT = 500,
+    centres = [LIMIT - 1, LIMIT + 1]
+  const rootBoxes = centres.flatMap((x) =>
+    // The world box, the last words none: no reader of this test takes them.
+    [x - 10, -10, -10, x + 10, 10, 10, ...new Array<number>(ROOT_BOX_DOUBLES - 6).fill(0)].map(
+      (v) => [v, 0],
+    ),
+  )
+  const names = [
+    'pagedShadowRenderObject',
+    'pagedShadowRenderOutsideDrawDistance',
+    'outsideDrawDistances',
+  ]
+  const judge = (drawDistances: number, eye = 0) =>
+    shaderRun<{
+      pagedShadowRenderObject(w: number, own: number[], reach: number): number[]
+      pagedShadowRenderOutsideDrawDistance(w: number, delta: number[]): boolean
+    }>(CASTERS, names, {
+      rootBoxes,
+      params: {
+        eye0: [eye, 0, 0, 0],
+        eye1: [0, 0, 0, 0],
+        drawDistances,
+        viewDistanceScale: 1,
+      },
+      // A double is its value here, its low word none.
+      dSub: (a: number[], b: number[]) => [a[0] - b[0], 0],
+      doubleAsSingle: (d: number[]) => d[0],
+      markOf: () => DRAW_DISTANCE_MARK,
+      framesWord: (_w: number, word: number) => (word === DRAW_FAR_WORD ? f32Bits(LIMIT) : 0),
+    })
+  /** Whether each of three clusters across actor `w` — its near face, its centre, its far face — casts. */
+  const casts = (w: number, run = judge(1)) =>
+    [-10, 0, 10].map((dx) => {
+      const own = [centres[w] + dx, 0, 0, 1]
+      const object = run.pagedShadowRenderObject(w, own, 0)
+      return !run.pagedShadowRenderOutsideDrawDistance(w, object.slice(0, 3))
+    })
+  assert.deepEqual(casts(0), [true, true, true], 'within: whole, its far face past the limit too')
+  assert.deepEqual(casts(1), [false, false, false], 'past: whole, its near face within it too')
+  assert.deepEqual(casts(1, judge(1, 2)), [true, true, true], 'the eye two metres nearer')
+  assert.deepEqual(casts(1, judge(0)), [true, true, true], 'no caster takes a draw distance')
 })

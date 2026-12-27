@@ -59,6 +59,9 @@ export interface StreamPage {
   /** False for a page whoever asks it keeps what it decodes: read for those who join its read,
    *  never kept in the page cache, its bytes held once. */
   kept?: boolean
+  /** A cell's head (`../hlod/worldHeads.ts`): read in the heads' lane, `HEADS_IN_FLIGHT` at once at
+   *  most (`queueRanges.ts`). */
+  head?: boolean
 }
 /** The pages a resource mounted in the open session brings: `admit`-ted before they are
  *  read, `forget`-ten with their bytes once it is unmounted. */
@@ -118,6 +121,8 @@ export type Job = {
   slot: number
   /** The range of a file it reads, when its page is one (`StreamPage.range`). */
   range?: StreamPage['range']
+  /** Whether it reads a cell's head (`StreamPage.head`). */
+  head: boolean
   /** `waiting`: its last read failed and its server asked a wait, queued again once it ends
    *  (`failures.ts`); a read asked again at once is `queued` again as it fails. */
   state: 'queued' | 'active' | 'waiting'

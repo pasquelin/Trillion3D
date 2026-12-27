@@ -11,6 +11,7 @@ import { MATERIAL_RECORD, MATERIAL_RECORD_WORDS } from '../../materials/table/ma
 import { BLEND_ITEM_SHIPPED } from '../../blend/itemLayout.fixture.ts'
 import { VIEW } from '../../blend/viewLayout.ts'
 import { materialRecordsSent } from '../../materials/table/materialRecordsSent.fixture.ts'
+import { sentFloats } from '../../materials/table/materialTable.fixture.ts'
 
 /** The words of the buffer `label` names, after the frames of a line surface 2.5 CSS pixels wide
  *  at a pixel ratio of 2, and the record of rank `rank` (`MATERIAL_RECORD`) as the material table
@@ -35,9 +36,9 @@ async function frameWords(transparent = false, dashed = false) {
     await backend.flush()
     backend.render(camera())
     await backend.flush()
-    const sent = materialRecordsSent(textureWrites).at(-1)
-    assert.ok(sent, 'the material records')
-    const records = new Float32Array(sent.data.buffer as ArrayBuffer)
+    const sent = materialRecordsSent(textureWrites)
+    assert.ok(sent.length, 'the material records')
+    const records = sentFloats(sent)
     const words = (label: string) => {
       const buffer = buffers.findLast((candidate) => candidate.label === label)
       assert.ok(buffer, label)

@@ -15,8 +15,8 @@ import {
   RECORD_ROTATION,
   RECORD_SPRITE,
   RECORD_SPRITE_FIXED,
-  RECORD_WORDS,
 } from './rayRecords.ts'
+import type { RecordWords } from './recordWords.ts'
 import { depthLayerUnits, LINE_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { surfaceWritten } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
@@ -49,17 +49,16 @@ function rig(aSprite?: Sprite) {
   return { records: createRayRecords(rt), tables, slots, recs }
 }
 
-const flags = (words: Uint32Array, r: number) => words[r * RECORD_WORDS + 1]
+const flags = (words: RecordWords, r: number) => words.word(r, 1)
 /** Record `r`'s rotation, read back as the float it was written. */
-const rotation = (words: Uint32Array, r: number) =>
-  fromF32Bits(words[r * RECORD_WORDS + RECORD_ROTATION]!)
+const rotation = (words: RecordWords, r: number) => fromF32Bits(words.word(r, RECORD_ROTATION))
 
 test('a cluster the pool holds is tested out of every view; one it gives back is not', () => {
   const { records, tables, slots } = rig()
   slots.set('a', 40)
   assert.equal(records.sync(tables), true)
   const { words } = records
-  assert.equal(words[3 * RECORD_WORDS], 41, 'its slot, plus one')
+  assert.equal(words.word(3, 0), 41, 'its slot, plus one')
   assert.equal(flags(words, 3), FLAG_CLUSTER_PAGE | RECORD_DRAWABLE, 'tested with no cluster drawn')
   assert.equal(flags(words, 5) & RECORD_DRAWABLE, 0, 'out of the pool, not tested')
   assert.ok(flags(words, 5) & RECORD_LINE, 'a line is met as its segments')
@@ -83,7 +82,7 @@ test("a sprite's record carries its rule as every raster reads it: its rotation,
     assert.equal((flags(words, 3) & RECORD_SPRITE_FIXED) !== 0, !sizeAttenuation, 'its size rule')
     assert.equal(rotation(words, 3), 0.75, 'its rotation, in radians')
     assert.equal(flags(words, 5) & (RECORD_SPRITE | RECORD_SPRITE_FIXED), 0, 'none on a line')
-    assert.equal(words[5 * RECORD_WORDS + RECORD_ROTATION], 0, 'no rotation on a line')
+    assert.equal(words.word(5, RECORD_ROTATION), 0, 'no rotation on a line')
   }
 })
 
@@ -132,7 +131,7 @@ test("a record's slot is the cache's, read when the log names its page", () => {
   // The cache moved the page: the record holds nothing of its own, it reads the slot again there.
   slots.set('a', 80)
   records.moved(0)
-  assert.equal(records.words[3 * RECORD_WORDS], 81, 'the slot the cache holds now, plus one')
+  assert.equal(records.words.word(3, 0), 81, 'the slot the cache holds now, plus one')
   assert.ok(flags(records.words, 3) & RECORD_DRAWABLE, 'still in the pool, tested')
   assert.deepEqual([...records.takeDirty()], [3])
 })

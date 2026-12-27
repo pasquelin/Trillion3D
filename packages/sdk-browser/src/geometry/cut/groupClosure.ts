@@ -1,3 +1,4 @@
+import { structureOf } from '../selection/actorShape.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
@@ -40,7 +41,8 @@ type Visitor = (id: number, rec: PageRec, priority: number) => void
  * `closeOver` walk reached at the highest priority it reached them at (a u32 held in an int's
  * bits), and what a walk does — counts `step` on what it reaches, or hands each page to `visitor`.
  * `holder` is the placement a shared page list is held at: the first that asked, while it still
- * places it.
+ * places it. An HLOD actor is named by its own record (`ClusterRoot.hlod`): its page list is another
+ * each time its cell's records come (`frame/prepare/lateActors.ts`).
  */
 function createWalk(
   roots: readonly ClusterRoot<PageRec>[],
@@ -66,7 +68,7 @@ function createWalk(
     },
     step: 0,
     visitor: undefined as Visitor | undefined,
-    holder: new Map<readonly unknown[], number>(),
+    holder: new Map<object, number>(),
   }
 }
 
@@ -76,10 +78,11 @@ const baseOf = (w: Walk, r: number) => w.placement.baseOfRoot[r] ?? 0
 
 /** The placement root `r`'s pages are held at: the first that asked, while it still places them. */
 function holderOf(w: Walk, r: number) {
-  const pages = w.roots[r].pages,
-    known = w.holder.get(pages)
+  const { pages, hlod } = w.roots[r],
+    primitive = hlod ?? pages,
+    known = w.holder.get(primitive)
   if (known !== undefined && w.roots[known]?.pages === pages) return known
-  w.holder.set(pages, r)
+  w.holder.set(primitive, r)
   return r
 }
 
@@ -101,7 +104,7 @@ const touch = (w: Walk, r: number, page: number, priority: number) =>
  *  (`../residency/pageRequests.ts`). A counted group is walked when it is first held or last
  *  released; a visited one once per walk, again only for a higher priority. */
 function reach(w: Walk, r: number, g: number, priority: number) {
-  const s = w.roots[r].structure!,
+  const s = structureOf(w.roots[r])!,
     key = baseOf(w, r) + s.children[s.childOffsets[g]]
   if (w.visitor) {
     if (w.walked.get(key) >>> 0 >= priority) return
@@ -129,7 +132,7 @@ function enter(w: Walk, id: number, priority: number) {
   if (placed < 0 || !w.roots[placed]) return touchId(w, id, rec, priority)
   const r = holderOf(w, placed),
     page = id - baseOf(w, placed),
-    owner = w.roots[r].structure?.owners[page] ?? -1
+    owner = structureOf(w.roots[r])?.owners[page] ?? -1
   if (owner >= 0) reach(w, r, owner, priority)
   else touchId(w, baseOf(w, r) + page, rec, priority)
 }
