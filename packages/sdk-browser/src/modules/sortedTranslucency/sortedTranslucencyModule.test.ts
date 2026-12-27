@@ -5,7 +5,7 @@
 // the row wanting no image, so its code is never asked —; the stop gives back what the session holds
 // of the sorting's code, through the retire list, destroyed at once outside a frame, and the start
 // sorts again. A turn of the word is told to the world (`turned`, which a world binds to its open
-// session's release and image, `slotTurned`), and a session opened while the module is off is told
+// session's release and image, `worldSlotLivesOf`), and a session opened while the module is off is told
 // so, as a stop is, and sorts none. Turned on after the session's first image, no frame waits for any
 // compile, the layers sorted once the programs, the code, the combination and the buffers landed.
 import test, { type TestContext } from 'node:test'

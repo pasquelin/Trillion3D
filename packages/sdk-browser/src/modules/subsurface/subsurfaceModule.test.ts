@@ -3,7 +3,7 @@
 // program given no switch of the scattering, the row wanting no image, so the code is never asked —;
 // the stop gives back what the session holds of it in every view, through the retire list, a view
 // let go gives back its own share, and the start makes the same again. A turn of the word is told to
-// the world (`turned`, which a world binds to its open session's release and image, `slotTurned`),
+// the world (`turned`, which a world binds to its open session's release and image, `worldSlotLivesOf`),
 // and a session opened while the module is off is told so, as a stop is.
 import test from 'node:test'
 import assert from 'node:assert/strict'
