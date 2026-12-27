@@ -221,7 +221,8 @@ test('a volume that was not built hazes nothing', () => {
   assert.deepEqual(haze, [0, 0, 0, 1])
 })
 
-test('the haze marched on the opaque surfaces is made for an orthographic view too', () => {
+/** The bottom pixel of a surface as the marched haze draws it, the march standing for `haze`; the march's starts, in order. */
+function hazedSurface(haze: number[]) {
   const starts: number[][] = []
   const { opaqueHazeMain } = shaderRun<{ opaqueHazeMain: (pixel: number[]) => number[] }>(
     opaqueHazeProgram(DEFAULT_AIR_SHAPE).code,
@@ -232,11 +233,20 @@ test('the haze marched on the opaque surfaces is made for an orthographic view t
       flags: { load: () => [1, 0, 0, 0] },
       depthTex: { load: () => 0.5 },
       blueNoiseScalar: () => 0.5,
-      cloudHaze: (origin: number[]) => (starts.push(origin), [0, 0, 0, 1]),
+      cloudHaze: (origin: number[]) => (starts.push(origin), haze),
     },
   )
-  opaqueHazeMain([50, 99.5, 0, 0])
+  return { drawn: opaqueHazeMain([50, 99.5, 0, 0]), starts }
+}
+
+test('the haze marched on the opaque surfaces is made for an orthographic view too', () => {
+  const { starts } = hazedSurface([0, 0, 0, 1])
   assert.equal(starts.length, 1)
   // The bottom row of the view starts at the eye's height.
   assert.ok(Math.abs(starts[0][1] - CAMERA[1]) < 0.02)
+})
+
+test('the haze marched on a surface keeps of it what the air lets through: its coverage is one minus the transmittance', () => {
+  // The pass draws premultiplied (`OVER`: one, one minus the source's alpha).
+  assert.equal(hazedSurface([0, 0, 0, 0.875]).drawn[3], 0.125)
 })

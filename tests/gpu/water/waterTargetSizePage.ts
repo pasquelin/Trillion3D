@@ -34,11 +34,12 @@ export function flat(width: number, depth: number, [x, y, z]: readonly number[],
   return mesh
 }
 
-/** Pure water of index `index`, absorbing `absorption` per centimetre and scattering `scattering`, nothing by default, polished. */
+/** Pure water of index `index`, absorbing `absorption` per centimetre and scattering `scattering`, nothing by default, polished; `specular` 0 mirrors no light either. */
 export function waterMaterial(
   absorption: readonly [number, number, number],
   index: number,
   scattering = 0,
+  specular?: number,
 ) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0, 0, 0))
@@ -47,6 +48,7 @@ export function waterMaterial(
   g.output('absorptionCoefficients', g.constant(...absorption))
   g.output('roughness', g.constant(0.05))
   g.output('refraction', g.constant(index))
+  if (specular !== undefined) g.output('specular', g.constant(specular))
   return material.meshStandard({ graph: g })
 }
 

@@ -64,7 +64,15 @@ export function waterWords(
       readThinWaterSetting({ context: options }, field as ThinWaterField),
     ]),
   ) as ThinWaterValues
-  writeWaterParams(rt as never, device as never, targets as never, settings, false, sun)
+  writeWaterParams(
+    rt as never,
+    device as never,
+    targets as never,
+    settings,
+    false,
+    sun,
+    [0, 0, 0, 1],
+  )
   const word = (from: number, count = 4) => [...paramWords.subarray(from, from + count)]
   const water = {
     inverseViewProjection: new Mat(word(WATER_AT.inverseViewProjection, 16)),

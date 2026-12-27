@@ -43,7 +43,7 @@ function targetBytes(
         texel(WATER_SPECULAR_FORMAT) +
         (masked ? texel(WATER_MASK_FORMAT) : 0) +
         (separate ? texel(WATER_SUN_FORMAT) : 0)) +
-    bindableBytes(ceilDiv(tiles, 32) * 4) +
+    bindableBytes(ceilDiv(tiles, 32) * 8) +
     bindableBytes(tiles * 4) +
     TILE_ARGUMENT_BYTES +
     WATER_PARAMS_WORDS * 4
