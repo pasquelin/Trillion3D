@@ -10,7 +10,7 @@ that may draw water (`waterWanted`) and drawn without meanwhile, as an image who
 still compile; its own programs (the copies, the mask, the tiles' kernels, the sun's shadow draw) are
 asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipelines staying in it:
 
-1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`);
+1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`; without it, only where a fog lies behind the water);
 2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
@@ -32,6 +32,16 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
 10. composite (`fsWaterComposite`, `One, SrcAlpha`): separated sun, shadowed, and surface reflection
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
+
+With the camera out of the water (`waterViewOf`, stage `after`), the sky is laid before these passes, which cover and refract it, and
+the fog, the haze and the clouds after them (`encodeSkyAndClouds`, `encodeAfterWater`). A pixel no opaque surface drew has a surface flag of 0,
+the sky's and the water's before it alike: `view.reflection.z` (`writeWaterLaid`) has the fog tell them apart by the depth, and
+`frame.hidden.z` the marched haze. An image without water reads no depth there.
+
+The image lays its fog up to the water alone. The pass that copies the scene lays the rest on the sky (`fsWaterFogCopy`, `waterFogCopyWgsl.ts`):
+the fog without end less the one up to the water, over the tiles that hold water and have a pixel with no surface (`waterSkyTileVertex`). The haze and the loading mist up to the water are taken out of
+the sky so. Where the fog is drawn into textures of its own, the copy keeps the share of the sky that is left (`water.fogs.x` 2), the water writes
+the sky's share of its colour beside its reflectance (`SKY_SHARE_WGSL`, a variant of the shading, `WATER_SKY_SHARE`), and `fogSeparateMain` lays the fog without end at that share.
 
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
 `thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` places at most (12): a level bed whose shift is under a

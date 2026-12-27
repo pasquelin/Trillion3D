@@ -26,6 +26,12 @@ trace weighed on surface reflectance, faded in over the first 50 cm of water abo
 whatever `reflectionFrontLayer` says. Water depth becomes the scene's: fog, particles and later
 transparents hide behind it.
 
+With no surface behind it, the water shows the sky: it is drawn before the water, the fog and the haze after it.
+Water that absorbs or scatters has no end there, and shows its own colour alone.
+
+In a fog, water that neither absorbs nor scatters shows that sky under the fog, as beside the water.
+`thinWaterUnderwaterFogWhenCameraIsAboveWater` is for the surfaces behind the water; the sky does not wait for it.
+
 The passes are the `water` module ([Modules](../modules.md)), on by default: a page that says
 nothing draws its water. The module is a switch over `thinWater`, not the setting: while it
 runs, the setting decides as before (`createWorld`'s option, `world.thinWater`, a saved
@@ -316,7 +322,7 @@ Distances in metres (reference: centimetres):
 | `thinWaterTiledComposite`                      | Reflection composite draws only the 8x8 tiles holding water                                                                                                                                                                                                 | `true`           |
 | `thinWaterTiledSceneColorCopy`                 | Scene colour copied for those tiles only (refraction culling on, copy not downsampled)                                                                                                                                                                      | `true`           |
 | `thinWaterWaveOps`                             | Tiles listed with subgroup ops where granted                                                                                                                                                                                                                | `true`           |
-| `thinWaterDepthPrepass`                        | Water depth drawn first (tiles, refraction mask need it)                                                                                                                                                                                                    | `true`           |
+| `thinWaterDepthPrepass`                        | Water depth drawn first (tiles, refraction mask need it); off, still drawn where fog or haze lies behind water                                                                                                                                              | `true`           |
 | `thinWaterVelocityOutputPass`                  | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'`                                                                                                                                                                     | `'depthPrepass'` |
 | `thinWaterShadersSupportFieldShadow`           | Programs may keep sun apart; decided when the world opens (a later write is refused by name)                                                                                                                                                                | `true`           |
 | `thinWaterFieldShadow`                         | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above); no target without it                         | `true`           |
