@@ -1,13 +1,12 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
-import { openWaterFrame } from './waterFrame.ts'
+import { openWaterFrame, type WaterFrame } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterDepthMarked } from '../waterTargets.ts'
 import {
   encodeColourCopy,
   encodeComposite,
   encodeCloudsBehindWater,
-  encodeFogBehindWater,
   encodeDepthPrepass,
   encodeRefractionMask,
   encodeSceneDepth,
@@ -18,13 +17,19 @@ import {
   handOverDepth,
 } from './waterPassPhases.ts'
 
+/** Whether every program the frame's passes read is compiled: the water's set, asked in any case, and those of the fog behind it. */
+function programsLanded(rt: WebgpuPagesRuntime, device: GPUDevice, frame: WaterFrame) {
+  const landed = waterProgramsLanded(device, frame.pipelines, rt.run.gate)
+  return landed && frame.fogCopy?.ready !== false
+}
+
 /**
  * THE THIN WATER'S PASSES, after the opaque scene is lit and before any translucent layer is
  * drawn over it (`encodeBlend`), in the order the water has:
  *  1. the water's depth (`WATER_DEPTH_PASS`, with `thinWaterDepthPrepass`): the scene's depth
  *     copied, the water drawn into the copy — before the lights where the sun's shadow pages are
  *     marked at the water's surface (`encodeWaterDepth`); without it the shading writes the scene's
- *     depth itself;
+ *     depth itself, and the pass is drawn only where a fog behind the water reads it (4b);
  *  2. the scene without the water: its linear depth, at `thinWaterRefractionDownsample`
  *     (`WATER_COPY_PASS`);
  *  3. the tiles that hold water (`WATER_TILES_PASS`), when the composite or the colour copy is tiled
@@ -32,7 +37,8 @@ import {
  *     with subgroup operations where `thinWaterWaveOps` and the device allow;
  *  4. the scene's colour (`WATER_COPY_PASS`): over the target, or the listed tiles alone where the
  *     refraction mask limits what is read, undownsampled;
- *  4b. the height fog on that copy (`encodeFogBehindWater`, `thinWaterUnderwaterFogWhenCameraIsAboveWater`, off by default);
+ *  4b. in the same pass, the fog that lies behind the water on that copy (`fsWaterFogCopy`): the fog without end under the sky, less the one up
+ *     to the water, and, with `thinWaterUnderwaterFogWhenCameraIsAboveWater` (off by default), the height fog over the surfaces;
  *  4c. the clouds on that copy (`encodeCloudsBehindWater`), for a camera that may intersect the water without being under it;
  *  5. the mask of the refraction (`WATER_MASK_PASS`) where a culling asks for it;
  *  6. the water shaded over the scene (`WATER_PASS`, `fsWater`): volume and lights, no blend, its
@@ -55,14 +61,13 @@ export function encodeWater(
   const frame = openWaterFrame(rt, device, encoder, key)
   // One chain: each pass reads what the one before wrote (the depths, the tiles, the copies, the
   // shaded surface), so none is encoded while a program of the water's set compiles — no frame held
-  // for it past the preparation (`waterProgramsLanded`).
-  if (!frame || !waterProgramsLanded(device, frame.pipelines, rt.run.gate)) return 0
+  // for it past the preparation (`programsLanded`).
+  if (!frame || !programsLanded(rt, device, frame)) return 0
   const drawn =
     (waterDepthMarked(rt) ? 0 : encodeDepthPrepass(frame)) +
     encodeSceneDepth(frame) +
     encodeTileList(frame) +
     encodeColourCopy(frame) +
-    encodeFogBehindWater(frame) +
     encodeCloudsBehindWater(frame) +
     encodeRefractionMask(frame) +
     encodeShading(frame) +
@@ -86,7 +91,7 @@ export function encodeWaterDepth(
   key?: Partial<ContractKey>,
 ) {
   const frame = openWaterFrame(rt, device, encoder, key)
-  if (!frame?.prepass || !waterProgramsLanded(device, frame.pipelines, rt.run.gate)) return 0
+  if (!frame?.prepass || !programsLanded(rt, device, frame)) return 0
   frame.targets.depthAheadFor = rt.run.frame
   return encodeDepthPrepass(frame)
 }

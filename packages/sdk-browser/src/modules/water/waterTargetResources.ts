@@ -57,7 +57,7 @@ export const waterViews = (textures: ReturnType<typeof waterTextures>) => ({
   sun: textures.sun?.createView(),
 })
 
-/** The tiles' buffers: a bit a tile, the list, the indirect draw's arguments (six vertices a tile), the arguments of
+/** The tiles' buffers: two bits a tile (it holds water; the sky is behind that water), the list, the indirect draw's arguments (six vertices a tile), the arguments of
  *  the indirect dispatch a workgroup a listed tile (`csWaterDispatch`) and the count of the list as a uniform. */
 export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDown: number) {
   const buffer = (label: string, bytes: number, usage: number) =>
@@ -65,7 +65,7 @@ export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDo
   const tiles = tilesAcross * tilesDown
   const tileMask = buffer(
     'tile mask',
-    ceilDiv(tiles, 32) * 4,
+    ceilDiv(tiles, 32) * 8,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   )
   const tileList = buffer('tile list', tiles * 4, GPUBufferUsage.STORAGE)

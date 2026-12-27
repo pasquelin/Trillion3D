@@ -3,7 +3,8 @@
 // drawn over and over down the pole, a pale doubled trace beside it. The volume is the shipped one (`waterRefraction.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { seen, type Shot } from './waterRefraction.fixture.ts'
+import { seen } from './waterRefraction.fixture.ts'
+import type { Shot } from './waterShot.fixture.ts'
 
 const VIEW = [1280, 720] as const
 /** A leaning pole, twelve pixels of the display wide, and a rock, each out of the water, seen from low over it at half the scale. */
