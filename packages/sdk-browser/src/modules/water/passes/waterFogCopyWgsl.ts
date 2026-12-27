@@ -15,11 +15,20 @@ import { SURFACE_WORDS } from '../../../materials/surface/surfaceOutputs.ts'
 import { WATER_PARAMS_WGSL } from '../waterLayout.ts'
 import { waterTileVertexWgsl } from '../waterTileVertexWgsl.ts'
 
-/** The group 1 of the fog laid on the scene's copy: the water's uniform, the tiles' list, the copy's linear depth and the water's depth.
+/** The group 1 of the fog laid on the scene's copy: the water's uniform, the tiles' list, the copy's linear depth, the water's depth and the
+ *  tiles' mask.
  *  The group 0 is the fog pass's own. */
-export const WATER_FOG_COPY_BINDINGS = { params: 0, tiles: 1, linear: 2, water: 3 } as const
+export const WATER_FOG_COPY_BINDINGS = {
+  params: 0,
+  tiles: 1,
+  linear: 2,
+  water: 3,
+  mask: 4,
+} as const
 const B = WATER_FOG_COPY_BINDINGS
 
+/** The entry of the listed tiles the fog is drawn over. */
+export const WATER_SKY_TILE_ENTRY = 'waterSkyTileVertex'
 /** The entry of the fog laid on the scene's copy. */
 export const WATER_FOG_COPY_ENTRY = 'fsWaterFogCopy'
 
@@ -40,6 +49,15 @@ const fogCopyText = `
 @group(1) @binding(${B.params}) var<uniform> water:WaterParams;
 @group(1) @binding(${B.linear}) var sceneLinear:texture_2d<f32>;
 @group(1) @binding(${B.water}) var waterDepth:texture_depth_2d;
+@group(1) @binding(${B.mask}) var<storage,read> tileMask:array<u32>;
+// A listed tile, or no area where each of its pixels has a surface behind the water and none of those takes a fog: each would be left.
+@vertex fn ${WATER_SKY_TILE_ENTRY}(@builtin(vertex_index) v:u32,@builtin(instance_index) i:u32)->@builtin(position) vec4f{
+ let packed=waterTiles[i];
+ let at=(packed>>16u)*water.tiles.x+(packed&0xffffu);
+ let sky=(tileMask[arrayLength(&tileMask)/2u+(at>>5u)]>>(at&31u))&1u;
+ if(sky==0u&&water.fogs.y==0.0){return vec4f(0.0,0.0,0.0,1.0);}
+ return waterTileCorner(packed,v);
+}
 fn skyBehindWater(full:vec2f,flag:u32,eye:vec3f)->vec4f{
  let clear=vec4f(0.0,0.0,0.0,1.0);
  var whole=clear;
@@ -82,7 +100,7 @@ fn skyBehindWater(full:vec2f,flag:u32,eye:vec3f)->vec4f{
  return vec4f(preExposed(over.rgb),1.0-over.a);
 }`
 
-/** The program of the fog laid on the scene's copy, over the whole copy (`fullscreen`) or the listed tiles (`waterTileVertex`). */
+/** The program of the fog laid on the scene's copy, over the whole copy (`fullscreen`) or the listed tiles (`waterSkyTileVertex`). */
 export const waterFogCopyShader = (fogSphere: boolean) =>
   wgslModule(
     wgslBlock(
