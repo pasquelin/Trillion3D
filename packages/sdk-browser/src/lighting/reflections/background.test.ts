@@ -23,6 +23,7 @@ test('the background is scene radiance: the lighting writes it into the lit imag
     display: [1, 0, 0, 0],
     preExposure: [0.5, 1, 0, 0],
     views: [0, 0, 0, 0],
+    reflection: [1, 1, 0, 0],
   }
   let fog = false
   const empty = { textureLoad: () => [0, 0, 0, 0], words: {}, colours: {}, depth: {} }

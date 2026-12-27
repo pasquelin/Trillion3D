@@ -3,7 +3,6 @@ import { ripplesGroup } from '../ripples/ripples.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { feedbackAttachment } from '../../../frame/prepare/attachments.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
-import { litImageShown } from '../../../frame/prepare/lit.ts'
 import { bindForwardReflection } from '../../../lighting/reflections/group.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import {
@@ -22,6 +21,7 @@ import { waterBlendGroup } from '../waterBlendGroups.ts'
 import { emptyGroup } from '../../../blend/transmission/distortionGroups.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { WATER_GROUP, WATER_TILE_PIXELS } from '../waterLayout.ts'
+import { drawWaterFogCopy } from './waterFogCopy.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
@@ -76,9 +76,10 @@ const velocityInPrepass = (f: WaterFrame) =>
 /** The depth pass's descriptor, held: the copy of the scene's depth loaded and stored, its view the image's. */
 const DEPTH_PREPASS = frameRecord(depthOnlyPass(WATER_DEPTH_PASS))
 
-/** The water's depth: the scene's copied, the water drawn into the copy. Returns the draws encoded. */
+/** The water's depth: the scene's copied, the water drawn into the copy. Without the depth pass, only where the fog behind the water is laid,
+ *  which reads it before the shading writes it. Returns the draws encoded. */
 export function encodeDepthPrepass(f: WaterFrame) {
-  if (!f.prepass) return 0
+  if (!f.prepass && !f.fogCopy) return 0
   const { encoder, rt, device, width, height } = f
   copySceneDepth(f)
   DEPTH_PREPASS.depthStencilAttachment.view = f.targets.views.waterDepth
@@ -157,7 +158,8 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   return 3
 }
 
-/** The scene's colour, over the image or over the listed tiles alone. Returns the draws encoded. */
+/** The scene's colour, over the image or over the listed tiles alone, then the fog that lies behind the water (`waterFogCopyWgsl.ts`): the image
+ *  lays its fog up to the water alone, once the water is shaded. Returns the draws encoded. */
 export function encodeColourCopy(f: WaterFrame) {
   const { stages, targets } = f
   const { tiledCopy } = f
@@ -172,31 +174,12 @@ export function encodeColourCopy(f: WaterFrame) {
   pass.setBindGroup(0, f.scene.copy)
   if (tiledCopy) pass.drawIndirect(targets.tileArgs, 0)
   else pass.draw(3)
+  // Over the tiles that hold water wherever they are listed by now, though the copy is whole: but for the fog of the beds, which the
+  // water may read beyond its tiles, and a copy smaller than the image, whose reads mix the texels of the tile beside.
+  const tiled = tiledCopy || (f.listed && f.prepass && !f.fogsBeds && targets.factor === 1)
+  if (f.fogCopy) drawWaterFogCopy(f.device, pass, f.fogCopy, targets, tiled)
   pass.end()
-  return 1
-}
-
-/** The height fog laid on the colour copy at the depths of the copy's linear depth (`thinWaterUnderwaterFogWhenCameraIsAboveWater`): the
- *  fog behind the water, the copy being what the water refracts. Not with the camera under the water, whose fog is laid before the water
- *  (`encodeBlend`): it would be laid twice. Returns the draws encoded. */
-export function encodeFogBehindWater(f: WaterFrame) {
-  const { rt, targets } = f
-  const deferred = rt.gpu.deferred
-  if (!f.settings.thinWaterUnderwaterFogWhenCameraIsAboveWater || !deferred) return 0
-  if (waterViewOf(rt).stage !== 'after') return 0
-  if (
-    !litImageShown(rt) ||
-    !(rt.lights.store.environment?.fog || (rt.gpu.fogSphere?.plan.count ?? 0) > 0)
-  )
-    return 0
-  deferred.fogBehindWater(
-    f.encoder,
-    targets.views.sceneColor,
-    targets.views.sceneDepth,
-    f.copyWidth,
-    f.copyHeight,
-  )
-  return 1
+  return f.fogCopy ? 2 : 1
 }
 
 /** The clouds laid on the colour copy, for a camera that may intersect the water without being under it (`waterViewOf`): the copy is what the
@@ -266,7 +249,7 @@ export function encodeShading(f: WaterFrame) {
     f.rt,
     f.device,
     pass,
-    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated) },
+    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated, f.skyShare) },
     // The part of the blend group the shading reads (`waterBlendLayout`).
     { water: 'only', group: waterBlendGroup(f.rt, f.device, 'shade') },
   )
