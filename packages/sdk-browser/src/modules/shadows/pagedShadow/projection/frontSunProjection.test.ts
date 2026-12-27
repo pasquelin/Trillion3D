@@ -32,7 +32,7 @@ test("the suns' projection runs over the front layer into a mask apart, of the o
     subsurface: view('subsurface'),
     lobes: view('front lobes'),
   }
-  // The opaque suns' mask: a share and an occluders' distance a sun.
+  // The opaque suns' mask: a layer a sun, its share.
   const like = device.createTexture({
     size: [64, 32, 2],
     format: 'r32float',

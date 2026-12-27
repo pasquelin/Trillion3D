@@ -1,7 +1,7 @@
 // A blended surface's trace answers a window from the shadow pool's edge bounds only where the sixteen taps would answer the
 // same, to the bit (`shadowTraceWgsl.ts`, `pagedShadowFragmentTraceWgsl`; `traceFilteredWgsl.ts`, `pagedShadowPcfEdge`): the bounds are the
 // pool's, a tile of a page's texels each, so they hold for a fragment in front of the opaque depth as for an opaque pixel. The
-// penumbra scene's blended receiver, traced under the sun's filtered read, held: with the engine's test its image is the
+// penumbra scene's blended receiver, behind a pane (the front layer reads its suns' shadow projected, and traces none), traced under the sun's filtered read, held: with the engine's test its image is the
 // taps' alone pixel for pixel, the same as a second device's with the test (the floor), and the answers swapped move pixels
 // — the test answered them. The layouts made must hold the bounds for the blends' fragment stage (`holdsShadowEdges`).
 //
