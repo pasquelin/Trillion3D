@@ -52,6 +52,9 @@ test('the first lit frame creates no shadow pipeline at once: prepare compiled t
     const prepared = shadow(made.async)
     assert.ok(prepared.length >= 20, `${prepared.length} shadow pipelines compiled by prepare`)
     assert.ok(prepared.includes('pagedShadow.projection'), "the projection's pipeline")
+    // The sun traces no ray (the default): the frame lists its penumbra's tiles, and filters no mask of it.
+    assert.ok(prepared.some((name) => name.startsWith('pagedShadow.denoise.tiles')))
+    assert.ok(!prepared.includes('pagedShadow.denoise.sun'), 'no filter of a mask with no grain')
     // The one-sided and the two-sided tiers: a first double-sided material waits for no compile.
     const drawn = pagedShadowRenderTiersDrawn({ twoSided: true, voxels: false })
     for (const tier of drawn)
