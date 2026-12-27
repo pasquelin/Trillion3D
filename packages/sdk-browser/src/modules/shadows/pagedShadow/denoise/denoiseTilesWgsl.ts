@@ -122,35 +122,36 @@ fn dnStripWay(k:u32,at:vec2i)->vec2f{
 /** The size of the penumbras over the group's tile \`tile\`, a byte a sun: the largest of the tiles of its window whose reach comes to
  *  it, over the pixels between the two; none for a sun of which no tile within that reach keeps a light to spread. A penumbra lies
  *  in the strip its disk sweeps along the light (\`dn.suns\`), as wide each way as the size its tile keeps: a sun low over the ground
- *  lists no tile beside it. */
-fn dnPenumbraSize(tile:vec2i,at:vec2i)->u32{
- var size=vec4u(0u);
- var reach=vec4f(0.0);
- var light=vec4f(1e9);
- // The light's direction in the screen at the tile, a sun, and how far the tile and another span across it.
- var ways:array<vec2f,${PENUMBRA_SUNS}>;
+ *  lists no tile beside it. \`reaches\` is the farthest reach of each sun over the group's window (\`dnWindowReach\`), which bounds the tiles read. */
+fn dnPenumbraSize(tile:vec2i,at:vec2i,reaches:u32)->u32{
+ var word=0u;
  for(var k=0u;k<${PENUMBRA_SUNS}u;k++){
-  ways[k]=dnStripWay(k,at);
- }
- for(var y=-DN_REACH_TILES;y<=DN_REACH_TILES;y++){
-  for(var x=-DN_REACH_TILES;x<=DN_REACH_TILES;x++){
-   let held=tile+vec2i(x,y)+vec2i(DN_REACH_TILES);
-   let w=dnWindow[held.y*DN_WINDOW+held.x];
-   let gap=length(vec2f(max((abs(vec2i(x,y))-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))))*DN_REACH_STEPS;
-   for(var k=0u;k<4u;k++){
-    if((w.x&(1u<<k))!=0u){light[k]=min(light[k],gap);}
+  let farthest=dnReachOf(reaches,k);
+  if(farthest==0u){continue;}
+  // The tiles that reach comes to: a farther one spreads no penumbra here, and its light is past any that does.
+  let window=min(DN_REACH_TILES,(i32(farthest)/${PENUMBRA_REACH_STEPS}+DN_TILE-1)/DN_TILE);
+  // The light's direction in the screen at the tile, and how far the tile and another span across it.
+  let way=dnStripWay(k,at);
+  var size=0u;
+  var reach=0.0;
+  var light=1e9;
+  for(var y=-window;y<=window;y++){
+   for(var x=-window;x<=window;x++){
+    let held=tile+vec2i(x,y)+vec2i(DN_REACH_TILES);
+    let w=dnWindow[held.y*DN_WINDOW+held.x];
+    let gap=length(vec2f(max((abs(vec2i(x,y))-vec2i(1))*DN_TILE+vec2i(1),vec2i(0))))*DN_REACH_STEPS;
+    if((w.x&(1u<<k))!=0u){light=min(light,gap);}
     let r=f32(dnReachOf(w.y,k));
     if(!(r>0.0&&r>=gap)){continue;}
-    let across=abs(f32(x)*ways[k].y-f32(y)*ways[k].x)-abs(ways[k].x)-abs(ways[k].y);
-    let held=dnSizeOf(w.x,k);
-    if(across*f32(DN_TILE)>exp2(f32(held)/${PENUMBRA_SIZE_STEPS}.0-${PENUMBRA_SIZE_OCTAVES}.0)){continue;}
-    size[k]=max(size[k],held);
-    reach[k]=max(reach[k],r);
+    let across=abs(f32(x)*way.y-f32(y)*way.x)-abs(way.x)-abs(way.y);
+    let own=dnSizeOf(w.x,k);
+    if(across*f32(DN_TILE)>exp2(f32(own)/${PENUMBRA_SIZE_STEPS}.0-${PENUMBRA_SIZE_OCTAVES}.0)){continue;}
+    size=max(size,own);
+    reach=max(reach,r);
    }
   }
+  if(light<=reach){word|=size<<(8u*k);}
  }
- var word=0u;
- for(var k=0u;k<4u;k++){if(light[k]<=reach[k]){word=word|(size[k]<<(8u*k));}}
  return word;
 }
 /** The marks of the suns' penumbra: a tile is listed where one reaches it, and its flag is the size of each sun's. */
@@ -162,7 +163,8 @@ fn pagedShadowPenumbraMark(@builtin(workgroup_id) group:vec3u,@builtin(local_inv
  if(t.x>=dnTilesX()||t.y>=dnTilesY()){return;}
  let at=u32(t.y*dnTilesX()+t.x);
  var size=0u;
- if(atomicLoad(&dnWindowReach)!=0u){size=dnPenumbraSize(vec2i(lane.xy),t);}
+ let reaches=atomicLoad(&dnWindowReach);
+ if(reaches!=0u){size=dnPenumbraSize(vec2i(lane.xy),t,reaches);}
  dnFlags[at]=size;
  if(size!=0u){
   let slot=atomicAdd(&dnCounter,1u);
