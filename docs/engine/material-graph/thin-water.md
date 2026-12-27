@@ -60,6 +60,9 @@ water, and is never read. A place with no bed, past the end of one, gives no dep
 and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the
 composite adds; with `thinWaterReflection: 'disabled'`, or in the view of the indirect diffuse light, which adds no reflection, nothing is.
 
+Layers' pass: an image whose only see-through surfaces are water opens no layers' pass (`drawnByWater`), whether `thinWaterSteadyBed` is on or off. The
+pass would clear its targets and compose nothing.
+
 Steady bed (`thinWaterSteadyBed`, off by default): bed motion and bed samples, below, run only where this setting is on. Off, the water's
 shading is the variant that reads the bed between four texels (`WATER_STEADY_BED`), the history update and the rejection are the plain programs, and no
 pass nor texture of theirs is made (`waterPlaced` gives 0). Turned on, the water keeps the plain variant until its own is compiled; turned off, the
@@ -95,7 +98,7 @@ scene changes over the nine by more than a hundredth. It reads the light they ad
 the value of the layers that act on the display (`displayFilter.ts`), so every blend mode counts; under a pane all alike the bed moves as in the open. Reads a rendered texel, shared by its tile of 8 x 8: 1.6 of the normals;
 where a place is told, 1.6 of the image and of each of the layers' four targets if the image draws layers in them, 1.6 of the glass's offsets if it bends
 the scene. Layers drawn smaller than the image cost four times theirs. An image that draws no layer runs a smaller program that reads none of it
-(`placeHoldOpenShader`), and opens no layers' pass at all (`drawnByWater`). It lays the place, the centre where the bed is held, on that word of the update's buffer (`toldBits`).
+(`placeHoldOpenShader`). It lays the place, the centre where the bed is held, on that word of the update's buffer (`toldBits`).
 What is laid on the lit image itself after the water is unknown to the pass: the layers composed before a depth of field, those drawn by
 rays, the hair strands, the clouds where the eye stands above their base. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
 

@@ -35,7 +35,7 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterUnderwaterPreciseTraceDistance:
     "Metres of the sphere at the camera that verifies the camera overlaps a body once it is under the body's surface; 0.1 by default.",
   thinWaterVelocityOutputPass:
-    "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone, or, where the image is drawn smaller than its display and shows the bed more than the reflection, as the bed seen through the ripples does.",
+    "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone, or, where `thinWaterSteadyBed` is on, the image is drawn smaller than its display and shows the bed more than the reflection, as the bed seen through the ripples does.",
   thinWaterSteadyBed:
     "Whether the edges of what lies under the water stay steady and unbroken in an image drawn smaller than its display; false by default. The water then tells the temporal pass where it read its bed, and how the bed moves as the surface bends it. It costs GPU time in such an image that shows water, and nothing in one drawn at its display's size.",
   thinWaterShadersSupportFieldShadow:
