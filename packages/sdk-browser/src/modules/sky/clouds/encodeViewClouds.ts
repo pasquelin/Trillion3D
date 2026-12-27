@@ -25,7 +25,7 @@ import {
   pagedShadowConsumerResources,
   pagedShadowOrStandIns,
 } from '../../../lighting/shadows/pagedShadow/frame/pagedShadowConsumers.ts'
-import { preExposureOf } from '../../../post/exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import { litImageShown } from '../../../frame/prepare/lit.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
@@ -386,7 +386,7 @@ function frameOf(
     camera: cam,
     allocated,
     view: size,
-    preExposureRatio: preExposureOf(rt).now / view.last.preExposure,
+    preExposureRatio: exposureChange(preExposureOf(rt).now, view.last.preExposure),
     sceneDepth: depthView,
     // The fog drawn into textures of its own takes the clouds in its first level, not the lit image.
     hdr: made.key.debugView === 0 ? (separate ?? hdrView) : hdrView,

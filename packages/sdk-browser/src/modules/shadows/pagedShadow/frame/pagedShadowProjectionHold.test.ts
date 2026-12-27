@@ -54,6 +54,21 @@ test('a frame with the last projection’s inputs holds its mask', () => {
   )
 })
 
+test('the mask of an image a cluster still appears in is never held: the next image projects again, the last dithered pixels in its depth', () => {
+  const hold = createPagedShadowProjectionHold()
+  const project = (arriving: boolean) => {
+    hold.inputs.arriving = arriving
+    const held = hold.held(mask)
+    if (!held) hold.keep()
+    return held
+  }
+  assert.equal(project(true), false)
+  assert.equal(project(true), false, 'the depth gained pixels, no input changed')
+  assert.equal(project(false), false, 'whole at last: the mask of its own depth')
+  assert.equal(project(false), true, 'nothing arrives: held')
+  assert.equal(project(true), false, 'another arrives')
+})
+
 test('any input that changed runs the projection again', () => {
   const moved = Float64Array.from(IDENTITY)
   moved[12] = 1e-12

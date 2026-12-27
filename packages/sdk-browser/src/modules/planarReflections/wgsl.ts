@@ -3,7 +3,10 @@ import { PI } from '../../../../math/src/wgsl/constants.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { SCREEN_SPACE_SURFACE_WGSL } from '../../lighting/screenSpaceTracing/rayCastWgsl.ts'
-import { SCREEN_SPACE_GROUP } from '../../lighting/screenSpaceTracing/screenSpaceView.ts'
+import {
+  SCREEN_SPACE_GROUP,
+  SCREEN_SPACE_PRE_EXPOSED_WGSL,
+} from '../../lighting/screenSpaceTracing/screenSpaceView.ts'
 
 /**
  * THE PROGRAMS OF A PLANAR REFLECTION: the prefilter that turns the mirrored view's lit image into the reflection image, and the composite that lays
@@ -155,7 +158,8 @@ fn planarReflection(P:vec3f,N:vec3f,rough:f32)->vec4f{
  let seen=textureSampleLevel(colorImage,colorSampler,ndc*vec2f(0.5,-0.5)+vec2f(0.5),0.0);
  // The image is premultiplied by its coverage (none where it was not written, the other reflections showing there): the fades weigh its light and its coverage alike, a light that covers
  // nothing (an additive layer over the sky) fading at the box's edge as a surface does.
- return vec4f(seen.rgb*k,k*seen.a);
+ // The mirrored view runs no post: its light is the scene's, put under the main image's pre-exposure as the target holds it.
+ return vec4f(preExposed(seen.rgb*k),k*seen.a);
 }
 @fragment fn planarCompositeMain(@builtin(position) at:vec4f)->@location(0) vec4f{
  let pixel=vec2i(at.xy);
@@ -175,6 +179,7 @@ export const PLANAR_PREFILTER_CODE = wgslProgram(PREFILTER_TEXT, [PI, FULLSCREEN
 /** The composite's program: entry `planarCompositeMain` over the full-screen triangle (`fullscreen`). */
 export const PLANAR_COMPOSITE_CODE = wgslProgram(COMPOSITE_TEXT, [
   SCREEN_SPACE_SURFACE_WGSL,
+  SCREEN_SPACE_PRE_EXPOSED_WGSL,
   FULLSCREEN_VERTEX,
 ])
 export const PLANAR_PREFILTER_ENTRY = 'planarPrefilterMain'

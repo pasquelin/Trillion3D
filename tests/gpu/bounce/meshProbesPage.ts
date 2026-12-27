@@ -66,7 +66,7 @@ export async function drawCase({
   turn,
   invalidate,
 }: MeshProbesCase): Promise<MeshProbesReading> {
-  const sink = listenToWorldDevices()
+  const sink = await listenToWorldDevices()
   const { openMeasuredWorld } = await measurementSdk()
   const { factory, runtime } = runtimeKeepingEngine()
   const canvas = proofCanvas('mesh-probes')
@@ -109,6 +109,9 @@ export async function drawCase({
     reading.sceneRays = await wordOf(device, probes.resources.sceneRays, 3)
     reading.meshRays = await wordOf(device, probes.resources.meshRays, 3)
     if (invalidate) {
+      // The revision the turn below moves too, by hand: the view's temporal histories follow it again
+      // (`imagesSinceChange`), the disturbance the control and the turn share. The world's own
+      // `invalidate` asks its loop alone, which this world, not interactive, has none of.
       rt!.run.gate.resourcesChanged(CAUSE.invalidate)
       reading.held &&= (await settle(world, POSE)) !== null
       reading.invalidated = Array.from(new Uint8Array(await world.capture()))

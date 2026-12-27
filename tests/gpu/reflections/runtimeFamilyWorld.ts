@@ -1,6 +1,7 @@
 // The world of one case of the family (`runtimeFamilyCases.ts`), made at run time — no cooked proxy —: the
 // floor, the shapes as their meshes, the camera. The background is black and the one light is a hemisphere
-// of no intensity, so a floor shows only what it reflects and a dark body brings back nothing.
+// of no intensity, so a floor shows only what it reflects: a body's emission, and the light the others and the floor throw on it
+// that its colour sends back (`runtimeFamilyLight.ts`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
 import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
@@ -14,6 +15,7 @@ import type { Geometry } from '../../../packages/sdk-core/src/world/geometry/geo
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { FamilyCase, Rgb, Shape } from './runtimeFamilyCases.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** A linear colour: an array is read as it is, never as the sRGB a hex string names. */
 const linear = (c: Rgb): [number, number, number] => [c[0], c[1], c[2]]
@@ -93,7 +95,7 @@ function shapeMesh(s: Shape) {
 
 /** The world of case `c` on `canvas`; `moved()` carries the moving shapes to where their moves end. */
 export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
-  const world = createWorld(canvas)
+  const world = createWorld(canvas, { quality: PROOF_QUALITY })
   // The shapes are made at run time: no compiler gave them a distance field, so each is built one.
   world.worldField = { runtimeMeshFields: true }
   world.scene.background = math.color('#000000')

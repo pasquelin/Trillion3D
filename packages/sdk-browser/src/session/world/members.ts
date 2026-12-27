@@ -6,7 +6,7 @@ import type { LoadedModel } from './models/loadedModel.ts'
 import { isDecalNode, isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { PlacedObject } from '../../../../sdk-core/src/world/object/placedObjects.ts'
-import { notePlaced } from '../../placement/coplanar/placedOrder.ts'
+import { enteredWorld } from '../../placement/coplanar/placedNodes.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
  *  meshes, models and volumes, and whether a light entered or left. The meshes and the models count
@@ -64,18 +64,22 @@ function enter(members: Members, node: Object3D, taken: Taken) {
     if (child instanceof PlacedObject) members.placedObjects.add(child)
     if ((child as Mesh).isMesh) {
       const apart = apartOf(members, child)
-      if (!apart) row(child)
       if (apart) apart.add(child as Mesh)
-      else if (!members.meshes.has(child as Mesh)) {
-        members.meshes.add(child as Mesh)
-        taken.added.push(child as Mesh)
-        notePlaced(child)
+      else {
+        row(child)
+        if (!members.meshes.has(child as Mesh)) {
+          members.meshes.add(child as Mesh)
+          taken.added.push(child as Mesh)
+          enteredWorld(child)
+        }
       }
     }
     if (!(child as LoadedModel).isLoadedModel) return
     row(child)
     if (members.models.has(child as LoadedModel)) return
     members.models.add(child as LoadedModel)
+    // A model moved to another parent keeps its number: no row of it is looked at again.
+    if (!taken.left.includes(child as LoadedModel)) enteredWorld(child)
     taken.entered.push(child as LoadedModel)
     members.listed(child as LoadedModel)
   })
@@ -116,6 +120,7 @@ function retypeMembers(members: Members, { added, removed, moved }: Taken) {
     } else if (wasVolume || wasDecal) {
       meshes.add(mesh)
       added.push(mesh)
+      enteredWorld(mesh)
     } else moved.push(mesh)
   }
   retyped.clear()
@@ -136,29 +141,30 @@ function cameBack(members: Members, changed: Set<Object3D>, node: Object3D) {
   if (!before) return
   changed.add(node)
   retype(members, node as Mesh)
-  if (members.meshes.has(node as Mesh)) notePlaced(node)
+  if (members.meshes.has(node as Mesh)) enteredWorld(node)
   if (members.models.has(node as LoadedModel)) members.listed(node as LoadedModel)
   return before
 }
 
 type Diff = {
   parent: Object3D
-  inScene: boolean
   before: readonly Object3D[]
-  now: readonly Object3D[]
+  /** The children it holds, false for a parent the scene no longer holds. */
+  now: readonly Object3D[] | false
 }
+
+/** The nodes of `from` that `out` does not hold, in their order. */
+const without = <T extends Object3D>(from: readonly T[], out: { has(node: T): boolean }) =>
+  from.filter((node) => !out.has(node))
 
 /** Every subtree that left a changed parent leaves first, then every one that entered a parent still
  *  in the scene enters. */
 function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
-  for (const { before, now } of diffs) {
-    const kept = new Set(now)
-    for (const child of before) if (!kept.has(child)) leave(members, child, taken)
-  }
-  for (const { parent, inScene, before, now } of diffs) {
-    if (!inScene) continue
-    const held = new Set(before)
-    for (const child of now) if (!held.has(child)) enter(members, child, taken)
+  for (const { before, now } of diffs)
+    for (const child of without(before, new Set(now || []))) leave(members, child, taken)
+  for (const { parent, before, now } of diffs) {
+    if (!now) continue
+    for (const child of without(now, new Set(before))) enter(members, child, taken)
     members.known.set(parent, now)
   }
 }
@@ -176,33 +182,27 @@ function takeMembers(
   const taken: Taken = { added: [], removed: [], moved: [], entered: [], left: [] }
   members.lit = false
   // A parent destroyed since it was heard holds nothing in the scene any more.
-  const diffs = [...changed].map((parent) => {
-    const inScene = parent._alive && rooted(parent)
-    return {
-      parent,
-      inScene,
-      before: known.get(parent) ?? [],
-      now: inScene ? parent.children : [],
-    }
-  })
+  const diffs = [...changed].map((parent) => ({
+    parent,
+    before: known.get(parent) ?? [],
+    now: parent._alive && rooted(parent) && parent.children,
+  }))
   if (changed.size) members.shape++
   changed.clear()
   applyDiffs(members, diffs, taken)
   retypeMembers(members, taken)
   const { entered, left, added, removed } = taken
-  // A mesh that left and came back: moved, its row kept.
-  const back = added.length && removed.length ? new Set(removed) : undefined
-  // A model that left and came back: moved, neither.
-  const backModels = entered.length && left.length ? new Set(left) : undefined
+  // What left and came back: a mesh is moved, its row kept; a model, neither.
+  const anew = without(added, new Set(removed))
   return {
-    added: back ? added.filter((mesh) => !back.has(mesh)) : added,
-    moved: back ? taken.moved.concat(added.filter((mesh) => back.has(mesh))) : taken.moved,
-    removed: removed.filter((mesh) => !meshes.has(mesh)),
+    added: anew,
+    moved: taken.moved.concat(without(added, new Set(anew))),
+    removed: without(removed, meshes),
     lights: members.lit,
     /** The loaded models that entered and those that left, a model moved neither. */
     models: {
-      added: backModels ? entered.filter((model) => !backModels.has(model)) : entered,
-      removed: left.length ? left.filter((model) => !models.has(model)) : left,
+      added: without(entered, new Set(left)),
+      removed: without(left, models),
     },
   }
 }
