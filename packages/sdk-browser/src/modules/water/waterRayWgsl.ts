@@ -24,6 +24,8 @@ struct WaterEye{pixel:vec2f,uv:vec2f,size:vec2f,P:vec3f,V:vec3f,depth:f32,slope:
 // the ray meets a level bed for each metre the bed's depth there passes that surface's.
 struct WaterWay{offset:vec2f,toward:vec3f,depth:f32,surface:f32,reach:f32,}
 struct WaterMet{behind:WaterBehind,offset:vec2f,toward:vec3f,}
+// Where the bed beside what hides the one aimed at stands for it: the way across the image it was looked for along, a pixel long; else none.
+var<private> waterAcross=vec2f(0.0);
 // The bent ray \`r\` as far as the bed the eye's own ray meets a metre past the surface. No longer than the most slanted one under still water.
 fn waterBentRay(V:vec3f,r:vec4f,ior:f32)->vec3f{return r.xyz*(V.y/max(-r.y,max(sqrt(max(0.0,1.0-1.0/(ior*ior))),1e-4)));}
 // The bent ray \`toward\` as the view shows it from the pixel's point, a metre on: how far across, a fraction of the view, before the division
@@ -120,7 +122,11 @@ fn waterBeside(e:WaterEye,ray:WaterRay,way:WaterWay,sight:f32,hidden:f32,thick:f
  let reach=min(back,WATER_ASIDE*e.size.y);
  if(reach>0.5){
   let aside=waterAside(e,way,reach);
-  if(waterShows(aside)){return aside;}
+  if(waterShows(aside)){
+   let aimed=way.offset*e.size;
+   waterAcross=vec2f(-aimed.y,aimed.x)/max(length(aimed),1e-6);
+   return aside;
+  }
  }
  var stride=0.5*(end-free);
  var met=WaterMet(WaterBehind(0.0,vec4f(0.0),false),vec2f(0.0),way.toward);

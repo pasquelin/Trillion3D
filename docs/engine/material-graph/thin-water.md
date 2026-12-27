@@ -21,7 +21,8 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
    writes water normal, roughness, reflectance and flag beside (reflectance and flag as the bytes of
    an integer target, `rgba8uint`, `waterSpecularBytes`: the shading's five targets hold in WebGPU's
    default 32 colour bytes a sample);
-7. water velocity (`waterVelocity`, `csWaterIds`);
+7. water velocity (`waterVelocity`, `csWaterIds`), then, where a temporal pass draws a display larger than the image, the bed's
+   own over it (`encodeBedMotion`, `waterBedMotionWgsl.ts`), on the listed tiles;
 8. where a filter lays a shadow on it (`waterKeepsSun`), sun kept apart: the walk of the lights leaves it out
    of its sum (`declaredLightingApart`, `sunApart`), lit once, and the shading writes it to a fifth target,
    in-scattering too. No other image has that target, nor the pipelines that write it, compiled when a
@@ -58,6 +59,67 @@ bent at the waterline. A place whose depth is nearer than the level surface's ow
 water, and is never read. A place with no bed, past the end of one, gives no depth to aim by: the ray goes on to where it was aimed
 and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the
 composite adds; with `thinWaterReflection: 'disabled'`, or in the view of the indirect diffuse light, which adds no reflection, nothing is.
+
+Layers' pass: an image whose only see-through surfaces are water opens no layers' pass (`drawnByWater`), whether `thinWaterSteadyBed` is on or off. The
+pass would clear its targets and compose nothing.
+
+Steady bed (`thinWaterSteadyBed`, off by default): bed motion and bed samples, below, run only where this setting is on. Off, the water's
+shading is the variant that reads the bed between four texels (`WATER_STEADY_BED`), the history update and the rejection are the plain programs, and no
+pass nor texture of theirs is made (`waterPlaced` gives 0). Turned on, the water keeps the plain variant until its own is compiled; turned off, the
+next image makes its targets again without the bed's normals and vectors.
+
+Bed motion: a ripple bends the way to the bed anew at each image, so the bed slides under a still camera. A history that follows the
+surface keeps the bed's old edges under some display pixels and shows the new ones under others: dots. Where more than half of
+the bed's light reaches the eye (`WaterVolume.bend`), the vector goes to where the last image drew the same point of the bed. What moves by itself there brings its own motion: its vector is
+kept before the water's covers it (`encodeWaterMovers`), in the images where something moves (`velocity.movers`).
+The surface that showed the point then lies a little aside, and leaned otherwise: its normal is read again there, three times at the most, until
+the place stands. Read once, the vector fell short under each ripple, and the history drifted off the edges image after image.
+The shading tells the index in the water flag, a byte it wrote already: 1 to 127 there, 255 where it tells none (`waterFlag`); the pass keeps the water's normal, a word a
+texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, at the
+display's own size, or without the water's depth pass (`thinWaterDepthPrepass`), which alone tells the bed from the surface; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
+What moves gives its motion to the texels beside it too, the four about it, where it does not pass behind them. What floats or flies
+over the water gives the bed none.
+
+Bed samples: the bent ray ends between texels of the scene's copy. Read between four, an edge shows twice, one drawn pixel apart. The
+copy and the water share the image's jitter, so the two stay in place image after image and a larger display shows stairs. In an image
+drawn smaller than its display (`waterPlaced`), the shading reads the nearest texel alone (`waterNearest`) where the bed is most of the
+light and ripples do not part the places texels side by side are bent to by more than a twentieth of a texel. Past a tenth the read is
+between four again; in between, a share of each (`waterSole`). It is one gather with other weights, no read more. The bed is read once the
+light that enters the water is known, so the share it holds of the pixel is worked out once (`waterShownBed`). Ripples make texels beside each other skip or repeat a place of the bed,
+and the history, held to the colours about the sample, would lose its edges. How far they part comes from how the surface's normal turns
+over the quad and how deep the bed lies (`waterTurned`): level water reads one texel at any depth, at the edge of a stone too. It says how far off that texel lies in the length of the normal it writes (`samplePlaceWgsl.ts`), in sixteenths of a texel. The
+temporal pass's history update has a second form, `placed`, that moves its kernel by as much, from the word of the scene colour's buffer that
+lies beside the colours it reads: no texture read more. There the kernel
+is held wider, 2.2 history pixels a rendered one at the steepest (`TOLD_SLOPE`): the water bends each pixel's samples to places of its
+own, too few a cycle under a narrower one to weigh alike from one pixel to the next.
+The bed alone lies off the texels' centres: a rock, a board or a pane was sampled at them. A pass before the update (`placeHoldWgsl.ts`)
+holds the bed at its centre where one of the nine texels about it shows no water or is bent by a glass, in a still image too, and where what the layers do to the
+scene changes over the nine by more than a hundredth. It reads the light they add, their transmittance and their modulation, and the tint and
+the value of the layers that act on the display (`displayFilter.ts`), so every blend mode counts; under a pane all alike the bed moves as in the open. Reads a rendered texel, shared by its tile of 8 x 8: 1.6 of the normals;
+where a place is told, 1.6 of the image and of each of the layers' four targets if the image draws layers in them, 1.6 of the glass's offsets if it bends
+the scene. Layers drawn smaller than the image cost four times theirs. An image that draws no layer runs a smaller program that reads none of it
+(`placeHoldOpenShader`). It lays the place, the centre where the bed is held, on that word of the update's buffer (`toldBits`).
+What is laid on the lit image itself after the water is unknown to the pass: the layers composed before a depth of field, those drawn by
+rays, the hair strands, the clouds where the eye stands above their base. An image that lays one makes the next image's water read between four texels, no place told (`laidOverWater`).
+
+Beside what hides the bed the bent ray aims at, the bed next to it stands for it (`waterBeside`): the pixels of a row across the ray all
+read one place. A shift of the pixel along that row changes nothing, so the place told takes the image's own shift out along it
+(`WaterParams.jitter`): else each column of the display keeps the images shifted its way, and the bed stands in teeth. No read is added.
+
+Where a see-through or a display layer begins over a bed that ripples slide, the history of a texel follows the water's surface, or the
+layer that covers it, so the layer's outline stays straight, however far the ripples lead that history. In an image that draws layers alone, a texel of the bed reads its vector; where the bed moves, the depth
+once under a camera that moves, and two more where a layer moves by itself; then two to four bilinear taps of each of the layers' targets where its history lies aside, past the ten by ten texels its tile of 8 x 8 read.
+A veil that thickens evenly, by some 0.5 % a texel at the most along an axis, 0.35 % along a diagonal, is no edge: the bed keeps its motion under it till it has changed by 3 % where the history lies. Under a steeper one its history follows the surface. A texel whose vector is written again reads one more, with five of the depth beside something out of the water. After an image that laid something the pass cannot tell, the bed's own motion is not drawn: the history follows the surface. Nor is it before the pass that holds the bed is compiled, nor under a diagnostic view of the temporal pass.
+
+A glass that bends the scene takes the bed of another texel, which lies off that texel's centre as well: it samples the scene as far the
+other way (`distortedScene`), unless a texel read there or without that shift shows no water. A rendered pixel it bends takes one read of
+the normals, and three to eight more where the bed lies off the centre. The fog laid after the water changes too little from one
+pixel to the next to show.
+
+The water asks for that form and that pass, which compile off the frame; before they land, and in every other image, the read is between
+four texels. With `thinWaterRefractionDownsample: 2` the read is between four texels too, and the water says that it shows its bed
+(`waterPlaced` gives 2): the update then keeps the history of a pixel no sample falls on. A scene without this water compiles and runs the
+first form alone. No texture and no buffer is added.
 
 None of these passes is encoded for an image whose camera sees no water (`waterShown`): the box of each
 surface, grown by its waves, against the frustum on the CPU, read for the image to draw. A surface that bones,

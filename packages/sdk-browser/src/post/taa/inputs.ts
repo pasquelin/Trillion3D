@@ -34,6 +34,9 @@ export interface TaaInputs {
    *  layers add and the transmittance, which the thin geometry and the flicker measure read
    *  (`translucencyWgsl.ts`); absent, a 1×1 of no light and 1 is bound. */
   translucency?: GPUTextureView
+  /** What its layers that multiply the scene multiplied it by, which the pass that holds the bed beside them reads (`placeHoldWgsl.ts`);
+   *  absent, none did. */
+  modulation?: GPUTextureView
   /** Whether those layers were drawn smaller than the image (`shownTranslucencyScaled`): the programs that read them compile the
    *  bilinear read through the size they were drawn at (`translucencyWgsl.ts`); else the texel itself. */
   reducedTranslucency?: boolean
@@ -55,6 +58,16 @@ export interface TaaInputs {
   flatten?: FusedFlatten
   /** The display layers of a frame whose blends filter (`../../blend/display/displayFilter.ts`). */
   filter?: DisplayLayers
+  /** The normals the water wrote this image, as long as says where each texel sampled its colour (`samplePlaceWgsl.ts`): given by
+   *  the water that read it so (`waterPlaced`), once the update that takes it is compiled (`places`); absent, none did. */
+  place?: GPUTextureView
+  /** Whether the rejection seeks the edges of what moves by itself in the motion (`movesApart`): in an image of such water, whose depth
+   *  marks none under it, once the program that does is compiled. */
+  seeks?: boolean
+  /** Whether they tell places off the texels' centres: not where the water read its bed between four texels of a smaller copy. */
+  placeVaries?: boolean
+  /** Whether the vectors hold the bed's motion over the water (`waterBedMoves`): what a layer's edge must not follow. */
+  bedMoves?: boolean
   /** The page pool, the float pool — positions, texture coordinates — and its normal atlas a
    *  deformed or displaced pixel's triangle is read from (`deformWgsl.ts`). */
   pool: GPUBuffer
@@ -71,7 +84,7 @@ export interface TaaInputs {
   sampler: GPUSampler
 }
 /** What the history update's groups name, in their identity order. */
-export const INPUTS = ['current', 'filter'] as const
+export const INPUTS = ['current', 'filter', 'place'] as const
 
 /**
  * The history update's bindings but the display layers', reading the last image's frame `image` and

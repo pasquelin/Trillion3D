@@ -3,17 +3,24 @@
 // texel samples, under the jitter the pass gives each image (`taaJitter`, `upscalePhases`), the
 // analysis's words, a vector, the layers' word and the image's draw indices given — the history
 // kept from one image to the next, as the frames take turns.
+import { bilinearRead } from '../../materials/texture/bilinear.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { rand3dPcg16 } from '../../materials/graph/noiseHash.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { SAMPLE_PLACE_WGSL, TOLD_BIT, TOLD_MASK } from './samplePlaceWgsl.ts'
 
 export type Texel = number[]
 
+/** The bits a sampler holds a bilinear weight in, and whether a place rounds to a texel's centre by them. */
+const WEIGHT_BITS = 8
+const centred = (at: number) => Math.abs(at - Math.floor(at) - 0.5) < 2 ** -(WEIGHT_BITS + 1)
+
 /** A texture of `width × height` texels, each `fill(x, y)` at first: a load and a store at a texel,
- *  held to the texture, and a sample at the texel a coordinate falls in — the history of a still
- *  view is read at its texels' centres, where the Catmull-Rom's other taps weigh none. */
+ *  held to the texture, and the sampler's read, a texel whole at its centre — where the history of a
+ *  still view is read, the Catmull-Rom's other taps weighing none —, between four of them elsewhere. */
 export function texture(width: number, height: number, fill: (x: number, y: number) => Texel) {
   const texels = Array.from({ length: width * height }, (_, i) => [
     ...fill(i % width, Math.floor(i / width)),
@@ -24,7 +31,14 @@ export function texture(width: number, height: number, fill: (x: number, y: numb
     texels,
     size: [width, height],
     load: (p: number[]) => at(p),
-    sample: (uv: number[]) => at([Math.floor(uv[0] * width), Math.floor(uv[1] * height)]),
+    sample: (uv: number[]) => {
+      const x = uv[0] * width,
+        y = uv[1] * height
+      if (centred(x) && centred(y)) return at([Math.floor(x), Math.floor(y)])
+      return texels[0].map((_, k) =>
+        bilinearRead((i, j) => at([i, j])[k], width, height, x, y, WEIGHT_BITS),
+      )
+    },
     /** The bilinear read at `uv`, the texels past the edge held to it, as the history's sampler. */
     bilinear: (uv: number[]) => {
       const sum = texels[0].map(() => 0)
@@ -97,7 +111,7 @@ export interface StillRun {
   readonly render: readonly [number, number]
   readonly scene: (x: number, y: number) => Texel
   readonly words: Texel | ((c: readonly number[]) => Texel)
-  readonly vector?: readonly number[]
+  readonly vector?: readonly number[] | ((c: readonly number[]) => readonly number[])
   readonly word?: number
   readonly layers?: readonly number[]
   readonly colour: Texel
@@ -108,8 +122,13 @@ export interface StillRun {
   readonly images: number
   readonly first?: number
   readonly stubs?: Record<string, unknown>
-  /** Whether the history's sampler filters; else the texel a coordinate falls in, as a still view
-   *  reads it. */
+  /** Whether the display layers' history holds the last image's (`params.y`), none said it does not. */
+  readonly layersKept?: boolean
+  /** The normal the water wrote at a texel, as long as says where its colour was sampled (`withPlace`), none said none. */
+  readonly told?: (c: readonly number[]) => readonly number[]
+  /** The texels the bed is held at the centre of (`placeHold.fixture.ts`), none said none. */
+  readonly held?: (c: readonly number[]) => boolean
+  /** Whether the history's sampler weighs exactly; else by the card's steps, a texel's centre read as that texel. */
   readonly bilinear?: boolean
 }
 
@@ -125,6 +144,19 @@ const frameOf = (width: number, height: number, colour: Texel, validity: number)
   validity: texture(width, height, () => [validity, 0, 0, 0]),
 })
 export type HistoryFrame = ReturnType<typeof frameOf>
+
+const { toldBits } = shaderRun<{ toldBits: (carried: readonly number[]) => number }>(
+  wgslProgram('', [SAMPLE_PLACE_WGSL]),
+  ['toldBits'],
+  {},
+)
+
+/** The word of the texel `c`, `word` but for the place `run` tells of it, as the pass that holds the bed's texels lays it. */
+const wordOf = (run: StillRun, word: number, c: readonly number[]) => {
+  const told = toldBits(run.told?.(c) ?? [0, 0, 0])
+  if (!told) return word
+  return ((word & ~TOLD_MASK) | (run.held?.(c) ? TOLD_BIT : told)) >>> 0
+}
 
 /** A copy of `frame`, `width × height`. */
 const copyOf = (frame: HistoryFrame, width: number, height: number) => ({
@@ -148,7 +180,10 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
     next = frameOf(width, height, run.colour, run.validity)
   const viewOut = texture(width, height, () => [0, 0, 0, 0])
   const helpers = shaderRun<Helpers>(program, ['encodeVector', 'lanePixel'], {})
-  const vectorWord = helpers.encodeVector(run.vector ?? [0, 0])
+  const { vector = [0, 0] } = run
+  const one = typeof vector === 'function' ? undefined : helpers.encodeVector(vector)
+  const vectorAt = (c: number[]) =>
+    one ?? helpers.encodeVector((vector as (c: readonly number[]) => readonly number[])(c))
   // The lane of each place of a workgroup's tile of 8 × 8.
   const laneAt = new Array<number>(64)
   for (let t = 0; t < 64; t++) {
@@ -172,7 +207,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
         viewport: [width, height, 1 / width, 1 / height],
         render: [across, down, 1 / across, 1 / down],
         analysisGrid: [across, down, 1 / across, 1 / down],
-        params: [run.fresh && n === 0 ? 1 : 0, 0, 0, 0],
+        params: [run.fresh && n === 0 ? 1 : 0, run.layersKept ? 1 : 0, 0, 0],
         jitter: [jx, jy, index, index % 8],
         draws: [index, 0, 0, 0],
         history: [laws.samples, laws.hysteresis, laws.rejectedDrop, laws.movingDrop],
@@ -198,13 +233,16 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       historyOut: next.color,
       validityOut: next.validity,
       viewOut,
-      sceneWordAt: () => word,
-      vectors: { load: () => [vectorWord, 0, 0, 0] },
+      sceneWordAt: (c: number[]) => wordOf(run, word, c),
+      vectors: { load: (c: number[]) => [vectorAt(c), 0, 0, 0] },
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],
       analysisAt: (c: number[]) => [...wordsAt(c)],
       textureSampleLevel: (t: Texture, _sampler: unknown, uv: number[]) =>
         run.bilinear ? t.bilinear(uv) : t.sample(uv),
+      // Named in the scope for the gathers (`gatherOver`).
+      textureLoad: (t: Texture, p: number[]) => t.load(p),
+      textureDimensions: (t: Texture) => t.size,
       textureStore: (t: Texture, p: number[], value: Texel) => t.store(p, value),
     })
     for (const [x, y] of run.pixels) resolve([x >> 3, y >> 3, 0], laneAt[(y & 7) * 8 + (x & 7)])

@@ -65,10 +65,10 @@ ${COMPOSE_VIEW.wgsl}
 @group(1) @binding(${B.sampler}) var linearSampler:sampler;
 @group(1) @binding(${B.water}) var waterFlag:texture_2d<u32>;
 /** Whether the thin water was shaded over the pixel: the image's own pixels, a texture smaller than them holding none; the
- *  flag a byte (\`waterSpecularBytes\`), at least half of 255 where there is water. */
+ *  flag a byte (\`waterSpecularBytes\`), not zero where there is water. */
 fn isWaterPixel(pixel:vec2i)->bool{
  if(any(vec2u(pixel)>=textureDimensions(waterFlag))){return false;}
- return textureLoad(waterFlag,pixel,0).a>=128u;
+ return textureLoad(waterFlag,pixel,0).a!=0u;
 }
 /** The secondary image's texel; the colour image's where only one surface is traced. */
 fn loadSecondary(c:vec2i)->vec4f{return loadBounded(${minMax ? 'cloudSecondary' : 'cloudColour'},view.bounds,c);}
