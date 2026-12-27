@@ -364,14 +364,6 @@ export const indirectLayoutEntries = ({
   ...surfaceTargets(lobes),
 ]
 
-/** The layout of the fog behind the water: the fog pass's, and the scene without the water's linear depth. */
-export function fogBehindWaterLayoutEntries(fogSphere: boolean): GPUBindGroupLayoutEntry[] {
-  return [
-    ...heightFogLayoutEntries(fogSphere),
-    computeTextureEntry(DEFERRED_BINDINGS.waterLinearDepth, 'unfilterable-float', '2d', fragment),
-  ]
-}
-
 /** The fog pass's layout: the surface's flags and the depth, the view, the light buffer, the fog's cubemap,
  *  volume, light shafts' mask, fog spheres' lists and sampler, and the haze's volume. */
 export function heightFogLayoutEntries(fogSphere: boolean): GPUBindGroupLayoutEntry[] {

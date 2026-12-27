@@ -36,7 +36,12 @@ function waterView(code: number, walked?: { names: string[]; scope: object }) {
     ['waterFragment', ...(walked?.names ?? [])],
     {
       uni: { lightView: code, roughDiffuse: 0, shadingAccurate: 0 },
-      water: { depthRow: [0, 0, 0, 1], filters: [0, 0, 0, 0], modes: [0, 0, 0, 0] },
+      water: {
+        depthRow: [0, 0, 0, 1],
+        filters: [0, 0, 0, 0],
+        fogs: [0, 0, 0, 1],
+        modes: [0, 0, 0, 0],
+      },
       discard: undefined,
       surfaceModel: 0,
       WATER_NONE: none,
@@ -155,7 +160,12 @@ test('the forward sun is lit once, in the separated target where a filter reads 
     const { out } = waterView(0, {
       names: WALK,
       scope: {
-        water: { depthRow: [0, 0, 0, 1], filters: [0, +apart, 0, 0], modes: [0, 0, 0, 0] },
+        water: {
+          depthRow: [0, 0, 0, 1],
+          filters: [0, +apart, 0, 0],
+          fogs: [0, 0, 0, 1],
+          modes: [0, 0, 0, 0],
+        },
         directLights: { forwardRank: 2 },
         pagedShadowTraceAt: () => undefined,
         gridCell: () => 0,

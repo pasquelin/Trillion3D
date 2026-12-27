@@ -14,17 +14,26 @@ import { waterScenePipelines } from './waterSceneStages.ts'
 
 /** Each blend program's water set, with the passes' own on its device. */
 const sets = new WeakMap<WaterPipelines, ProgramSet>()
-/** Each blend program's shading that writes the separated sun, made as an image first asks it. */
-const sunSets = new WeakMap<WaterPipelines, ProgramSet>()
+/** Each blend program's shadings that write more than the plain one, made as an image first asks each. */
+const shadeSets = new WeakMap<WaterPipelines, (ProgramSet | undefined)[]>()
 
-/** Whether the shading that writes the separated sun is compiled, swapped in while it is not (`programSwapped`): the sun is lit with the
- *  water, its shadow the water's own, until it lands. */
-export function waterSunLanded(device: GPUDevice, pipelines: WaterPipelines, gate: LandingGate) {
-  let set = sunSets.get(pipelines)
-  if (!set) {
-    set = new ProgramSet('Trillion3D water separated sun', pipelines.sunPrograms)
-    sunSets.set(pipelines, set)
-  }
+/** Whether the shading that writes the separated sun (`apart`), the sky's share (`sky`) or both is compiled, swapped in while it is not
+ *  (`programSwapped`): until it lands the sun is lit with the water, its shadow the water's own, and the sky the water shows takes its fog
+ *  before the water rather than in the fog's own textures. */
+export function waterShadeLanded(
+  device: GPUDevice,
+  pipelines: WaterPipelines,
+  gate: LandingGate,
+  apart: boolean,
+  sky: boolean,
+) {
+  let held = shadeSets.get(pipelines)
+  if (!held) shadeSets.set(pipelines, (held = []))
+  const label = sky ? 'Trillion3D water sky share' : 'Trillion3D water separated sun'
+  const set = (held[+apart + 2 * +sky] ??= new ProgramSet(
+    label,
+    pipelines.shadePrograms(apart, sky),
+  ))
   return programSwapped(device, set, gate)
 }
 
