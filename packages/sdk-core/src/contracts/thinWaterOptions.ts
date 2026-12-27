@@ -59,8 +59,9 @@ import {
  * and `thinWaterTiledSceneColorCopy` restrict the reflection composite and the scene copy to the
  * 8 by 8 tiles that hold water, and `thinWaterWaveOps` lists those tiles with subgroup operations where the
  * device grants them.
+ * `thinWaterSteadyBed` keeps the edges of the bed steady in an image drawn smaller than its display, for GPU time.
  * `thinWaterUnderwaterFogWhenCameraIsAboveWater` lays the height fog on the scene copy behind the water, at the depths of the copy,
- * even when the camera is above the water.
+ * even when the camera is above the water. The sky seen through the water where no surface lies behind it takes its fog without this.
  *
  * THE CAMERA AND THE WATER. Each image the camera is tested against the water bodies (the surfaces whose material is thin water, a
  * body being the volume under the footprint of the surface, down to its depth (`mesh.waterBody.depth`), up to the surface at rest and its crest, the highest of its waves, `mesh.waves`; only a body with an underwater material, `mesh.waterBody.underwaterPostProcess`, is weighed, ranked by `mesh.waterBody.overlapPriority`, and a body is skipped where the camera stands inside a `WaterExclusionVolume` (`object.waterExclusion()`) that excludes it):
@@ -121,6 +122,9 @@ const REFRACTION_RULES = /* @__PURE__ */ (() =>
       'thinWaterRefractionDepthCullingFadeRange',
       1,
     ),
+    /** Whether the edges of what lies under the water stay steady and unbroken in an image drawn
+     *  smaller than its display; false by default. @defaultValue false */
+    thinWaterSteadyBed: flag('thinWaterSteadyBed', false),
   }))()
 
 /** The water's run-time settings by field, each with its default. */

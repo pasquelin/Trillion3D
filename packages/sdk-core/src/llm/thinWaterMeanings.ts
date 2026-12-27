@@ -27,7 +27,7 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterDepthPrepass:
     "Whether the water's depth is drawn first, ahead of its shading; true by default. The tiles and the refraction mask are made from it.",
   thinWaterUnderwaterFogWhenCameraIsAboveWater:
-    'Whether the height fog is also laid on the scene seen through the water, at the depth of what lies behind it, when the camera is above the water; false by default. It avoids artifacts when entering and leaving the water in a strong fog, and causes some when the water is looked at from afar.',
+    'Whether the height fog is also laid on the scene seen through the water, at the depth of what lies behind it, when the camera is above the water; false by default. The sky seen through the water where no surface lies behind it takes its fog without this. It avoids artifacts when entering and leaving the water in a strong fog, and causes some when the water is looked at from afar.',
   thinWaterUnderwaterTest:
     'Whether the camera is tested against the water bodies each image (a body: the volume under the footprint of a water surface, down to mesh.waterBody.depth, or to the geometry of the scene under the surface at the camera when unset; only bodies with mesh.waterBody.underwaterPostProcess are weighed, and not those a WaterExclusionVolume (object.waterExclusion()) excludes where the camera stands in it); true by default. A camera possibly in the water has the clouds composed into the scene seen through the water too, a camera under water has the sky, the fog and the clouds composed before the water. Off, no camera is ever in the water.',
   thinWaterUnderwaterTraceDistance:
@@ -36,6 +36,8 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
     "Metres of the sphere at the camera that verifies the camera overlaps a body once it is under the body's surface; 0.1 by default.",
   thinWaterVelocityOutputPass:
     "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone, or, where the image is drawn smaller than its display and shows the bed more than the reflection, as the bed seen through the ripples does.",
+  thinWaterSteadyBed:
+    "Whether the edges of what lies under the water stay steady and unbroken in an image drawn smaller than its display; false by default. The water then tells the temporal pass where it read its bed, and how the bed moves as the surface bends it. It costs GPU time in such an image that shows water, and nothing in one drawn at its display's size.",
   thinWaterShadersSupportFieldShadow:
     "Whether the water programs keep the sun apart from the rest of the water's light, for the sun's field shadow; true by default. Decided when the world opens: a write after it is refused by name, the value left as it was.",
   thinWaterFieldShadow:

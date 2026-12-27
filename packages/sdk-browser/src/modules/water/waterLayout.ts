@@ -88,6 +88,8 @@ export const WATER_REFLECTION_CODE = {
  * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`), what is told of the bed: 1 read at the nearest texel
  * and its place told, 2 that it is shown alone (`w`, `waterPlaced`); `strands` the pixels
  * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there;
+ * `fogs` the fog laid on the scene's copy (`waterFogCopyWgsl.ts`): under the sky (`x`: 1 whole, 2 its light left to the fog's own textures, 0 none),
+ * over the surfaces (`y`), and the scale and the power of the share of the image those textures scatter (`zw`);
  * `jitter` how far right and down the image is shifted, in its pixels (`xy`).
  */
 const FIELDS = [
@@ -104,6 +106,7 @@ const FIELDS = [
   ['filters', 'vec4u'],
   ['refraction', 'vec4f'],
   ['strands', 'vec4f'],
+  ['fogs', 'vec4f'],
   ['jitter', 'vec4f'],
   ...RIPPLE_FIELDS,
 ] as const

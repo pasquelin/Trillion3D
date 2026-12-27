@@ -115,7 +115,7 @@ fn waterBedAt(p:vec2i){
  // Its length says where the bed was read (withPlace); zero where no water is.
  let told=textureLoad(waterNormals,p,0).xyz;
  let N=told/max(length(told),1e-4);
- textureStore(normalsOut,p,vec4u(select(0u,keptNormal(N),flag>=128u),0u,0u,0u));
+ textureStore(normalsOut,p,vec4u(select(0u,keptNormal(N),flag!=0u),0u,0u,0u));
  let ior=waterBendOf(flag);
  if(ior==0.0||since.held==0u||view.params.x!=0.0){return;}
  let screen=screenOfTexel(p);

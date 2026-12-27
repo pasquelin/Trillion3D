@@ -26,6 +26,12 @@ trace weighed on surface reflectance, faded in over the first 50 cm of water abo
 whatever `reflectionFrontLayer` says. Water depth becomes the scene's: fog, particles and later
 transparents hide behind it.
 
+With no surface behind it, the water shows the sky: it is drawn before the water, the fog and the haze after it.
+Water that absorbs or scatters has no end there, and shows its own colour alone.
+
+In a fog, water that neither absorbs nor scatters shows that sky under the fog, as beside the water.
+`thinWaterUnderwaterFogWhenCameraIsAboveWater` is for the surfaces behind the water; the sky does not wait for it.
+
 The passes are the `water` module ([Modules](../modules.md)), on by default: a page that says
 nothing draws its water. The module is a switch over `thinWater`, not the setting: while it
 runs, the setting decides as before (`createWorld`'s option, `world.thinWater`, a saved
@@ -36,6 +42,13 @@ and cast it, and the passes' code is never fetched; switched off, every view giv
 targets and masks — its programs are kept —, and the first image after it is back on makes them
 again. The settings stay as written. `world.modules.state('water').enabled` says whether the module
 runs.
+
+## Water in an image drawn smaller
+
+In an image drawn below its display's size, the edges of what lies under the water can show dots that alternate. Set
+`thinWaterSteadyBed: true` to remove them. The bed is then read at one pixel, placed where it was read, and followed as the surface bends
+it, ripples and what moves by itself under the water included. This costs GPU time at each such image that shows water, more where a
+transparent surface covers the water. An image drawn at its display's size pays nothing. The setting can change while the world runs.
 
 ## Water that moves
 
@@ -316,8 +329,9 @@ Distances in metres (reference: centimetres):
 | `thinWaterTiledComposite`                      | Reflection composite draws only the 8x8 tiles holding water                                                                                                                                                                                                 | `true`           |
 | `thinWaterTiledSceneColorCopy`                 | Scene colour copied for those tiles only (refraction culling on, copy not downsampled)                                                                                                                                                                      | `true`           |
 | `thinWaterWaveOps`                             | Tiles listed with subgroup ops where granted                                                                                                                                                                                                                | `true`           |
-| `thinWaterDepthPrepass`                        | Water depth drawn first (tiles, refraction mask need it)                                                                                                                                                                                                    | `true`           |
+| `thinWaterDepthPrepass`                        | Water depth drawn first (tiles, refraction mask need it); off, still drawn where fog or haze lies behind water                                                                                                                                              | `true`           |
 | `thinWaterVelocityOutputPass`                  | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'`                                                                                                                                                                     | `'depthPrepass'` |
+| `thinWaterSteadyBed`                           | Steady, unbroken edges of the bed seen through water in an image drawn below the display's size; costs GPU time there, nothing at full size                                                                                                                 | `false`          |
 | `thinWaterShadersSupportFieldShadow`           | Programs may keep sun apart; decided when the world opens (a later write is refused by name)                                                                                                                                                                | `true`           |
 | `thinWaterFieldShadow`                         | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above); no target without it                         | `true`           |
 | `thinWaterShadersSupportPagedShadowFiltering`  | Programs hold the full sun-shadow trace; decided when the world opens (a later write is refused by name)                                                                                                                                                    | `false`          |
@@ -377,9 +391,7 @@ const only = object.waterExclusion('onlyListed', [lakeMesh]) // excludes the lak
 ```
 
 Water writes velocity: covered texels get camera motion at water depth and their
-visibility identifiers are cleared. Drawn below the display's size, a texel that shows the bed more than
-the surface's reflection gets the bed's motion as the water bends it, ripples and what moves by itself under the water included. The bed is then read at one
-pixel and placed where it was read, so its edges stay sharp. `screenSpace` = screen march alone (full resolution, no scene ray,
+visibility identifiers are cleared. `screenSpace` = screen march alone (full resolution, no scene ray,
 no far screen trace, no reconstruction or spatial filter), `captures` = captures + sky, `disabled` =
 no reflection.
 

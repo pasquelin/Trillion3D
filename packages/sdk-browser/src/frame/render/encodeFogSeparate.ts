@@ -22,7 +22,7 @@ import { noiseFrame } from './noiseFrame.ts'
 /**
  * THE FOG DRAWN INTO TEXTURES OF ITS OWN, in the order of the image (`../../lighting/fog/separate.ts`
  * says what the textures hold): `planSeparateFog` decides it at the entry of the image's sky and
- * clouds; the fog is composed into the textures where the plain fog would be laid, ahead of the sky
+ * clouds; the fog is composed into the textures ahead of the sky, or after the thin water shaded over it
  * (`encodeSeparateFog`), the clouds are composed into the first level instead of the lit image
  * (`separateFogTarget`), and the textures are blurred and laid over the lit image once the clouds are
  * in (`finishSeparateFog`). The alpha holdout of the fog does not apply to it.
@@ -149,12 +149,19 @@ function newState(rt: WebgpuPagesRuntime, device: GPUDevice): FogSeparateState {
   }
 }
 
-/** Composes the fog into the textures, over the lit image as it is before the sky. */
-export function encodeSeparateFog(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
+/** Composes the fog into the textures, over the lit image as it is before the sky, or once the thin water is shaded over the sky
+ *  (`water`), which then says what of it is the sky's. */
+export function encodeSeparateFog(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  water: boolean,
+) {
   const state = rt.gpu.fogSeparate
   const hdr = rt.gpu.hdrView
   if (!state?.look || !state.binding || !hdr) return
-  state.gpu.compose(encoder, state.binding.layout, state.binding.group, hdr, state.look)
+  const { layout, group } = state.binding
+  const wrote = water ? rt.blendState.waterTargets?.views : undefined
+  state.gpu.compose(encoder, layout, group, hdr, state.look, wrote)
   state.composed = true
 }
 

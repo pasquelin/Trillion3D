@@ -93,7 +93,7 @@ function viewsGroup(
   }
 }
 
-/** The distortion's application pipeline and its two held groups. */
+/** The distortion's application pipeline, the one for an image whose water tells where it read its bed (`applyPlaced`), and its two held groups. */
 export function distortionApply(
   device: GPUDevice,
   module: GPUShaderModule,
@@ -119,17 +119,24 @@ export function distortionApply(
   )
   // The application, full screen: no vertex buffer, no
   // depth, the pixels without an offset dropped by its fragment (\`distortedScene\`).
-  const apply = preparedPipeline(
-    device,
-    fullscreenDescriptor(
+  const applying = (more?: Record<string, number>) =>
+    preparedPipeline(
       device,
-      module,
-      [emptyLayout(device), applyLayout(device)],
-      'fsDistortionApply',
-      [{ format: HDR_FORMAT }],
-      'Trillion3D distortion apply',
-      constants,
-    ),
-  )
-  return { apply, distortionGroup, applyGroup }
+      fullscreenDescriptor(
+        device,
+        module,
+        [emptyLayout(device), applyLayout(device)],
+        'fsDistortionApply',
+        [{ format: HDR_FORMAT }],
+        'Trillion3D distortion apply',
+        { ...constants, ...more },
+      ),
+    )
+  let placed: ReturnType<typeof applying> | undefined
+  return {
+    apply: applying(),
+    applyPlaced: () => (placed ??= applying({ DISTORTION_PLACED: 1 })),
+    distortionGroup,
+    applyGroup,
+  }
 }

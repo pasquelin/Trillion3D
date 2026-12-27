@@ -1,5 +1,6 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { listSwapped } from '../lighting/deferred/fullscreen.ts'
+import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { clearedAttachment, loadedColourTarget } from '../gpu/core/passTargets.ts'
 import { drawBlendRuns } from './draw.ts'
 import { noModulationView } from './translucencyLayers.ts'
@@ -57,7 +58,11 @@ export function encodeDistortion(
   // The accumulation, the scene copy and the application are one chain: none runs while a program
   // of it compiles, swapped in, no frame held (`listSwapped`).
   if (!listSwapped(device, transmission.distortionChain(), rt.run.gate)) return 0
-  const applying = transmission.apply.get()!
+  // The water shaded under these layers says where it read its bed (`TaaInputs.place`): taken once the application that does is compiled.
+  const water = gpu.temporal?.inputs,
+    told = water?.placeVaries && water.place,
+    placed = told && programSwapped(device, transmission.applyPlaced(), rt.run.gate)
+  const applying = (placed ? transmission.applyPlaced() : transmission.apply).get()!
   const pass = encoder.beginRenderPass(DISTORTION)
   pass.setViewport(0, 0, width, height, 0, 1)
   pass.setBindGroup(DISTORTION_GROUP, transmission.distortionGroup(view, gpu.depthView!))
@@ -68,8 +73,6 @@ export function encodeDistortion(
     height,
   ])
   applyTarget.view = gpu.hdrView!
-  // The water shaded under these layers says where it read its bed (`TaaInputs.place`).
-  const water = gpu.temporal?.inputs
   const apply = encoder.beginRenderPass(APPLY)
   apply.setViewport(0, 0, width, height, 0, 1)
   apply.setPipeline(applying)
@@ -80,7 +83,7 @@ export function encodeDistortion(
       view,
       backdrop.distortionView,
       backdrop.colorView,
-      (water?.placeVaries && water.place) || noModulationView(device),
+      told || noModulationView(device),
     ),
   )
   apply.draw(3)

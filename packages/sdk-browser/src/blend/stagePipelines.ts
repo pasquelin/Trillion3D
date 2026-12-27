@@ -88,6 +88,8 @@ export interface TransmitPipelines {
   readonly holdout: RankedPipelines
   readonly distortion: RankedPipelines
   readonly apply: PreparedPipeline<GPURenderPipeline>
+  /** The application for an image whose water tells where it read its bed, made at the first that asks it. */
+  applyPlaced(): PreparedPipeline<GPURenderPipeline>
   /** The distortion's whole chain, its accumulation's culls then its application, made once (`listSwapped`). */
   distortionChain(): readonly PreparedPipeline<unknown>[]
   readonly applyEmpty: GPUBindGroup

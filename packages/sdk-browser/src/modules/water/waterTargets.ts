@@ -40,7 +40,7 @@ export type WaterSettings = ThinWaterValues
  * water at `1 / factor` of it (its colour, and its depth in metres along the view), the depth the water is drawn
  * into before it is shaded (a copy of the scene's, written over where the water is nearest), the
  * water's surface (its normal and roughness, its reflectance and its flag), the mask of the refraction where a culling
- * asks it (`waterMasks`) and the separated sun where a filter shadows it (`waterKeepsSun`), neither made else, the tiles that hold water (a bit a tile, the
+ * asks it (`waterMasks`) and the separated sun where a filter shadows it (`waterKeepsSun`), neither made else, the tiles that hold water (two bits a tile, the
  * list, the indirect draw's arguments), the uniform and the groups that name them. Remade when the size,
  * the factor or what reads one of those two changes, the old ones retired after the image. A pass's group names what it reads alone,
  * never a texture it draws into (`waterGroupEntries`).
@@ -274,7 +274,8 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
     held.height === height &&
     held.factor === factor &&
     !!held.mask === masked &&
-    !!held.sun === separate
+    !!held.sun === separate &&
+    !(held.bed && !readThinWaterSetting(rt, 'thinWaterSteadyBed'))
   )
     return held
   // The targets of another size, factor or set given back as the module's stop gives them back.

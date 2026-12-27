@@ -145,7 +145,7 @@ function laid(world: World, water: Water) {
   world.temporalAntialiasing = true
   // A mesh that arrives is drawn whole at once, not through the holes of its dither.
   world.loadingDisplay = { loadingDither: false }
-  world.thinWater = { thinWaterReflection: 'disabled' }
+  world.thinWater = { thinWaterReflection: 'disabled', thinWaterSteadyBed: true }
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 0] }))
   world.scene.add(flat(60, 60, [0, 0, 0], paint(PALE)))
   const swimmers: { stone: ReturnType<typeof flat>; from: number; side: number }[] = []
