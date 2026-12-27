@@ -9,7 +9,8 @@ import { rand3dPcg16 } from '../../materials/graph/noiseHash.fixture.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { taaJitter, upscalePhases } from './jitter.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
-import { HELD_BIT } from './samplePlaceWgsl.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { SAMPLE_PLACE_WGSL, TOLD_BIT, TOLD_MASK } from './samplePlaceWgsl.ts'
 
 export type Texel = number[]
 
@@ -123,6 +124,8 @@ export interface StillRun {
   readonly stubs?: Record<string, unknown>
   /** Whether the display layers' history holds the last image's (`params.y`), none said it does not. */
   readonly layersKept?: boolean
+  /** The normal the water wrote at a texel, as long as says where its colour was sampled (`withPlace`), none said none. */
+  readonly told?: (c: readonly number[]) => readonly number[]
   /** The texels the bed is held at the centre of (`placeHold.fixture.ts`), none said none. */
   readonly held?: (c: readonly number[]) => boolean
   /** Whether the history's sampler weighs exactly; else by the card's steps, a texel's centre read as that texel. */
@@ -141,6 +144,19 @@ const frameOf = (width: number, height: number, colour: Texel, validity: number)
   validity: texture(width, height, () => [validity, 0, 0, 0]),
 })
 export type HistoryFrame = ReturnType<typeof frameOf>
+
+const { toldBits } = shaderRun<{ toldBits: (carried: readonly number[]) => number }>(
+  wgslProgram('', [SAMPLE_PLACE_WGSL]),
+  ['toldBits'],
+  {},
+)
+
+/** The word of the texel `c`, `word` but for the place `run` tells of it, as the pass that holds the bed's texels lays it. */
+const wordOf = (run: StillRun, word: number, c: readonly number[]) => {
+  const told = toldBits(run.told?.(c) ?? [0, 0, 0])
+  if (!told) return word
+  return ((word & ~TOLD_MASK) | (run.held?.(c) ? TOLD_BIT : told)) >>> 0
+}
 
 /** A copy of `frame`, `width × height`. */
 const copyOf = (frame: HistoryFrame, width: number, height: number) => ({
@@ -217,7 +233,7 @@ export function runImages(run: StillRun, program: string = taaResolveShader()) {
       historyOut: next.color,
       validityOut: next.validity,
       viewOut,
-      sceneWordAt: (c: number[]) => (run.held?.(c) ? word | HELD_BIT : word),
+      sceneWordAt: (c: number[]) => wordOf(run, word, c),
       vectors: { load: (c: number[]) => [vectorAt(c), 0, 0, 0] },
       // Texel `c` of the jittered image samples the scene where the jitter brings its centre from.
       sceneColorAt: (c: number[]) => [...run.scene(c[0] + 0.5 - jx, c[1] + 0.5 + jy)],

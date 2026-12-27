@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { REPROJECT_BITS } from './reprojectWgsl.ts'
-import { HELD_BIT, SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
+import { SAMPLE_PLACE_WGSL, TOLD_MASK, TOLD_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { type HeldImage, heldTexels } from './placeHold.fixture.ts'
 
 const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => number[] }>(
@@ -17,7 +17,9 @@ const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => n
 const SIDE = 20
 /** The first column of what stands to the right. */
 const EDGE = 11
-const water = (N = [0, 1, 0]) => [...withPlace(N, [0.3, -0.2]), 0]
+/** Where the water read its bed, off a texel's centre. */
+const PLACE = [0.3, -0.2]
+const water = (N = [0, 1, 0]) => [...withPlace(N, PLACE), 0]
 const SCENE: HeldImage = {
   render: [SIDE, SIDE],
   place: () => water(),
@@ -37,6 +39,21 @@ const LAYERS: Record<string, { translucency?: number[]; modulation?: number[] }>
   'a pane that subtracts': { modulation: [0.7, 0.7, 0.7, 0] },
   'a coloured glass': { translucency: [0.02, 0.02, 0.02, 1], modulation: [0.9, 0.4, 0.4, 0] },
 }
+
+test('where the image draws no layer, its own program holds the same texels and lays the same words', () => {
+  const rock = ([x, y]: readonly number[]) => (x! >= EDGE && y! > 5 ? [0, 0, 0, 0] : water())
+  const glass = ([x]: readonly number[]) => (x! < 4 ? [0.01, 0, 0, 0] : [0, 0, 0, 0])
+  const [one, other] = [true, false].map((open) =>
+    heldTexels({ ...SCENE, place: rock, distortion: glass, open }),
+  ) as [ReturnType<typeof heldTexels>, ReturnType<typeof heldTexels>]
+  let held = 0
+  for (let i = 0; i < SIDE * SIDE; i++) {
+    const at = [i % SIDE, Math.floor(i / SIDE)]
+    assert.deepEqual([one.held(at), one.word(at)], [other.held(at), other.word(at)], `${at}`)
+    if (one.held(at)) held++
+  }
+  assert.ok(held > SIDE && held < (SIDE * SIDE) / 2, `${held}`)
+})
 
 test('in the open no texel is held; beside a rock, those that touch it', () => {
   assert.deepEqual(columns({}), [])
@@ -105,9 +122,25 @@ test('where a layer bends the scene, the bed is held, in a still image too', () 
   assert.deepEqual(columns({ distortion: bends }), past)
 })
 
-test('the bit that holds a texel is one the reprojection leaves', () => {
-  for (const bit of Object.values(REPROJECT_BITS)) assert.equal(bit & HELD_BIT, 0)
-  assert.ok(HELD_BIT < 256)
+test("a texel's word tells its place, its centre where it is held, and keeps what the update reads of it", () => {
+  for (const bit of Object.values(REPROJECT_BITS)) assert.equal(bit & TOLD_MASK, 0)
+  const { toldPlace } = shaderRun<{ toldPlace: (word: number) => number[] }>(
+    wgslProgram('', [TOLD_PLACE_WGSL]),
+    ['toldPlace'],
+    {},
+  )
+  const { word, held } = heldTexels({
+    ...SCENE,
+    place: ([x]: number[]) => (x! < EDGE ? water() : [0, 0, 0, 0]),
+  })
+  assert.ok(held([EDGE - 1, 4]) && !held([EDGE - 3, 4]))
+  // The bits under the place's, the reprojection's and its edge's, as they were.
+  for (const x of [EDGE - 3, EDGE - 1]) assert.equal(word([x, 4]) & 0xffff, 0xffff)
+  assert.equal(word([EDGE - 1, 4]) >>> 16, 0)
+  assert.deepEqual(toldPlace(word([EDGE - 1, 4])), [0, 0, 1])
+  const told = toldPlace(word([EDGE - 3, 4]))
+  assert.equal(told[2], 1)
+  for (const axis of [0, 1]) assert.ok(Math.abs(told[axis]! - PLACE[axis]!) <= 1 / 32)
 })
 
 /** The columns of a row past a tile's edge whose history follows the water's surface, under a pane over the columns `covers` tells. */

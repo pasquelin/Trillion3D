@@ -61,7 +61,6 @@ function drySlide(program: string) {
           const v = Math.abs((x + 0.13 * n) % 1.7) < 0.5 ? 0.05 : 0.6
           return [v, v, v, 1]
         },
-        stubs: { place: { load: () => [0, 1, 0, 0] } },
         vector: [(2 * -0.13) / 10, 0],
         words: [1, 1, 0, 0],
         colour: [0.3, 0.3, 0.3, 1],

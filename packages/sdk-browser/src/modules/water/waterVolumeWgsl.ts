@@ -5,19 +5,21 @@ import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
-struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,}
-// What lies behind the water where the bent ray \`bent\` meets it (\`waterRefract\`): its colour, the water's way to it and its fall under the surface, in centimetres,
-// how far the pixel lies from the shore, 0 to 1, the index it is seen through where it is most of what the pixel shows, 0 elsewhere, and where its colour was read, off the pixel.
-struct WaterBed{color:vec3f,way:f32,bent:vec4f,fall:f32,shore:f32,bend:f32,place:vec2f,}
-const WATER_NO_READ=WaterBed(vec3f(0.0),0.0,vec4f(0.0),0.0,0.0,0.0,vec2f(0.0));
-// What the water over the bed takes of its light: its reflectance head on, its roughness, its extinction, and the share a coverage leaves it.
-struct WaterOver{f0:vec3f,rough:f32,extinction:vec3f,visibility:f32,}
+// What the water shows of it (\`waterShownBed\`): its colour, the index where it is most of what the pixel shows, 0 elsewhere, and where the colour was read, off the pixel.
+struct WaterSeen{color:vec3f,bend:f32,place:vec2f,}
+const WATER_NOT_SEEN=WaterSeen(vec3f(0.0),0.0,vec2f(0.0));
+struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,seen:WaterSeen,}
+// What lies behind the water where the bent ray \`bent\` meets it (\`waterRefract\`): the water's way to it and its fall under the surface, in centimetres,
+// how far the pixel lies from the shore, 0 to 1, the index it is seen through, 0 where no bed lies there; its place in the scene's copy (\`at\`) and the texels read there;
+// how far ripples bring apart what two pixels beside each other read (\`waterSole\`); and the way along which what hides it stands (\`waterAcross\`).
+struct WaterBed{way:f32,bent:vec4f,fall:f32,shore:f32,bend:f32,at:vec2f,behind:WaterBehind,spread:f32,across:vec2f,}
+const WATER_NO_READ=WaterBed(0.0,vec4f(0.0),0.0,0.0,0.0,vec2f(0.0),WaterBehind(0.0,vec4f(0.0),false),0.0,vec2f(0.0));
 // The light the surface reflects is not let in: the share the composite adds, faded in from the shore as there, is taken off
 // what lies behind. Where nothing is added, no reflection or the view of the indirect diffuse light, nothing is taken.
 fn waterEntering(fresnel:vec3f,shore:f32)->vec3f{
  return vec3f(1.0)-fresnel*select(shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u||uni.lightView==${LIT_VIEW.indirectDiffuse}u);
 }
-fn waterBed(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32,over:WaterOver)->WaterBed{
+fn waterBed(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,graphIor:f32)->WaterBed{
  let size=uni.viewport;
  let ior=select(waterIor(0.08*specular),graphIor,graphIor>0.0);
  let uv0=clamp(in.position.xy/size,water.bounds.xy,water.bounds.zw);
@@ -48,27 +50,27 @@ fn waterBed(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,gra
  let behind=waterWorldAt(behindUv*size,size,behindDepth);
  let fall=max(0.0,(in.view.y-behind.y)*WATER_CM);
  let shore=saturate(below*WATER_CM*0.02);
- // The bed is most of what the pixel shows where more than half of its light comes to the eye.
- let fresnel=environmentBrdf(over.f0,envBrdfF90(over.f0),over.rough,max(0.0,dot(N,V)));
- let passed=over.visibility*exp(-over.extinction*volumeDepth)*waterEntering(fresnel,shore);
- let most=behindDepth<WATER_NO_BED&&passed.x+passed.y+passed.z>1.5;
- // There, and where the temporal pass takes it so, one texel of it is read, as far as \`sole\` says, and its place said.
- var sole=0.0;
- if(water.refraction.w==1.0){
-  // The quad is asked whatever this pixel shows.
-  let turned=waterTurned(N.xz,in.view.xz);
-  if(most){sole=waterSole(turned*(1.0-1.0/ior)*fall/WATER_CM);}
- }
+ // The quad is asked whatever this pixel shows. Where the temporal pass does not take the bed where it is read, it is read between four texels.
+ var spread=1e9;
+ if(water.refraction.w==1.0){spread=waterTurned(N.xz,in.view.xz)*(1.0-1.0/ior)*fall/WATER_CM;}
  if(useMoved){pixel=moved;}
- let bed=waterBedColor(behindUv,pixel,sole);
+ return WaterBed(volumeDepth,r,fall,shore,select(0.0,ior,behindDepth<WATER_NO_BED),behindUv,pixel,spread,waterAcross);
+}
+// The bed read, where the share \`passed\` of its light comes to the eye.
+fn waterShownBed(bed:WaterBed,passed:vec3f)->WaterSeen{
+ // The bed is most of what the pixel shows where more than half of its light comes to the eye. There one texel of it is read, as far
+ // as \`waterSole\` says, and its place said.
+ let most=bed.bend>0.0&&passed.x+passed.y+passed.z>1.5;
+ var sole=0.0;
+ if(most){sole=waterSole(bed.spread);}
+ let read=waterBedColor(bed.at,bed.behind,sole);
  // Beside what hides the bed, the pixels of a row all read the one place at its edge: a shift of the pixel along that row shows the same. The
  // image's own shift is taken out along it, or each column of the display would keep the images shifted its way, and stand apart from the next.
- let beside=waterAcross;
- let place=bed.place+beside*(select(0.0,dot(beside,water.jitter.xy),water.refraction.w==1.0)-dot(beside,bed.place));
- return WaterBed(bed.color,volumeDepth,r,fall,shore,select(0.0,ior,most),place);
+ let place=read.place+bed.across*(select(0.0,dot(bed.across,water.jitter.xy),water.refraction.w==1.0)-dot(bed.across,read.place));
+ return WaterSeen(read.color,select(0.0,bed.bend,most),place);
 }
 fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
- var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0));
+ var out=WaterVolume(vec3f(0.0),vec3f(1.0),vec3f(1.0),0.0,0.0,vec3f(0.0),WATER_NOT_SEEN);
  if(visibility<=0.0){return out;}
  out.shore=bed.shore;
  let extinction=scatter+absorb;
@@ -77,7 +79,6 @@ fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec
  var phaseValue=0.0;
  if(bed.bent.w>0.5){phaseValue=waterPhase(phaseG,dot(sun.toward*-1.0,bed.bent.xyz));}
  let toLight=exp(-bed.fall*extinction);
- let behindLuminance=bed.color*toLight/uni.preExposure;
  let sunScattered=phaseValue*sun.illuminance;
  let ambientScattered=ambient*(0.25*INVERSE_PI);
  let optical=extinction*bed.way;
@@ -87,6 +88,8 @@ fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec
  let share=saturate(scatter*(vec3f(1.0)-transmittance)/extinctionSafe);
  let scattered=incoming*share*(vec3f(1.0)-fresnel);
  let entering=waterEntering(fresnel,out.shore);
+ out.seen=waterShownBed(bed,visibility*transmittance*entering);
+ let behindLuminance=out.seen.color*toLight/uni.preExposure;
  out.luminance=visibility*(scattered+transmittance*entering*(behindLuminance*scaleBehind));
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;

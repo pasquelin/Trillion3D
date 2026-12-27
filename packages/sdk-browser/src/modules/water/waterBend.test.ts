@@ -43,11 +43,15 @@ const TURN = 1 / (0.5 * (1 - 1 / 1.33))
 
 test('the bed is read at one texel, and its place told, where the temporal pass takes it and the bed is most of the light', () => {
   const shot = { depth: 0.5, pitch: 45, ior: 1.33, nearest: 0 }
-  const { loaded, place, light } = seen(shot)
+  const { place, light } = seen(shot)
   const between = seen({ ...shot, nearest: undefined })
-  assert.ok(loaded, 'one texel')
+  assert.ok(
+    place.some((v) => v !== 0),
+    'one texel',
+  )
   place.forEach((v, axis) => {
-    const off = loaded[axis]! + 0.5 - between.read[axis]! * [640, 360][axis]!
+    const read = between.read[axis]! * [640, 360][axis]!
+    const off = Math.floor(read) + 0.5 - read
     assert.ok(Math.abs(v - off) < 0.003 && Math.abs(v) <= 0.5, `axis ${axis}: ${v}, ${off} off`)
   })
   assert.ok(Math.abs(light - between.light) < 1e-6, 'an even bed is as bright')
@@ -56,7 +60,6 @@ test('the bed is read at one texel, and its place told, where the temporal pass 
     'where the surface reflects more': seen({ ...shot, fresnel: 0.6 }),
     'where ripples bend neighbours apart': seen({ ...shot, nearest: 0.11 * TURN }),
   })) {
-    assert.equal(got.loaded, undefined, name)
     assert.deepEqual(got.place, [0, 0], name)
   }
   const half = seen({ ...shot, nearest: 0.075 * TURN })
