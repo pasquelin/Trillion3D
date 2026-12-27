@@ -107,9 +107,8 @@ fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec
  * centimetre.
  *
  * `waterBed` takes the surface's point and normal, its depth and the slope of it across the pixel and its specular (the
- * refraction's index follows from its reflectance, or the graph's own) and what the water takes of the bed's light (`WaterOver`), and finds what lies behind. The fragment asks it before it lights
- * anything: a card keeps what is alive across that search out of its registers. `bend` is the index the bed is seen through where more than half of its light
- * reaches the eye, 0 elsewhere: what the surface reflects, the water scatters or a coverage hides is then the most of the pixel. `waterVolume` takes the bed found, the
+ * refraction's index follows from its reflectance, or the graph's own) and finds what lies behind. The fragment asks it before it lights
+ * anything: a card keeps what is alive across that search out of its registers. `waterVolume` takes the bed found, the
  * volume's scattering and absorption coefficients, the phase function's anisotropy and the colour
  * scale of what lies behind, the sun (`WaterSun`: its illuminance, its direction toward it and its
  * shadow), the ambient illuminance, the surface's environment reflectance `fresnel` and the
@@ -128,6 +127,8 @@ fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec
  *  - the Fresnel of the surface taken off the scattered light (and the sun's, apart) and off what lies
  *    behind: the light reflected is not let in. Off the second, by the share of the reflection the
  *    composite adds (`shore`; none with `thinWaterReflection: 'disabled'`, nor in the view of the indirect diffuse light).
+ * `seen` is what the water shows of the bed (`waterShownBed`): `bend` is the index it is seen through where more than half of its light
+ * reaches the eye, 0 elsewhere: what the surface reflects, the water scatters or a coverage hides is then the most of the pixel.
  * `luminance` is the visibility times the in-scattering plus the transmittance times what enters of what lies
  * behind (un-exposed, then times the colour scale), `toScene` the transmittance, `toSceneToLight`
  * that and the one toward the light.
