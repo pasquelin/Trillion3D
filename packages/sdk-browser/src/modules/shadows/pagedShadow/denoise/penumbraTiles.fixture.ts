@@ -111,7 +111,8 @@ export const firstWord = (lit: number, sizes: readonly number[]) =>
 /** The suns of a view whose light runs along its eye: no direction in the screen. */
 const NO_SUNS = Array.from({ length: PENUMBRA_SUNS }, () => [0, 0, 0, 0])
 
-/** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out. */
+/** The flags the marks give the tiles of the words `words`, of the parameters `dn`: a byte a sun, 0 for a tile left out; with `whole`, every
+ *  sun's whole window read, whatever reach its group holds. */
 export function penumbraFlags(
   words: number[][],
   dn: {
@@ -122,6 +123,7 @@ export function penumbraFlags(
     row1?: number[]
     scale?: number[]
   },
+  whole = false,
 ) {
   const [across, down] = [dn.rect[2], dn.rect[3]].map((side) => ceilDiv(side!, DENOISE_GROUP))
   const flags = new Array<number>(across! * down!)
@@ -131,7 +133,7 @@ export function penumbraFlags(
       // A group's own window, filled by its lanes before one reads it.
       const run = shaderRun<{
         dnWindowLoad: (group: number[], lane: number) => void
-        dnPenumbraSize: (tile: number[], at: number[]) => number
+        dnPenumbraSize: (tile: number[], at: number[], reaches: number) => number
       }>(MARKS, ['dnWindowLoad', 'dnPenumbraSize'], {
         dn: {
           row0: [1, 0, 0, 0],
@@ -147,12 +149,14 @@ export function penumbraFlags(
       })
       for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) run.dnWindowLoad([gx, gy], lane)
       // The kernel's own early out: no penumbra in the window of the group, no tile listed.
-      const reached = dnWindow.some((held) => held[1])
+      const reached = dnWindow.reduce((all, held) => (all | held[1]!) >>> 0, 0)
       for (let lane = 0; lane < DENOISE_GROUP ** 2; lane++) {
         const [x, y] = [lane % DENOISE_GROUP, Math.floor(lane / DENOISE_GROUP)]
         const [tx, ty] = [gx * DENOISE_GROUP + x, gy * DENOISE_GROUP + y]
         if (tx < across! && ty < down!)
-          flags[ty * across! + tx] = !reached ? 0 : run.dnPenumbraSize([x, y], [tx, ty])
+          flags[ty * across! + tx] = !reached
+            ? 0
+            : run.dnPenumbraSize([x, y], [tx, ty], whole ? 0xffffffff : reached)
       }
     }
   return flags
