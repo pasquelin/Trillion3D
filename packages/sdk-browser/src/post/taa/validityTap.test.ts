@@ -10,6 +10,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { SAMPLE_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import {
   bilinearTexels,
@@ -21,6 +23,9 @@ import {
 
 const SHIPPED = taaResolveShader(),
   ONE_TAP = taaResolveShader(false, undefined, { oneTap: true })
+/** The same two in the form that takes the water's samples where they were read (`samplePlaceWgsl.ts`, #1774). */
+const PLACED = taaResolveShader(false, undefined, { placed: true }),
+  PLACED_ONE_TAP = taaResolveShader(false, undefined, { placed: true, oneTap: true })
 const WIDTH = 16,
   HEIGHT = 8
 
@@ -117,6 +122,12 @@ test('the validity read by one tap stays within the bound of the five, equal at 
     }
 })
 
+const { withPlace } = shaderRun<{ withPlace: (N: number[], place: number[]) => number[] }>(
+  wgslProgram('', [SAMPLE_PLACE_WGSL]),
+  ['withPlace'],
+  {},
+)
+
 /** A moving run over a lit wall with a dark line, its history of a colour the scene never shows
  *  (`ghost`), whole on one side of a diagonal and nearly empty on the other, read through a
  *  filtering sampler in the text `program`. */
@@ -138,6 +149,8 @@ function movingRun(program: string) {
     pixels: Array.from({ length: WIDTH * HEIGHT }, (_, i) => [i % WIDTH, i >> 4] as const),
     images: 6,
     bilinear: true,
+    // Read by the `placed` form alone.
+    told: () => withPlace([0, 1, 0], [0.3, -0.2]),
   }
   return runImages(run, program)
 }
@@ -149,24 +162,35 @@ test('off, the update holds no text of the one tap: five taps of the validity, o
   })
   assert.deepEqual(taps(SHIPPED), { five: 2, one: 0 })
   assert.deepEqual(taps(ONE_TAP), { five: 0, one: 2 })
+  assert.deepEqual(taps(PLACED), { five: 2, one: 0 })
+  assert.deepEqual(taps(PLACED_ONE_TAP), { five: 0, one: 2 })
+  for (const program of [PLACED, PLACED_ONE_TAP])
+    assert.match(program, /toldPlace\(sceneWordAt\(at\)\)/)
 })
 
-test('on, a moving history stays held to the kernel’s box: no ghost, its validity near the five taps’', () => {
-  const off = movingRun(SHIPPED),
-    on = movingRun(ONE_TAP)
-  let differs = false
-  on.colours.forEach((image, n) =>
-    image.forEach((colour, p) => {
-      // The ghost's red, which the scene never shows, never passes the box of the image's samples.
-      for (let c = 0; c < 3; c++)
-        assert.ok(colour[c] <= 0.6 + 2 ** -9 && colour[c] >= 0.03 - 2 ** -9, `${n} ${p} ${colour}`)
-      differs ||= on.validities[n][p] !== off.validities[n][p]
-    }),
-  )
-  assert.ok(differs, 'the one tap read the validity')
-  // The first image reads the same history both ways: its validity apart by the read's bound of the
-  // history's step (0.9) and the store's rounding up.
-  on.validities[0].forEach((v, p) =>
-    assert.ok(Math.abs(v - off.validities[0][p]) <= VALIDITY_TAP_BOUND * 0.9 + 1 / 255, `${p}`),
-  )
-})
+for (const [over, five, one] of [
+  ['', SHIPPED, ONE_TAP],
+  [' over water that tells where it read its bed', PLACED, PLACED_ONE_TAP],
+] as const)
+  test(`on, a moving history${over} stays held to the kernel’s box: no ghost, its validity near the five taps’`, () => {
+    const off = movingRun(five),
+      on = movingRun(one)
+    let differs = false
+    on.colours.forEach((image, n) =>
+      image.forEach((colour, p) => {
+        // The ghost's red, which the scene never shows, never passes the box of the image's samples.
+        for (let c = 0; c < 3; c++)
+          assert.ok(
+            colour[c] <= 0.6 + 2 ** -9 && colour[c] >= 0.03 - 2 ** -9,
+            `${n} ${p} ${colour}`,
+          )
+        differs ||= on.validities[n][p] !== off.validities[n][p]
+      }),
+    )
+    assert.ok(differs, 'the one tap read the validity')
+    // The first image reads the same history both ways: its validity apart by the read's bound of the
+    // history's step (0.9) and the store's rounding up.
+    on.validities[0].forEach((v, p) =>
+      assert.ok(Math.abs(v - off.validities[0][p]) <= VALIDITY_TAP_BOUND * 0.9 + 1 / 255, `${p}`),
+    )
+  })

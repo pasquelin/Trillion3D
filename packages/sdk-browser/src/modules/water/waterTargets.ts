@@ -27,6 +27,7 @@ import {
   type WaterExtraTextures,
 } from './waterTargetResources.ts'
 import { waterRuns } from './waterRuns.ts'
+import type { WaterBed } from './passes/waterBedMotion.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
@@ -86,6 +87,8 @@ export interface WaterTargets {
   /** The group of the shading, and of the composite. */
   shadeGroup: GPUBindGroup
   composite?: GPUBindGroup
+  /** What the bed's motion keeps (`encodeBedMotion`), once an image asked it. */
+  bed?: WaterBed
   /** The groups of the variant for a world that holds exclusion volumes, the record `waterExclusionsOf` answers: the session's table
    *  alone, and the shading's made on the view of that table it names (`WaterSessionTable`), again when that moves. */
   exclusionShade?: { view: GPUTextureView; table: GPUBindGroup; shade: GPUBindGroup }
@@ -177,6 +180,9 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
   const { sceneColor, sceneDepth, waterDepth, mask, normals, specular, sun } = targets
   for (const resource of [sceneColor, sceneDepth, waterDepth, mask, normals, specular, sun])
     if (resource) free(resource)
+  if (targets.bed)
+    for (const held of [...targets.bed.textures, targets.bed.movers.texture, targets.bed.since])
+      free(held)
   for (const resource of [
     targets.tileMask,
     targets.tileList,
@@ -268,7 +274,8 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
     held.height === height &&
     held.factor === factor &&
     !!held.mask === masked &&
-    !!held.sun === separate
+    !!held.sun === separate &&
+    !(held.bed && !readThinWaterSetting(rt, 'thinWaterSteadyBed'))
   )
     return held
   // The targets of another size, factor or set given back as the module's stop gives them back.

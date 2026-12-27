@@ -45,7 +45,9 @@ import {
   causticDrawShader,
   causticReachShader,
   rippleImageShader,
+  waterBedMotionWgsl,
   waterLevelShader,
+  waterMoversWgsl,
   waterTileKernels,
 } from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -123,6 +125,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   WATER_SUN_SHADOW: wgslModule(SUN_SHADOW_WGSL),
   WATER_TILES: waterTileKernels(false),
   WATER_TILES_WAVED: waterTileKernels(true),
+  WATER_BED_MOTION: waterBedMotionWgsl(),
+  WATER_MOVERS: waterMoversWgsl(),
   WATER_CAUSTIC_DRAW: causticDrawShader(),
   WATER_CAUSTIC_DRAW_RIPPLES: causticDrawShader(true),
   WATER_RIPPLE_IMAGE: rippleImageShader(),

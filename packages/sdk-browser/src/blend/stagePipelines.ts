@@ -88,11 +88,18 @@ export interface TransmitPipelines {
   readonly holdout: RankedPipelines
   readonly distortion: RankedPipelines
   readonly apply: PreparedPipeline<GPURenderPipeline>
+  /** The application for an image whose water tells where it read its bed, made at the first that asks it. */
+  applyPlaced(): PreparedPipeline<GPURenderPipeline>
   /** The distortion's whole chain, its accumulation's culls then its application, made once (`listSwapped`). */
   distortionChain(): readonly PreparedPipeline<unknown>[]
   readonly applyEmpty: GPUBindGroup
   distortionGroup(view: GPUBuffer, depth: GPUTextureView): GPUBindGroup
-  applyGroup(view: GPUBuffer, offsets: GPUTextureView, scene: GPUTextureView): GPUBindGroup
+  applyGroup(
+    view: GPUBuffer,
+    offsets: GPUTextureView,
+    scene: GPUTextureView,
+    place: GPUTextureView,
+  ): GPUBindGroup
   precompile(reached: {
     responsive: boolean
     refracts: boolean
@@ -114,6 +121,7 @@ export const DISTORTION_BINDINGS = {
   offsets: 12,
   scene: 13,
   sampler: 14,
+  place: 15,
 } as const
 
 /** Whether `device` was granted dual-source blending (`requestExplorerDevice`): a transmissive

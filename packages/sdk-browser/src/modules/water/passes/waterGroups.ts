@@ -8,6 +8,7 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
+import { taaRenderJitter } from '../../../post/taa/frame.ts'
 import { writeDepthRow } from '../../../camera/depthRow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
@@ -152,6 +153,7 @@ export function waterIdsGroup(
   return group
 }
 
+const drawnJitter: [number, number] = [0, 0]
 const invertTo = new Float64Array(16)
 /** Writes a culling's range at word `at`: its two ends and whether it is on. */
 function putRange(words: Float32Array, at: number, begin: number, end: number, on: boolean) {
@@ -214,7 +216,7 @@ function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean)
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
  *  its depth's row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
- *  left to the projection (`sun.projected`), and the fog laid on the scene's copy (`fogs`). */
+ *  left to the projection (`sun.projected`), the fog laid on the scene's copy (`fogs`), and what is told of the bed (`placed`, `waterPlaced`). */
 export function writeWaterParams(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -223,6 +225,7 @@ export function writeWaterParams(
   separate: boolean,
   sun: { readonly layer: number; readonly projected: boolean },
   fogs: ArrayLike<number>,
+  placed: number,
 ) {
   const { paramWords: words, paramInts: ints } = targets
   words.set(invertMatrix4(invertTo, viewProj), WATER_AT.inverseViewProjection)
@@ -245,6 +248,10 @@ export function writeWaterParams(
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
+  words[WATER_AT.refraction + 3] = placed
+  const jitter = taaRenderJitter(rt, drawnJitter)
+  words[WATER_AT.jitter] = jitter[0]
+  words[WATER_AT.jitter + 1] = -jitter[1]
   putStrands(words, rt.gpu.hair?.depthRect)
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)

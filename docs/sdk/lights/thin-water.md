@@ -43,6 +43,13 @@ targets and masks — its programs are kept —, and the first image after it is
 again. The settings stay as written. `world.modules.state('water').enabled` says whether the module
 runs.
 
+## Water in an image drawn smaller
+
+In an image drawn below its display's size, the edges of what lies under the water can show dots that alternate. Set
+`thinWaterSteadyBed: true` to remove them. The bed is then read at one pixel, placed where it was read, and followed as the surface bends
+it, ripples and what moves by itself under the water included. This costs GPU time at each such image that shows water, more where a
+transparent surface covers the water. An image drawn at its display's size pays nothing. The setting can change while the world runs.
+
 ## Water that moves
 
 A mesh that holds the world's water moves by itself, with or without the physics:
@@ -324,6 +331,7 @@ Distances in metres (reference: centimetres):
 | `thinWaterWaveOps`                             | Tiles listed with subgroup ops where granted                                                                                                                                                                                                                | `true`           |
 | `thinWaterDepthPrepass`                        | Water depth drawn first (tiles, refraction mask need it); off, still drawn where fog or haze lies behind water                                                                                                                                              | `true`           |
 | `thinWaterVelocityOutputPass`                  | Velocity written: `'depthPrepass'` (after depth), `'basePass'` (with shading), `'none'`                                                                                                                                                                     | `'depthPrepass'` |
+| `thinWaterSteadyBed`                           | Steady, unbroken edges of the bed seen through water in an image drawn below the display's size; costs GPU time there, nothing at full size                                                                                                                 | `false`          |
 | `thinWaterShadersSupportFieldShadow`           | Programs may keep sun apart; decided when the world opens (a later write is refused by name)                                                                                                                                                                | `true`           |
 | `thinWaterFieldShadow`                         | Sun kept apart, shadowed by the classic distance-field cascade (`shadowVirtualEnable` off): traced on water depth, upsampled over water tiles, multiplied into the sun before composite (needs setting above); no target without it                         | `true`           |
 | `thinWaterShadersSupportPagedShadowFiltering`  | Programs hold the full sun-shadow trace; decided when the world opens (a later write is refused by name)                                                                                                                                                    | `false`          |

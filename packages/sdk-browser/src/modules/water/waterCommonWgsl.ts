@@ -1,7 +1,15 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { WATER_BINDINGS, WATER_GROUP } from './waterLayout.ts'
 import { WATER_MATH_WGSL } from './waterMathWgsl.ts'
 import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
+
+/** How far apart ripples may bring the places two texels beside each other are bent to, over level water's, in texels, for the bed to be
+ *  read at the nearest texel alone, and from where on it is read between four only; between the two, a share of each, so no edge shows.
+ *  The ripple alone is measured, not the bent places: those jump at the edge of whatever stands on the bed, which is where the read
+ *  matters. In a model of the proof's view (`tests/gpu/water/water-dots.gpu.ts`) the nearest texel doubles the dots of ripples that
+ *  spread 0.17, from 0.08 up; ripples a third as high are dotted alike by both reads (`waterBedRipples.test.ts`). */
+const BED_SPREAD = [0.05, 0.1] as const
 
 /**
  * THE WATER PASS'S GROUP in the blend module (`waterLayout.ts`), the draw of its tiles and its two reads of the copy of the
@@ -19,6 +27,11 @@ import { waterTileVertexWgsl } from './waterTileVertexWgsl.ts'
  * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. The weights given are taken by each texel's share of the refraction
  * (the mask's), `found` whether they were all zero before.
  * `waterBehindColor` reads the colour of the same texels by the same weights.
+ * `waterNearest` gives the weights that read it at the nearest of them alone, `place` how far right and down of `uv` that texel lies, in texels, where the read
+ * keeps that texel, the weights given elsewhere, dimmed by the share of the refraction the four let through. Between four texels an edge of the bed shows twice, a texel apart: the copy and the water's pixel share the
+ * image's jitter, so the two stand where they are image after image, and a display larger than the image shows stairs.
+ * `waterBedColor` reads the share `sole` of it so and the rest between four, their mean place told: ripples that bend neighbours apart
+ * (`BED_SPREAD`) make them skip or repeat a place of the bed at the nearest texel. Both are one read: the nearest is among the four.
  */
 export const WATER_COMMON_WGSL = wgslBlock(
   'WATER_COMMON_WGSL',
@@ -75,6 +88,30 @@ fn waterBehindColor(uv:vec2f,weights:vec4f)->vec3f{
   dot(textureGather(0,waterColor,waterPoint,at),weights),
   dot(textureGather(1,waterColor,waterPoint,at),weights),
   dot(textureGather(2,waterColor,waterPoint,at),weights));
+}
+struct WaterNearest{weights:vec4f,place:vec2f,}
+fn waterNearest(uv:vec2f,behind:WaterBehind)->WaterNearest{
+ let texel=uv*water.scene.xy-0.5+WATER_GATHER;
+ let past=fract(texel);
+ let on=select(vec2f(0.0),vec2f(1.0),past>=vec2f(0.5));
+ let one=vec4f((1.0-on.x)*on.y,on.x*on.y,on.x*(1.0-on.y),(1.0-on.x)*(1.0-on.y));
+ if(dot(one,behind.weights)<=0.0){return WaterNearest(behind.weights,vec2f(0.0));}
+ return WaterNearest(one*dot(behind.weights,vec4f(1.0)),on-past);
+}
+// How much of the bed is read at one texel alone, where ripples bring the places two texels beside each other are bent to \`spread\` texels
+// nearer or farther apart.
+fn waterSole(spread:f32)->f32{return 1.0-smoothstep(${wgslF32(BED_SPREAD[0])},${wgslF32(BED_SPREAD[1])},spread);}
+// How much the surface's normal \`N\` turns a metre along the surface \`P\`, over the quad: nothing on level water, whatever stands under it.
+// Where a texel of the quad drew no water it is any number: both reads are right there.
+@diagnostic(off,derivative_uniformity) fn waterTurned(N:vec2f,P:vec2f)->f32{
+ let right=dpdxFine(vec4f(N,P));
+ let down=dpdyFine(vec4f(N,P));
+ return sqrt(max(dot(right.xy,right.xy)/max(dot(right.zw,right.zw),1e-12),dot(down.xy,down.xy)/max(dot(down.zw,down.zw),1e-12)));
+}
+struct WaterRead{color:vec3f,place:vec2f,}
+fn waterBedColor(uv:vec2f,behind:WaterBehind,sole:f32)->WaterRead{
+ let one=waterNearest(uv,behind);
+ return WaterRead(waterBehindColor(uv,mix(behind.weights,one.weights,sole)),one.place*sole);
 }
 `,
 )

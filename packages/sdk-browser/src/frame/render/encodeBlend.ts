@@ -1,3 +1,4 @@
+import { laidOverWater } from '../../post/taa/frameState.ts'
 import { beginTranslucencyScale } from '../../blend/reducedView.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { countBlendDraws, drawBlendPass, encodeHoldout } from '../../blend/draw.ts'
@@ -194,6 +195,7 @@ function drawLayers(
   // The see-through surfaces drawn by rays in the lit image, where the image can trace them — by the traced reflections' code, none while it is
   // absent or its module off —: the raster draws of the transparents are left out then (particles are still drawn).
   const traced = !!reflectionsCode(rt)?.encodeTracedTranslucency(rt, device, encoder)
+  if (traced && !before) laidOverWater(rt)
   for (const { at, active, only } of draws) {
     if (!active) continue
     // The late layers draw into their own targets, which the draws read as the translucency target; under the water there are none.
@@ -206,6 +208,7 @@ function drawLayers(
     gpu.translucency = main
     if (at === 0 || before) {
       composeOnto(rt, device, encoder, gpu.hdrView!)
+      if (!before) laidOverWater(rt)
       // What the temporal pass reads of the translucency is that of the later pass.
       if (main) forget(main)
     }

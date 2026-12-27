@@ -1,5 +1,5 @@
 import * as layer from './layers.ts'
-import { bindingsWgsl, type UpdateShape } from './bindingsWgsl.ts'
+import { bindingsWgsl, formOf, type UpdateShape } from './bindingsWgsl.ts'
 import { HISTORY_WEIGHTS_WGSL, historyReadWgsl, historyWeightsWgsl } from './historyWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { RANGE_BOUND } from '../../../../math/src/wgsl/constants.ts'
@@ -16,6 +16,7 @@ import {
   type Precision,
 } from './colorSpaceWgsl.ts'
 import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
+import { TOLD_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
 
 /** What the history update opens with: bindings, uniform, the colour spaces, the scene colour's
@@ -25,7 +26,7 @@ import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
  *  anti-aliaser's offset (`spatialAntiAliasingWgsl.ts`), and the layers' bindings (`layers.ts`). */
 export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION, oneTap = false) =>
   wgslBlock(
-    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''}${oneTap ? ', one tap' : ''})`,
+    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${formOf(shape)}${oneTap ? ', one tap' : ''})`,
     [
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,
@@ -37,6 +38,7 @@ export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION, on
       historyWeightsWgsl(p),
       REPROJECTION_VECTOR_WGSL,
       ANTI_ALIAS_OFFSET_WGSL,
+      ...(shape.placed ? [TOLD_PLACE_WGSL] : []),
       RANGE_BOUND,
       clampToExtent,
       ndcToUv,

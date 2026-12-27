@@ -43,4 +43,10 @@ export interface Shot {
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
   view?: number
+  /** How far right and down the image is shifted, in its pixels. */
+  jitter?: readonly number[]
+  /** How much the normal turns a metre, where the temporal pass takes the sample where the bed was read. */
+  nearest?: number
+  /** Whether the shading is the one that tells of the bed (`WATER_STEADY_BED`), unless said. */
+  steady?: boolean
 }

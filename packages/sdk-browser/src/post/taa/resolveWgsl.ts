@@ -1,5 +1,5 @@
 import { taaPrelude } from './shaderWgsl.ts'
-import { taaWindowWgsl } from './filterWeights.ts'
+import { taaAlignmentToldWgsl, taaWindowWgsl } from './filterWeights.ts'
 import { layerText, taaStores } from './layers.ts'
 import { HALF_MAX, MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -156,11 +156,13 @@ const rejectionShownText = ({ F, V3 }: Precision) =>
 
 /** What the update is made for beside its layers: the format of the validity it stores to, whether
  *  it writes the half-size image (`halfOut`), whether it stores a diagnostic view to the view's own
- *  target (`viewed`, `viewOut`), the wave variant it runs as (`Wave`), none the plain program. */
+ *  target (`viewed`, `viewOut`), whether it takes the water's samples where they were read (`placed`), the wave variant it runs
+ *  as (`Wave`), none the plain program. */
 export interface UpdateOptions {
   validity?: GPUTextureFormat
   half?: boolean
   viewed?: boolean
+  placed?: boolean
   wave?: Wave
   /** The precision of its colours and weights (`Precision`). */
   precision?: Precision
@@ -211,6 +213,7 @@ interface UpdateText {
   readonly wave: Wave | undefined
   readonly half: boolean
   readonly viewed: boolean
+  readonly placed: boolean
 }
 
 /**
@@ -376,27 +379,37 @@ const updatePastText = ({ p }: UpdateText) => {
  // @cut past keep: if(f32(past.color.x)+f32(past.color.y)+f32(past.color.z)+f32(past.color.w)+f32(past.tag.x)+f32(speed)+f32(noise)+select(0.0,1.0,restarts)+select(0.0,1.0,disoccluded)+f32(lowFrequency)+f32(antiAliased.x)<-1e30){textureStore(validityOut,hp,vec4f(1.0));}`
 }
 
-/** The kernel's centre, and the image's and the history's weights. */
-const updateWeightsText = ({ p }: UpdateText) => {
+/** The steepest slope of the kernel, in history pixels a render pixel, where the texel told a place. Where
+ *  none is told, every pixel of a phase has its samples at the same places. Bent by the water, each pixel
+ *  has places of its own: at a history four times the render's side some seven a cycle fall under the
+ *  kernel, too few to weigh alike from one pixel to the next, and the bed's edges alternated (#1774). */
+const TOLD_SLOPE = 2.2
+
+/** The kernel's centre — moved, in a `placed` program, by how far off its centre the render texel the pixel falls in sampled its
+ *  colour (`samplePlaceWgsl.ts`) —, and the image's and the history's weights. */
+const updateWeightsText = ({ p, placed }: UpdateText) => {
   const { F, V2, S } = p
+  const slope = placed ? 'slope' : 'ratioP'
+  const align = (d2: string) =>
+    placed ? `taaAlignmentTold${S}(${d2},told.z!=0.0)` : `taaAlignment${S}(${d2})`
   return ` let shiftShare=select(saturate(1.0-lowFrequency*4.0),1.0,restarts);
- ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);
+ ppco+=vec2f(${V2}(decodeAntiAliasOffset(antiAliased.x))*shiftShare);${placed ? `\n let told=toldPlace(sceneWordAt(at));ppco-=told.xy;let bent=any(told.xy!=vec2f(0.0));\n let slope=select(ratioP,min(ratioP,${F}(${TOLD_SLOPE})),bent);` : ''}
  let k=clampTexel(vec2i(ppco));
  let ko=${V2}(ppco-(floor(ppco)+0.5));
  let d2=dot(ko,ko);
  let hysteresis=${F}(historyHysteresis());
  let minRejection=select(1.0-min(lowFrequency,upscale),1.0,offScreen);
- let coarseCurrent=taaAlignment${S}(d2)*hysteresis;
- let idealCurrent=taaAlignment${S}(d2*ratioP*ratioP)*hysteresis;
+ let coarseCurrent=${align('d2')}*hysteresis;
+ let idealCurrent=${align('d2*ratioP*ratioP')}*hysteresis;
  let held=min(past.tag.r,1.0-${F}(rejectedValidityDrop())*validityDrop);
  let refiningShare=select(1.0,idealCurrent/(held+idealCurrent),held+idealCurrent>0.0);
  let rejectedPrev=min(coarseCurrent*prevMultiplier${S}(minRejection),1.0);
  let refiningPrev=min(coarseCurrent*prevMultiplier${S}(refiningShare),1.0);
  let refining=min(select(${F}(1.0),${F}(0.0),rejectedPrev<refiningPrev),saturate(held*${F}(historySamples())));
  let kernelLerp=select(saturate(lowFrequency*16.0-13.0)*refining,0.0,restarts);
- let factor=mix(1.0-0.5*noise,ratioP,kernelLerp);
- let align=mix(${F}(1.0),ratioP,kernelLerp);
- let currentWeight=taaAlignment${S}(d2*align*align)*hysteresis;
+ let factor=mix(1.0-0.5*noise,${slope},kernelLerp);
+ let align=mix(${F}(1.0),${slope},kernelLerp);
+ let currentWeight=${align('d2*align*align')}*hysteresis;
  // The most whole histories the history weighs: one, more where the pixel and its view stand (\`stillReach\`).
  let reach=${F}(stillReach(f32(speed),f32(held),isAnimated(word)));
  var prevWeight=min(select(coarseCurrent,currentWeight,currentWeight>0.0)*prevMultiplier${S}(minRejection),held*reach);
@@ -565,6 +578,7 @@ export const taaResolveShader = (
     validity = 'rgba8unorm',
     half = false,
     viewed = false,
+    placed = false,
     wave,
     precision = FULL_PRECISION,
     oneTap = false,
@@ -578,6 +592,7 @@ export const taaResolveShader = (
     wave,
     half,
     viewed,
+    placed,
   }
   return wgslProgram(
     [
@@ -593,8 +608,8 @@ export const taaResolveShader = (
       .join('\n'),
     [
       ...p.enable,
-      taaPrelude({ filtered, half, viewed, color: historyFormat, validity }, p, oneTap),
-      taaWindowWgsl(p),
+      taaPrelude({ filtered, half, viewed, placed, color: historyFormat, validity }, p, oneTap),
+      (placed ? taaAlignmentToldWgsl : taaWindowWgsl)(p),
       TILE_CLAMP_WGSL,
       REPROJECTION_FIELD_WGSL,
       REPROJECTED_FLAGS_WGSL,

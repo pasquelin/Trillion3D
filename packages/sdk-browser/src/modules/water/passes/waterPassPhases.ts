@@ -27,6 +27,8 @@ import { waterViewOf } from '../waterView.ts'
 import { waterCompositeGroup, waterIdsGroup, waterSunShadowGroup } from './waterGroups.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { depthOnlyPass } from '../../../gpu/core/passTargets.ts'
+import { encodeWaterMovers } from './waterMovers.ts'
+import { waterBedMoves } from './waterPlaced.ts'
 
 const WATER_VELOCITY_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_VELOCITY_PASS }
 const WATER_TILES_PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: WATER_TILES_PASS }
@@ -60,6 +62,7 @@ function encodeVelocity(f: WaterFrame) {
   if (!velocity || !rt.vis.visView || !ids) return 0
   // The vectors and the identifiers follow one another: one compute pass, but on a frame timed per pass.
   const steps = velocityRun.begin(encoder)
+  encodeWaterMovers(f, steps)
   velocity.encodeWater(steps, targets.views.waterDepth)
   const pass = steps.pass(WATER_VELOCITY_PASS_DESCRIPTOR)
   pass.setPipeline(ids)
@@ -235,6 +238,13 @@ function shadeAttachments(f: WaterFrame) {
 export function encodeShading(f: WaterFrame) {
   const { encoder, targets, prepass } = f
   if (!prepass) copySceneDepth(f)
+  // The temporal pass takes the bed where the shading read it.
+  if (f.placed) {
+    const { inputs } = f.rt.gpu.temporal!
+    inputs.place = targets.views.normals
+    inputs.placeVaries = f.placed === 1
+    inputs.bedMoves = waterBedMoves(f)
+  }
   const pass = encoder.beginRenderPass({
     label: WATER_PASS,
     colorAttachments: shadeAttachments(f),
@@ -249,7 +259,7 @@ export function encodeShading(f: WaterFrame) {
     f.rt,
     f.device,
     pass,
-    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated, f.skyShare) },
+    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated, f.skyShare, f.placed > 0) },
     // The part of the blend group the shading reads (`waterBlendLayout`).
     { water: 'only', group: waterBlendGroup(f.rt, f.device, 'shade') },
   )

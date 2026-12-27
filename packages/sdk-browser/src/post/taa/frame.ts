@@ -11,6 +11,7 @@ import { writtenFilter } from '../../blend/display/displayFilter.ts'
 import {
   shownTranslucency,
   shownTranslucencyDrawn,
+  shownModulation,
   shownTranslucencyScaled,
 } from '../../blend/translucency.ts'
 import {
@@ -141,7 +142,13 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   }
   // Switched off, the pass is kept but nothing accumulates (`setWebgpuTemporalAntialiasing`).
   const active = taaRuns(rt)
-  if (temporal) temporal.frame.active = active
+  if (temporal) {
+    temporal.frame.active = active
+    // The water of this image has yet to say where it samples.
+    temporal.inputs.place = undefined
+    temporal.frame.laidBefore = temporal.frame.laid
+    temporal.frame.laid = false
+  }
   // The motion the passes read is measured once, by the velocity stage (`encodeVelocity`).
   followVelocity(rt, active)
   // The lighting's noise turns on every image drawn, with the pass or without it; a capture drawn aside, with no pass of its
@@ -193,6 +200,8 @@ export function undoTaaFrame(rt: WebgpuPagesRuntime) {
   if (!frame) return
   frame.stochasticSample = frame.stochasticBefore
   frame.guideDraw = frame.guideDrawBefore
+  // The image to come follows the last one drawn.
+  frame.laid = frame.laidBefore
 }
 /** The jitter the active view's owner lends its image (`ViewOverrides.jitter`), none where it is steady. */
 function followedJitter(rt: WebgpuPagesRuntime, { overrides } = rt.views.active) {
@@ -302,6 +311,7 @@ function readSharedInputs(
 ) {
   inputs.current = current
   inputs.translucency = shownTranslucency(rt.gpu)
+  inputs.modulation = shownModulation(rt.gpu)
   inputs.reducedTranslucency = shownTranslucencyScaled(rt.gpu)
   // Bound where the blends wrote it; else the 1×1 zero: none (`writesResponsive`).
   inputs.responsive = writesResponsive(rt) ? responsive?.view : undefined
@@ -471,6 +481,17 @@ function readMotion(rt: WebgpuPagesRuntime, temporal: Temporal | undefined): tem
 const writesHalf = (rt: WebgpuPagesRuntime) =>
   settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
 
+/** The motion blur flattens its motion in the nearest velocity, which dilates it: the blur's targets and uniform are set up here, ahead of
+ *  the dispatch. Its program swapped in: until it lands the blur flattens its own motion, as where the device cannot bind it, no frame held. */
+function readBlur(
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+  inputs: NonNullable<WebgpuPagesRuntime['gpu']['temporal']>['inputs'],
+) {
+  inputs.flatten = fuseMotionBlur(rt, cam, rt.gpu.velocity!)
+  if (inputs.flatten) rt.gpu.temporal!.fusedSwapped(inputs.flatten.variant, rt.run.gate)
+}
+
 /**
  * Encodes this image's temporal pass and its display layers; returns the accumulated image
  * composition reads, `undefined` when none. Writes the uniform, advances the jitter, keeps the
@@ -512,6 +533,8 @@ export function encodeTaaPass(
     // A diagnostic view of the pass is stored to its own target, the frames written as the beauty
     // writes them (`viewOut`, `resolveWgsl.ts`).
     viewed = viewCode !== 0
+  // Where the water says where it read its bed, alone: any other image is drawn as without that rule.
+  inputs.seeks = still === false && !!velocity.movers && !!inputs.place
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program leaves
   // the histories, the flags and the counts as the last image left them, swapped in (`listSwapped`).
   if (!temporal.ready(run.gate, inputs, slices, work, half, execution, viewed)) return undefined
@@ -521,11 +544,7 @@ export function encodeTaaPass(
   const terms = { shape, slices, knobs, work, viewCode, pre, moved }
   writeImageUniform(rt, device, temporal, cam, terms)
   readSharedInputs(rt, inputs, current, responsive)
-  // The motion blur flattens its motion in the nearest velocity, which dilates it: the blur's
-  // targets and uniform are set up here, ahead of the dispatch. Its program swapped in: until it
-  // lands the blur flattens its own motion, as where the device cannot bind it, no frame held.
-  inputs.flatten = fuseMotionBlur(rt, cam, velocity)
-  if (inputs.flatten) temporal.fusedSwapped(inputs.flatten.variant, run.gate)
+  readBlur(rt, cam, inputs)
   const output = temporal.encode(
     encoder,
     inputs,

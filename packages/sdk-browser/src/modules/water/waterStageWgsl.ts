@@ -35,6 +35,7 @@ import {
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { ENVIRONMENT_BRDF_WGSL } from '../../lighting/direct/environmentBrdfWgsl.ts'
 import { envBrdfF90 } from '../../../../math/src/wgsl/lighting.ts'
+import { SAMPLE_PLACE_WGSL } from '../../post/taa/samplePlaceWgsl.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { RIPPLE_FIELDS } from './ripples/layout.ts'
@@ -135,7 +136,7 @@ const WATER_GRAPH_REFRACTION_WGSL = `  if((g.graph.flags&${GRAPH_FLAG.refraction
 
 /** What lies behind the water (`waterBed`), looked for ahead of every light, where a volume is lit: the lit image, its lighting view and the
  *  indirect light's. */
-const waterBedText = (o: StageOptions) => ` var bed=WATER_NO_READ;
+const waterBedText = (o: StageOptions) => ` var bed=WATER_NO_READ;var seen=WATER_NOT_SEEN;
  if(!unlit&&!held&&coverage<1.0&&(lightView==0u||lightView==${LIT_VIEW.lighting}u||lightView==${LIT_VIEW.indirectDiffuse}u)){
   var graphIor=0.0;
 ${o.graphs ? WATER_GRAPH_REFRACTION_WGSL : ''}  bed=waterBed(in,surfaceDepth,slope,s.N,V,${o.graphs ? 's.specular' : '0.5'},graphIor);
@@ -156,6 +157,7 @@ const waterVolumeText = (
   let fresnel=environmentBrdf(f0,envBrdfF90(f0),s.rough,max(0.0,dot(s.N,V)));
   var scatter=vec3f(0.0);var absorb=vec3f(0.0);var phaseG=0.0;var colorScale=vec3f(1.0);
 ${o.graphs ? WATER_GRAPH_VOLUME_WGSL : ''}  let volume=waterVolume(bed,scatter,absorb,phaseG,colorScale,${sun},ambient,fresnel,1.0-coverage,${separate});
+  seen=volume.seen;
 `
 
 /** The statements every lit section of the water's fragment opens with: its surface model, the stage's prologue, its shadow marks. */
@@ -224,10 +226,17 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  // is an opaque surface of the image: its alpha, the share of the background it leaves visible, is 0 — 1 and
  // black where its object is held out (\`holdoutPrimitive\`), where it is no water for the composite either.
  let f0=surfaceF0(s.rgb,s.metal);
- let color=vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held));
  let sun=vec4f(preExposed(sunLuminance),1.0);
+ let color=vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held));
  if(WATER_SKY_SHARE&&any(skyShare>vec3f(0.0))){return WaterOut(color,s.request,vec4f(s.N,skyShareRough(f0,s.rough)),skySharePack(f0,skyShare),sun);}
- return WaterOut(color,s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(1.0,0.0,unlit||held))),sun);
+ var normal=s.N;
+ var flag=1.0;
+ if(WATER_STEADY_BED){
+  // Where the bed's colour was read, off the pixel, in the normal's length: at the pixel's own place between four texels, told too.
+  if(water.refraction.w!=0.0&&seen.bend>0.0){normal=withPlace(s.N,seen.place);}
+  flag=waterFlag(seen.bend);
+ }
+ return WaterOut(color,s.request,vec4f(normal,s.rough),waterSpecularBytes(vec4f(f0,select(flag,0.0,unlit||held))),sun);
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}
  return waterFragment(in,front);
@@ -249,7 +258,7 @@ const waterCompositeWgsl =
  let surfaceDepth=waterLinearDepth(position.xy,size,z);
  let slope=max(abs(dpdxFine(surfaceDepth)),abs(dpdyFine(surfaceDepth)));
  let specular=textureLoad(waterSpecular,at,0);
- if(specular.a<128u||(uni.viewFlags&${FLAG_UNLIT_VIEW | FLAG_DIAGNOSTIC_VIEW}u)!=0u){discard;}
+ if(specular.a==0u||(uni.viewFlags&${FLAG_UNLIT_VIEW | FLAG_DIAGNOSTIC_VIEW}u)!=0u){discard;}
  // The water the shading flagged is lit, of the physical model: what \`surfaceReflection\` asks before it reads the front layer.
  surfaceModel=${MODEL_FLAG.physical}u;
  let surface=textureLoad(waterNormals,at,0);
@@ -298,6 +307,7 @@ const waterStage = (o: StageOptions, exclusion: boolean, ripples: boolean, pyram
     [
       ...stageImports(o),
       WATER_VOLUME_WGSL(pyramid),
+      SAMPLE_PLACE_WGSL,
       ENVIRONMENT_BRDF_WGSL,
       envBrdfF90,
       FULLSCREEN_VERTEX,

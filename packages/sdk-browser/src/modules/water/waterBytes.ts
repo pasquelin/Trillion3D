@@ -7,6 +7,7 @@ import { RIPPLE_LAYOUT, RIPPLE_TEXTURE } from './ripples/layout.ts'
 import { waterKeepsSun, waterMasks, waterWanted } from './waterTargets.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
+  WATER_BED_FORMAT,
   WATER_DEPTH_FORMAT,
   WATER_MASK_FORMAT,
   WATER_NORMALS_FORMAT,
@@ -20,6 +21,16 @@ import {
 const RIPPLE_BYTES = textureBytesOf(RIPPLE_TEXTURE)! + RIPPLE_LAYOUT.words * 4
 /** What the tiles' buffers weigh whatever the size: the arguments of the draw, those of the dispatch and the count (`waterTileBuffers`). */
 const TILE_ARGUMENT_BYTES = bindableBytes(16) + bindableBytes(12) + bindableBytes(4)
+
+/** What the bed's motion keeps once an image drew it (`WaterBed`), for `texels`: the water's normals of two images, and the own vectors
+ *  of what moved under it (`WaterMovers`) once something did, and
+ *  its uniform. */
+function bedBytes(rt: WebgpuPagesRuntime, texels: number) {
+  const bed = rt.blendState.waterTargets?.bed
+  if (!bed) return 0
+  const { width, height } = bed.movers.texture
+  return (2 * texels + width * height) * texelBytesOf(WATER_BED_FORMAT)! + bed.since.size
+}
 
 /** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size, the
  *  water's depth, the water's surface (normal and reflectance), the refraction mask where `masked`, the sun apart where `separate`, the
@@ -53,7 +64,7 @@ function targetBytes(
 /**
  * WHAT THE THIN WATER'S TARGETS COST, counted with the frame's extras (`frameExtraBytes`): where the plan holds a water the settings
  * draw, the targets of a frame allocated at `width` × `height` (`FrameSize.renderWidth`), with the ripples where `thinWaterRipples`
- * draws them; zero where it holds none. What is still kept a second for a water that left (`followWater`) is asked of no budget: the
+ * draws them and what the bed's motion keeps; zero where it holds none. What is still kept a second for a water that left (`followWater`) is asked of no budget: the
  * device's ledger counts it live, which the funding reads beside what a frame asks (`fundFrameTargets`). The caustics' map is counted with its view (`viewStateBytes`).
  */
 export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number) {
@@ -65,6 +76,8 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
       readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
       waterMasks(rt),
       waterKeepsSun(rt),
-    ) + (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0)
+    ) +
+    (readThinWaterSetting(rt, 'thinWaterRipples') ? RIPPLE_BYTES : 0) +
+    bedBytes(rt, width * height)
   )
 }
