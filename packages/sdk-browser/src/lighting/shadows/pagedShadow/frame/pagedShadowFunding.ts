@@ -5,6 +5,7 @@ import {
   castingCount,
   fullMapsFor,
   maskNeedsFor,
+  pagedShadowSunsRayless,
   sunMapsFor,
   writeDenoiseIterations,
 } from './pagedShadowLightMaps.ts'
@@ -33,18 +34,23 @@ const shadowedLights = (rt: WebgpuPagesRuntime) =>
   castingLights(rt) && castingCount(frameLights(rt, 'reserve'))
 
 /** The masks the frame's denoise filters (`denoisedMasks`), written in place at each funding, and their passes. */
-const denoised: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: undefined }
+const denoised: DenoiseKinds = {
+  suns: undefined,
+  sunLayers: 0,
+  locals: undefined,
+  penumbra: false,
+}
 const passes = { suns: 0, locals: 0 }
 
-/** Whether the light of `entry` is a shadowed sun with a disk (`sunSourceRadius`), whose penumbra the denoise spreads where
+/** Whether the light of `entry` is a shadowed sun with a disk (`sunSourceRadius`), whose disk is read where
  *  the suns trace no ray (`sunPenumbraOf`). */
 const sunWithDisk = (entry: PagedShadowFrameLight) =>
   pagedMapShadowed(entry) && entry.light.kind === 'directional' && sunSourceRadius(entry.light) > 0
 
 /**
  * The masks the frame's denoise filters for `lights`, their masks made for `needs`, as the image decides them
- * (`denoiseIterationsOf`, `sunPenumbraOf`): the suns' where they take passes, or where they trace no ray (`occluders`), are
- * virtual maps and one has a disk — their penumbra —, a layer a sun; the local lights' where they take passes and one
+ * (`denoiseIterationsOf`, `sunPenumbraOf`): the suns' where they take passes, a layer a sun, and the tiles of their
+ * penumbra where they trace no ray, are virtual maps and one has a disk; the local lights' where they take passes and one
  * casts — their packed mask on the one-pass path, each one's layer on the per-light path.
  */
 function denoisedMasks(
@@ -54,8 +60,9 @@ function denoisedMasks(
 ) {
   const { shadows } = planMapSettings(rt)
   writeDenoiseIterations(shadows, passes)
-  const penumbra = !!needs.occluders && shadows.shadowVirtualEnable && lights.some(sunWithDisk)
-  denoised.suns = !needs.suns ? undefined : penumbra ? 'penumbra' : passes.suns ? 'sun' : undefined
+  denoised.penumbra =
+    pagedShadowSunsRayless(shadows) && shadows.shadowVirtualEnable && lights.some(sunWithDisk)
+  denoised.suns = needs.suns && passes.suns ? 'sun' : undefined
   denoised.sunLayers = needs.suns
   denoised.locals =
     !passes.locals || !needs.perLightLayers
