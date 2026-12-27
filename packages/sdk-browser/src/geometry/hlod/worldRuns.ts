@@ -19,6 +19,15 @@ import { PRIORITY_VISIBLE } from '../streaming/priority.ts'
 export const worldBundleAddress = (table: WorldRoots, url: string, bundle: number) =>
   streamBundleAddress(url, table.bundles[bundle].offset)
 
+/** The range `at` of the binary at `url`, as the page a queue reads it by. */
+export const rangePage = (
+  url: string,
+  { offset, bytes, sha256 }: { offset: number; bytes: number; sha256: string },
+): StreamPage => ({
+  ...{ url: streamBundleAddress(url, offset), bytes, sha256 },
+  range: { file: url, offset },
+})
+
 /** The catalogue entries of `table`'s bundles from `first`, ranges of its binary at `url`, and of
  *  their pages, slices of them. A bundle of no bytes is none. */
 export function worldPages(table: WorldRoots, url: string, first = 0) {
@@ -26,14 +35,14 @@ export function worldPages(table: WorldRoots, url: string, first = 0) {
   for (let bundle = first; bundle < table.bundles.length; bundle++) {
     const { offset, bytes, sha256 } = table.bundles[bundle]
     if (bytes === 0) continue
-    const own = worldBundleAddress(table, url, bundle)
-    pages.push({ url: own, bytes, sha256, range: { file: url, offset } })
+    const own = rangePage(url, table.bundles[bundle])
+    pages.push(own)
     for (const page of bundlePageRanges(table, bundle))
       pages.push({
         url: geometryPageAddress(url, offset + page.offset),
         bytes: page.bytes,
         sha256,
-        bundle: { url: own, offset: page.offset },
+        bundle: { url: own.url, offset: page.offset },
       })
   }
   return pages

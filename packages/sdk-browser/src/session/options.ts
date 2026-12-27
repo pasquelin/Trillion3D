@@ -214,6 +214,9 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
    *  frame to split its duration, and therefore renders an image different from production.
    *  Absent by default; refused outside `diagnosticDetail: 'trace'`. */
   diagnosticGpuVariant?: DiagnosticGpuVariant
+  /** Test setting: the clusters a cut keeps slots for at least (`../frame/prepare/worldSeats.ts`), so a
+   *  small world's HLOD actors take slots too. Never a page's (`sessionOptions`). Unset by default. */
+  slotFloor?: number
   /** Declare the lights the source file carried, read from the cache. On by default: an
    *  imported scene arrives with its lights. `false` opens the scene with none of them. */
   importedLights?: boolean

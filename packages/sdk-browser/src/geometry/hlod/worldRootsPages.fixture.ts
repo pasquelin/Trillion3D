@@ -1,8 +1,5 @@
-import {
-  CHAIN_ACTOR,
-  type WorldRoots,
-  type WorldRootsCluster,
-} from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import { CHAIN_ACTOR, type WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRootsDag.fixture.ts'
 import type { ClusterGroup } from '../../../../sdk-core/src/contracts/geometry.ts'
 import {
   encodeWorldRoots,
@@ -10,8 +7,10 @@ import {
   noRows,
   type WorldRootsSpec,
 } from '../../../../sdk-core/src/manifest/worldRootsRecords.fixture.ts'
-import { readWorldRoots } from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
-import { WORLD_ROOTS_VERSION } from '../../../../sdk-core/src/contracts/writtenFormats.ts'
+import {
+  SHARED_ROOTS_VERSION,
+  readWorldRoots,
+} from '../../../../sdk-core/src/manifest/worldRootsTable.ts'
 import { encodePage } from '../codec/encodePage.fixture.ts'
 import { inCullingOrder } from './worldCulling.fixture.ts'
 
@@ -80,21 +79,29 @@ export function flatChain(count: number): WorldRoots['chain'] {
 }
 /** The bundle holding HLOD 0 cell `cell`'s HLOD 1 root: cell 2's lies first in the binary. */
 const rootBundle = (cell: number) => (cell + 1) % CELLS
-/** The bundle holding every cell's level 0 pages, last in the binary. */
-const CHILDREN = CELLS
+/** The bundle holding cell `cell`'s level 0 page, behind every root: its own, as the cook writes
+ *  it, or the one of the three cells. */
+const childBundle = (cell: number, apart: boolean) => (apart ? CELLS + cell : CELLS)
 
 /**
  * The world HLOD of three HLOD 0 cells over four bundles: bundles 1, 2 and 0 hold the HLOD 1 roots
  * of cells 0, 1 and 2, one page each; bundle 3 the three cells' level 0 pages, needing every root.
- * Cells 0 and 1 hold bundle 3 besides their root's, cell 2 its root's alone. `sha256` names each
+ * Cells 0 and 1 hold bundle 3 besides their root's, cell 2 its root's alone. Where `apart`, each
+ * cell's level 0 page lies in a bundle of its own, needing its root's alone, as the cook writes a
+ * world and the cut reads its actors: the binary is the same. `sha256` names each
  * bundle's digest, `table.payload` the binary. `spec` states it plainly, `bytes` are its records
  * (`world-roots.table`) and `table` reads them.
  */
-export function worldRootsFixture(sha256: (bytes: Uint8Array) => string = () => '0') {
-  const pages = [[0], [1], [2], [3, 4, 5]].map((xs) => xs.map((x) => worldPage(x).bytes))
-  const { bin, bundles } = packBundles(pages, sha256, (at) => (at === CHILDREN ? [0, 1, 2] : []))
+export function worldRootsFixture(
+  sha256: (bytes: Uint8Array) => string = () => '0',
+  apart = false,
+) {
+  const children = apart ? [[3], [4], [5]] : [[3, 4, 5]]
+  const pages = [[0], [1], [2], ...children].map((xs) => xs.map((x) => worldPage(x).bytes))
+  const needs = (at: number) => (at < CELLS ? [] : apart ? [rootBundle(at - CELLS)] : [0, 1, 2])
+  const { bin, bundles } = packBundles(pages, sha256, needs)
   const spec: WorldRootsSpec = {
-    version: WORLD_ROOTS_VERSION,
+    version: SHARED_ROOTS_VERSION,
     payload: { url: 'world-roots.bin', sha256: sha256(bin), bytes: bin.byteLength },
     bundles,
     pages: pages.flatMap((list, bundle) =>
@@ -102,11 +109,11 @@ export function worldRootsFixture(sha256: (bytes: Uint8Array) => string = () => 
         bundle,
         offset: k * page.byteLength,
         bytes: page.byteLength,
-        level: bundle === CHILDREN ? 0 : 1,
-        lodError: bundle === CHILDREN ? 0 : 1,
+        level: bundle < CELLS ? 1 : 0,
+        lodError: bundle < CELLS ? 1 : 0,
       })),
     ),
-    hlod: [[1, 3], [2, 3], [0]],
+    hlod: [[1, childBundle(0, apart)], [2, childBundle(1, apart)], [0]],
     chain: flatChain(CELLS),
     rows: noRows(CELLS),
     objects: noObjects(CELLS),
@@ -123,12 +130,12 @@ type WorldRootsCookedCluster = WorldRootsCluster & { units: [number, number] }
 /**
  * The world HLOD of three HLOD 0 cells along x, one unit each, as the cook publishes it
  * (`world-roots.dag`): per cell, its HLOD 1 merged from the cell's level 0 geometry
- * (`chain/builds.rs`) — a level 0 cluster at error 0, its page in bundle 3, and the
- * root replacing it at level 1, its page alone in its cell's bundle (`worldRootsFixture`) —, every
- * error the build's own. `units` spans the leaf unit each cluster covers, so a coverage check can
+ * (`chain/builds.rs`) — a level 0 cluster at error 0, its page in the cell's second bundle, and the
+ * root replacing it at level 1, its page alone in the cell's first (`worldRootsFixture`, `apart`) —, every
+ * error the build's own — or, `merged`, built without a cluster DAG: both roots, in no group. `units` spans the leaf unit each cluster covers, so a coverage check can
  * read it.
  */
-export function worldRootsDag() {
+export function worldRootsDag(merged = false) {
   const leaves = CELLS,
     e1 = 0.05
   const clusters: WorldRootsCookedCluster[] = []
@@ -142,12 +149,12 @@ export function worldRootsDag() {
       level: 0,
       lodError: 0,
       sphere: sphere(u),
-      parentError: e1,
-      parentSphere: sphere(u),
+      parentError: merged ? null : e1,
+      parentSphere: merged ? null : sphere(u),
       ...box(u),
       ...layer,
-      bundle: CHILDREN,
-      offset: u * worldPage(0).facts.bytes,
+      bundle: childBundle(u, true),
+      offset: 0,
       hlod: u,
       page: worldPage(CELLS + u).facts,
       units: [u, u + 1],
@@ -169,15 +176,8 @@ export function worldRootsDag() {
       page: worldPage(rootBundle(u)).facts,
       units: [u, u + 1],
     })
-    groups.push({ level: 1, error: e1, sphere: sphere(u), children: [u], outputs: [cluster] })
+    if (!merged)
+      groups.push({ level: 1, error: e1, sphere: sphere(u), children: [u], outputs: [cluster] })
   }
   return { ...inCullingOrder({ clusters, groups }), leaves }
-}
-
-/** The fixture's binary as the world DAG names its pages: `world-roots.bin`, each bundle at its
- *  offset, over its HLOD 0 cells, each holding its root pages. */
-export const worldBinary = () => {
-  const { table } = worldRootsFixture()
-  const { bundles, hlod, rows } = table
-  return { url: 'world-roots.bin', chain: flatChain(CELLS), bundles, hlod, rows }
 }

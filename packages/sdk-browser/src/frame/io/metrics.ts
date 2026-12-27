@@ -19,6 +19,7 @@ import { disposeRootWorlds } from '../../placement/roots/rootWorlds.ts'
 import { disposeRootBoxes } from '../../placement/roots/rootBoxes.ts'
 import { disposeTreeLeaves } from '../../placement/tree/treeLeaves.ts'
 import { disposeVis, dropGpuSelection } from './drops.ts'
+import { graphReadAtOpen } from '../prepare/lateActors.ts'
 import { releaseTargets } from '../prepare/targets.ts'
 import { disposeBlendResources } from '../../blend/resources.ts'
 import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
@@ -104,6 +105,7 @@ export function metricsOf(rt: WebgpuPagesRuntime, held: PublishedMetrics[] = [])
   writeGpuTimes(rt, out)
   writeLedgerMetrics(rt.gpu, out)
   writePoolMetrics(rt, out)
+  writeWorldGraphMetrics(rt, out)
   writeLightMetrics(rt, steps, out)
   if (tiles) writeTileMetrics(tiles.poolMetrics(), out)
   pagedShadowFrameMetrics(rt, out.gpuPassMs, out)
@@ -120,6 +122,14 @@ function writePoolMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.geometryPoolClamp = geometryPool.clamp
   out.geometryPoolSaturated = Math.max(0, rt.services.residencySets.keepCount - geometryPool.slots)
   out.texturePoolClamp = texturePools?.pool.clamp ?? null
+}
+
+/** The world HLOD's records, those its actors stand for (`worldRoots.ts`, `graph`) and those read
+ *  before the session's first image, which a head read later never adds to. */
+function writeWorldGraphMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
+  const graph = rt.context.worldRoots?.graph
+  out.worldGraphBytes = graph?.standing ?? 0
+  out.worldGraphReadBytes = graphReadAtOpen(rt) ?? graph?.read ?? 0
 }
 
 /** What the device's ledger counts: the bytes allocated, in all and by label, the allocations of a

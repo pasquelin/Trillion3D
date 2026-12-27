@@ -1,5 +1,5 @@
-// The HLOD cells' fields are placed by stand-ins for the world DAG's roots: each at its root's
-// world, one for each instance of the world DAG, held only while the cut draws the cell's actor.
+// The HLOD cells' fields are placed by stand-ins for their actors' roots: each at its root's
+// world, one for each instance of the chain, held only while the cut draws the cell's actor.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,8 +7,9 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { createAtlasState } from './atlasState.ts'
-import { createHlodObjects, isWorldRoot, movingOf, type HlodDraws } from './hlodObjects.ts'
+import { createHlodObjects, movingOf, type HlodDraws } from './hlodObjects.ts'
 import { OBJECT_FLAGS as F, STAND_IN_OBJECT } from './layout.ts'
+import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { createObjectTracker, type TrackedRoot } from './objectTracker.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
@@ -24,8 +25,10 @@ const at = (x: number) => ({
   elements: Float64Array.from(IDENTITY_MATRIX4, (v, k) => (k === 12 ? x : v)),
 })
 const rootAt = (x: number, extra: Partial<Root> = {}): Root => ({ world: at(x), ...extra })
-// The host's root of the world DAG carries no mark of its own: the packing adds the world's bit.
-const worldRoot = (x = 0): Root => rootAt(x, { hlod: {} })
+const rows = createPlacementRows(2)
+// An actor's host root carries no mark of its own: the packing adds the world's bit.
+const actorOf = (cell: number, x = 0, index = 0): Root =>
+  rootAt(x, { hlod: { cell, layer: 1 }, placement: { rows, index } })
 
 /** The actors drawing now, as `instance:cell`, and the world cells that say so. */
 function drawing(...actors: [instance: number, cell: number][]) {
@@ -47,11 +50,11 @@ function scene(roots: readonly Root[], world: HlodDraws | undefined) {
   return { hlod, tracker, sync, atlas }
 }
 
-test('a world DAG’s root places the fields of the HLOD cells whose actors draw, apart from the mesh of the same number', () => {
+test('an actor’s root places the field of its HLOD cell while the cut draws it, apart from the mesh of the same number', () => {
   const { cut } = drawing([0, 0], [0, 3])
-  const roots = [rootAt(0, { mesh: 0 }), worldRoot(50)]
+  const roots = [rootAt(0, { mesh: 0 }), actorOf(0, 50), actorOf(3, 60), actorOf(8, 70)]
   const { tracker, atlas } = scene(roots, cut)
-  // The mesh’s placement, then the two cells’ at the world root’s place.
+  // The mesh’s placement, then the two cells’ at their actors’ places; cell 8 has no field.
   assert.equal(tracker.objects.length, 3)
   assert.deepEqual(
     tracker.objects.map((entry) => entry.field),
@@ -61,7 +64,7 @@ test('a world DAG’s root places the fields of the HLOD cells whose actors draw
   assert.equal(atlas.assets.length, 3)
   assert.deepEqual(
     tracker.objects.map((entry) => entry.world[12]),
-    [0, 50, 50],
+    [0, 50, 60],
   )
   // The shells cast.
   assert.equal(tracker.sourceOf(1).flags & F.castShadow, F.castShadow)
@@ -73,7 +76,7 @@ test('a world DAG’s root places the fields of the HLOD cells whose actors draw
 
 test('an actor the cut does not draw holds no placement nor room in the atlas, and comes and goes as the cut draws it', () => {
   const { cut, drawn } = drawing([0, 3])
-  const { tracker, sync, atlas } = scene([worldRoot()], cut)
+  const { tracker, sync, atlas } = scene([actorOf(0), actorOf(3)], cut)
   assert.deepEqual(
     tracker.objects.map((entry) => entry.field),
     [farCell],
@@ -102,10 +105,11 @@ test('an actor the cut does not draw holds no placement nor room in the atlas, a
   assert.equal(tracker.objects.length, 0)
 })
 
-test('a stand-in follows its root’s world, and each instance of the world DAG places its own', () => {
+test('a stand-in follows its root’s world, and each instance of the chain places its own', () => {
   const { cut } = drawing([0, 0], [1, 0])
-  const first = worldRoot(10)
-  const { tracker, sync, hlod } = scene([first, worldRoot(10)], cut)
+  const first = actorOf(0, 10)
+  const roots = [first, actorOf(0, 10, 1), actorOf(3, 10), actorOf(3, 10, 1)]
+  const { tracker, sync, hlod } = scene(roots, cut)
   // Two instances at one place, told apart: one placement each, the second’s cell 3 not drawn.
   assert.equal(tracker.objects.length, 2)
   assert.equal(hlod.count, 2)
@@ -123,7 +127,7 @@ test('a stand-in follows its root’s world, and each instance of the world DAG 
 
 test('a hidden or parked root hides the stand-ins it stands for, and shows them when it is shown again', () => {
   const { cut } = drawing([0, 0])
-  const root = worldRoot()
+  const root = actorOf(0)
   const { tracker, sync } = scene([root], cut)
   const shown = () => tracker.sourceOf(0).flags & F.visible
   assert.equal(shown(), F.visible)
@@ -139,29 +143,29 @@ test('a hidden or parked root hides the stand-ins it stands for, and shows them 
 
 test('the stand-ins are made again only when the roots, the world cells or the actors drawn change', () => {
   const { cut, drawn } = drawing([0, 0])
-  const roots = [worldRoot()]
+  const roots = [actorOf(0), actorOf(3)]
   const hlod = createHlodObjects(fields)
   const joined = hlod.join(roots, cut)
-  assert.equal(joined.length, 2)
+  assert.equal(joined.length, 3)
   assert.equal(hlod.join(roots, cut), joined, 'the same list while nothing changed')
   drawn.add('0:3')
   const more = hlod.join(roots, cut)
   assert.notEqual(more, joined, 'an actor drawn more')
-  assert.equal(more.length, 3)
-  assert.equal(more[1].field, cellField)
+  assert.equal(more.length, 4)
+  assert.equal(more[2].field, cellField)
   roots.push(rootAt(5, { mesh: 0 }))
   const grown = hlod.join(roots, cut)
   assert.notEqual(grown, more)
-  assert.equal(grown.length, 4)
+  assert.equal(grown.length, 5)
   assert.equal(grown[0], roots[0])
   // The same list, as long, naming other roots at its ranks: a compaction of the ranks moved the
   // roots' index.
   const renamed = hlod.join(roots, cut, 1)
   assert.notEqual(renamed, grown, 'the ranks naming other roots')
   assert.equal(hlod.join(roots, cut, 1), renamed)
-  roots[0] = worldRoot()
-  assert.notEqual(hlod.join(roots, cut), grown, 'a world root replaced')
-  // No world cells, no HLOD cell’s field, no world root, no actor drawn: the cut’s roots as they are.
+  roots[0] = actorOf(0)
+  assert.notEqual(hlod.join(roots, cut), grown, 'an actor’s root replaced')
+  // No world cells, no HLOD cell’s field, no actor’s root, no actor drawn: the cut’s roots as they are.
   assert.equal(hlod.join(roots, undefined), roots)
   assert.equal(createHlodObjects([meshField]).join(roots, cut), roots)
   const bare = [rootAt(0, { mesh: 0 })]
@@ -170,23 +174,34 @@ test('the stand-ins are made again only when the roots, the world cells or the a
   assert.equal(hlod.join(roots, cut), roots)
 })
 
+test('a stand-in keeps its own id whichever actors join before it, and each instance numbers its cells apart', () => {
+  const { cut } = drawing([0, 0], [0, 3], [1, 0], [1, 3])
+  const hlod = createHlodObjects(fields)
+  const ids = (roots: readonly Root[]) =>
+    hlod.join(roots, cut).flatMap(({ standIn }) => (standIn === undefined ? [] : [standIn]))
+  const late = actorOf(3)
+  assert.deepEqual(ids([late]), [1], 'the one actor whose records are in')
+  assert.deepEqual(ids([actorOf(0), late]), [0, 1], 'another joined before it')
+  assert.deepEqual(ids([late, actorOf(3, 0, 1), actorOf(0, 0, 1)]), [1, 3, 2])
+})
+
 test('a stand-in moves as the root it stands for', () => {
   const { cut } = drawing([0, 0], [0, 3])
-  const roots = [rootAt(0, { mesh: 0 }), worldRoot()]
+  const roots = [rootAt(0, { mesh: 0 }), actorOf(0), actorOf(3)]
   const joined = createHlodObjects(fields).join(roots, cut)
-  const moving = (rank: number) => rank === 1
+  const moving = (rank: number) => rank === 2
   assert.equal(movingOf(roots, roots, moving), moving, 'no stand-in: the cut’s own')
   const joinedMoving = movingOf(roots, joined, moving)
   assert.deepEqual(
     joined.map((_, rank) => joinedMoving(rank)),
-    [false, true, true, true],
-    'the mesh, the world root, then its two cells',
+    [false, false, true, false, true],
+    'the mesh, the two actors’ roots, then their cells’ stand-ins',
   )
 })
 
 test('a list of stand-ins keeps one moving function while the list and its answer stand', () => {
   const { cut } = drawing([0, 0], [0, 3])
-  const roots = [rootAt(0, { mesh: 0 }), worldRoot()]
+  const roots = [rootAt(0, { mesh: 0 }), actorOf(0), actorOf(3)]
   const joined = createHlodObjects(fields).join(roots, cut)
   const moving = () => true
   const held = createHlodObjects(fields).movingOf
@@ -202,14 +217,8 @@ test('a list of stand-ins keeps one moving function while the list and its answe
   )
 })
 
-test('a root is a placement of the world DAG when it carries the table of its cells', () => {
-  assert.equal(isWorldRoot({ hlod: {} }), true)
-  assert.equal(isWorldRoot({}), false)
-  assert.equal(isWorldRoot({ hlod: undefined }), false)
-})
-
 test('the cells’ fields set while the scene draws stand in as those it was made with', () => {
-  const roots = [worldRoot()],
+  const roots = [actorOf(3)],
     { cut } = drawing([0, 3])
   const joined = createHlodObjects([meshField])
   assert.equal(joined.join(roots, cut), roots)
@@ -231,7 +240,7 @@ test('cells whose fields leave hold neither the roots nor the world DAG they sto
   const collect = runInNewContext('gc') as () => void
   const joined = createHlodObjects(fields)
   const gone = (() => {
-    const root = worldRoot(),
+    const root = actorOf(3),
       { cut } = drawing([0, 3])
     joined.join([root], cut)
     joined.setFields([meshField])

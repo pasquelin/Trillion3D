@@ -75,6 +75,8 @@ export const ENGINE_METRIC_KEYS = [
   'geometryPoolAllocatedBytes',
   'geometryPoolClamp',
   'geometryPoolSaturated',
+  'worldGraphBytes',
+  'worldGraphReadBytes',
   'texturePoolClamp',
   'texturePoolBytes',
   'texturePoolFormat',
