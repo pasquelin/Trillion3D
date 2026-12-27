@@ -249,3 +249,35 @@ test('a frame of no penumbra, whose words are a stand-in of one tile, notes none
   assert.match(entry, /if\(tiled\)\{\n {3}var reach=vec2f\(0\.0\);/)
   assert.match(entry, /if\(tiled\)\{pagedShadowTileStore\(/)
 })
+
+test('a group reads no farther than its suns’ penumbras reach, and lists the tiles its whole window would', () => {
+  let seed = 7
+  const next = (below: number) => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+    return (seed >>> 8) % below
+  }
+  const side = 24
+  const far = PENUMBRA_REACH * PENUMBRA_REACH_STEPS
+  let listed = 0
+  for (const most of [1, 6, 7, 63, 64, 119, 120, 176, far])
+    for (const suns of [1, 2, 4]) {
+      const words = Array.from({ length: side * side }, () => {
+        const reaches = Array.from({ length: suns }, () => (next(5) ? 0 : 1 + next(most)))
+        return [
+          firstWord(
+            next(16),
+            reaches.map(() => next(128)),
+          ),
+          reaches.reduce((word, reach, k) => (word | (reach << (8 * k))) >>> 0, 0),
+        ]
+      })
+      const dn = {
+        rect: [0, 0, side * 8, side * 8],
+        suns: [0, 1, 2, 3].map((k) => [next(400) - 200, next(400) - 200, k % 2, 0]),
+      }
+      const flags = penumbraFlags(words, dn)
+      assert.deepEqual(flags, penumbraFlags(words, dn, true), `${suns} suns, ${most} at most`)
+      listed += flags.filter(Boolean).length
+    }
+  assert.ok(listed > 1000, `${listed}`)
+})
