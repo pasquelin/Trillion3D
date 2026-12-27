@@ -4,9 +4,9 @@
 // a seed's scene — 1 to 50 spheres, boxes, tori, posts, quads, discs and morphed spheres, emitting or dark,
 // opaque or blended, still or moving —, over a metal or a dielectric floor of roughness 0 to 0.6, seen from
 // grazing to straight down, with the temporal accumulation on or off. The rule is analytic
-// (`runtimeFamilyExpect.ts`): at each floor pixel the exact geometry gives the lobe's radiance and the
-// floor's split-sum weight, and the reflection target the engine wrote must show the share of it its rays
-// answer (`tracedShare`: all of it under a roughness of 0.3, none from 0.4, the rest the view probes')
+// (`runtimeFamilyExpect.ts`): at each floor pixel the exact geometry gives the mean radiance of the lobe the engine
+// traces (`runtimeFamilyLobe.ts`), and the reflection target the engine wrote — before the resolve weighs it on the
+// floor's reflectance — must show the share of it its rays answer (`tracedShare`: all of it under a roughness of 0.3, none from 0.4, the rest the view probes')
 // within the declared tolerance — a hit pixel the body's radiance, a miss pixel the (black) environment.
 // A case passes at `PASS_RATE` of its decided pixels; the worst pixel of each case is reported, and the
 // decided and failing pixels by what their mirror ray meets first (`byFirst`), each hold's frames (`holds`).
@@ -20,7 +20,7 @@ import { writeFileSync } from 'node:fs'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { FAMILY_SIZE, familyCase } from './runtimeFamilyCases.ts'
 import { expectedFloor, judge, TOLERANCE, tracedShare } from './runtimeFamilyExpect.ts'
-import { minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const PASS_RATE = 0.95
 /** Cases that must reach the pass rate: all of them. */
@@ -49,15 +49,16 @@ for (let index = 0; index < FAMILY_SIZE; index++)
         assert.equal(result.error, undefined, result.error)
         assert.deepEqual(result.errors, [])
         assert.deepEqual(result.worldErrors, [], "the world's own device raised no error")
-        const { width = 0, height = 0, samples = [], frames = 0, holds = [] } = result
+        const { width = 0, height = 0, drawn, samples = [], frames = 0, holds = [] } = result
         if (process.env.TRILLION3D_DUMP)
           writeFileSync(
             `${process.env.TRILLION3D_DUMP}-${index}.json`,
             JSON.stringify({ width, height, samples }),
           )
+        const loose = holds.filter(([, held]) => !held).length
         const decided = expectedFloor(c, width, height)
         const ms = [played - started, performance.now() - played].map(Math.round)
-        const { passed, rate, worst, kinds, byFirst } = judge(decided, samples, c)
+        const { passed, rate, worst, kinds, byFirst, byShape } = judge(decided, samples, c)
         rates.push(rate)
         console.log(
           JSON.stringify({
@@ -68,16 +69,27 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             traced: tracedShare(c.floor.roughness),
             taa: c.temporal,
             frames,
+            drawn,
+            target: [width, height],
             holds,
             ms,
             decided: decided.length,
             passed,
             kinds,
             byFirst,
+            // Each shape with a failing pixel: its tally, kind, and largest axis distance from the eye, where its move ends.
+            lost: Object.entries(byShape)
+              .filter(([, [failed]]) => failed > 0)
+              .map(([k, tally]) => {
+                const s = c.shapes[Number(k)]
+                const far = maxOf(s.centre.map((v, m) => Math.abs(v + s.move[m] - c.eye[m])))
+                return [Number(k), ...tally, s.kind, Number(far.toFixed(1))]
+              }),
             rate: Number(rate.toFixed(3)),
             worst: { ...worst, off: Number(worst.off.toFixed(2)) },
           }),
         )
+        assert.equal(loose, 0, `an image not held within its frames: ${JSON.stringify(holds)}`)
         assert.ok(decided.length >= 20, `${decided.length} decided floor pixels`)
         assert.ok(
           rate >= PASS_RATE,

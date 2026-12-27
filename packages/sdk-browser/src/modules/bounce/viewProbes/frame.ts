@@ -37,7 +37,7 @@ import type { ViewProbeStage } from './stage.ts'
 import type { MarkProbes } from '../../../lighting/bounce/pool/marks.ts'
 import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 import { bounceHitShadingOf } from '../../../frame/render/bounceHitShading.ts'
-import { preExposureOf } from '../../../post/exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
 import { mostClosures } from '../../../frame/prepare/closures.ts'
 import { singleBounceLightWord } from '../../../lighting/rays/hit/listPasses.ts'
 import { probeHitShadedOf, releaseProbeHitShaded } from './hitShadedStage.ts'
@@ -345,7 +345,10 @@ function writeImageParameters(
   image.exactLight = settings.cache.light !== 'r11g11b10'
   image.rays = traced?.rays
   image.hitLight = traced?.hitShaded ? singleBounceLightWord(lobes.hit) : 0
-  image.exposure = preExposureOf(rt).exposure
+  const pre = preExposureOf(rt)
+  image.exposure = pre.exposure
+  // The light the probes keep is pre-exposed: what the last image kept is brought to this one's pre-exposure.
+  image.historyExposure = exposureChange(pre.now, pre.previous)
   image.historyView = rt.run.diagnostic === 'view-probe-history-frames'
   image.youngHistory = !!state.young
   // The jitter's first phase, the one two worlds that reached one still view meet alike (`spStayingPixel`); every image where none turns.
@@ -378,6 +381,7 @@ const IMAGE: ViewProbeImage = frameRecord({
   rays: undefined,
   hitLight: 0,
   exposure: 1,
+  historyExposure: 1,
   historyView: false,
   youngHistory: false,
 })

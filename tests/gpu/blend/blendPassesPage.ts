@@ -5,7 +5,7 @@
 // whose opacity passes its cutoff and one whose opacity does not, and a hidden transparent tile.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { batisseur, cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
-import { colorAt, untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { HELD_WITHIN, colorAt, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import type { Side } from '../../../packages/sdk-core/src/contracts/material.ts'
 
@@ -56,11 +56,11 @@ async function readAt(device: GPUDevice, events: unknown[], prepared: ReturnType
   const { backend, canvas } = engine(prepared, device, (e) => events.push(e))
   try {
     await backend.prepare()
-    const { settled: held, rendered } = await untilHeld(backend, camera)
-    const pixels = Uint8Array.from(held ?? rendered ?? [])
+    const { settled, held } = await untilHeld(backend, camera, undefined, HELD_WITHIN)
+    const pixels = Uint8Array.from(settled)
     const at: Record<string, number[]> = {}
     for (const [name, [x, y]] of Object.entries(AT)) at[name] = colorAt(pixels, camera, x, y)
-    return { held: held !== null, at }
+    return { held, at }
   } finally {
     release(backend, canvas, prepared)
   }

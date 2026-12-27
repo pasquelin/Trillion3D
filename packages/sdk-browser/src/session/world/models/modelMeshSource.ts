@@ -78,6 +78,8 @@ export class ModelMeshSource implements DrawSource {
     const column = Array.from({ length: this.rows.capacity }, () => drawn)
     seatSourceColumn(this.rows, column)
     this.rows.sourceModels = new Set([drawn])
+    this.rows.placed = []
+    this.rows.placedAnew = new Set()
   }
   /** The variant of it that wears `surface`, kept under `key` — made the first time, every row
    *  parked, as many as its own —, and whether it was made now. */
@@ -153,10 +155,16 @@ export class ModelMeshSource implements DrawSource {
     seatSourceColumn(rows, column)
     return rows
   }
-  /** Row `row` draws `object` (`placedRowOf`), the file's mesh when none is given. */
-  draw(row: number, object: PlacedRow | Mesh<object> = this.drawn) {
+  /** Row `row` draws `object` (`placedRowOf`), the file's mesh when none is given, for `model`'s
+   *  placement — one of its copies' —, which it is ordered by among objects of one plane
+   *  (`PlacementRows.placed`). */
+  draw(row: number, object: PlacedRow | Mesh<object> = this.drawn, model?: LoadedModel) {
     const sources = this.rows.sources as readonly (Mesh<object> | PlacedRow | null)[]
     seatRowSources(this.rows, sources, row, row + 1, object)
+    const placed = this.rows.placed!
+    if (placed[row] === model) return
+    placed[row] = model
+    this.rows.placedAnew!.add(row)
   }
   /** Rows `from` to `to` (excluded) held by a placement the scene holds, dressed in this source, or by none (`rows.taken`). */
   hold(from: number, to: number, held: boolean) {
@@ -168,6 +176,7 @@ export class ModelMeshSource implements DrawSource {
     this.rows.live.fill(0, from, to)
     this.hold(from, to, false)
     seatRowSources(this.rows, this.rows.sources!, from, to, this.drawn)
+    this.rows.placed!.fill(undefined, from, to)
   }
   /** Writes row `row` from the mesh as `placed`'s placement poses it: its `world` times the
    *  mesh's own (`localOf`) — unless the session composes it (`matrices` false) —, the object it
@@ -185,7 +194,7 @@ export class ModelMeshSource implements DrawSource {
     const { rows, drawn } = this,
       model = placed?.model,
       object = model ? placedRowOf(model, drawn) : drawn
-    this.draw(row, object)
+    this.draw(row, object, model)
     if (matrices && world) {
       const local = model ? this.localOf(model) : (drawn.matrixWorld.elements as Float64Array)
       rows.matrices.set(multiplyMatrix4(composed, world, local), row * MATRIX_VALUES)

@@ -5,7 +5,7 @@
 // session holds of the water's passes, through the retire list, destroyed at once outside a frame —
 // the session's exclusion table alone stays, the front layer's and the object shadows' —, and the
 // start draws it again. A turn of the word is told to the world (`turned`, which a world binds to
-// its open session's release and image, `slotTurned`), and a session opened while the module is off
+// its open session's release and image, `worldSlotLivesOf`), and a session opened while the module is off
 // is told so, as a stop is, and draws no water. Turned on after the session's first image — by its
 // setting or by the module —, no frame waits for any compile, the water drawn once its programs
 // landed.

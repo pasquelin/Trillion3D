@@ -1,3 +1,6 @@
+import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { xorshiftRandom } from '../../../../math/src/sequence/random.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
@@ -263,5 +266,29 @@ export function clutteredFloor(floor: Floor) {
     },
     /** One flush: what it did. */
     flush: () => layers.flush(none),
+  }
+}
+
+/** A run-time primitive's root: a square of the plane y = 0 from (`from`, `from`) to (`to`, `to`), facing up. */
+export function square(
+  from: number,
+  to: number,
+  node: object = { primitive: 'triangles', renderOrder: 0 },
+) {
+  const geometry = new Geometry()
+  geometry.setAttribute(
+    'position',
+    new BufferAttribute(Float32Array.of(from, 0, from, to, 0, from, to, 0, to, from, 0, to), 3),
+  )
+  geometry.setIndex(new BufferAttribute(Uint32Array.of(0, 2, 1, 0, 3, 2), 1))
+  const drawSource = {
+    geometry,
+    declaration: { side: 'front' },
+    node,
+  }
+  return {
+    world: { elements: Array.from(IDENTITY_MATRIX4) },
+    runtime: true,
+    pages: [{ depthLayer: 0, drawSource }],
   }
 }

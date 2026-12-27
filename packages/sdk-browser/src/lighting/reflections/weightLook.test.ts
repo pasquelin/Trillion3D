@@ -19,7 +19,7 @@ const V = [0, 0, 1]
 /** The weight of the environment BRDF, one half of every channel. */
 const WEIGHT = 0.5
 const weighed = (reflection: number[]) => ({
-  view: { reflection },
+  view: { reflection, preExposure: [1, 1, 0, 0] },
   reflectionWeight: () => [WEIGHT, WEIGHT, WEIGHT],
 })
 

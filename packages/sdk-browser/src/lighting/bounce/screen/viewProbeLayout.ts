@@ -24,7 +24,7 @@ import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/viewPr
 
 /** The most a ray's intensity may be held to: the composite quantises it to a whole number, so a larger bound would only coarsen the step. */
 const MAX_RAY_INTENSITY_CEILING = 100000
-/** The intensity a probe's ray is held to under the setting `viewProbeMaxRayIntensity`, before the view's pre-exposure. */
+/** The intensity a probe's ray is held to under the setting `viewProbeMaxRayIntensity`, read on the ray's light once under the view's pre-exposure. */
 export const maxRayIntensity = (setting: number) => Math.min(setting, MAX_RAY_INTENSITY_CEILING)
 
 /** The largest tile, in pixels, the atlas is cut at. */
@@ -303,7 +303,7 @@ export const VIEW_PROBE_FLAGS = {
  * lighting's (`z`: the pixels' history test and the occlusion texel each reads) and, in `w`, the least lanes of a subgroup that must still be marching for the screen trace of a ray to go on (`viewProbeScreenTracesMinimumOccupancy`); `traced`, the numbers of the rays cast through the scene's triangles in
  * metres (`viewProbeHardwareRayTracingBias`, `…NormalBias`, `…HairBias`, then the pull-back bias); `tracedHit`, what a hit of
  * theirs is read with (the imprints' depth bias and the nearest hit that lights anything, centimetres), the way a ray
- * avoids the geometry it starts on, `lit`, the mode word of the hit shading that lights those hits where it runs (`x`, `hitLightWord`: zero where the hits are lit from the imprints) and, as a float, the exposure of the image its lights are strengthened under (`y`), with the images over which every probe is traced once (`z`, `viewProbeAmortizedTracing`: zero traces every probe each image) and the view's count of images they take their turns by (`w`), read by the kernels of that setting alone (`KernelShape.amortized`), `gi`, the short-range global illumination's furthest reach as a share of the screen (`x`), its steps a slice (`y`), the most a sample adds (`z`, `viewProbeNearBounceMaxRayIntensity`) and the relative thickness its history test allows (`w`); `projection`, the depth scale of the projection (`x`: one under a perspective, a power of ten under an orthographic projection), which the near occlusion's stochastic rays scale their slope tolerance by; `eyeXY`, `eyeZ`, the eye's three doubles in words (x and y, then z in the first two words of `eyeZ`) the poses of a hit's placement are taken at (`stHitVelocity`); `previous`, the inverse of
+ * avoids the geometry it starts on, `lit`, the mode word of the hit shading that lights those hits where it runs (`x`, `hitLightWord`: zero where the hits are lit from the imprints) and, as a float, the exposure of the image its lights are strengthened under (`y`), with the images over which every probe is traced once (`z`, `viewProbeAmortizedTracing`: zero traces every probe each image) and the view's count of images they take their turns by (`w`), read by the kernels of that setting alone (`KernelShape.amortized`), `gi`, the short-range global illumination's furthest reach as a share of the screen (`x`), its steps a slice (`y`), the most a sample adds (`z`, `viewProbeNearBounceMaxRayIntensity`) and the relative thickness its history test allows (`w`); `projection`, the depth scale of the projection (`x`: one under a perspective, a power of ten under an orthographic projection), which the near occlusion's stochastic rays scale their slope tolerance by, and the change of the pre-exposure since the last image (`y`, `spHistoryExposure`), which the light the probes keep from it is brought to this image's by; `eyeXY`, `eyeZ`, the eye's three doubles in words (x and y, then z in the first two words of `eyeZ`) the poses of a hit's placement are taken at (`stHitVelocity`); `previous`, the inverse of
  * the view-projection the last lit image was drawn with.
  */
 export const VIEW_PROBE_PARAMS = fieldLayout('ViewProbeParams', [
@@ -367,6 +367,11 @@ export const pixelTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>, downs
 /** The bit of the lighting's view probes word (`view.viewProbes.w`, `tellLighting`) that says the probes gathered the pixels of every closure a pixel holds, not the first alone:
  *  the lighting then reads a closure past the first from its layer of the history (`SCREEN_INDIRECT_CLOSURES_WGSL`). */
 export const SCREEN_CLOSURES_GATHERED = 8
+
+/** The bit of the same word that says the pixels' openness is the share of the very rays that gathered their light which met no surface
+ *  (the screen's own indirect light): the ambient light comes through that share alone, a direction a ray met a surface along having given
+ *  that surface's light already. */
+export const SCREEN_RAYS_OPENNESS = 16
 
 /** The tiles of a view of the geometry's size whose integration runs at the reduction `downsample`: a list of the integration holds that many for each of its three modes. */
 export const integrateTiles = (g: Pick<ViewProbeGeometry, 'width' | 'height'>, downsample = 1) => {
