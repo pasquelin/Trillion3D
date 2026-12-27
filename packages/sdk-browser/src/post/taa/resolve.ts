@@ -45,7 +45,7 @@ function makeUpdate(
   run: TaaExecution,
 ): Update {
   const { filtered, half, viewed = false, placed = false } = shape
-  const layoutKey = `${filtered} ${half}${formOf(shape)}`
+  const layoutKey = `${filtered} ${half} ${viewed}`
   let layout = layouts.get(layoutKey)
   if (!layout)
     layouts.set(

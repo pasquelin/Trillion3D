@@ -57,17 +57,11 @@ function unevenOf(program: string) {
           const v = bed(read(x, jitter[0]!))
           return [v, v, v, 1]
         },
-        stubs: {
-          place: {
-            load: (t: number[]) => [
-              ...withPlace(
-                [0, 1, 0],
-                [0, 1].map((axis) => placeAt(t[axis]!, (axis ? -1 : 1) * jitter[axis]!)),
-              ),
-              0,
-            ],
-          },
-        },
+        told: (t) =>
+          withPlace(
+            [0, 1, 0],
+            [0, 1].map((axis) => placeAt(t[axis]!, (axis ? -1 : 1) * jitter[axis]!)),
+          ),
         words: [1, 1, 0, 0],
         colour: [PALE, PALE, PALE, 1],
         validity: 0,

@@ -164,7 +164,7 @@ export function slidingBed(
         history: [RATIO * TILE, 8],
         render: [TILE, 4],
         scene: (x) => [...grey(seen(scene, x)), 1],
-        stubs: { place: { load: () => [...(told ?? [0, 1, 0]), 0] } },
+        told: told && (() => told),
         words: ([x]) => {
           const { blend, lift } = columns[cellOf(x!)]!
           return [blend, lift, 1 - lift, 0]

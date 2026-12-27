@@ -89,7 +89,7 @@ function outlineOff(
       centre(t).map((x, i) => (Math.round(BENT * x - 0.5 + shift[i]!) + 0.5 - shift[i]!) / BENT - x)
     const layered = !!(cover.translucency ?? cover.modulation ?? cover.tint)
     const lit = (at: number[]) => (covers(at) ? cover.front : BED)
-    const water = (t: number[]) =>
+    const water = (t: readonly number[]) =>
       !layered && covers(centre(t)) ? [0, 0, 0, 0] : [...withPlace([0, 1, 0], place(t)), 0]
     const over = (value: Texel | undefined, none: Texel) =>
       layered ? (t: number[]) => (covers(centre(t)) ? (value ?? none) : none) : undefined
@@ -119,8 +119,8 @@ function outlineOff(
           const v = lit([x, y])
           return [v, v, v, 1]
         },
+        told: water,
         stubs: {
-          place: { load: water },
           filterNow: { load: tint },
           filterHistory: tintPast,
           tintOut: tintNext,

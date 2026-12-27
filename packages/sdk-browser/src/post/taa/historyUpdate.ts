@@ -118,7 +118,6 @@ function updateGroup(
         validityOut: frame.validity,
         ...(wrote && { halfOut: history.half! }),
         ...(update.viewed && { viewOut: history.view() }),
-        ...(update.placed && { place: inputs.place }),
       }),
     )
     group = device.createBindGroup({ layout: update.layout, entries })

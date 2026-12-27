@@ -150,7 +150,7 @@ function movingRun(program: string) {
     images: 6,
     bilinear: true,
     // Read by the `placed` form alone.
-    stubs: { place: { load: () => [...withPlace([0, 1, 0], [0.3, -0.2]), 0] } },
+    told: () => withPlace([0, 1, 0], [0.3, -0.2]),
   }
   return runImages(run, program)
 }
@@ -164,7 +164,8 @@ test('off, the update holds no text of the one tap: five taps of the validity, o
   assert.deepEqual(taps(ONE_TAP), { five: 0, one: 2 })
   assert.deepEqual(taps(PLACED), { five: 2, one: 0 })
   assert.deepEqual(taps(PLACED_ONE_TAP), { five: 0, one: 2 })
-  for (const program of [PLACED, PLACED_ONE_TAP]) assert.match(program, /shownPlace\(at\)/)
+  for (const program of [PLACED, PLACED_ONE_TAP])
+    assert.match(program, /toldPlace\(sceneWordAt\(at\)\)/)
 })
 
 for (const [over, five, one] of [

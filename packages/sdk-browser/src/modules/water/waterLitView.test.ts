@@ -53,7 +53,8 @@ function waterView(
   const { calls, watched, count } = watcher()
   const none = { none: true },
     noSun = { noSun: true },
-    noBed = { noBed: true, bend: 0, place: [0, 0] }
+    noBed = { noBed: true },
+    seen = { bend, place: [0, 0] }
   const run = shaderRun<{ waterFragment: (...args: unknown[]) => Record<string, unknown> }>(
     text,
     ['waterFragment', ...(walked?.names ?? [])],
@@ -98,13 +99,15 @@ function waterView(
       lambertDiffuse: watched('lambertDiffuse', () => [0.01, 0.01, 0.01]),
       environmentLighting: watched('environmentLighting', () => [0.02, 0.02, 0.02]),
       environmentIrradiance: () => [0.5, 0.5, 0.5],
-      environmentBrdf: () => [0.04, 0.04, 0.04],
+      environmentBrdf: watched('environmentBrdf', () => [0.04, 0.04, 0.04]),
       envBrdfF90: () => 1,
       WATER_NO_READ: noBed,
-      waterBed: watched('waterBed', () => ({ bed: true, bend, place: [0, 0] })),
+      WATER_NOT_SEEN: { bend: 0, place: [0, 0] },
+      waterBed: watched('waterBed', () => ({ bed: true })),
       waterVolume: watched('waterVolume', () => ({
         luminance: [0.05, 0.05, 0.05],
         sunLuminance: NONE,
+        seen,
       })),
       waterKeepSun: () => {},
       waterSunOf: watched('waterSunOf', () => noSun),
@@ -160,7 +163,7 @@ test('the water under each view: lit on the grey, its reflection alone, its shad
   const diffuse = waterView(LIT_VIEW.indirectDiffuse)
   assert.deepEqual(diffuse.calls.lambertDiffuse[0].slice(0, 2), [DIFFUSE_GREY, 0])
   const volume = diffuse.calls.waterVolume[0]
-  assert.deepEqual(volume[0], { bed: true, bend: 0, place: [0, 0] })
+  assert.deepEqual(volume[0], { bed: true })
   assert.equal(volume[5], diffuse.noSun)
   assert.equal(volume[9], false)
   const indirect = 0.4 * 0.03 + 0.05
@@ -241,9 +244,8 @@ test('the bed is looked for under the reflectance the water’s graph gives, as 
       blendLayerBegin: () => ({ ...surface(), specular }),
     }
     const { calls } = waterView(0, { text: GRAPH_WATER, walked: { names: [], scope } })
-    const { f0 } = calls.waterBed[0].at(-1) as { f0: number[] }
     close(
-      f0,
+      calls.environmentBrdf[0][0] as number[],
       NONE.map(() => 0.08 * specular),
       `specular ${specular}`,
     )
