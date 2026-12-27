@@ -42,11 +42,13 @@ function waterView(
     walked,
     placed = 0,
     bend = 0,
+    steady = true,
     text = WATER,
   }: {
     walked?: { names: string[]; scope: object }
     placed?: number
     bend?: number
+    steady?: boolean
     text?: string
   } = {},
 ) {
@@ -64,6 +66,7 @@ function waterView(
         depthRow: [0, 0, 0, 1],
         filters: [0, 0, 0, 0],
         modes: [0, 0, 0, 0],
+        fogs: [0, 0, 0, 1],
         refraction: [0, 0, 0, placed],
       },
       discard: undefined,
@@ -102,6 +105,7 @@ function waterView(
       environmentBrdf: watched('environmentBrdf', () => [0.04, 0.04, 0.04]),
       envBrdfF90: () => 1,
       WATER_NO_READ: noBed,
+      WATER_STEADY_BED: steady,
       WATER_NOT_SEEN: { bend: 0, place: [0, 0] },
       waterBed: watched('waterBed', () => ({ bed: true })),
       waterVolume: watched('waterVolume', () => ({
@@ -126,7 +130,7 @@ const reflectanceOf = (out: Record<string, unknown>) =>
   (out.specular as number[]).map((byte) => byte / 255)
 const BYTE = 0.5 / 255
 /** The flag of water that shows no bed (`waterFlag`): the volume run here tells none. */
-const FLAG = 128 / 255
+const FLAG = 1
 
 test('the water under each view: lit on the grey, its reflection alone, its shadows’ share raw, its indirect light and an ambient-lit volume', () => {
   // The lit image: its own colour and emission, the composite reading its reflectance.
@@ -185,6 +189,9 @@ test('water that shows its bed tells the temporal pass so in the length of its n
     [1, 0],
   ] as const)
     assert.ok(Math.abs(lengthOf(placed, bend) - 1) < 1e-6, `${placed}, ${bend}: none told`)
+  const { normal, specular } = waterView(0, { placed: 1, bend: 1.33, steady: false }).out
+  assert.ok(Math.abs(Math.hypot(...(normal as number[]).slice(0, 3)) - 1) < 1e-6, 'the setting off')
+  assert.equal((specular as number[])[3], 255, 'the setting off')
 })
 
 /** The share a light of rank `rank` gives, and what the fragment writes of three of them, the second the forward sun: each light's
@@ -203,6 +210,7 @@ test('the forward sun is lit once, in the separated target where a filter reads 
           water: {
             depthRow: [0, 0, 0, 1],
             filters: [0, +apart, 0, 0],
+            fogs: [0, 0, 0, 1],
             modes: [0, 0, 0, 0],
             refraction: [0, 0, 0, 0],
           },

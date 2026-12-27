@@ -35,7 +35,8 @@ function glass(by: number[], sample: Load, place?: Load) {
       distortionScene: { kind: 'scene' },
       distortionSampler: {},
       distortionPlace: { kind: 'place' },
-      textureDimensions: (t: { kind: string }) => (t.kind === 'place' && !place ? [1, 1] : SIZE),
+      DISTORTION_PLACED: !!place,
+      textureDimensions: () => SIZE,
       textureLoad: (t: { kind: string }, texel: number[]) => {
         if (t.kind === 'place') return place!(texel)
         const [right, down] = by.map((far) => (far / SIZE[0]!) * DISTORTION_SCALE)

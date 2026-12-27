@@ -218,6 +218,10 @@ function termWrites({ device, buffer, packed }: ViewBuffer) {
       PAIR[1] = scale
       writeWords(device, buffer, packed, AT.reflection, PAIR)
     },
+    /** What the thin water asks of the fog laid over it (`VIEW_LAYOUT`, `reflection.z`). */
+    writeWaterLaid(laid: number) {
+      writeWord(device, buffer, packed, AT.reflection + 2, laid)
+    },
   }
 }
 

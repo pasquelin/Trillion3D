@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import type { WaterTargets } from '../waterTargets.ts'
+import type { WaterSettings, WaterTargets } from '../waterTargets.ts'
 import type { WaterFrame } from './waterFrame.ts'
 
 /** Whether the image is drawn smaller than its display and accumulated: what the bed's motion and its samples' places are for. Not where
@@ -12,24 +12,23 @@ const waterBedFollowed = ({ gpu }: Pick<WebgpuPagesRuntime, 'gpu'>) =>
 
 /** Whether this image draws the bed's motion over the water's vectors: they are measured and drawn (`thinWaterVelocityOutputPass`), a
  *  temporal pass draws a larger display with them, and the water's depth lies apart from the scene's (`thinWaterDepthPrepass`), which
- *  alone tells the bed from the surface. Not before the pass that keeps the edges of the layers over it is compiled, nor
- *  under a diagnostic view of the temporal pass, which shows the water without the bed's motion (`places`). */
-export const waterBedMoves = ({ rt, settings, prepass }: WaterFrame) =>
+ *  alone tells the bed from the surface. Only where the water tells of its bed (`waterPlaced`). */
+export const waterBedMoves = ({ rt, settings, prepass, placed }: WaterFrame) =>
+  placed > 0 &&
   prepass &&
   settings.thinWaterVelocityOutputPass !== 'none' &&
-  !!rt.gpu.velocity?.measured &&
-  waterBedFollowed(rt) &&
-  !!rt.gpu.temporal!.places(rt.run.gate)
+  !!rt.gpu.velocity?.measured
 
 /** What the water of this image tells the temporal pass of its bed: 1 where it reads it at the nearest texel of the scene's copy and says
  *  where (`waterNearest`), the copy at the image's own size; 2 where it reads between four texels of a smaller copy, and says that it
- *  shows its bed alone; 0 nothing, where the image is not drawn smaller than its display, the programs that take a sample where it was
+ *  shows its bed alone; 0 nothing, unless `thinWaterSteadyBed` asks it, and where the image is not drawn smaller than its display, the programs that take a sample where it was
  *  read are not compiled, or something is laid on the image over the water (`waterBedFollowed`). */
 export const waterPlaced = (
   rt: Pick<WebgpuPagesRuntime, 'gpu' | 'run'>,
   { factor }: Pick<WaterTargets, 'factor'>,
+  { thinWaterSteadyBed }: Pick<WaterSettings, 'thinWaterSteadyBed'>,
 ) => {
-  if (!waterBedFollowed(rt)) return 0
+  if (!thinWaterSteadyBed || !waterBedFollowed(rt)) return 0
   if (!rt.gpu.temporal!.places(rt.run.gate)) return 0
   return factor === 1 ? 1 : 2
 }

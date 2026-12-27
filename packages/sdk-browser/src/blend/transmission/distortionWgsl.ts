@@ -68,6 +68,8 @@ fn bedAbout(a:vec2f,b:vec2f,read:vec2i)->bool{
  }
  return true;
 }
+// Whether the water of the image tells where it read its bed (\`TaaInputs.placeVaries\`): a variant.
+override DISTORTION_PLACED:bool=false;
 // The scene copy at pixel \`pixel\` moved by the offsets accumulated there; none where none was.
 fn distortedScene(pixel:vec2f)->vec4f{
  let accumulated=textureLoad(distortionOffsets,vec2i(pixel),0);
@@ -77,8 +79,7 @@ fn distortedScene(pixel:vec2f)->vec4f{
  let uv=pixel*texel;
  var moved=uv+(accumulated.rg-accumulated.ba)/${DISTORTION_SCALE}.0;
  if(any(moved<0.5*texel)||any(moved>1.0-0.5*texel)){moved=uv;}
- // One texel where no water of the image tells a place.
- if(textureDimensions(distortionPlace).x>1u){
+ if(DISTORTION_PLACED){
   let off=toldPlace(toldBits(textureLoad(distortionPlace,vec2i(moved*size),0).xyz)).xy;
   let there=clamp(moved*size-off,vec2f(0.5),size-0.5);
   if(any(off!=vec2f(0.0))&&bedAbout(moved*size,there,vec2i(moved*size))){moved=there*texel;}

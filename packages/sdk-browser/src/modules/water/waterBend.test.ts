@@ -17,12 +17,12 @@ const { waterFlag, waterBendOf } = shaderRun<Flags>(
 /** The byte the flag is written as (`waterSpecularBytes`). */
 const byteOf = (ior: number) => Math.round(waterFlag(ior) * 255)
 
-test('the flag tells water by its half, and past it the index to a 250th', () => {
-  assert.equal(byteOf(0), 128)
-  for (const none of [0, 127, 128]) assert.equal(waterBendOf(none), 0, `${none}`)
+test('the flag tells water by a byte that is not zero, and by its lower half the index to a 250th', () => {
+  assert.equal(byteOf(0), 255, 'as the water that tells nothing of its bed')
+  for (const none of [0, 128, 200, 255]) assert.equal(waterBendOf(none), 0, `${none}`)
   for (const ior of [1, 1.1, 1.33, 1.5, 2]) {
     const byte = byteOf(ior)
-    assert.ok(byte > 128 && byte <= 255, `${ior}: ${byte}`)
+    assert.ok(byte > 0 && byte < 128, `${ior}: ${byte}`)
     assert.ok(Math.abs(waterBendOf(byte) - ior) <= 0.0041, `${ior}: ${waterBendOf(byte)}`)
   }
 })
@@ -58,6 +58,7 @@ test('the bed is read at one texel, and its place told, where the temporal pass 
   for (const [name, got] of Object.entries({
     'where it takes no place': between,
     'where the surface reflects more': seen({ ...shot, fresnel: 0.6 }),
+    'where the shading tells nothing of the bed': seen({ ...shot, steady: false }),
     'where ripples bend neighbours apart': seen({ ...shot, nearest: 0.11 * TURN }),
   })) {
     assert.deepEqual(got.place, [0, 0], name)

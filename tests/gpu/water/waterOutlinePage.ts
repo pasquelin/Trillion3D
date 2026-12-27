@@ -65,6 +65,7 @@ function laid(world: World, bed: Bed, copy: number) {
   world.loadingDisplay = { loadingDither: false }
   world.thinWater = {
     thinWaterReflection: 'disabled',
+    thinWaterSteadyBed: true,
     thinWaterRefractionDownsample: copy,
     ...(bed === 'unfollowed' && { thinWaterVelocityOutputPass: 'none' }),
   }

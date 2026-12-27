@@ -10,7 +10,7 @@ that may draw water (`waterWanted`) and drawn without meanwhile, as an image who
 still compile; its own programs (the copies, the mask, the tiles' kernels, the sun's shadow draw) are
 asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipelines staying in it:
 
-1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`);
+1. scene depth copied, water drawn into the copy (`fsWaterDepth`, `thinWaterDepthPrepass`; without it, only where a fog lies behind the water);
 2. scene linear depth (metres along the view, `writeDepthRow`: orthographic views too) at `thinWaterRefractionDownsample` (`passes/waterPassWgsl.ts`);
 3. 8 by 8 pixel tiles holding water, marked then listed in Z-order (`passes/waterTileWgsl.ts`);
 4. scene colour, for listed tiles alone where the refraction mask limits what is read;
@@ -34,6 +34,16 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+With the camera out of the water (`waterViewOf`, stage `after`), the sky is laid before these passes, which cover and refract it, and
+the fog, the haze and the clouds after them (`encodeSkyAndClouds`, `encodeAfterWater`). A pixel no opaque surface drew has a surface flag of 0,
+the sky's and the water's before it alike: `view.reflection.z` (`writeWaterLaid`) has the fog tell them apart by the depth, and
+`frame.hidden.z` the marched haze. An image without water reads no depth there.
+
+The image lays its fog up to the water alone. The pass that copies the scene lays the rest on the sky (`fsWaterFogCopy`, `waterFogCopyWgsl.ts`):
+the fog without end less the one up to the water, over the tiles that hold water and have a pixel with no surface (`waterSkyTileVertex`). The haze and the loading mist up to the water are taken out of
+the sky so. Where the fog is drawn into textures of its own, the copy keeps the share of the sky that is left (`water.fogs.x` 2), the water writes
+the sky's share of its colour beside its reflectance (`SKY_SHARE_WGSL`, a variant of the shading, `WATER_SKY_SHARE`), and `fogSeparateMain` lays the fog without end at that share.
+
 Refraction: the bent ray is followed under the surface on the depth copy (`waterWayWgsl.ts`),
 `thinWaterRefractionStride` at a time (6 pixels of a view 1080 high), in `thinWaterRefractionReads` places at most (12): a level bed whose shift is under a
 stride takes one read. On the image the way is a line: a place whose four depths all lie behind the ray, by more
@@ -50,13 +60,18 @@ water, and is never read. A place with no bed, past the end of one, gives no dep
 and shows what lies there. The light the surface reflects is taken off what lies behind, by the share the
 composite adds; with `thinWaterReflection: 'disabled'`, or in the view of the indirect diffuse light, which adds no reflection, nothing is.
 
+Steady bed (`thinWaterSteadyBed`, off by default): bed motion and bed samples, below, run only where this setting is on. Off, the water's
+shading is the variant that reads the bed between four texels (`WATER_STEADY_BED`), the history update and the rejection are the plain programs, and no
+pass nor texture of theirs is made (`waterPlaced` gives 0). Turned on, the water keeps the plain variant until its own is compiled; turned off, the
+next image makes its targets again without the bed's normals and vectors.
+
 Bed motion: a ripple bends the way to the bed anew at each image, so the bed slides under a still camera. A history that follows the
 surface keeps the bed's old edges under some display pixels and shows the new ones under others: dots. Where more than half of
 the bed's light reaches the eye (`WaterVolume.bend`), the vector goes to where the last image drew the same point of the bed. What moves by itself there brings its own motion: its vector is
 kept before the water's covers it (`encodeWaterMovers`), in the images where something moves (`velocity.movers`).
 The surface that showed the point then lies a little aside, and leaned otherwise: its normal is read again there, three times at the most, until
 the place stands. Read once, the vector fell short under each ripple, and the history drifted off the edges image after image.
-The shading tells the index in the water flag, a byte it wrote already (`waterFlag`); the pass keeps the water's normal, a word a
+The shading tells the index in the water flag, a byte it wrote already: 1 to 127 there, 255 where it tells none (`waterFlag`); the pass keeps the water's normal, a word a
 texel, from one image to the next. It adds no colour target. Nothing runs, and nothing is held, without water, without a temporal pass, at the
 display's own size, or without the water's depth pass (`thinWaterDepthPrepass`), which alone tells the bed from the surface; `thinWaterVelocityOutputPass: 'none'` turns it off with the rest of the water's vectors.
 What moves gives its motion to the texels beside it too, the four about it, where it does not pass behind them. What floats or flies

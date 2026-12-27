@@ -20,13 +20,15 @@ import { LANE_ROWS_GUARANTEED as ROWS } from './rejectionNetworkWgsl.ts'
 import { rejectShadingShader } from './rejectionWgsl.ts'
 import { type HistoryFrame, reprojectionWord, runImages } from './stillView.fixture.ts'
 
-const MOTION = /if\(view\.layers\.z>1\.0\)\{\s*let around=[\s\S]*?\n {2}\}\s*\}/
+/** The shader that seeks the edges of what moves. */
+const SEEKS = [false, undefined, false, ROWS, true] as const
+const MOTION = / let around=minMax3x3W2\(moves\)[\s\S]*?\n \}/
 const WORDS = /var kept:PxW2;[\s\S]*?raises\[r\]=select\([^\n]*\n \}/
 const RULE = /\|\|movesApart\([^;]*\);/g
 
 /** The shipped program and its entry's text from the motions to the lift a function of its own. */
 function programOf() {
-  const program = wgslSource(rejectShadingShader('rgb10a2unorm', false))
+  const program = wgslSource(rejectShadingShader('rgb10a2unorm', ...SEEKS))
   const of = (T: string) => `array<${T},${ROWS}>`
   return `${program}
 fn liftsOf(exposedInput:PxW3,exposedHistory:PxW3,moves:PxW2)->${of('f32')}{
@@ -79,7 +81,6 @@ function trailOf(program: string, after: number, stops = IMAGES) {
     taaJitter(n, jitter, PHASES)
     const side = FROM + SPEED * Math.min(n, stops)
     const speed = n > stops ? 0 : SPEED
-    view.layers[2] = speed ? 2 : 1
     const scene = (x: number) => {
       const v = x >= side ? STONE : BED
       return [v, v, v, 1]
@@ -88,7 +89,7 @@ function trailOf(program: string, after: number, stops = IMAGES) {
     const past = from
     const lifts = past
       ? inLockstep<Run, number>(
-          program,
+          speed ? program : BEFORE, // The plain shader runs where nothing moves.
           ['liftsOf'],
           bandReads({}, view),
           (run, x) => {
@@ -149,7 +150,7 @@ test('an object that stops leaves no trail in the images after, which tell nothi
 test('an object moves apart from what lies beside it; a view that turns, whose motion changes evenly, moves nothing apart', () => {
   type Apart = (own: number[], least: number[], most: number[]) => boolean
   const { movesApart } = shaderRun<{ movesApart: Apart }>(
-    wgslSource(rejectShadingShader('rgba8unorm')),
+    wgslSource(rejectShadingShader('rgba8unorm', ...SEEKS)),
     ['movesApart'],
     {},
   )

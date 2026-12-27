@@ -420,22 +420,13 @@ function writeImageUniform(
  *  stood (`stillReachOf`), on an image where something moves alone; and whether the images before
  *  it were still as many as settle a view (`viewSettled`), which the pass tells on a still image
  *  alone. */
-const layerTerms = {
-  motion: false,
-  refracted: false,
-  still: true,
-  movers: false,
-  reach: 0,
-  settled: false,
-}
+const layerTerms = { motion: false, refracted: false, still: true, reach: 0, settled: false }
 const layersOf = (rt: WebgpuPagesRuntime, frame: TaaFrameState) => {
   const { gpu } = rt
   const render = gpu.targetSize[0],
     display = gpu.displaySize[0],
     most = settings.temporalHistorySampleCount
   layerTerms.still = gpu.velocity?.still !== false
-  // Told where the water says where it read its bed, alone: any other image is drawn as without that rule.
-  layerTerms.movers = gpu.velocity?.movers === true && !!gpu.temporal?.inputs.place
   layerTerms.motion = layerMotionThisImage(rt) !== undefined
   layerTerms.refracted = distortedThisImage(rt) !== undefined
   // The reach on an image the engine finds moving alone, the verdict the still images are counted by
@@ -531,6 +522,8 @@ export function encodeTaaPass(
     // A diagnostic view of the pass is stored to its own target, the frames written as the beauty
     // writes them (`viewOut`, `resolveWgsl.ts`).
     viewed = viewCode !== 0
+  // Where the water says where it read its bed, alone: any other image is drawn as without that rule.
+  inputs.seeks = still === false && !!velocity.movers && !!inputs.place
   // The analysis, the update and the resolve run whole or not at all: a pass missing a program leaves
   // the histories, the flags and the counts as the last image left them, swapped in (`listSwapped`).
   if (!temporal.ready(run.gate, inputs, slices, work, half, execution, viewed)) return undefined

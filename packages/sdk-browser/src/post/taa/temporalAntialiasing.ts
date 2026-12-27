@@ -225,11 +225,16 @@ function createChainReady(
   ) => {
     // Both asked, whatever the first answers: they compile together. The analysis first, as the update's choice drops the
     // layers whose program is not compiled (`inputs.filter`).
-    const analysed = listSwapped(
+    const { resurrects } = slices,
+      reduced = !!inputs.reducedTranslucency
+    // The rejection that seeks the edges of what moves replaces the plain one once it is compiled: no image waits for it.
+    inputs.seeks &&= listSwapped(
       device,
-      analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
+      analysis.stages(work, resurrects, run, reduced, true),
       gate,
     )
+    const analysed =
+      inputs.seeks || listSwapped(device, analysis.stages(work, resurrects, run, reduced), gate)
     const updated = listSwapped(device, update.stages(inputs, half, run, viewed), gate)
     return analysed && updated
   }

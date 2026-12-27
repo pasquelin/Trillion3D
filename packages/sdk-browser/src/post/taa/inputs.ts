@@ -61,6 +61,9 @@ export interface TaaInputs {
   /** The normals the water wrote this image, as long as says where each texel sampled its colour (`samplePlaceWgsl.ts`): given by
    *  the water that read it so (`waterPlaced`), once the update that takes it is compiled (`places`); absent, none did. */
   place?: GPUTextureView
+  /** Whether the rejection seeks the edges of what moves by itself in the motion (`movesApart`): in an image of such water, whose depth
+   *  marks none under it, once the program that does is compiled. */
+  seeks?: boolean
   /** Whether they tell places off the texels' centres: not where the water read its bed between four texels of a smaller copy. */
   placeVaries?: boolean
   /** Whether the vectors hold the bed's motion over the water (`waterBedMoves`): what a layer's edge must not follow. */
