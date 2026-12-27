@@ -1,7 +1,7 @@
 // A view at rest when the subsurface module is switched back on draws the scattering again without
 // the camera moving: the module's gate is no revision the frame's hold reads, so its start marks the
 // session's views to be drawn again once (`Engine.passSlotStarted`, which a world's slot life calls,
-// `slotTurned`); its stop, giving back what the code held, marks them too (`releasePassSlot`), so the
+// `worldSlotLivesOf`); its stop, giving back what the code held, marks them too (`releasePassSlot`), so the
 // still view is drawn without it. Over the lit quad wearing a thin sheet that transmits.
 import test from 'node:test'
 import assert from 'node:assert/strict'

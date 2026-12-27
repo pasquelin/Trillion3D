@@ -28,7 +28,7 @@ let given: Lights
 /** The target answering `texels` layer by layer, the surface reflecting; `reflectionShare` sums the two lobes' lights. */
 const target = (texels: Texels) => ({
   surfaceModel: 2,
-  view: { reflection: [1, 1, 0, 0] },
+  view: { reflection: [1, 1, 0, 0], preExposure: [1, 1, 0, 0] },
   reflectionTarget: {
     load: (_: number[], layer: number) =>
       layer === 0 ? texels.rays : [0, 0, 0, texels.coatLeft ?? 0],

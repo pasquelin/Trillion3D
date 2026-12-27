@@ -19,6 +19,8 @@ export type Shape = {
   pitch: number
   /** What it emits, linear; zero for a dark body. */
   emission: Rgb
+  /** Its colour, linear: its surface sends back this share of the light the others and the floor throw on it
+   *  (`runtimeFamilyLight.ts`), which the reflection shows as well as its emission. */
   albedo: Rgb
   /** 1 opaque; under 1 the shape is blended. */
   opacity: number

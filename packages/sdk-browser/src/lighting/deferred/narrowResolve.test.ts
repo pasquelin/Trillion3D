@@ -135,11 +135,12 @@ test('the opaque resolve binds the ambient occlusion and applies it by the viewâ
       'the reflection the field answered goes under the occlusion, in either program',
     )
     assert.match(code, /emissive\.rgb\*occlusion\.emission/)
+    // The bounce program's ambient light goes under the same factor, less what the screen's rays met (`screenAmbientOpen`).
     // The direct program lights the sky under the one visibility its thin back shares (`skyVis`), the same sum `environmentLighting` makes.
     assert.match(
       code,
       bounce
-        ? /environmentLighting\(albedo,base\.a,N,occlusion\.sky\)/
+        ? /let ambientOpen=screenAmbientOpen\(coord,occlusion\.sky\);[^]*environmentLighting\(albedo,base\.a,N,ambientOpen\)/
         : /environmentLightingWith\(albedo,base\.a,N,occlusion\.sky,PI\*skyLightDiffuseOccluded\(skyVis\)\)/,
     )
   }

@@ -10,7 +10,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import '../../wasm/sdkWasm.fixture.ts'
-import { placedOrder } from '../../placement/coplanar/placedOrder.ts'
+import { placedOrder } from '../../placement/coplanar/placedOrder.fixture.ts'
 import { box } from './contentsAhead.fixture.ts'
 import { contentsLinked } from './contentsLinked.fixture.ts'
 import { loadedModel, meshLinks, rowAt } from './models/models.fixture.ts'
@@ -228,7 +228,7 @@ test('a geometry written each frame while its mesh is away is cut as one written
   assert.equal(await cutsOf(true), await cutsOf(false))
 })
 
-// Mutant: `notePlaced` out of `cameBack` (`members.ts`), red: the order it was first placed in.
+// Mutant: `enteredWorld` out of `cameBack` (`members.ts`), red: the order it was first placed in.
 test('a mesh gone and back is placed after every mesh placed before', async (t) => {
   const [first, second] = [box(1), box(1)]
   const world = await drawn(t, [first, second])

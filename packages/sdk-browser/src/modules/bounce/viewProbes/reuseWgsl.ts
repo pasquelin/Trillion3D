@@ -109,7 +109,7 @@ fn spReuseOf(index:u32,probe:SpProbe,pixel:vec2u,tile:vec2u)->SpReuse{
 /**
  * WHAT A RAY OF A PROBE THAT REUSES READS (`spReuse`), the last image's gathered light before its filter at kernel binding `gather` and its probes' shares of
  * moving light at `moving`, their texels' extra occlusion before its filter at `open` where they keep one: the light the probes it names gathered in its lane's texel, by their weights over those that gathered any, with
- * the hit code of the one that weighs most, their occlusion by the same weights and the moving share of the four (`spReusedRay`); a ray of a probe that does not reuse keeps the
+ * the hit code of the one that weighs most, brought to this image's pre-exposure (`spHistoryExposure`), their occlusion by the same weights and the moving share of the four (`spReusedRay`); a ray of a probe that does not reuse keeps the
  * light and end its trace found (`spReusedOr`).
  */
 export const spReusedRays = (gather: number, moving: number, open?: number) =>
@@ -140,7 +140,7 @@ ${open === undefined ? '' : ' var openness=0.0;\n'} var most=0.0;
 ${open === undefined ? '' : '  openness+=textureLoad(reuseOpen,vec2i(corner*side+texel),0).r*weight;\n'}  gathered+=weight;
   if(weight>most){most=weight;code=kept.a;}
  }
- return SpReused(light/max(gathered,1e-6),spReusedWord(code,moving,${open === undefined ? '1.0' : 'select(1.0,openness/max(gathered,1e-6),gathered>0.0)'}));
+ return SpReused(light*(spHistoryExposure()/max(gathered,1e-6)),spReusedWord(code,moving,${open === undefined ? '1.0' : 'select(1.0,openness/max(gathered,1e-6),gathered>0.0)'}));
 }
 /** The light and end word the ray \`t\` writes: those its trace found (\`light\`, \`hit\`), or, its probe reusing, those of its lane's own texel,
  *  whatever its ray word. */

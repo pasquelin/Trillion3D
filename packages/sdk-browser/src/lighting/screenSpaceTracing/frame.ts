@@ -289,7 +289,8 @@ export function inputDepsInto(out: unknown[], inputs: ScreenSpaceInputs, color: 
 
 /**
  * THE LAST LIT IMAGE REDUCED (two compute passes; reduceFirst over the view's pixels, reduceLower over every eighth): previous is
- * the image held and previousDepth the depth it kept; the chain lands in targets.reduced. Nothing while a stage is compiling.
+ * the image held and previousDepth the depth it kept; the chain lands in targets.reduced. The lit image and the depth each take turns
+ * between two textures, one an image: `turn` keeps a group for each. Nothing while a stage is compiling.
  */
 export function encodeReducedColor(
   device: GPUDevice,
@@ -298,13 +299,14 @@ export function encodeReducedColor(
   inputs: ScreenSpaceInputs,
   previous: GPUTextureView,
   previousDepth: GPUTextureView,
+  turn: number,
 ) {
   const stages = prevFrameReductionPipelines(device)
   const layouts = screenSpaceLayouts(device)
   const first = groupFor(
     device,
     targets,
-    'reduceFirst',
+    `reduceFirst${turn % 2}`,
     layouts.reduceFirst,
     [...inputDeps(inputs, previous), previousDepth],
     () => [
@@ -317,7 +319,7 @@ export function encodeReducedColor(
   const lower = groupFor(
     device,
     targets,
-    'reduceLower',
+    `reduceLower${turn % 2}`,
     layouts.reduceLower,
     inputDeps(inputs, previous),
     () => [

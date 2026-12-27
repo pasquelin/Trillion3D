@@ -1,3 +1,4 @@
+import { preExposedWgsl } from '../../post/exposure/preWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { SCREEN_SPACE_VIEW_AT } from './screenSpaceViewAt.ts'
 import { LAYOUT } from './screenSpaceViewAt.ts'
@@ -72,3 +73,6 @@ export function writeScreenSpaceView(
   put('temporal', fields.temporal)
   put('blur', [...fields.blur, 0])
 }
+
+/** The image's pre-exposure as the screen traces read it (\`ssView.tileSpecular.w\`): every light they keep is held under it (\`screenSpaceExposure\`). */
+export const SCREEN_SPACE_PRE_EXPOSED_WGSL = preExposedWgsl('ssView.tileSpecular.w')

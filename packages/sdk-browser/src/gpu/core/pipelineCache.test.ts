@@ -3,7 +3,8 @@
 // again; one naming an object no session made is built as asked; one built for owners is let go
 // with the last of them, never while the engine asked it; one made of a module that holds a
 // material's program goes with that module, and is counted on its device while it lives; two
-// texts of one word are two pipelines.
+// texts of one word are two pipelines; another stage of one module — its entry point, its constants —
+// is another pipeline.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -229,4 +230,24 @@ test("a module that holds a material's program is counted while it lives; the en
   const gone = new WeakRef(live[0])
   live.length = 0
   assert.ok(await collectUntil(() => !gone.deref() && programModulesLive(device) === 0, 20, 20))
+})
+
+test('a later session asking another stage of one module — its entry point or its constants — compiles another pipeline', async () => {
+  const { device, computePipelines } = fakeDevice()
+  const first = sessionHandle(device, '@t3d:1'),
+    second = sessionHandle(device, '@t3d:2')
+  const code = `override K:u32=0u;\n${CODE}\n@compute @workgroup_size(1) fn other() {}`
+  const made = await buildComputePipeline(first.device, describe(first.device, code))
+  first.release()
+  const stage = (entryPoint: string, constants?: Record<string, number>) => {
+    const descriptor = describe(second.device, code)
+    return buildComputePipeline(second.device, {
+      ...descriptor,
+      compute: { ...descriptor.compute, entryPoint, ...(constants && { constants }) },
+    })
+  }
+  assert.notEqual(await stage('other'), made, 'another entry point, another pipeline')
+  assert.notEqual(await stage('main', { K: 1 }), made, 'other constants, another pipeline')
+  assert.equal(await stage('main'), made, 'the same stage, the same pipeline')
+  assert.equal(computePipelines.length, 3)
 })

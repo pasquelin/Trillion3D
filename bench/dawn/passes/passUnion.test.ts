@@ -1,7 +1,7 @@
-// The frame's GPU time is the union of the passes stamped in the frame: a slot holds a stamp of its
-// frame only above what its window read back before (the floor), however near — a slot the frame
-// did not write keeps an earlier frame's stamp, two frames back as the timer's ring turns. A pass
-// left out says why: it encoded nothing, a real zero, or it encoded work and its timer was lost.
+// The frame's GPU time is the union of the passes stamped in the frame: a slot the frame did not
+// write keeps an earlier frame's stamp, two frames back as the timer's ring turns, which the timer
+// reads as none (`unwrittenAsZero`, a zero here) however near. A pass left out says why: it encoded
+// nothing, a real zero, or it encoded work and its timer was lost.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { FrameRecord } from '../capture/frames.ts'
@@ -13,9 +13,10 @@ import type { PassWork } from '../capture/frameGpu.ts'
 
 const ns = (ms: number) => BigInt(Math.round(ms * 1e6))
 /** The passes of a frame: each `[label, work, begin ms, end ms]`, stamps two a pass, a stamp at or
- *  below `floor` ms an earlier frame's. */
-function frame(passes: [string, Partial<PassWork>, number, number][], floor = 0) {
-  const stamps = passes.flatMap(([, , begin, end]) => [ns(begin), ns(end)])
+ *  below `stale` ms an earlier frame's, which the timer reads as none: zero (`unwrittenAsZero`). */
+function frame(passes: [string, Partial<PassWork>, number, number][], stale = 0) {
+  const stampOf = (ms: number) => (ms <= stale ? 0n : ns(ms))
+  const stamps = passes.flatMap(([, , begin, end]) => [stampOf(begin), stampOf(end)])
   return readPasses(
     stamps,
     passes.map(([label, work], k) => ({
@@ -26,7 +27,6 @@ function frame(passes: [string, Partial<PassWork>, number, number][], floor = 0)
       ...work,
     })),
     null,
-    ns(floor),
   )
 }
 
@@ -36,7 +36,8 @@ const REAL: [string, Partial<PassWork>, number, number][] = [
   ['b', { calls: 2 }, 2007, 2012],
   ['c', { indirect: 1 }, 2012, 2015],
 ]
-/** The last stamp the window read back, two frames before this one. */
+/** The last stamp the window read back, two frames before this one: those of its slots the frame did
+ *  not write. */
 const FLOOR = 1970
 
 test('a pass that encoded nothing, with the stamps of an earlier frame, is not in the union', () => {

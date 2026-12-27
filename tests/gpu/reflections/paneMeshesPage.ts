@@ -77,7 +77,7 @@ interface Drawn {
 }
 
 async function draw(gap: number, slats: boolean): Promise<Drawn> {
-  const sink = listenToWorldDevices()
+  const sink = await listenToWorldDevices()
   const { openMeasuredWorld } = await measurementSdk()
   const canvas = proofCanvas('pane-meshes')
   const world = await openMeasuredWorld(canvas, {
