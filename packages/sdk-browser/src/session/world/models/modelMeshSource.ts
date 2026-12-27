@@ -79,6 +79,7 @@ export class ModelMeshSource implements DrawSource {
     seatSourceColumn(this.rows, column)
     this.rows.sourceModels = new Set([drawn])
     this.rows.placed = []
+    this.rows.placedAnew = new Set()
   }
   /** The variant of it that wears `surface`, kept under `key` — made the first time, every row
    *  parked, as many as its own —, and whether it was made now. */
@@ -160,7 +161,10 @@ export class ModelMeshSource implements DrawSource {
   draw(row: number, object: PlacedRow | Mesh<object> = this.drawn, model?: LoadedModel) {
     const sources = this.rows.sources as readonly (Mesh<object> | PlacedRow | null)[]
     seatRowSources(this.rows, sources, row, row + 1, object)
-    this.rows.placed![row] = model
+    const placed = this.rows.placed!
+    if (placed[row] === model) return
+    placed[row] = model
+    this.rows.placedAnew!.add(row)
   }
   /** Rows `from` to `to` (excluded) held by a placement the scene holds, dressed in this source, or by none (`rows.taken`). */
   hold(from: number, to: number, held: boolean) {
