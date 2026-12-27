@@ -112,7 +112,7 @@ function occluded(
     resolvedReflectionOccluded: (...args: unknown[]) => number[]
   }>(resolvedReflectionOccludedWgsl, ['resolvedReflectionOccluded'], {
     surfaceModel: 2,
-    view: { reflection: [1, 1, 0, 0] },
+    view: { reflection: [1, 1, 0, 0], preExposure: [1, 1, 0, 0] },
     reflectionTarget: {
       load: (_: number[], layer: number) => (layer === 0 ? texel : [0, 0, 0, coatLeft ?? 0]),
     },

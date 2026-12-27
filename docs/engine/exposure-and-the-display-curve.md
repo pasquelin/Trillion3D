@@ -100,6 +100,25 @@ over it (`view.preExposure.y`, `meterWgsl.ts`).
   clouds' history (`sampleHistoryLight`), last lit image of reflections and view probes
   (`ReflectionView.radiance.w`); previous kept (`PreExposure.previous`); temporal pass reads
   `pre.now / pre.previous`. Film and colour grading settings: `post/finish/settings.ts`.
+- View probes keep every light of their chain pre-exposed (#1679): each ray's light × it as a stage
+  writes it (`preExposed`: screen, scene, traced, hit-shaded and mesh stages), the ray clamp
+  `viewProbeMaxRayIntensity` read as it is, the filtered radiance, irradiance, integration, pixels'
+  history and near bounce in the same units; history and last filtered radiance × `exposureChange`
+  (`pre.now / pre.previous`, `spHistoryExposure`); lighting reads the words ÷ it (`unPreExposed`), and
+  the one writer of the other sources' words puts them under it
+  (`exposureChange` from the pre-exposure each holds its light under, `IndirectSource.preExposure`: 1
+  for the field's, the image's for the screen's and the reservoirs'). Their 11-11-10 and half floats then
+  neither clip a bright light (a red face under a bright sky read 150 for 193) nor lose a dark one's
+  precision. Tonemapped averages (integration's rough specular, young history) give the same result.
+- Screen traces keep theirs pre-exposed too (`screenSpaceExposure`, `stage.ts`): the rays' answers
+  and the reduced image × `exposureChange(now, held image's)`, the reflections' and the denoiser's
+  histories × `exposureChange(now, previous)`, the temporal filter's luma weight and its aliasing
+  contrast on the scene's light (`blur.z` = 1/now), the indirect light's tonemap on it too; the
+  composition and the words' writer take it out or name it.
+- The reflection target and the transparents' front layer hold their light pre-exposed: every writer
+  (`preExposed`: the traced reflections' last pass, the screen traces' composition, the planar
+  reflections' composite) and every reader (`unPreExposed`: the opaque resolve, the forward
+  fragments by their host's block) — their half floats and shared exponent clip no sunlit mirror.
 - Histogram measures image ÷ it; local exposure, bloom, depth of field, light shafts use image ×
   exposure over it.
 

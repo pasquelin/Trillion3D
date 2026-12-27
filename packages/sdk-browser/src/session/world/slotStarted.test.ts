@@ -1,5 +1,5 @@
 // The start of a module behind a row of the renderer's pass slots draws its open session's views
-// again once (`slotTurned`, `Engine.passSlotStarted`): the module's gate is no revision the frame's
+// again once (`worldSlotLivesOf`, `Engine.passSlotStarted`): the module's gate is no revision the frame's
 // hold reads, so a view at rest would otherwise keep its image without the row. Every slot module's
 // start marks it once, a stop none — the stop's own release marks the views, held or not (`mark`),
 // and the world asks the session an image; a session opened while the module is off is released

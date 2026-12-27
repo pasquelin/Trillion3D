@@ -19,6 +19,7 @@ import { SHADE_UNIFORM } from '../../visibility/shader/uniformLayout.ts'
 import { PRISM_UNIFORM } from '../../visibility/tessellation/prismWgsl.ts'
 import { loadDisplacementCode } from '../../modules/displacement/kit.fixture.ts'
 import { noteTessellating } from '../../visibility/tessellation/wanted.ts'
+import { disposeDisplacedResolve } from '../../visibility/tessellation/prismFrame.ts'
 
 // The displacement's code loaded, as its family loads it: it lends the renderer the tessellation,
 // which the image draws from then on (`tessellationArrived`).
@@ -182,4 +183,12 @@ test('a class that draws displaced pixels shades over its own group and pipeline
   )
   assert.deepEqual(Array.from(words.slice(at.viewport, at.viewport + 2)), [8, 4])
   assert.equal(new Uint32Array(words.buffer, words.byteOffset, words.length)[at.tessellation], 1)
+  // The session's close gives the buffer back (`disposeVis`): a teardown that kept it left it to the
+  // device's sweep, named forgotten at every close of a world that tessellated (#1679).
+  const buffer = sent!.buffer as GPUBuffer
+  let destroyed = false
+  const destroy = buffer.destroy.bind(buffer)
+  buffer.destroy = () => void ((destroyed = true), destroy())
+  disposeDisplacedResolve(rt.vis)
+  assert.ok(destroyed, 'the displaced resolve’s buffer outlives its session')
 })

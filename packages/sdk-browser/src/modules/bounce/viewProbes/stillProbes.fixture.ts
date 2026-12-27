@@ -87,6 +87,8 @@ export function stillProbes(
       size: [0, 0, 16, 0],
       weights: [0, 0, 0, 40],
       screen: [0, 0, NEAR, 1],
+      // No change of the pre-exposure since the last image.
+      projection: [1, 1, 0, 0],
       // The angle to a neighbour's hit past which it gives none: ten degrees.
       spatial: [0, Math.PI / 18, 0, 0],
     },

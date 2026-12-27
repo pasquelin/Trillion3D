@@ -24,6 +24,7 @@ import {
   TEMPORAL_GROUP,
   TEMPORAL_LAYOUT,
 } from './separateTemporalWgsl.ts'
+import { exposureChange } from '../../post/exposure/pre.ts'
 
 /**
  * THE TEMPORAL FILTER OF THE FOG TEXTURE'S SECOND LEVEL: when the screen-space scattering asks for it,
@@ -238,7 +239,7 @@ function writeTemporalUniform(
     at.params,
     input.currentWeight,
     input.shown,
-    writtenUnder > 0 ? input.preExposure / writtenUnder : 1,
+    exposureChange(input.preExposure, writtenUnder),
     input.cut || fresh ? 1 : 0,
   )
   putVec4(block.words.u, at.frame, input.slot)
