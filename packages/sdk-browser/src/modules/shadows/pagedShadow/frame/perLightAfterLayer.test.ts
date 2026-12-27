@@ -20,6 +20,15 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { enginePagedShadowBytes } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowStats.ts'
 import type { EnginePagedShadow } from './enginePagedShadow.ts'
+import { denoiseIterationsOf } from './pagedShadowProject.ts'
+import {
+  resolveSettingsStamped,
+  trackSettings,
+} from '../../../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  SHADOW_RULES,
+  type ShadowValues,
+} from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { madeBytesOf } from '../../../../gpu/core/textureBytes.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { LIGHT, SIZE, denoise, filteredLayer, perLightMask } from './denoisedLayer.fixture.ts'
@@ -27,7 +36,7 @@ import { LIGHT, SIZE, denoise, filteredLayer, perLightMask } from './denoisedLay
 /** The pixels the light reaches: all of them. */
 const RECT = [0, 0, SIZE, SIZE] as const
 /** What a frame of the per-light path filters: each light's layer. */
-const LAYERS: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light' }
+const LAYERS: DenoiseKinds = { suns: undefined, sunLayers: 0, locals: 'light', penumbra: false }
 
 test('a light’s layer is denoised once its shadow is complete, with the local lights’ passes, before the contributors lay theirs', async () => {
   const { f, mask } = perLightMask()
@@ -83,6 +92,30 @@ test('what the denoise counts is what its set’s retirement destroys, what a re
   const gone = f.destroyed.slice(before) as unknown as (GPUBuffer | GPUTexture)[]
   assert.equal(gone.length, 3, 'its ring, its arguments and its counter')
   assert.equal(madeBytesOf(gone), counted)
+})
+
+// The suns' disks are read over the tile lists alone: an image where no kind of light traces a ray any more keeps those, and lets the
+// two images of the filter go.
+test('an image without a filter pass lets the filter’s images go, and keeps the tile lists the suns’ disks are read over', async () => {
+  const { f, held } = await filteredLayer()
+  const { scratch, tiles } = held.denoise!
+  const state = {
+    maps: {
+      shadows: resolveSettingsStamped(
+        SHADOW_RULES,
+        trackSettings({ shadowRayCountDirectional: 0, shadowRayCountLocal: 0 }),
+        {} as ShadowValues,
+      ),
+    },
+  }
+  const pagedShadow = Object.assign(held, { state }) as unknown as EnginePagedShadow
+  const image = { iterations: { suns: 0, locals: 0 }, penumbra: true }
+  assert.equal(scratch.size, 1)
+  denoiseIterationsOf({ device: f.device, pagedShadow }, image)
+  assert.equal(scratch.size, 0, 'no image held')
+  assert.equal(held.denoise!.tiles, tiles, 'the lists kept')
+  denoiseIterationsOf({ device: f.device, pagedShadow }, { ...image, penumbra: false })
+  assert.equal(held.denoise!.tiles!.capacity, 0, 'no disk read: no list either')
 })
 
 // The bytes the denoise holds are the shadows' (`enginePagedShadowBytes`, `shadowHeldBytes`), and a frame asks what filtering there
