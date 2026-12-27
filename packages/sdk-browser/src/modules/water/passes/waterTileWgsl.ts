@@ -5,6 +5,30 @@ import { GROUP_GRID_WGSL, indirectArgsWgsl } from '../../../gpu/dispatch/grid.ts
 import { WATER_TILE_BINDINGS as T, WATER_TILE_PIXELS } from '../waterLayout.ts'
 import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
 
+/** `csWaterMark` (`waterTileKernels`). */
+const markText = `// What the pixels of the tile hold: 1 water, 2 no surface.
+var<workgroup> tileHolds:atomic<u32>;
+@compute @workgroup_size(${WATER_TILE_PIXELS},${WATER_TILE_PIXELS})
+fn csWaterMark(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
+ if(lane==0u){atomicStore(&tileHolds,0u);}
+ workgroupBarrier();
+ let size=water.tiles.zw;
+ if(all(id.xy<size)){
+  let behind=textureLoad(opaqueDepth,vec2i(id.xy),0);
+  let holds=select(0u,1u,textureLoad(waterDepthTexture,vec2i(id.xy),0)>behind)|select(0u,2u,behind<=0.0);
+  if(holds!=0u){atomicOr(&tileHolds,holds);}
+ }
+ workgroupBarrier();
+ if(lane!=0u){return;}
+ let held=atomicLoad(&tileHolds);
+ if((held&1u)!=0u){
+  let at=group.y*water.tiles.x+group.x;
+  atomicOr(&tileMask[at>>5u],1u<<(at&31u));
+  if(held==3u){atomicOr(&tileMask[arrayLength(&tileMask)/2u+(at>>5u)],1u<<(at&31u));}
+ }
+}
+`
+
 /**
  * THE TILES THAT HOLD WATER: the target cut into tiles of `WATER_TILE_PIXELS` pixels across, a list of
  * those that hold a water pixel, and the draw of that list (`waterTileVertexWgsl.ts`).
@@ -37,28 +61,7 @@ export const waterTileKernels = (waves: boolean) =>
 @group(0) @binding(${T.args}) var<storage,read_write> args:array<atomic<u32>,4>;
 @group(0) @binding(${T.ids}) var visIds:texture_storage_2d<r32uint,write>;
 @group(0) @binding(${T.dispatch}) var<storage,read_write> tileDispatch:array<u32>;
-// What the pixels of the tile hold: 1 water, 2 no surface.
-var<workgroup> tileHolds:atomic<u32>;
-@compute @workgroup_size(${WATER_TILE_PIXELS},${WATER_TILE_PIXELS})
-fn csWaterMark(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- if(lane==0u){atomicStore(&tileHolds,0u);}
- workgroupBarrier();
- let size=water.tiles.zw;
- if(all(id.xy<size)){
-  let behind=textureLoad(opaqueDepth,vec2i(id.xy),0);
-  let holds=select(0u,1u,textureLoad(waterDepthTexture,vec2i(id.xy),0)>behind)|select(0u,2u,behind<=0.0);
-  if(holds!=0u){atomicOr(&tileHolds,holds);}
- }
- workgroupBarrier();
- if(lane!=0u){return;}
- let held=atomicLoad(&tileHolds);
- if((held&1u)!=0u){
-  let at=group.y*water.tiles.x+group.x;
-  atomicOr(&tileMask[at>>5u],1u<<(at&31u));
-  if(held==3u){atomicOr(&tileMask[arrayLength(&tileMask)/2u+(at>>5u)],1u<<(at&31u));}
- }
-}
-@compute @workgroup_size(1)
+${markText}@compute @workgroup_size(1)
 fn csWaterDispatch(){
  let rows=groupGrid(atomicLoad(&args[1]));
  writeIndirectArgs(0u,rows.x,rows.y,1u);
