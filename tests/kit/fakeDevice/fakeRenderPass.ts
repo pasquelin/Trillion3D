@@ -97,10 +97,16 @@ export function renderPass(
     setPipeline(next: Pipeline) {
       pipeline = next
     },
-    setBindGroup(i: number, group: unknown, offsets?: readonly number[]) {
+    setBindGroup(
+      i: number,
+      group: unknown,
+      offsets?: readonly number[],
+      _start?: number,
+      taken?: number,
+    ) {
       bound = group as Bound
       groups[i] = group
-      scope.setBindGroup(i, group, offsets)
+      scope.setBindGroup(i, group, offsets, taken)
     },
     setViewport() {},
     setScissorRect() {},

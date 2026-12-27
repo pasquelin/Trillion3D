@@ -129,7 +129,7 @@ share. Off, the lightmap is neither read from the cache nor made, and every read
 black, bound to the stand-ins a scene baked with none binds — the image the `bakedLightVolume`
 setting off draws —; a scene that carries none draws the same image either way. No call is
 refused: the lightmap's settings are declarations, kept as written while it is off. Its turn has
-the open session follow the word (`Engine.followModule('bakedLight')`, through `followTurned`): the stop lets
+the open session follow the word (`Engine.followModule('bakedLight')`, through `worldSlotLivesOf`): the stop lets
 go of the lightmap read — its reader forgotten (`forgettingRead`, the read the hair's and the
 volumes' sidecars' readers take too), a read under way aborted, the layers dropped with the
 context's record — and retires its textures, view block and streamer with the gather's target and

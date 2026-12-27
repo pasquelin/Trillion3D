@@ -49,6 +49,8 @@ export type GroundClipmap = {
   /** Whether each component was drawn (1) as the texels hold it, and how many were not. */
   readonly drawn: Uint8Array
   undrawn: number
+  /** One more each time a component began or stopped being drawn (`drawn`). */
+  redrawn: number
   /** The list `drawn` was last read from, and its revision then (`GroundHeld.revision`). */
   heldRead: GroundHeld | undefined
   heldRevision: number | undefined
@@ -243,6 +245,7 @@ function createClipmap(
     held,
     drawn,
     undrawn: drawn.length - drawn.reduce((sum, d) => sum + d, 0),
+    redrawn: 0,
     heldRead: held,
     heldRevision: held?.revision,
     heights,
@@ -834,6 +837,7 @@ export function followWrites(clip: GroundClipmap) {
     if (d !== drawn[k]) {
       drawn[k] = d
       clip.undrawn += d ? -1 : 1
+      clip.redrawn++
       hit = true
     }
     if (hit) changed[count++] = k

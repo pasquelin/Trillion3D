@@ -6,7 +6,7 @@
 // list, destroyed at once outside a frame, and the start makes them again; their setting turned off,
 // the look at an image gives them back through the retire list too; a page's ask to capture
 // again draws nothing. A turn of the word is told to the world (`turned`, which a world binds to its
-// open session's release and image, `slotTurned`), and a session opened while the module is off is
+// open session's release and image, `worldSlotLivesOf`), and a session opened while the module is off is
 // told so, as a stop is, and makes none. Turned on after the session's first image, no frame waits
 // for any compile, the capture made once its programs landed.
 import test, { type TestContext } from 'node:test'

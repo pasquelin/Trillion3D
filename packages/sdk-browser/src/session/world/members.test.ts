@@ -10,6 +10,7 @@ import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { linkedScene } from './linkedScene.fixture.ts'
+import { placedSerial } from '../../placement/coplanar/placedSerial.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 
 /** A scene whose link reports every changed parent to its members, as the world's does. */
@@ -31,6 +32,33 @@ test('a mesh moved between parents stays drawn when its former parent changes la
   a.add(box())
   members.take()
   assert.equal(drawn(mesh), true, 'the former parent no longer lists it')
+})
+
+// The coplanar layers read that place (`placedSerial.ts`), told of it as it comes (`returns.ts`).
+test('a mesh moved to another parent is placed after the others, as one gone and back is', () => {
+  const { scene, members } = world()
+  const [a, b] = [object.group(), object.group()],
+    [first, second] = [box(), box()]
+  const serial = (mesh: Mesh) => {
+    const out = new Float64Array(2)
+    placedSerial(out, mesh)
+    return out[0]
+  }
+  scene.add(a, b)
+  a.add(first, second)
+  members.take()
+  assert.ok(serial(first) < serial(second))
+  b.add(first)
+  members.take()
+  assert.ok(serial(first) > serial(second), 'moved')
+  a.remove(second)
+  a.add(second)
+  members.take()
+  scene.remove(b)
+  members.take()
+  scene.add(b)
+  members.take()
+  assert.ok(serial(first) > serial(second), 'gone, then back: placed after')
 })
 
 test('a mesh added under a node out of the world, brought back in the same burst, is drawn', () => {

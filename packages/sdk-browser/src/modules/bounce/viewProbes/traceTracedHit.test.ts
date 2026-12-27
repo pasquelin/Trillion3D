@@ -76,7 +76,7 @@ test('a hit writes its light dithered by the tile’s blue noise and its distanc
   assert.match(entry, /let noise=blueNoiseVec2\(spProbeTile\(index,own\),sp\.mode\.w\)\.y;/)
   assert.match(
     entry,
-    /let lit=spTracedLit\(ray,probe,direction\);[^]*packLight\(ditherLight\(lit,noise\)\)/,
+    /let lit=spTracedLit\(ray,probe,direction\);[^]*packLight\(ditherLight\(preExposed\(lit\),noise\)\)/,
   )
   assert.match(entry, /spHitWord\(end,moving\),0u,0u,0u/)
   // A hit moves when the probe's speed and the speed of the placement met differ, over the probe's depth, by more than the setting's share:

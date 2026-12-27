@@ -51,6 +51,7 @@ import {
 } from './resources.ts'
 import { INJECT_CLOUD_SHADOW } from './volumePrograms.ts'
 import { historyImages } from '../../lighting/translucency/history.ts'
+import { exposureChange } from '../../post/exposure/pre.ts'
 
 /** What an image gives the volume's passes: the camera, the settings, the lights and what a light's colour is read through. */
 export interface TranslucencyInputs {
@@ -378,7 +379,7 @@ function writeFrame(
     f,
     at.weights,
     input.preExposure,
-    input.preExposure / input.previousPreExposure,
+    exposureChange(input.preExposure, input.previousPreExposure),
     input.settings.translucentLightVolumeHistoryWeight,
     input.exposure,
   )

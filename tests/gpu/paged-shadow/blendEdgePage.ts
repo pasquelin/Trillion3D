@@ -5,7 +5,7 @@
 // programs as they ship: a device compiles a program once, under the switch of its shot.
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { engine, release } from '../../kit/device/sharedSceneProof.ts'
-import { untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { WIDE_SUN, penumbraCamera, penumbraScene } from './penumbraScene.ts'
@@ -51,9 +51,9 @@ async function shot(device: GPUDevice, events: unknown[], mode: EdgeProof): Prom
   })
   try {
     await backend.prepare()
-    const { settled: held, rendered } = await untilHeld(backend, penumbraCamera())
+    const { settled, held } = await untilHeld(backend, penumbraCamera(), undefined, HELD_WITHIN)
     const granted = holdsShadowEdges(blendLayoutsFor(device, false, false).full)
-    return { held: held !== null, pixels: held ?? rendered ?? [], granted }
+    return { held, pixels: settled, granted }
   } finally {
     release(backend, canvas, prepared)
     GPUDevice.prototype.createShaderModule = made

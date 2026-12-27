@@ -128,7 +128,7 @@ test("a pass the engine timed past a query set's room is read whole; skipped the
     [full.notWhole, full.passes.at(-1)!.state, full.passes.at(-1)!.spanMs],
     [null, 'ok', 30],
   )
-  // The first window again, its floor 130: the driver skipped the engine's pass, its slots still
+  // The first window again, last read at 100 and 130: the driver skipped the engine's pass, its slots still
   // hold the full frame's 200 and 230.
   const skipped = await frame(0, null)
   assert.deepEqual(
@@ -136,6 +136,33 @@ test("a pass the engine timed past a query set's room is read whole; skipped the
     [['lost'], 0],
     "the full frame's pair, never this image's 30 ms",
   )
+})
+
+test('a slot the engine’s pass took between two of the bench’s keeps the first one’s stamps: the second skipped is a lost timer', async () => {
+  const { device, timer } = timed()
+  const engine = device.createQuerySet({ type: 'timestamp', count: 8 })
+  const own = {
+    label: 'engine',
+    timestampWrites: { querySet: engine, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
+  }
+  /** A frame of one pass, the bench's (`own` absent) or the engine's, stamped at `at` or skipped. */
+  const frame = async (descriptor: object, at?: number[]) => {
+    const window = timer.open(device)
+    timer.wrap('compute', descriptor, 'frame')
+    const pass = {}
+    timer.watch(pass, true)
+    timer.recordOf(pass)!.calls = 1
+    if (at && descriptor === own) stamp(engine, 0, at.map(ns))
+    else if (at) lay(window, at.map(ns))
+    const { passes, unionMs } = (await timer.close())!
+    return [passes[0]!.state, unionMs]
+  }
+  const other = () => frame({ label: 'other window' }, [1, 2])
+  assert.deepEqual(await frame({ label: 'bench' }, [10, 13]), ['ok', 3])
+  await other()
+  assert.deepEqual(await frame(own, [100, 130]), ['ok', 30])
+  await other()
+  assert.deepEqual(await frame({ label: 'bench' }), ['lost', 0], 'the 3 ms of four frames back')
 })
 
 test('a frame holding a pass the engine gave one timestamp of its two is not whole, whatever the bench timed beside it', async () => {
@@ -154,11 +181,16 @@ test('a frame holding a pass the engine gave one timestamp of its two is not who
   }
 })
 
-test('a slot the frame before last stamped and this frame did not is a lost timer, out of the union', async () => {
+/** A device whose two windows each read their first frame, one pass stamped in each: every stamp the GPU wrote is the frame's. */
+async function bothWindowsRead() {
   const frame = timedDevice()
-  // Each window's first frame: every stamp the GPU wrote is the frame's.
   assert.deepEqual(await frame([['shadow', [2000, 2003]]]), [3, [['shadow', 'ok', null]]])
   assert.deepEqual(await frame([['shadow', [2020, 2024]]]), [4, [['shadow', 'ok', null]]])
+  return frame
+}
+
+test('a slot the frame before last stamped and this frame did not is a lost timer, out of the union', async () => {
+  const frame = await bothWindowsRead()
   // The first window again: the blur's slot still holds the shadow's stamps of two frames back.
   assert.deepEqual(
     await frame([
@@ -175,7 +207,7 @@ test('a slot the frame before last stamped and this frame did not is a lost time
   )
 })
 
-test('a frame the GPU stamped nothing of, or that timed nothing, keeps its window’s floor', async () => {
+test('a frame the GPU stamped nothing of, or that timed nothing, keeps what its window’s slots held', async () => {
   const frame = timedDevice()
   await frame([
     ['shadow', [2000, 2003]],
@@ -199,4 +231,18 @@ test('a frame the GPU stamped nothing of, or that timed nothing, keeps its windo
       ],
     ],
   )
+})
+
+// A device's clock need not rise from one submission to the next: Dawn's timestamps on a Metal GPU
+// came back below what the same window read two frames before, and every such pass was read lost,
+// its 0 ms the dissect proof's fastest round (`tests/gpu/bench/dissect.gpu.ts`). A stamp is a
+// frame's when its slot no longer holds what the window read there, as the engine's rule says
+// (`slotMemory.ts`): its value is compared, never placed on the clock.
+test('a window whose clock reads below what it read before still reads the stamps its frame wrote', async () => {
+  const frame = await bothWindowsRead()
+  // The first window again, the clock 500 ms back.
+  assert.deepEqual(await frame([['shadow', [1500, 1505]]]), [5, [['shadow', 'ok', null]]])
+  // Its slot left as that frame wrote it, under a clock back again: still the stale stamp.
+  await frame([['shadow', [1520, 1521]]])
+  assert.deepEqual(await frame([['shadow', null]]), [0, [['shadow', 'lost', 'no-stamp']]])
 })
