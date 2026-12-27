@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
 import { WATER_DEPTH_PASS, WATER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeSkyAndClouds, waterFogWaits } from '../../frame/render/encodeClouds.ts'
+import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import {
   FRONT,
@@ -50,9 +51,9 @@ function holdPrograms({ rt }: Session) {
 }
 
 /** The commands of one image, drawn while a program is held: a flush would wait for it. */
-function drawnHeld({ backend, gpu }: Session) {
+function drawnHeld({ backend, gpu }: Session, turn = FRONT) {
   const from = gpu.commands.length
-  backend.render(eye(FRONT))
+  backend.render(eye(turn))
   return gpu.commands.slice(from)
 }
 
@@ -129,6 +130,42 @@ test('the setting that fogs the beds asks for their fog in an image that lays on
     }
     assert.deepEqual(beds(true), [true, true])
     assert.deepEqual(beds(false), [false, true], 'the sky’s alone')
+  })
+})
+
+test('the shading that writes the sky’s share is asked by the fog’s own textures alone, and the water stays drawn until it lands', async () => {
+  await underAir({}, async (session) => {
+    const { rt } = session,
+      device = rt.gpu.device!
+    let land = () => {},
+      asked = 0
+    const landing = new Promise<void>((resolve) => (land = resolve))
+    device.createRenderPipelineAsync = async (descriptor) => {
+      if (descriptor.fragment?.constants?.WATER_SKY_SHARE) {
+        asked++
+        await landing
+      }
+      return device.createRenderPipeline(descriptor)
+    }
+    // Its first image is shown: a program asked from now on holds no image.
+    noteFirstImage(device)
+    let turn = FRONT
+    /** Whether an image under a camera that moves draws the water, and whether that water writes the share. */
+    const image = async () => {
+      const drawn = times(drawnHeld(session, (turn += 0.001)), WATER_PASS)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      const encoder = device.createCommandEncoder()
+      encodeSkyAndClouds(rt, device, encoder, rt.run.gate.cam!, true)
+      return [drawn, openWaterFrame(rt, device, encoder)!.skyShare]
+    }
+    for (let k = 0; k < 4; k++) assert.deepEqual(await image(), [1, false])
+    assert.equal(asked, 0, 'a fog laid at once asks none')
+    write(session, { fogOwnComposite: 'on' })
+    for (let k = 0; k < 8; k++) assert.deepEqual(await image(), [1, false])
+    assert.ok(asked > 0, 'asked by the fog’s own textures')
+    land()
+    for (let k = 0; k < 4; k++) await image()
+    assert.deepEqual(await image(), [1, true])
   })
 })
 

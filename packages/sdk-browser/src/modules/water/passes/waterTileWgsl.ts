@@ -11,7 +11,7 @@ import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
  *
  * - `csWaterMark` (one workgroup a tile, a thread a pixel): the tile holds water where a pixel's
  *   water depth is nearer than the scene's — the water's depth pass has changed it —; it sets the tile's bit
- *   in `tileMask`, a bit a tile.
+ *   in `tileMask`, a bit a tile, and in the mask's second half where a pixel of that tile has no surface: the sky is behind the water there.
  * - `csWaterList` (one workgroup of 8 by 8 threads covers 64 tiles, in Z-order so that the list keeps the
  *   screen's locality): each thread whose tile's bit is set appends the tile's coordinates (x in the low
  *   half, y in the high half of a word) to `tileList` and counts it in the instance count of the indirect
@@ -37,17 +37,25 @@ export const waterTileKernels = (waves: boolean) =>
 @group(0) @binding(${T.args}) var<storage,read_write> args:array<atomic<u32>,4>;
 @group(0) @binding(${T.ids}) var visIds:texture_storage_2d<r32uint,write>;
 @group(0) @binding(${T.dispatch}) var<storage,read_write> tileDispatch:array<u32>;
-var<workgroup> holdsWater:atomic<u32>;
+// What the pixels of the tile hold: 1 water, 2 no surface.
+var<workgroup> tileHolds:atomic<u32>;
 @compute @workgroup_size(${WATER_TILE_PIXELS},${WATER_TILE_PIXELS})
 fn csWaterMark(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- if(lane==0u){atomicStore(&holdsWater,0u);}
+ if(lane==0u){atomicStore(&tileHolds,0u);}
  workgroupBarrier();
  let size=water.tiles.zw;
- if(all(id.xy<size)&&textureLoad(waterDepthTexture,vec2i(id.xy),0)>textureLoad(opaqueDepth,vec2i(id.xy),0)){atomicOr(&holdsWater,1u);}
+ if(all(id.xy<size)){
+  let behind=textureLoad(opaqueDepth,vec2i(id.xy),0);
+  let holds=select(0u,1u,textureLoad(waterDepthTexture,vec2i(id.xy),0)>behind)|select(0u,2u,behind<=0.0);
+  if(holds!=0u){atomicOr(&tileHolds,holds);}
+ }
  workgroupBarrier();
- if(lane==0u&&atomicLoad(&holdsWater)!=0u){
+ if(lane!=0u){return;}
+ let held=atomicLoad(&tileHolds);
+ if((held&1u)!=0u){
   let at=group.y*water.tiles.x+group.x;
   atomicOr(&tileMask[at>>5u],1u<<(at&31u));
+  if(held==3u){atomicOr(&tileMask[arrayLength(&tileMask)/2u+(at>>5u)],1u<<(at&31u));}
  }
 }
 @compute @workgroup_size(1)

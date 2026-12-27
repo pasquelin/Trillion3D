@@ -147,6 +147,7 @@ export function seen(shot: Shot) {
     waterBed: (...args: unknown[]) => unknown
     waterVolume: (...args: unknown[]) => { depth: number; luminance: number[]; skyShare: number[] }
   }>(WATER_VOLUME_WGSL(true), ['waterBed', 'waterVolume'], {
+    WATER_SKY_SHARE: true,
     uni: {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
