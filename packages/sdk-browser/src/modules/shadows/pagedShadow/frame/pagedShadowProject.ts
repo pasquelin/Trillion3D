@@ -693,8 +693,8 @@ function chooseProjectionPass(
 }
 
 /** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`), written in place into its record of them
- *  (`writeDenoiseIterations`) — where each image made it —, its frame begun, its resources let go where neither kind has passes and
- *  the suns' disks are not read (`image.penumbra`, `sunPenumbraOf`). */
+ *  (`writeDenoiseIterations`) — where each image made it —, its frame begun, its images let go where neither kind has passes, its
+ *  tile lists too unless the suns' disks are read over them (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
   { device, pagedShadow }: Pick<PagedShadowFrame, 'device' | 'pagedShadow'>,
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
@@ -702,7 +702,7 @@ export function denoiseIterationsOf(
   const { iterations } = image
   writeDenoiseIterations(pagedShadow.state.maps.shadows, iterations)
   beginDenoiseFrame(pagedShadow)
-  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device, pagedShadow)
+  if (!iterations.suns && !iterations.locals) releaseDenoise(device, pagedShadow, image.penumbra)
 }
 
 /** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */

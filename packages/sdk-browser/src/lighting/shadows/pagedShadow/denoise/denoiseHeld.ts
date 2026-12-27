@@ -237,14 +237,14 @@ export function denoiseGrowth(
 }
 
 /** Lets the scratch textures and the tile buffers of the denoise `held` keeps go, where the denoise is off: it holds nothing then
- *  but its ring, the tiles' arguments and counter. */
-export function releaseDenoise(device: GPUDevice, held: DenoiseHolder) {
+ *  but its ring, the tiles' arguments and counter — and, with `lists`, the tile lists the suns' disks are read over. */
+export function releaseDenoise(device: GPUDevice, held: DenoiseHolder, lists = false) {
   const state = held.denoise
   if (!state) return
-  if (state.tiles?.capacity) {
+  if (!lists && state.tiles?.capacity) {
     retireTiles(device, state.tiles)
     // The counter is 0 and stays: a new set of buffers keeps it.
-    state.tiles = { ...state.tiles, capacity: 0 }
+    state.tiles.capacity = 0
   }
   if (!state.scratch.size) return
   for (const scratch of state.scratch.values())
