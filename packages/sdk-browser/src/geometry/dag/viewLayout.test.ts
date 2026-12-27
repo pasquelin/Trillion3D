@@ -60,8 +60,8 @@ test('every field starts where WGSL puts it, by its own alignment', () => {
     ['perspective', 96],
     ['queueCap', 97],
     // The placement tree's two words, the world's link base. The tree's order and list
-    // lie in its own table (`tree/treeTable.ts`), the world DAG's placements among its members drawn
-    // whatever the view: no word names them.
+    // lie in its own table (`tree/treeTable.ts`), its members drawn whatever the view too: no word
+    // names them.
     ['treeTop', 98],
     ['cellBase', 99],
     ['worldLinks', 100],

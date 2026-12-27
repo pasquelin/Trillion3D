@@ -81,9 +81,10 @@ test('a join writes the nodes it rewrote and the member slots it took, a word ap
   table.writeMembers(...added.tree.members)
   const writes = gpu.textureWrites.slice(before),
     texels = writes.reduce((sum, { size }) => sum + (size as number[])[0], 0)
-  // A new group of twenty members: its node, then its twenty slots — none of the eighty before.
+  // A new group of twenty members: its node, the top's — a ray walks one child more —, then its
+  // twenty slots — none of the eighty before, nor the groups between, whose boxes the refit wrote.
   assert.deepEqual(added.tree.members, [128, 148])
-  assert.equal(texels, DAG_NODE_FLOATS + 20, 'the node and the slots, a word apiece')
+  assert.equal(texels, 2 * DAG_NODE_FLOATS + 20, 'the nodes and the slots, a word apiece')
   const words = held(table, treeNodeCount(tree))
   for (let k = 128; k < 148; k++)
     assert.equal(words.get('Members', Math.floor(k / TREE_SPAN))[k % TREE_SPAN], tree.order[k])

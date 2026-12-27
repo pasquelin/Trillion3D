@@ -270,7 +270,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/compose/gpuComposeLinks.ts worldMoved(root, rank)',
-    'sdk-browser/src/placement/compose/gpuComposeSlot.ts worldMoved(rt.layout.selectionRoots[rank], rank)',
+    'sdk-browser/src/placement/compose/gpuComposeSlot.ts worldMoved(root, rank)',
     'sdk-browser/src/placement/compose/gpuComposeWorld.ts worldMoved(root, rank)',
     'sdk-browser/src/placement/hidden.ts markCasting(root, nodeCasting(node), rank)',
     'sdk-browser/src/placement/hidden.ts rootWritten(rank)',

@@ -14,9 +14,8 @@ import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { createPageParents } from '../selection/pageParents.ts'
 import { structureIndex } from '../selection/structure.ts'
 import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
-import { worldBinary, worldRootsDag } from '../hlod/worldRootsPages.fixture.ts'
-import { worldRootDag } from '../hlod/worldHlod.ts'
-import { worldRootPages } from '../hlod/worldRootPages.ts'
+import { worldRootsDag, worldRootsFixture } from '../hlod/worldRootsPages.fixture.ts'
+import { hlodOf } from '../hlod/worldHlod.fixture.ts'
 import { worldSelectionRoots } from '../hlod/worldRecords.ts'
 import { sourceSurface } from '../pages/surface.ts'
 import { drawSourceOf } from '../selection/drawSource.ts'
@@ -143,20 +142,11 @@ test('a missing coarse streaming page is reached through the requests’ closure
 
 /** The cook's world of three HLOD 0 cells (`worldRootsDag`) whose actors are built without a
  *  cluster DAG — a merged mesh, the default; long-district's world DAG has no group at all —: every
- *  cluster a root, so each cell's two roots wearing a page are joined into one group of no member,
- *  behind every other (`../hlod/worldHlod.ts`, `cellTopGroups`). Its records as the cut packs them;
+ *  cluster a root, so the cell's two roots are joined into one group of no member,
+ *  behind every other (`../hlod/worldHlod.ts`, `actorGroups`). One actor's records as the cut packs them;
  *  no cell holds its root pages, the cover none. */
 function mergedActors() {
-  const cooked = worldRootsDag()
-  const clusters = cooked.clusters.map((cluster) => ({
-    ...cluster,
-    parentError: null,
-    parentSphere: null,
-  }))
-  const dag = worldRootDag(
-    { clusters, groups: [], culling: cooked.culling, ...worldBinary() },
-    worldRootPages,
-  )!
+  const dag = hlodOf(worldRootsFixture(undefined, true).spec, worldRootsDag(true))
   const surface = sourceSurface(drawSourceOf(G.triangleMesh(G.standardSurface())))
   const [root] = worldSelectionRoots(dag, [surface], 0)
   return placed(root, () => false)
@@ -212,17 +202,17 @@ function missingOne(w: ReturnType<typeof placed>, asks: readonly number[][], rec
 test('a missing root of an HLOD actor built without a cluster DAG is reached by the request naming it: the group its cell joins its roots in holds no member, no request reaches a page through it', () => {
   const w = mergedActors(),
     structure = w.root.structure!
-  assert.equal(structure.groupCount, 3, "a group a cell, over the cell's two roots")
-  assert.equal(structure.childOffsets[3], 0, 'none holds a member')
-  // Every page asked alone, at ten above its rank. Cell 0's HLOD 1 root, alone in its root page,
-  // is missing: one of the four streaming pages requested, so the reach walks.
+  assert.equal(structure.groupCount, 1, "one group, over the actor's two roots")
+  assert.equal(structure.childOffsets[1], 0, 'it holds no member')
+  // Every page asked alone, at ten above its rank. Its second root, alone in its
+  // root page, is missing: half of the streaming pages requested, so the reach still walks.
   const asks = w.records.map((_, at) => [at, 1, 10 + at])
-  const { requests, rebuilt, unit } = missingOne(w, asks, w.records[3])
-  assert.equal(requests.count, 4)
+  const { requests, rebuilt, unit } = missingOne(w, asks, w.records[1])
+  assert.equal(requests.count, 2)
   assert.equal(requests.counters.walkedRequests, 1, 'the request naming it')
   assert.equal(requests.rankedCount, 1)
-  assert.equal(requests.recordAt(0), w.records[3])
-  assert.equal(requests.priorityOf(unit), 13)
+  assert.equal(requests.recordAt(0), w.records[1])
+  assert.equal(requests.priorityOf(unit), 11)
   assert.equal(requests.priorityOf(unit), rebuilt.priorityOf(unit))
 })
 
