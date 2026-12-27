@@ -46,7 +46,7 @@ test('a file held while a sibling actor waits for refused room shows, and is hel
   const { follower, drawn } = followed((world) => {
     world.parent[0] = world.parent[2] = 1
     world.layer[1] = 1
-    world.rowsOf[2] = 1
+    world.rows[2] = 1
   })
   follower.placeInCell(0, 0, 0, 0, true)
   follower.show(0, 1, CELL_TOLD.wished)
@@ -98,11 +98,8 @@ test('a cell file under an actor whose every root is given up for good is not he
 // One with a part of its roots given up, or rows, draws the rest — a hole where they lie, as it
 // shows from afar —: a file under it stays held, its sources never drawn with that actor.
 test('a cell file under an actor with a part of its roots given up for good stays held: the actor draws the rest', () => {
-  // Cell 0's actor wears a second root, its level 0 page; its first root given up for good.
-  const { follower, away, refused, reach, drawn, rootOf } = followed((world) => {
-    const [first] = world.rootsOf[0]
-    world.rootsOf[0].push(world.hlod.findIndex((cell, rank) => cell === 0 && rank !== first))
-  })
+  // Cell 0's actor is built without a cluster DAG: two roots, the first given up for good.
+  const { follower, away, refused, reach, drawn, rootOf } = followed(undefined, true)
   const root = rootOf(0)
   away.add(root)
   refused.add(root)
@@ -116,7 +113,7 @@ test('a cell file under an actor with a part of its roots given up for good stay
 test('a cell file under an actor whose roots are all given up for good but whose rows are placed stays held', () => {
   // Cell 0's actor places rows beside its one root, given up for good.
   const { follower, away, refused, reach, drawn, rootOf } = followed((world) => {
-    world.rowsOf[0] = 1
+    world.rows[0] = 1
   })
   const root = rootOf(0)
   away.add(root)

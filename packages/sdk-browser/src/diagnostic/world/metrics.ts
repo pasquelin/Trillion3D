@@ -91,6 +91,12 @@ function publishGpuMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.geometryPoolSaturated = from.geometryPoolSaturated ?? null
 }
 
+/** The world graph's bytes, held and read. */
+function publishWorldGraphMetrics(into: FrameMetrics, from: EngineMetrics) {
+  into.worldGraphBytes = from.worldGraphBytes ?? null
+  into.worldGraphReadBytes = from.worldGraphReadBytes ?? null
+}
+
 /** The texture pool and its tiles. */
 function publishTextureMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.texturePoolClamp = from.texturePoolClamp ?? null
@@ -176,6 +182,7 @@ function publishEngineMetrics(into: FrameMetrics, from: EngineMetrics) {
   publishVerdictMetrics(into, from)
   publishSentMetrics(into, from)
   publishGpuMetrics(into, from)
+  publishWorldGraphMetrics(into, from)
   publishTextureMetrics(into, from)
   publishShadowMetrics(into, from)
   publishLitMetrics(into, from)

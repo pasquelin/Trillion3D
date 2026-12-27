@@ -26,7 +26,7 @@ export const blendedPageCountOf = (roots: readonly BlendedRoot[]) =>
 /** The roots of the cut in order, the packed pages they make, and the one catalogue over them. */
 function packedCatalogue(setup: WebgpuPagesSetup) {
   const { roots, bootstrap } = setup
-  // The world DAG is one more opaque root, wherever it sits (`worldRoot.ts`), its blended pages, if
+  // An HLOD actor is one more opaque root, wherever it sits (`worldRoot.ts`), its blended pages, if
   // any, the transparent pass's (`ClusterRoot.mixed`).
   const opaqueRoots = roots.filter((root) => !rootBlended(root))
   // One cluster catalogue for one cut: the opaque primitives first, then the transparent ones. The
@@ -44,7 +44,7 @@ function packedCatalogue(setup: WebgpuPagesSetup) {
   // its own base.
   const placement = postPackedBases(selectionRoots)
   const packedPages = createPackedPages(selectionRoots, placement)
-  // Counted by their pages' own kind: the world DAG, an opaque root, holds blended pages too.
+  // Counted by their pages' own kind: an HLOD actor, an opaque root, holds blended pages too.
   const blendedPageCount = blendedPageCountOf(selectionRoots)
   const worldUpdates = new Float32Array(Math.max(1, selectionRoots.length) * 16)
   const gpuWanted: PageRec[] = bootstrap

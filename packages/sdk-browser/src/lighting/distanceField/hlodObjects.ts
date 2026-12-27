@@ -1,14 +1,15 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
 import type { TrackedRoot } from './objectTracker.ts'
+import { instanceOf, isWorldRoot } from '../../geometry/dag/worlds/worldLinks.ts'
+import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
 /**
  * THE HLOD CELLS' FIELDS AS PLACEMENTS. The compiler builds a distance field for the actors of an
  * HLOD cell where their layer allows one (`allowDistanceField`): the merged shell's own triangles,
- * in the space of the world DAG, which a compiled mesh's field never covers. The world DAG is one
- * root of the cut — or one for each placement of its model, an instance of it —, drawing every cell's
- * actor at once, so it places none of them as a mesh: a stand-in root is made for each field and each
- * instance. A stand-in is at its root's world, with its mark — the world DAG's: its shell casts
+ * in the space of the world, which a compiled mesh's field never covers. An actor's root names no
+ * mesh, so it places none: a stand-in root is made for each field and each of its cell's actor roots
+ * — one for each placement of its model. A stand-in is at its root's world, with its mark — an HLOD actor's: its shell casts
  * and the sun's far-shadow test reaches it (`objectTracker.ts`) —, and it is one of the roots the
  * tracker reads only while the cut draws the cell's actor (`WorldCells.draws`): an actor the view
  * does not draw — its cell shown instead, or not loaded — holds no placement and no room in the
@@ -22,25 +23,21 @@ export interface HlodDraws {
   draws(instance: number, cell: number): boolean
 }
 
-/** Whether `root` is a placement of the world DAG (the cut's root that carries the table of its cells, `hlod`): the
- *  one rule every reader of the cut's roots tells them by. */
-export const isWorldRoot = (root: { readonly hlod?: unknown }) => Boolean(root.hlod)
-
-/** A root of the world DAG among the cut's roots. */
+/** An HLOD actor's root among the cut's roots. */
 interface WorldRoot {
   readonly root: TrackedRoot
   readonly rank: number
 }
 
-/** The stand-in for `world` that places `field` in instance `instance`, its own id `id` (`TrackedRoot.standIn`: the instance and
- *  the cell's field numbered, the same whatever rows stream before it). It is listed only while
+/** The stand-in for actor `world` that places `field`, its cell's, its own id `id` (`TrackedRoot.standIn`: the instance and
+ *  the cell's field numbered, the same whatever rows stream before it and whichever actors join or leave). It is listed only while
  *  the cut draws its cell's actor (`createHlodObjects`), so it is hidden as its root is; every
  *  value is read from the root as it stands. */
-function standIn(world: WorldRoot, instance: number, field: MeshField, id: number) {
+function standIn(world: WorldRoot, field: MeshField, id: number) {
   const { root, rank } = world
   return {
     field,
-    instance,
+    instance: instanceOf(root),
     standsFor: rank,
     standIn: id,
     get world() {
@@ -55,7 +52,7 @@ function standIn(world: WorldRoot, instance: number, field: MeshField, id: numbe
     get hidden() {
       return root.hidden
     },
-    // A placement of the world DAG: its host root does not carry the world's own bit, which the
+    // An HLOD actor: its host root does not carry the world's own bit, which the
     // packing adds (`packRoots.ts`), and the far-shadow test reaches its shells by it.
     get mark() {
       return (root.mark ?? 0) | MARK_BITS.worldRoot
@@ -94,31 +91,40 @@ function heldMovingOf() {
   }
 }
 
-/** A stand-in for each of `cells` at each of `worlds`, whose order is their instance: numbered in the order of the list. */
-const standInsOf = (worlds: readonly WorldRoot[], cells: readonly MeshField[]) =>
-  worlds.flatMap((at, instance) =>
-    cells.map((field, cell) => standIn(at, instance, field, instance * cells.length + cell)),
+/** The fields of the HLOD cells among `fields`: how many, and those of each cell, each with its place among them all. */
+function cellFields(fields: readonly MeshField[]) {
+  const of = new Map<number, { field: MeshField; at: number }[]>()
+  let count = 0
+  for (const field of fields) if (field.hlodCell) appendTo(of, field.mesh, { field, at: count++ })
+  return { of, count }
+}
+
+/** A stand-in for each field of the cell of each of `worlds`, in the order of the list: numbered by the instance of the
+ *  chain it lies in, then by the field's place among those of every cell. */
+const standInsOf = (worlds: readonly WorldRoot[], { of, count }: ReturnType<typeof cellFields>) =>
+  worlds.flatMap((world) =>
+    of
+      .get(world.root.hlod!.cell)!
+      .map(({ field, at }) => standIn(world, field, instanceOf(world.root) * count + at)),
   )
 
 /**
  * The stand-ins for the cells whose fields are `fields` (those flagged `hlodCell`; the others are
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
- * list of them with, after them, the stand-ins of the actors the cut draws now: the world DAG's
- * roots in order are its instances. The list is made again only when the cut's roots — the roots
+ * list of them with, after them, the stand-ins of the actors the cut draws now. The list is made again only when the cut's roots — the roots
  * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
  * moves) —, its world cells or the actors it draws change, and then it is another list.
  */
 export function createHlodObjects(fields: readonly MeshField[]) {
-  const cellsOf = (of: readonly MeshField[]) => of.filter((field) => field.hlodCell)
-  let cells = cellsOf(fields)
-  let joined: readonly TrackedRoot[] = []
-  let source: readonly TrackedRoot[] | undefined
+  let cells = cellFields(fields)
+  let joined: readonly TrackedRoot[] = [],
+    source: readonly TrackedRoot[] | undefined
   let length = -1,
-    rootsAt = -1
-  let cut: HlodDraws | undefined
-  let worlds: WorldRoot[] = []
-  /** Every stand-in of the world DAG's roots, and whether each is drawn as `joined` holds them. */
-  let standIns: ReturnType<typeof standIn>[] = []
+    rootsAt = -1,
+    cut: HlodDraws | undefined
+  /** Every actor root whose cell has a field, its stand-ins, and whether each is drawn as `joined` holds them. */
+  let worlds: WorldRoot[] = [],
+    standIns: ReturnType<typeof standIn>[] = []
   let placed = new Uint8Array(0)
   /** Whether the stand-ins still stand for `roots`: the same list, as long, naming the same roots
    *  at its ranks (`index`), its world roots the same, the same world cells. */
@@ -132,11 +138,11 @@ export function createHlodObjects(fields: readonly MeshField[]) {
     movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
     get count() {
-      return cells.length
+      return cells.count
     },
     /** The cells whose fields are `fields` from the next `join` on. */
     setFields(fields: readonly MeshField[]) {
-      cells = cellsOf(fields)
+      cells = cellFields(fields)
       ;[joined, worlds, standIns] = [[], [], []]
       source = cut = undefined
     },
@@ -145,19 +151,18 @@ export function createHlodObjects(fields: readonly MeshField[]) {
       world: HlodDraws | undefined,
       index = 0,
     ): readonly TrackedRoot[] {
-      if (!cells.length || !world) return roots
+      if (!cells.count || !world) return roots
       let changed = !standing(roots, world, index)
       if (changed) {
-        source = roots
-        length = roots.length
-        rootsAt = index
-        cut = world
-        worlds = roots.flatMap((root, rank) => (isWorldRoot(root) ? { root, rank } : []))
+        ;[source, length, rootsAt, cut] = [roots, roots.length, index, world]
+        worlds = roots.flatMap((root, rank) =>
+          isWorldRoot(root) && cells.of.has(root.hlod.cell) ? { root, rank } : [],
+        )
         standIns = standInsOf(worlds, cells)
         placed = new Uint8Array(standIns.length)
       }
       for (let at = 0; at < standIns.length; at++) {
-        const drawn = world.draws(standIns[at].instance, standIns[at].field.mesh) ? 1 : 0
+        const drawn = Number(world.draws(standIns[at].instance, standIns[at].field.mesh))
         if (placed[at] === drawn) continue
         placed[at] = drawn
         changed = true

@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { packDagSelection } from './pack/pack.ts'
-import { LINK_WORDS } from './worlds/worldLinks.ts'
+import { LINK_WORDS, type WorldChain } from './worlds/worldLinks.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { createDagResources } from './resources.ts'
 import { createDagRuntime } from './runtime/runtime.ts'
@@ -22,8 +22,8 @@ import { hostStretches } from './hostStretches.fixture.ts'
 /** The followed selection over `roots`, its view aside made and its regions asked by one main
  *  image; `side`: one image of the view aside alone. Its tree's leaves are the GPU's one writer's
  *  (`../../placement/tree/treeLeaves.ts`), here one that records the placements each fit names. */
-async function asideOver(roots: DagRoot[]) {
-  const packed = packDagSelection(roots),
+async function asideOver(roots: DagRoot[], chain?: WorldChain) {
+  const packed = packDagSelection(roots, undefined, chain),
     gpu = fakeDevice({ ...BACKEND, packed })
   const named: number[][] = []
   const onGpu: RootsOnGpu = {
@@ -84,8 +84,8 @@ test('a view aside cut alone reads the tree refitted and the root word of a park
 test('a view aside cut alone reads the links of placements put in their cells since', async () => {
   const world = worldDag(),
     manifest = ruleDag(8) as unknown as DagRoot
-  const roots = [...Array.from({ length: 12 }, () => manifest), world as never]
-  const { packed, resources, selection, side } = await asideOver(roots)
+  const roots = [...Array.from({ length: 12 }, () => manifest), ...(world.actors as never[])]
+  const { packed, resources, selection, side } = await asideOver(roots, world.chain)
   for (let w = 4; w < 7; w++) selection.placeInCell(w, w - 4)
   await side()
   const { links, linkBase } = packed.world!

@@ -17,6 +17,7 @@ import { cutAhead, startGrownCut } from './grownCutStart.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import { createChangedRuns } from '../../geometry/residency/ranges.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { reportsIn } from '../../session/thrown.fixture.ts'
 
 /** A cut that counts what it took in place, and its releases; it takes nothing while growing. */
 const fakeCut = () => ({
@@ -194,4 +195,22 @@ test('a landed cut for fewer roots, without room for the rest, is released befor
   assert.equal(landed.disposed, 1, 'its tables released before the new cut asks its own')
   assert.equal(growth.ready, undefined)
   await growth.making
+})
+
+// Mutant: the callback's error let through, red: the join whose roots wait ends as a refused one.
+test("an app's refusal callback that throws is reported, the join waiting for the cut going on", async (t) => {
+  const { reported, said } = reportsIn(t)
+  const { rt, cut, grow } = session()
+  Object.assign(rt.layout, { rows: {}, packedPages: [] })
+  const own = new Error('app callback')
+  rt.context.onContentRefused = () => {
+    throw own
+  }
+  cut.full = true
+  grow()
+  await cutAhead(rt)
+  assert.deepEqual(reported, [own], 'as it was thrown')
+  assert.equal(said(), 1, 'said on the console')
+  assert.equal(rt.growth!.making, undefined)
+  assert.equal(rt.growth!.roots.length, 1, 'the roots wait still')
 })
