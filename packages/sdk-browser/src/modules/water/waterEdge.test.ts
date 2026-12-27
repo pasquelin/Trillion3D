@@ -3,7 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { seen, type Shot } from './waterRefraction.fixture.ts'
+import { seen } from './waterRefraction.fixture.ts'
+import type { Shot } from './waterShot.fixture.ts'
 
 /** The pole of the proof on the card (`tests/gpu/water/water-pole.gpu.ts`), seen from nearby in a small image. */
 const NEAR_POLE: Shot = {

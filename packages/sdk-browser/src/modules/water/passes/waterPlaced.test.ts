@@ -18,14 +18,17 @@ test('an image that lays something over the water takes no place, and the next o
     gpu: { targetSize: [50, 50], displaySize: [100, 100], temporal },
     run: { gate: {} },
   } as unknown as WebgpuPagesRuntime
-  assert.equal(waterPlaced(rt, { factor: 1 }), 1)
-  assert.equal(waterPlaced(rt, { factor: 2 }), 2)
+  const placed = (factor: number, thinWaterSteadyBed = true) =>
+    waterPlaced(rt, { factor }, { thinWaterSteadyBed })
+  assert.equal(placed(1), 1)
+  assert.equal(placed(2), 2)
+  assert.equal(placed(1, false), 0, 'the setting off')
   laidOverWater(rt)
   assert.equal(temporal.inputs.place, undefined)
   assert.equal(temporal.frame.laid, true)
   temporal.frame.laidBefore = temporal.frame.laid
-  assert.equal(waterPlaced(rt, { factor: 1 }), 0)
-  assert.equal(waterPlaced(rt, { factor: 2 }), 0)
+  assert.equal(placed(1), 0)
+  assert.equal(placed(2), 0)
 })
 
 test('clouds laid over the water take its place away where the eye stands above their base, and there alone', () => {

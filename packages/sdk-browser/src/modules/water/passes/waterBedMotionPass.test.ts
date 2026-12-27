@@ -15,6 +15,7 @@ import { encodeWaterMovers } from './waterMovers.ts'
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
 import { waterTextures, waterTileBuffers, waterViews } from '../waterTargetResources.ts'
 import { releaseWaterTargets, type WaterTargets } from '../waterTargets.ts'
+import { waterPlaced } from './waterPlaced.ts'
 import type { WaterFrame } from './waterFrame.ts'
 
 const [WIDTH, HEIGHT] = [64, 48]
@@ -66,7 +67,11 @@ function bench() {
     ...{ width: WIDTH, height: HEIGHT },
     encoder: device.createCommandEncoder(),
     depthView: view(DEPTH_FORMAT, GPUTextureUsage.TEXTURE_BINDING),
-    settings: { thinWaterVelocityOutputPass: 'depthPrepass' },
+    settings: { thinWaterVelocityOutputPass: 'depthPrepass', thinWaterSteadyBed: true },
+    /** What the image tells of its bed, as its uniform is written with. */
+    get placed(): number {
+      return waterPlaced(rt as never, targets, frame.settings)
+    },
   }
   const encode = () => encodeBedMotion(frame as unknown as WaterFrame)
   /** The program asked and landed. */
@@ -131,8 +136,9 @@ test('the own vectors are kept, and told to the bed’s motion, in the images wh
   assert.deepEqual(image(), [0, WIDTH], 'nothing moves any more')
 })
 
-test('nothing runs nor is made without a temporal pass, at the display’s size, over a layer it cannot tell, or where the water draws no vectors', async () => {
+test('nothing runs nor is made with the setting off, without a temporal pass, at the display’s size, over a layer it cannot tell, or where the water draws no vectors', async () => {
   const off: Record<string, (b: ReturnType<typeof bench>) => void> = {
+    'the setting off': ({ frame }) => void (frame.settings.thinWaterSteadyBed = false),
     'no temporal pass': ({ rt }) => void (rt.gpu.temporal.frame.active = false),
     'something laid over the water of the image before': ({ rt }) =>
       void (rt.gpu.temporal.frame.laidBefore = true),

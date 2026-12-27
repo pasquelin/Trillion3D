@@ -355,7 +355,7 @@ type ReducedDispatch = 'reject' | 'relaxation'
  * motion of a blur of a variant (`fused`, its own module), and the two steps that read the translucency the image was composed with, for
  * layers drawn smaller than the image (`reduced`, `TaaInputs.reducedTranslucency`): their own text, which reads the layers bilinear
  * (`layersRead`) — a share of 100 never builds them, and keeps the programs it had. The shading rejection's is by its variant and whether
- * the history resurrects, the relaxation's alone.
+ * the history resurrects, the relaxation's alone; its own too is the rejection that seeks the edges of what moves (`TaaInputs.seeks`).
  */
 function lazyStagesOf(
   device: GPUDevice,
@@ -391,7 +391,14 @@ function lazyStagesOf(
         () => velocityShader(variant),
         'nearestVelocity',
       ),
-    reduced: (name: ReducedDispatch, resurrects: boolean, variant: number, step: AnalysisStep) => {
+    reduced: (
+      name: ReducedDispatch,
+      resurrects: boolean,
+      variant: number,
+      step: AnalysisStep,
+      smaller = true,
+      seeks = false,
+    ) => {
       if (name === 'relaxation')
         return lazily(
           'reduced relaxation',
@@ -403,10 +410,10 @@ function lazyStagesOf(
       const precise = half && (variant & 1) !== 0,
         runAs = (variant & 2) !== 0 ? wave : undefined
       return lazily(
-        `reduced reject ${variant} ${resurrects} ${rows} ${step}`,
+        `reject ${smaller} ${seeks} ${variant} ${resurrects} ${rows} ${step}`,
         layouts.rejectShading,
-        'TAA_REJECT_SHADING reduced',
-        () => rejectShadingShader(guide, precise, runAs, true, rows),
+        `TAA_REJECT_SHADING${smaller ? ' reduced' : ''}${seeks ? ' seeking' : ''}`,
+        () => rejectShadingShader(guide, precise, runAs, smaller, rows, seeks),
         'rejectShading',
         rejectionConstants(resurrects, step),
       )

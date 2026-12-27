@@ -24,7 +24,6 @@ import {
 import { waterGroupLayout } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { noWaterImage, type WaterSettings, type WaterTargets } from '../waterTargets.ts'
-import { waterPlaced } from './waterPlaced.ts'
 
 /** The guard band, in texels of the copy, the safe range of texture coordinates leaves at the view's
  *  edge so that a gather never reads past it: a little over half a texel. */
@@ -217,7 +216,7 @@ function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean)
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
  *  its depth's row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
- *  left to the projection (`sun.projected`). */
+ *  left to the projection (`sun.projected`), the fog laid on the scene's copy (`fogs`), and what is told of the bed (`placed`, `waterPlaced`). */
 export function writeWaterParams(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -225,6 +224,8 @@ export function writeWaterParams(
   v: WaterSettings,
   separate: boolean,
   sun: { readonly layer: number; readonly projected: boolean },
+  fogs: ArrayLike<number>,
+  placed: number,
 ) {
   const { paramWords: words, paramInts: ints } = targets
   words.set(invertMatrix4(invertTo, viewProj), WATER_AT.inverseViewProjection)
@@ -247,7 +248,7 @@ export function writeWaterParams(
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
-  words[WATER_AT.refraction + 3] = waterPlaced(rt, targets)
+  words[WATER_AT.refraction + 3] = placed
   const jitter = taaRenderJitter(rt, drawnJitter)
   words[WATER_AT.jitter] = jitter[0]
   words[WATER_AT.jitter + 1] = -jitter[1]
@@ -260,6 +261,7 @@ export function writeWaterParams(
   // mask only multiplies on top of the water's own cascades. `sun.layer` is the forward sun's layer in either mask (−1 none).
   ints[WATER_AT.filters] = sun.projected ? 1 : 0
   ints[WATER_AT.filters + 2] = Math.max(sun.layer, 0)
+  words.set(fogs, WATER_AT.fogs)
   // The settings' words are written once, then when a setting or the separation moved.
   if (targets.watch.moved || !targets.written || targets.separate !== separate) {
     putSettings(targets, v, separate)
