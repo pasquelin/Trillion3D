@@ -7,7 +7,7 @@ import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import type { ThinWaterOptions } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
+import type { Shot } from './waterShot.fixture.ts'
 import { waterCamera, waterWords } from './waterCamera.fixture.ts'
 import { WATER_VOLUME_WGSL } from './waterVolumeWgsl.ts'
 
@@ -19,48 +19,6 @@ type Vec = readonly number[]
 const dot = (a: Vec, b: Vec) => a.reduce((sum, value, i) => sum + value * b[i]!, 0)
 const along = (from: Vec, by: Vec, t: number) => from.map((value, i) => value + by[i]! * t)
 const unit = (v: Vec) => v.map((c) => c / Math.sqrt(dot(v, v)))
-
-export interface Shot {
-  depth: number
-  /** How far down the camera looks, in degrees. */
-  pitch: number
-  ior?: number
-  /** How far the normal leans, in degrees, and to where about the vertical: 0 to the image's right, 90 toward the eye. */
-  lean?: number
-  turn?: number
-  display?: readonly [number, number]
-  scale?: number
-  factor?: number
-  flat?: boolean
-  /** The place of the pixel in the image. */
-  at?: Vec
-  /** A nearer object over the whole copy but the pixel itself. */
-  hidden?: boolean
-  /** The bed stands only from this column of the copy on: nothing lies behind the water before it. */
-  bedFrom?: number
-  /** An object before the water hides the copy from this column on. */
-  hiddenFrom?: number
-  /** Another one hides it before this column. */
-  hiddenBefore?: number
-  /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
-   *  its half width and how high above the water it ends, metres, and half its depth away from the camera: a flat one unless said. */
-  pole?: { x: number; z: number; lean: number; half: number; top: number; deep?: number }
-  /** How high the camera stands over the water, metres. */
-  eye?: number
-  /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
-  fresnel?: number
-  /** The image holds a refraction mask, all of it refracted. */
-  masked?: boolean
-  /** How high the bumps of the bed rise, metres: a level bed unless said. */
-  rough?: number
-  /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
-  pyramid?: 'none' | 'water'
-  /** The water's settings, their defaults unless said. */
-  settings?: ThinWaterOptions
-  reflection?: number
-  /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
-  view?: number
-}
 
 /** The place of the image the world point `point` falls on, as a fraction of it. */
 function placeOf(point: Vec) {
@@ -187,8 +145,9 @@ export function seen(shot: Shot) {
   })
   const { waterBed, waterVolume } = shaderRun<{
     waterBed: (...args: unknown[]) => unknown
-    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[] }
+    waterVolume: (...args: unknown[]) => { depth: number; luminance: number[]; skyShare: number[] }
   }>(WATER_VOLUME_WGSL(true), ['waterBed', 'waterVolume'], {
+    WATER_SKY_SHARE: true,
     uni: {
       viewProj: new Mat([...viewProj]),
       clipW: [3, 7, 11, 15].map((i) => viewProj[i]!),
@@ -256,7 +215,8 @@ export function seen(shot: Shot) {
     pixel = { position: [...at.map((c, i) => c * size[i]!), 0.5, 1], view: P }
   const out = waterVolume(
     waterBed(pixel, depthOf(P), slope, N, toEye, 0.5, ior),
-    ...[none, none, 0, [1, 1, 1], light, none, Array(3).fill(shot.fresnel ?? 0), 1, false],
+    ...[none, Array(3).fill(shot.absorbs ?? 0), 0, [1, 1, 1], light, none],
+    ...[Array(3).fill(shot.fresnel ?? 0), 1, false],
   )
   const read = shown.map((c, i) => (c / scene[2 + i]! - SHIFT) / scene[i]!)
   // Snell's law by angles: in the plane of the eye's ray and the normal, the angle to the normal shrinks.
@@ -276,6 +236,7 @@ export function seen(shot: Shot) {
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
     ...{ read, reads: places.length, whole, blocks, light: out.luminance[0]! },
+    skyShare: out.skyShare,
     /** How much of what is shown is the pole, and its part above the water; whether the pole stands there before the water;
      *  whether the ray Snell's law bends meets it. */
     pole: out.luminance[1]!,
