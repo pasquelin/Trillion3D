@@ -184,18 +184,10 @@ const shadeGroups = (device: GPUDevice, exclusion: boolean, ripples: boolean) =>
   ...(ripples ? [waterRipplesLayout(device)] : []),
 ]
 
-/** The water pipelines of the blend program `module`, whose bind group is `layout`; `feedback`
- *  whether its pipelines write the virtual textures' request, `apart` whether a filter reads the separated sun as they are prepared. */
-export function createWaterPipelines(
-  device: GPUDevice,
-  module: GPUShaderModule,
-  layout: GPUBindGroupLayout,
-  feedback: boolean,
-  apart: () => boolean,
-  world: BlendVariant = PLAIN_VARIANT,
-): WaterPipelines {
-  const { exclusion, ripples = false } = world
-  const prepared = (
+/** The three culls of an entry of the water's program, on the groups it reads. */
+const waterStage =
+  (device: GPUDevice, module: GPUShaderModule, feedback: boolean) =>
+  (
     entryPoint: string,
     targets: (GPUColorTargetState | null)[],
     depthWrite: boolean,
@@ -211,6 +203,19 @@ export function createWaterPipelines(
       depthWrite,
       groups,
     ).map((descriptor) => preparedPipeline(device, descriptor))
+
+/** The water pipelines of the blend program `module`, whose bind group is `layout`; `feedback`
+ *  whether its pipelines write the virtual textures' request, `apart` whether a filter reads the separated sun as they are prepared. */
+export function createWaterPipelines(
+  device: GPUDevice,
+  module: GPUShaderModule,
+  layout: GPUBindGroupLayout,
+  feedback: boolean,
+  apart: () => boolean,
+  world: BlendVariant = PLAIN_VARIANT,
+): WaterPipelines {
+  const { exclusion, ripples = false } = world
+  const prepared = waterStage(device, module, feedback)
   // The depth pass runs before the lights: it binds no reflection group, an empty one holds its place before the volumes' table.
   const depth = prepared(
     'fsWaterDepth',

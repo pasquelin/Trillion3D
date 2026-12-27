@@ -481,6 +481,17 @@ function readMotion(rt: WebgpuPagesRuntime, temporal: Temporal | undefined): tem
 const writesHalf = (rt: WebgpuPagesRuntime) =>
   settings.temporalDownsampleQuality === 'low' && !motionBlurPlanned(rt)
 
+/** The motion blur flattens its motion in the nearest velocity, which dilates it: the blur's targets and uniform are set up here, ahead of
+ *  the dispatch. Its program swapped in: until it lands the blur flattens its own motion, as where the device cannot bind it, no frame held. */
+function readBlur(
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+  inputs: NonNullable<WebgpuPagesRuntime['gpu']['temporal']>['inputs'],
+) {
+  inputs.flatten = fuseMotionBlur(rt, cam, rt.gpu.velocity!)
+  if (inputs.flatten) rt.gpu.temporal!.fusedSwapped(inputs.flatten.variant, rt.run.gate)
+}
+
 /**
  * Encodes this image's temporal pass and its display layers; returns the accumulated image
  * composition reads, `undefined` when none. Writes the uniform, advances the jitter, keeps the
@@ -533,11 +544,7 @@ export function encodeTaaPass(
   const terms = { shape, slices, knobs, work, viewCode, pre, moved }
   writeImageUniform(rt, device, temporal, cam, terms)
   readSharedInputs(rt, inputs, current, responsive)
-  // The motion blur flattens its motion in the nearest velocity, which dilates it: the blur's
-  // targets and uniform are set up here, ahead of the dispatch. Its program swapped in: until it
-  // lands the blur flattens its own motion, as where the device cannot bind it, no frame held.
-  inputs.flatten = fuseMotionBlur(rt, cam, velocity)
-  if (inputs.flatten) temporal.fusedSwapped(inputs.flatten.variant, run.gate)
+  readBlur(rt, cam, inputs)
   const output = temporal.encode(
     encoder,
     inputs,
