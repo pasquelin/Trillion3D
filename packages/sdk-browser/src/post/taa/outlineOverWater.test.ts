@@ -83,9 +83,9 @@ function outlineOff(
   for (let n = 0; n < phases; n++) {
     taaJitter(n, jitter, phases)
     const shift = [jitter[0]!, -jitter[1]!]
-    const centre = (t: number[]) => [0, 1].map((i) => t[i]! + 0.5 - shift[i]!)
+    const centre = (t: readonly number[]) => [0, 1].map((i) => t[i]! + 0.5 - shift[i]!)
     // The copy's texel nearest to where the bent ray ends, and how far off the pixel the water shows it.
-    const place = (t: number[]) =>
+    const place = (t: readonly number[]) =>
       centre(t).map((x, i) => (Math.round(BENT * x - 0.5 + shift[i]!) + 0.5 - shift[i]!) / BENT - x)
     const layered = !!(cover.translucency ?? cover.modulation ?? cover.tint)
     const lit = (at: number[]) => (covers(at) ? cover.front : BED)
