@@ -1,4 +1,3 @@
-import { placerChanges } from './coplanar/placedSerial.ts'
 import { noteCopyMoved } from './copyMoves.ts'
 import { moveRootRows } from '../frame/render/movedRoot.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
@@ -127,8 +126,9 @@ export function updateWebgpuPlacementRuns(
     posed = posedWorld(rt)
   // A copy's data changed where nothing moved: the image is drawn again all the same.
   let seated = false
-  // The rows given another placer since, where the coplanar layers read it.
-  const placedAnew = rt.vis.coplanar && rows.placed && placerChanges(rows.placed)
+  // The rows given another placer since, where the coplanar layers read it: with none, a row that
+  // moves looks nothing up.
+  const placedAnew = rt.vis.coplanar && rows.placedAnew?.size ? rows.placedAnew : undefined
   const follow = (rank: number, distant: boolean, reseated: boolean, shown: boolean) => {
     // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`), in
     // the order the object it draws now was placed in (`coplanar/placedSerial.ts`).
@@ -138,7 +138,8 @@ export function updateWebgpuPlacementRuns(
       arrives(rt, rank, false)
     } else if (shown) arrives(rt, rank, true)
     // Another placement wrote the row: it reads the order that one was placed in.
-    if (placedAnew?.(layout.selectionRoots[rank].placement!.index)) rt.vis.coplanar!.looked(rank)
+    if (placedAnew?.delete(layout.selectionRoots[rank].placement!.index))
+      rt.vis.coplanar!.looked(rank)
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
     if (remakeCopy(rt, rows, rank)) seated = true

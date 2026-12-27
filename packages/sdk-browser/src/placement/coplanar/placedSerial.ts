@@ -29,26 +29,9 @@ const enter = (node: object) => enteredWorld(node).get(node)!
 const ROWS = 2 ** 32
 
 /** What the keys read of a root's rows. */
-type PlacedRows = { readonly sources?: readonly unknown[]; readonly placed?: Placers }
-type Placers = NonNullable<PlacementRows['placed']>
-
-/** The placer each row had as it was last followed, by the rows' placers: held weakly, a model taken away while hidden being
- *  followed no more. */
-const followed = new WeakMap<Placers, (WeakRef<object> | undefined)[]>()
-
-/** Reads whether a row of `placed` was given another placer since it was last followed: its root is looked at again, the number
- *  it reads with it. The row's object tells nothing, the file's mesh being the same for both. The placers followed are found once,
- *  each row then costs one comparison. */
-export function placerChanges(placed: Placers) {
-  let before = followed.get(placed)
-  if (!before) followed.set(placed, (before = []))
-  const held = before
-  return (row: number) => {
-    const placer = placed[row]
-    if (held[row]?.deref() === placer) return false
-    held[row] = placer && new WeakRef(placer)
-    return true
-  }
+type PlacedRows = {
+  readonly sources?: readonly unknown[]
+  readonly placed?: PlacementRows['placed']
 }
 
 /** The number of `node`, else of its nearest ancestor holding one, else a new one it takes when

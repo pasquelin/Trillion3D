@@ -37,6 +37,9 @@ export type PlacementRows = {
   /** What placed each row of a loaded model's mesh, whose objects never enter the world: the coplanar layers order the row by
    *  its placer's number (`../coplanar/placedSerial.ts`). None for a row of no placement. */
   placed?: (Object3D | undefined)[]
+  /** The rows given another placer since their root last followed them, by index: each is taken out as its root is looked at
+   *  again. The row's object tells nothing, the file's mesh being the same for both placers. */
+  placedAnew?: Set<number>
   /** Sixteen column-major floats per row, written by the owner. */
   readonly matrices: Float64Array
   /** 1 where the row places the resource, 0 where it is parked. */
@@ -198,6 +201,7 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
   if (before) {
     rows.sourceModels = before.sourceModels
     rows.placed = before.placed
+    rows.placedAnew = before.placedAnew
     if (before.local) rows.local = true
     if (before.blended) rows.blended = true
     rows.matrices.set(before.matrices)
