@@ -14,6 +14,7 @@
  * larger buffer, which the session grows into in place where its engine can
  * (`../growth/growth.ts`), and waits otherwise, the owner saying it by name.
  */
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { AnimationBanks } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
@@ -33,6 +34,12 @@ export type PlacementRows = {
   readonly sources?: readonly (Mesh<object> | null)[]
   /** Meshes sharing this resource, including those waiting for a placement row. */
   sourceModels?: ReadonlySet<Mesh<object>>
+  /** What placed each row of a loaded model's mesh, whose objects never enter the world: the coplanar layers order the row by
+   *  its placer's number (`../coplanar/placedSerial.ts`). None for a row of no placement. */
+  placed?: (Object3D | undefined)[]
+  /** The rows given another placer since their root last followed them, by index: each is taken out as its root is looked at
+   *  again. The row's object tells nothing, the file's mesh being the same for both placers. */
+  placedAnew?: Set<number>
   /** Sixteen column-major floats per row, written by the owner. */
   readonly matrices: Float64Array
   /** 1 where the row places the resource, 0 where it is parked. */
@@ -193,6 +200,8 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
   const rows = createPlacementRows(grownLength(before?.capacity ?? 0, needed), before?.sources)
   if (before) {
     rows.sourceModels = before.sourceModels
+    rows.placed = before.placed
+    rows.placedAnew = before.placedAnew
     if (before.local) rows.local = true
     if (before.blended) rows.blended = true
     rows.matrices.set(before.matrices)

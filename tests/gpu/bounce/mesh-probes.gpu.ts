@@ -104,18 +104,24 @@ test('the view probes trace the meshes’ distance fields: the first compaction 
   // Without fields the setting changes nothing: in one world with its temporal sequences frozen, turned off under a still
   // view. Two worlds cannot tell: of one setting, they differ by some hundreds of pixels (which image a world holds is settled
   // by when it first holds). That the reading sees a change where one is: the same turn in the scene with fields. Before the
-  // turn, the settled view drawn again after an invalidate alone holds every pixel bit for bit: a redraw moves nothing by itself,
-  // so what the turn moves is the setting's (each line names its path; all three are printed before either is asserted).
+  // turn, the settled view drawn again after the same revision, the setting untouched, holds every pixel bit for bit: its histories
+  // followed again move nothing by themselves, so what the turn moves is the setting's (each line names its path; all three are
+  // printed before either is asserted, the redraw's with its greatest difference and what `compare` reads of it, as the turn's).
   const invalidated = compareImages(fieldless.pixels, fieldless.invalidated!, {
     alpha: false,
-  }).differentPixels
+  })
+  const redrawn = {
+    pixels: invalidated.differentPixels,
+    greatest: invalidated.maxChannelError,
+    ...compare(fieldless.pixels, fieldless.invalidated!),
+  }
   const turn = compare(traced2.pixels, traced2.turnedOff!)
   const fieldlessTurn = compare(fieldless.invalidated!, fieldless.turnedOff!)
-  console.log(JSON.stringify({ invalidated, fieldlessTurn, turn }))
+  console.log(JSON.stringify({ redrawn, fieldlessTurn, turn }))
   assert.equal(
-    invalidated,
+    redrawn.pixels,
     0,
-    `an invalidate alone moves ${invalidated} pixels of a settled fieldless world`,
+    `an invalidate alone moves ${redrawn.pixels} pixels of a settled fieldless world, by ${redrawn.greatest} levels at most`,
   )
   assert.ok(
     turn.differing > TILE,

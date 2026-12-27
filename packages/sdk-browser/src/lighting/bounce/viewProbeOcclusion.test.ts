@@ -43,7 +43,7 @@ test('the screen trace of a hair pixel starts the hair bias along its ray and ca
   )
 })
 
-test('a ray is held to the intensity the setting names in the units of the pre-exposed light, which the probes’ light is not: the setting divided by the pre-exposure, and the depth the weights measure is the distance along the view in both projections', () => {
+test('a ray is held to the intensity the setting names in the units of the pre-exposed light, which the probes keep (#1679): the setting as it is, whatever the pre-exposure, and the depth the weights measure is the distance along the view in both projections', () => {
   const run = (perspective: boolean) =>
     shaderRun<{ spMaxRay: () => number; spDepthOf: (p: number[]) => number }>(
       wgslModule(spCommon([4, 2])),
@@ -57,11 +57,7 @@ test('a ray is held to the intensity the setting names in the units of the pre-e
         viewEyeDistance: () => 3,
       },
     )
-  assert.equal(
-    run(true).spMaxRay(),
-    5,
-    'ten in the light exposed twice is five in the light unexposed',
-  )
+  assert.equal(run(true).spMaxRay(), 10, 'ten in the pre-exposed light the probes keep')
   assert.equal(run(true).spDepthOf([0, 0, 0]), 7, 'a perspective: the clip depth')
   assert.equal(
     run(false).spDepthOf([0, 0, 0]),

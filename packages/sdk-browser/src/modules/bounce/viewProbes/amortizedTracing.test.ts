@@ -124,13 +124,19 @@ test('a still probe reads its own last record; one beside it on another plane, w
   assert.equal(around([-3, 40], plane).reused, false)
 })
 
-/** The ray of lane `[2, 7]` of a probe that reuses with `weights` those from [5, 2] on, each texel `kept(at)`. */
-function reusedRay(weights: number[], kept: (at: number[]) => number[], reuseMoving: object) {
+/** The ray of lane `[2, 7]` of a probe that reuses with `weights` those from [5, 2] on, each texel `kept(at)`, the image's pre-exposure
+ *  `exposed` times the last one's. */
+function reusedRay(
+  weights: number[],
+  kept: (at: number[]) => number[],
+  reuseMoving: object,
+  exposed = 1,
+) {
   const reads: number[][] = []
   const { spReusedRay } = shaderRun<{
     spReusedRay: (reuse: Reuse, t: number[]) => { light: number[]; hit: number }
   }>(SCREEN, ['spReusedRay'], {
-    sp: { counts: [10, 0, 0, 8], grid: [60, 34, 40, 0] },
+    sp: { counts: [10, 0, 0, 8], grid: [60, 34, 40, 0], projection: [1, exposed, 0, 0] },
     reuseGather: { load: (at: number[]) => (reads.push([...at]), kept(at)) },
     reuseMoving,
   })
@@ -153,6 +159,19 @@ test('a reused ray reads its lane’s own texel of the probes by their weights, 
   assert.equal((ray.hit >>> 8) & 255, 191, 'three quarters of it moves')
 })
 
+// Mutant, red: `spHistoryExposure()` out of `spReusedRay` (`reuseWgsl.ts`): each turn of the probes would step the light at a change of exposure.
+test('a reused ray gives the scene’s own light where the pre-exposure changed since the last image', () => {
+  const last = 0.5,
+    now = 2,
+    light = [3, 2, 1]
+  const kept = [...light.map((c) => c * last), 128]
+  const ray = reusedRay([1, 0, 0, 0], () => kept, { [2 * 60 + 5]: 0 }, now / last)
+  assert.deepEqual(
+    ray.light.map((c) => c / now),
+    light,
+  )
+})
+
 test('a probe whose texel gathered no light lends none, and one with none of the four says so in its end word', () => {
   const lit = reusedRay([0.5, 0.5, 0, 0], (at) => (at[0]! < 48 ? [0, 0, 0, 0] : [4, 4, 4, 9]), {
     [2 * 60 + 5]: 0,
@@ -166,7 +185,7 @@ test('a probe whose texel gathered no light lends none, and one with none of the
 
 test('the screen stage marches and lists no ray of a reused probe, within the eight storage buffers every device binds', () => {
   assert.match(SCREEN, /let live=probe\.depth>0\.0&&!reuse\.reused&&/)
-  assert.match(SCREEN, /let answer=spReusedOr\(reuse,t,seen\.radiance,/)
+  assert.match(SCREEN, /let answer=spReusedOr\(reuse,t,preExposed\(seen\.radiance\),/)
   assert.ok([...SCREEN.matchAll(/var<storage/g)].length <= 8)
   const { spReusedOr } = shaderRun<{
     spReusedOr: (...args: [Reuse, number[], number[], number]) => object

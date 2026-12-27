@@ -106,6 +106,10 @@ interface VarietyShadows {
    *  terrain's (`revision`): what `followWrites` tells the change of. */
   readonly seen: Uint32Array
   revision: number
+  /** Each component drawn (1) as its shadows were drawn over it (`GroundClipmap.drawn`), and that
+   *  list's changes (`redrawn`): what `followWrites` tells the change of. */
+  readonly drawn: Uint8Array
+  redrawn: number
   /** The map of the undersides it was sown over and the sends read of it (`followUnderside`). */
   under: object | undefined
   sends: number
@@ -212,6 +216,8 @@ function varietyShadows(view: ViewShadows, sown: BladeShadowSown) {
         // Its first image is told whole: what it was drawn over is what it reads now.
         seen: Uint32Array.from(samples.revisions),
         revision: samples.revision,
+        drawn: Uint8Array.from(sown.ground.drawn),
+        redrawn: sown.ground.redrawn,
         under: undefined,
         sends: 0,
         sent: false,
@@ -561,14 +567,17 @@ function worldBoxOf(m: ArrayLike<number>) {
  *  pages over the ground it wrote again, never every page of the variety. */
 function followWrites(held: VarietyShadows, sown: BladeShadowSown, changes: BladeShadowChanges) {
   const samples = sown.entry.samples
-  if (samples.revision === held.revision) return
+  const { drawn, redrawn } = sown.ground
+  if (samples.revision === held.revision && redrawn === held.redrawn) return
   held.revision = samples.revision
+  held.redrawn = redrawn
   const { grid, revisions } = samples,
     side = grid.grain * grid.quad,
     m = sown.entry.land.matrixWorld.elements
   for (let k = 0; k < revisions.length; k++) {
-    if (revisions[k] === held.seen[k]) continue
+    if (revisions[k] === held.seen[k] && drawn[k] === held.drawn[k]) continue
     held.seen[k] = revisions[k]!
+    held.drawn[k] = drawn[k]!
     const cx = k % grid.componentsX,
       cz = (k - cx) / grid.componentsX
     local[0] = cx * side
@@ -588,6 +597,8 @@ function followGround(held: VarietyShadows, clip: GroundClipmap) {
     origins = held.origins
   if (clip !== held.ground) {
     held.ground = clip
+    held.drawn.set(clip.drawn)
+    held.redrawn = clip.redrawn
     origins.set(now)
     held.follow.key.fill(NaN)
     return false

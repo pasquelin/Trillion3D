@@ -68,6 +68,10 @@ export interface WebgpuBounceState {
   lightPatterns: number
   /** The surface atlas's switch as already seen (`surfaceAtlasOn`): a turn restarts it too. */
   surfaceAtlasOn: boolean
+  /** The surface atlas's light ends as already seen (`SurfaceLightingState.lightSettled`): the pages the rays read took their
+   *  final light after the probes traced them — an emitter's page captured late, a lamp's light still reaching it —, which
+   *  restarts them too. */
+  atlasSettled: number
   /** What the probes trace as the last image left it (`../../render/probeInputs.ts`): a move the pools are told of. */
   inputs: ProbeInputs
   /** How many times the sky light's own light changed, its colour or its cube, which no light table holds (`restartOnLightChange`). */
@@ -186,6 +190,7 @@ export function createWebgpuBounceState(
     lightEpoch: 0,
     lightPatterns: -1,
     surfaceAtlasOn: true,
+    atlasSettled: 0,
     inputs: newProbeInputs(),
     skyEpoch: 0,
     sceneEpoch: -1,
