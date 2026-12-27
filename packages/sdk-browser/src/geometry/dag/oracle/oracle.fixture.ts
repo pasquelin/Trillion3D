@@ -1,7 +1,7 @@
 import { dagRecords, worldOf, trianglesOf, flagsOf, ownerOf } from '../records.fixture.ts'
 import { dagFrameRoom, dagViewFrames } from './math.fixture.ts'
 import { dagOracleDescent } from './descent.fixture.ts'
-import { oracleWorldCovers, oracleWorldHides } from './worldGate.fixture.ts'
+import { oracleWorldCovers } from './worldGate.fixture.ts'
 import { createDagOraclePredicates } from './predicates.fixture.ts'
 import { dagLeafPriority } from './nodeVerdict.fixture.ts'
 import { CLUSTER_LEVEL_SHIFT, CLUSTER_TRANSPARENT } from '../clusterFlags.ts'
@@ -77,12 +77,10 @@ export function evaluateDagSelectionKernel(
   }
   let frustumRejected = 0,
     lodLevel = 0
-  // A world cluster whose cell its HLOD does not draw is neither drawn nor asked for.
-  const hides = oracleWorldHides(packed)
   for (let i = 0; i < livePages; i++) {
     const w = worldOf(records, i)
     // Room past the roots, as a table read back from the GPU holds it: no placement, no cut.
-    if (w === NO_INDEX || hides(i)) continue
+    if (w === NO_INDEX) continue
     const leaf = ownerOf(records, i)
     if (
       leaf !== NO_INDEX &&
@@ -122,7 +120,7 @@ export function evaluateDagSelectionKernel(
   const drawablePageIds: number[] = []
   for (let i = 0; i < livePages; i++) {
     const w = worldOf(records, i)
-    if (w === NO_INDEX || hides(i) || asks(w) || !visible(i)) continue
+    if (w === NO_INDEX || asks(w) || !visible(i)) continue
     const ready = !resident || !!resident.ready[i],
       childReady = !resident || !!resident.childReady[i]
     if (!draws(i, frames.pixelError, ready, childReady)) continue

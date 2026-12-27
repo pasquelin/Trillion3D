@@ -1,3 +1,4 @@
+import { structureOf } from '../selection/actorShape.ts'
 import type { PageRec, ClusterRoot, ClusterStructureIndex } from '../selection/types.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
@@ -136,7 +137,7 @@ function heldGroup(
  *  closure holds: one it does not hold is no request's, and neither is any below it, so the walk
  *  follows the requests, never the primitive's whole DAG. `g` holds a member, its first the key it
  *  is marked by: a group of none — an HLOD actor's roots joined alone (`../hlod/worldHlod.ts`,
- *  `cellTopGroups`), an assembly's over its instances' roots — is no request's closure, which
+ *  `actorGroups`), an assembly's over its instances' roots — is no request's closure, which
  *  enters a group through a member, so no request reaches a page through it. */
 function markDown(
   r: Reach,
@@ -169,7 +170,7 @@ function markRecord(r: Reach, rec: PageRec) {
   const rank = o.rankOf(rec),
     root = rank < 0 ? -1 : rootOfPacked(o.placement, rank),
     placed = root < 0 ? undefined : o.roots[root],
-    structure = placed?.structure
+    structure = placed && structureOf(placed)
   if (!placed || !structure) return
   const page = rank - (o.placement.baseOfRoot[root] ?? 0),
     owner = structure.owners[page],

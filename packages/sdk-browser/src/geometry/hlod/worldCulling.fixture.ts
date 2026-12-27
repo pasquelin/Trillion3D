@@ -1,7 +1,7 @@
 // A fixture world DAG with the culling hierarchy the cook writes beside its clusters.
 import { manifestCulling } from '../dag/culling.fixture.ts'
 import type { ClusterGroup, CullingHierarchy } from '../../../../sdk-core/src/contracts/geometry.ts'
-import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRoots.ts'
+import type { WorldRootsCluster } from '../../../../sdk-core/src/manifest/worldRootsDag.fixture.ts'
 
 /**
  * `dag` as the cook writes it (`chain/merge.rs`, `in_culling_order`), its clusters at their ranks

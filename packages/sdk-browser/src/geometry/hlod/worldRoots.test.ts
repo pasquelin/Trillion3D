@@ -89,7 +89,7 @@ test("a server that ignores the Range is read whole once through the page cache:
   assert.equal(roots.reserved(), 0, 'never counted twice')
 })
 
-test('the world DAG names its pages through the one source, from what is held', async (t) => {
+test('the world\u2019s actors name their pages through the one source, from what is held', async (t) => {
   const { clusters, groups, culling } = worldRootsDag()
   const { manifest, ranges, whole } = served(t, { dag: { clusters, groups, culling } })
   const { roots, queue } = await opened(t, manifest)
@@ -100,18 +100,44 @@ test('the world DAG names its pages through the one source, from what is held', 
     [false, false, false, false],
     'decoded, neither is kept in the page cache nor stays catalogued',
   )
-  const dag = roots.dag!
-  assert.equal(dag.pages.length, clusters.length, 'the cook\u2019s clusters, in rank')
+  const { actors, pagesOf } = roots.dag!,
+    urls = actors.flatMap(({ hlod }) => pagesOf(hlod).map(({ url }) => url))
+  assert.equal(urls.length, clusters.length, 'the cook\u2019s clusters')
   await roots.hold(0) // cell 0 holds bundles 1 and 3
   const before = ranges.length
-  const pages = await Promise.all(dag.pages.map((page) => queue.readBytes(page.url, queue.signal)))
+  const pages = await Promise.all(urls.map((url) => queue.readBytes(url, queue.signal)))
   assert.deepEqual(
     pages.map((page) => decodeGeometryPage(page).attributes.position[0]),
-    clusters.map(({ level, hlod }) => (level ? (hlod + 1) % 3 : 3 + hlod)),
+    actors.flatMap(({ hlod }) =>
+      pagesOf(hlod).map(({ level }) => (level ? (hlod.cell + 1) % 3 : 3 + hlod.cell)),
+    ),
     'each cluster reads the page at its bundle and offset',
   )
-  assert.ok(ranges.length > before, 'bundles 0 and 2, not held, are read')
+  assert.ok(ranges.length > before, 'the other cells\u2019 bundles, not held, are read')
   assert.deepEqual(roots.held(), [1, 3], 'a page read is not a cell hold')
+})
+
+test('the graph counter is the bytes of the records truly answered, their geometry left out', async (t) => {
+  const { clusters, groups, culling } = worldRootsDag()
+  for (const dag of [undefined, { clusters, groups, culling }]) {
+    const { manifest } = served(t, { dag })
+    const serve = globalThis.fetch
+    let records = 0
+    t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+      const response = await serve(input, init)
+      if (/\.(table|dag)$/.test(input)) records += (await response.clone().arrayBuffer()).byteLength
+      return response
+    })
+    const { roots } = await opened(t, manifest)
+    assert.ok(records > 0)
+    assert.deepEqual(
+      roots.graph,
+      { standing: records, read: records },
+      dag ? 'table, DAG' : 'table',
+    )
+    await roots.hold(0)
+    assert.equal(roots.graph.read, records, 'a cell’s pages are no record')
+  }
 })
 
 test('a cache without its DAG file opens with no DAG', async (t) => {

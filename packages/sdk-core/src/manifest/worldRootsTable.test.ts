@@ -9,8 +9,8 @@ import {
   worldRootsFixture,
 } from '../../../sdk-browser/src/geometry/hlod/worldRootsPages.fixture.ts'
 import { encodeWorldRoots, encodeWorldRootsDag } from './worldRootsRecords.fixture.ts'
-import { readWorldRoots, readWorldRootsDag } from './worldRootsTable.ts'
-import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
+import { readWorldRootsDag } from './worldRootsDag.fixture.ts'
+import { SHARED_ROOTS_VERSION, readWorldRoots } from './worldRootsTable.ts'
 
 const refused = coded('INVALID_CACHE')
 
@@ -53,7 +53,7 @@ test('a cell’s rows are sized as its version lays a row: 144 bytes from 40 on,
     return () => readWorldRoots(encodeWorldRoots(spec))
   }
   for (const [version, row] of [
-    [WORLD_ROOTS_VERSION, 144],
+    [SHARED_ROOTS_VERSION, 144],
     [39, 136],
     [38, 136],
   ]) {
