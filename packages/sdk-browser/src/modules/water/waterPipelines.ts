@@ -176,6 +176,13 @@ function compositePipelines(device: GPUDevice, module: GPUShaderModule, blend: G
   )
 }
 
+/** The groups the shading binds after its blend group: the reflection's, its part of the water's, then the fine ripples' where it reads them. */
+const shadeGroups = (device: GPUDevice, exclusion: boolean, ripples: boolean) => [
+  ...reflectedGroups(device),
+  waterGroupLayout(device, 'shade', exclusion),
+  ...(ripples ? [waterRipplesLayout(device)] : []),
+]
+
 /** The water pipelines of the blend program `module`, whose bind group is `layout`; `feedback`
  *  whether its pipelines write the virtual textures' request, `apart` whether a filter reads the separated sun as they are prepared. */
 export function createWaterPipelines(
@@ -213,11 +220,7 @@ export function createWaterPipelines(
   )
   // The shading on the part of the blend group it reads (`waterBlendLayout`), the reflection's group and its part of the water's.
   const shadeBlend = waterBlendLayout(device, layout, 'shade')
-  const groups = [
-    ...reflectedGroups(device),
-    waterGroupLayout(device, 'shade', exclusion),
-    ...(ripples ? [waterRipplesLayout(device)] : []),
-  ]
+  const groups = shadeGroups(device, exclusion, ripples)
   const shadeOf = (sun: boolean, sky?: Record<string, number>) =>
     [false, true].map((depthWrite) =>
       prepared('fsWater', waterShadeTargets(feedback, sun), depthWrite, shadeBlend, groups, sky),
