@@ -109,6 +109,11 @@ export const updateWebgpuPlacements = (
   to: number,
 ) => updateWebgpuPlacementRuns(rt, rows, [from, to], 1)
 
+/** The rows given another placer since they were last followed, where the coplanar layers read it:
+ *  with none, a row that moves looks nothing up. */
+const rowsPlacedAnew = (rt: WebgpuPagesRuntime, rows: PlacementRows) =>
+  rt.vis.coplanar && rows.placedAnew?.size ? rows.placedAnew : undefined
+
 /** `updateWebgpuPlacements` of the `runs` runs of rows `pairs` holds as `[first, last]`: every root
  *  of them follows before any cell is linked, and the scene moves once. */
 export function updateWebgpuPlacementRuns(
@@ -126,9 +131,7 @@ export function updateWebgpuPlacementRuns(
     posed = posedWorld(rt)
   // A copy's data changed where nothing moved: the image is drawn again all the same.
   let seated = false
-  // The rows given another placer since, where the coplanar layers read it: with none, a row that
-  // moves looks nothing up.
-  const placedAnew = rt.vis.coplanar && rows.placedAnew?.size ? rows.placedAnew : undefined
+  const placedAnew = rowsPlacedAnew(rt, rows)
   const follow = (rank: number, distant: boolean, reseated: boolean, shown: boolean) => {
     // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`), in
     // the order the object it draws now was placed in (`coplanar/placedSerial.ts`).
