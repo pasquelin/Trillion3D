@@ -69,6 +69,7 @@ export function worldDiagnostic(
       notices.close()
       for (const answer of state.awaiting ?? []) answer(null)
       state.awaiting = null
+      state.ending.abort()
     },
     /** Puts the world's view on a session just opened (`applyTo`). */
     apply: (opened: MeasuredWorld) => applyTo(state, opened),
@@ -183,6 +184,8 @@ type DiagnosticState = {
   /** The inspections asked before any session opened, answered by the first that opens; `null`
    *  once the world closed. */
   awaiting: ((inspection: Promise<FrameInspection | null> | null) => void)[] | null
+  /** Aborted as the world closes: what waits for a session of it gives up. */
+  ending: AbortController
   sessions: number
   error: EngineError | null
   said: Set<string>
@@ -207,6 +210,7 @@ const newDiagnosticState = (
   meshEdges: null,
   freeze: false,
   awaiting: [],
+  ending: new AbortController(),
   sessions: 0,
   error: null,
   said: new Set(),
@@ -358,12 +362,12 @@ const hlodCellHandle = (state: DiagnosticState) => ({
     return (await families.diagnostics.load()).hlodCellInfo(hold, models, cell)
   },
   /** The HLOD cells that stand for world actor `actor` (a `.t3dworld` actor's id), each as
-   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`, `cellsOfActor`).
+   *  `hlodCell` shows it; only those of `level` when given (`hlodCellInfo.ts`).
    *  Read once its code arrives, with the diagnostics family. */
   async hlodCellsOf(actor: string, level?: number): Promise<HlodHit[]> {
     const hold = state.world().chain()
     if (!hold?.table) return []
-    return (await families.diagnostics.load()).hlodCellsOf(hold, actor, level)
+    return (await families.diagnostics.load()).hlodCellsOf(hold, state.ending.signal, actor, level)
   },
   /** The run-time assembly `object` is placed in now (`AssemblyOf`): its cell, the placements the
    *  cell holds, whether it is merged, whether its merged mesh is live and whether `object` gives

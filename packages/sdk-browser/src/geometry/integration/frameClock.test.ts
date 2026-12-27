@@ -3,7 +3,8 @@
 // than those first pieces.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createFrameBudget, createFrameGate, sessionFrameBudget } from './frameBudget.ts'
+import { createFrameBudget, sessionFrameBudget } from './frameBudget.ts'
+import { createFrameGate } from './frameGate.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 
 /** A stage on `clock` that spends pieces of `cost` ms while admitted; returns the pieces it ran. */

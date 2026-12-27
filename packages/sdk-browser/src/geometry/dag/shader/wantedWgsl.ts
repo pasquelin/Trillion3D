@@ -13,8 +13,7 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../gpu/dispatch/g
  * under the pyramid (`occlusionWgsl.ts`): seen, the cluster is appended to the list of visible
  * clusters (`visibleWgsl.ts`, `drawCluster`), to the software raster's end of it or the hardware
  * raster's; hidden by the previous image's pyramid alone, it is held for the post pass
- * (`postPassWgsl.ts`). No world cluster whose cell does not draw its actor is among them: the
- * descent opens no node of such an actor (`worldNodeHides`). The post pass walks its own
+ * (`postPassWgsl.ts`). The post pass walks its own
  * candidates, behind the main pass's (`candFirst`).
  *
  * The triangles of what it draws are summed in the workgroup first (`totalsWgsl.ts`), so every

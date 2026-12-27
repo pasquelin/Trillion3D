@@ -206,8 +206,8 @@ its square on the finest level; under `spatialHash` the square grid the layer na
 loaded, or, on a square grid, held whole by no cell below the grid's top, is always loaded and
 nothing is built of it (`browser/geometry/hlod/worldBundles.ts`).
 
-Files: `world-roots.table` and `world-roots.dag` (fixed-size records) and `world-roots.bin` (the
-bundles, `rust/hlod/chain.rs`). Each actor's clusters go to streaming pages as a primitive's do
+Files: `world-roots.table` (a header and the top of the index) and `world-roots.bin` (each HLOD
+cell's head and finer bundles, then the index, `rust/hlod/chain.rs`). Each actor's clusters go to streaming pages as a primitive's do
 ([Cluster DAG](clustersjson.md#cluster-dag)), one root page at least. Each HLOD cell holds its actor's
 root pages (pinned in the page cache) while the actor is loaded, each world page naming its streaming
 page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
@@ -219,7 +219,59 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   together: each cluster is a voxel page ([Voxels](pages.md#voxels)), its page facts' flags
   `GEOMETRY_VOXEL`, its triangles its bricks' boxes'. Levels double from the pixel where the cell is
   first seen; it wears the material of its first opaque object.
-- Table layout (little-endian, version 40): a 68-byte header (magic, version, bundle, page, HLOD
+- Layout from version 41 on: one head an HLOD cell, little-endian. A head is one range of the binary
+  and one digest, and it decodes alone: every bundle, cluster, group and node it names is a rank
+  inside its cell.
+  - Binary: per cell in the chain's order, its head — its records, its rows, its root bundles, end to
+    end —, then its finer bundles; after the last cell, the world actors' section, then the pages of
+    the index, each after the pages it lists.
+  - Cell records: a 64-byte header (magic `WRTC`, version, cell rank, then the counts of bundles, root
+    bundles, clusters, groups, nodes, rows and objects, the pool's length in words, the
+    world's rank of its first bundle — bundles counted cell after cell —, zeros), 56-byte bundles,
+    188-byte clusters, 64-byte groups, 128-byte culling nodes (node 0 the cell's root), then the `u32`
+    pool: the lists the bundles and groups name, then the node ranks of the objects the cell holds
+    itself.
+  - A bundle holds: where it starts from the head's first byte (two words), its length, how many pages
+    it holds, the bundles it needs in the pool, its 32-byte digest. The rows' bundle is the last
+    record, of no page, though its bytes lie first, after the records. Root bundles come first.
+  - A cluster and a group are laid out as version 40's DAG, a cluster's HLOD cell word a zero. The
+    actor's rank stays the world's. No page record: a cluster names its bundle, offset, length, level
+    and error.
+  - Table, 1 016 bytes on any world: magic `WRTB`, version, the counts of cells, world actors, clusters
+    and slots used, the binary's length (two words) and digest, the world actors' section (offset as
+    two words, length, a zero, digest), the most clusters and the most nodes one cell holds, then
+    eight 112-byte slots.
+  - Slot: a page's offset (two words) and length, its kind (1 lists pages, 2 lists cells; 0 none), as
+    `f64` its loading range and its box, its digest, how many cells lie under it, a zero.
+  - A slot reaches wherever a cell under it is needed: within the cell's own range of the bounds it
+    streams by, and, where its actor stands, within its parent's range of its parent's bounds, for the
+    actor is drawn there in the cell's place. An actor always loaded is needed everywhere: its range is
+    infinite. It also reaches wherever the page of a cell under one of its cells does: no cell's entry
+    is read without those of the cells over it.
+  - Index page: magic `WRTI`, version, kind, count, then its slots or its cells' entries by rank; at
+    most 128 KiB, 682 entries. Cells are cut by loading range first, then in two at the median of their
+    centres on the axis of least cost, at most eight pages a page (`rust/hlod/chain/cell_index.rs`).
+  - Cell entry, 192 bytes: cell rank, parent rank, level word and actor's HLOD level (as version 40);
+    the counts of clusters, groups, nodes, root bundles, bundles and rows; its head's offset (two
+    words), its records' and its head's lengths; the six `f64` bounds it streams by, the six of its
+    content; its head's digest; how many cells whose actor stands lie in it; a zero. An actor stands
+    where clusters or rows are above zero.
+  - A cell is shown in place of its actor only once as many children as its entry states are read, and
+    each one's actor is resident. A child whose index page is late has no entry yet: without the
+    count, the cell would show, its actor would hide, and the child's place would be a hole.
+  - World actors' section: magic `WRTA`, version, count, pool length, then per world actor its id (as
+    version 40) and the HLOD 0 cells that hold an object it poured, in the pool.
+  - The compiler refuses, `INVALID_WORLD_ROOTS`, a record that names anything outside its cell, a cluster
+    in no leaf or in two, a node that does not bound its content, more nodes than three times the
+    clusters less one, a group under a member's error, a cell not before its parent, heads that
+    overlap, a head or an index that is not what its entry or slot says, and an actor of neither root
+    bundle nor row (`rust/hlod/chain/refusals.rs`).
+  - A node's ball bounds a ball under it to a tolerance: 32 `f32` epsilons of the largest number of
+    the node's ball, as the union is taken in `f32`, plus a tenth of a millimetre a child, as a union
+    keeps the larger of two balls that nearly match. Its box and its errors bound theirs exactly.
+  - The reader refuses a zero of the layout that holds another value, a root bundle past the bundles
+    of pages, and a bundle that ends past the binary's length.
+- Table layout of versions 36 to 40: a 68-byte header (magic, version, bundle, page, HLOD
   cell and world actor counts, pool length, the binary's length as two words, its 32-byte digest),
   56-byte bundles, 24-byte pages, 140-byte HLOD cells (HLOD 0 first), 8-byte world actors, then a
   `u32` pool. An HLOD cell holds:
@@ -286,11 +338,14 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   - 39: each HLOD cell names the objects it holds itself and their world
     actors, the header the world actors' count, each world actor its id: header 68 bytes, HLOD cell 140. A table of 36 to 38 still reads, its cells naming no object and no world actor. The DAG
     is laid out as 36's.
-  - 40 (`WORLD_ROOTS_VERSION`): a row names the core node it hangs under and its flags, 144 bytes: an
+  - 40: a row names the core node it hangs under and its flags, 144 bytes: an
     object that moves stands as itself in every actor of its chain, its row hanging where its cell
     row does, moving as its node does (`rust/compiler/tables/partition/members.rs`, `Follow`;
     `browser/geometry/hlod/hlodRows.ts`). A table of 36 to 39 still reads, its rows of 136 bytes under
     the scene root. The DAG is laid out as 36's.
+  - 41 (`WORLD_ROOTS_VERSION`): one head an HLOD cell, `world-roots.dag` no longer written. A cell's
+    tree is built over its own actor alone. Pages and rows are 40's. A world of 36 to 40 still reads,
+    cut by cell into the same records (`core/manifest/worldRootsCell.ts`).
 - DAG layout (versions 36 to 40): a 24-byte header (magic, version, cluster count, group count, pool
   length, node count), 188-byte clusters, 64-byte groups, 128-byte culling nodes, then a `u32` pool.
   - A cluster holds: level, triangles, its actor's rank (`hlodMaterials`), bundle, offset, HLOD cell
@@ -307,7 +362,10 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   the maps its layer names (opacity or mask, occlusion, anisotropy, specular, emission), and its mesh
   keeps its sources' vertex colours where it asks.
 - Versions: `WORLD_ROOTS_VERSION` (`rust/hlod/chain.rs`, `core/contracts/writtenFormats.ts`).
-- Writes `rust/hlod/chain/bundles.rs:pack_world`, `rust/hlod/chain/records.rs:encode_table`,
-  `rust/hlod/chain/dag_records.rs:encode_dag`.
-- Reads `core/manifest/worldRootsTable.ts:readWorldRoots`,
-  `core/manifest/worldRootsTable.ts:readWorldRootsDag`, `core/manifest/worldRoots.ts:bundlePageRanges`.
+- Writes `rust/hlod/chain/bundles.rs:pack_world`, `rust/hlod/chain/cell_records.rs:CellRecords`,
+  `rust/hlod/chain/cell_index.rs:with_index`.
+- Reads, from 41 on, `core/manifest/worldRootsIndex.ts:readWorldRootsHeader`,
+  `core/manifest/worldRootsIndex.ts:readWorldRootsPage`,
+  `core/manifest/worldRootsHead.ts:readWorldRootsHead`; before,
+  `core/manifest/worldRootsTable.ts:readWorldRoots`, `core/manifest/worldRootsCell.ts:cutWorldRoots`,
+  `core/manifest/worldRoots.ts:bundlePageRanges`.
