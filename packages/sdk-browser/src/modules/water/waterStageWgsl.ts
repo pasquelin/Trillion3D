@@ -208,7 +208,7 @@ ${waterSurfaceText(o)}
 ${waterVolumeText(o, 'waterSunOf(in.view,s.N)', 'separate')}  rgb+=volume.luminance;
   sunLuminance+=volume.sunLuminance;
   // The sky's share, for the fog the image draws into textures of its own (\`fogSeparateMain\`).
-  if(water.fogs.x>1.0){skyShare=volume.skyShare;}
+  if(WATER_SKY_SHARE){skyShare=volume.skyShare;}
  }
 `
 
@@ -217,7 +217,7 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  if(!unlit&&!held&&lightView==0u&&!(${fogFreeFlag('flags')})){${shade.apply}${
    shade.through &&
    `
-  if(any(skyShare>vec3f(0.0))){${shade.through}}`
+  if(WATER_SKY_SHARE&&any(skyShare>vec3f(0.0))){${shade.through}}`
  }}
  // What the composite reads of the water: its surface, and that there is water (specular alpha). Only the surface colour is held
  // to the greatest emission; the separated sun and the reflection are written whole, as they are added. The water
@@ -226,7 +226,7 @@ const waterFragmentTailWgsl = (shade: CloudVertexText) => ` // The unlit view ke
  let f0=surfaceF0(s.rgb,s.metal);
  let color=vec4f(select(preExposedClipped(rgb),vec3f(0.0),held),select(0.0,1.0,held));
  let sun=vec4f(preExposed(sunLuminance),1.0);
- if(any(skyShare>vec3f(0.0))){return WaterOut(color,s.request,vec4f(s.N,skyShareRough(f0,s.rough)),skySharePack(f0,skyShare),sun);}
+ if(WATER_SKY_SHARE&&any(skyShare>vec3f(0.0))){return WaterOut(color,s.request,vec4f(s.N,skyShareRough(f0,s.rough)),skySharePack(f0,skyShare),sun);}
  return WaterOut(color,s.request,vec4f(s.N,s.rough),waterSpecularBytes(vec4f(f0,select(1.0,0.0,unlit||held))),sun);
 }
 @fragment fn fsWater(in:VSOut,@builtin(front_facing) front:bool)->WaterOut{${shade.entry}

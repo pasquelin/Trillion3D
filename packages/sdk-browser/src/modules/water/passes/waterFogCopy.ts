@@ -11,6 +11,7 @@ import {
   waterFogCopyShader,
   WATER_FOG_COPY_BINDINGS as B,
   WATER_FOG_COPY_ENTRY,
+  WATER_SKY_TILE_ENTRY,
 } from './waterFogCopyWgsl.ts'
 
 const LABEL = 'Trillion3D water scene fog'
@@ -27,12 +28,13 @@ function fogCopyStage(device: GPUDevice, fogLayout: GPUBindGroupLayout, fogSpher
     entries: [
       { binding: B.params, visibility: VERTEX_FRAGMENT, buffer: { type: 'uniform' } },
       { binding: B.tiles, visibility: STAGE.vertex, buffer: { type: 'read-only-storage' } },
+      { binding: B.mask, visibility: STAGE.vertex, buffer: { type: 'read-only-storage' } },
       texture(B.linear, 'unfilterable-float'),
       texture(B.water, 'depth'),
     ],
   })
   const module = device.createShaderModule({ label: LABEL, code: waterFogCopyShader(fogSphere) })
-  const [whole, tiled] = ['fullscreen', 'waterTileVertex'].map((entryPoint) =>
+  const [whole, tiled] = ['fullscreen', WATER_SKY_TILE_ENTRY].map((entryPoint) =>
     preparedPipeline(device, {
       label: LABEL,
       layout: device.createPipelineLayout({ bindGroupLayouts: [fogLayout, layout] }),
@@ -80,6 +82,7 @@ export function drawWaterFogCopy(
       entries: [
         { binding: B.params, resource: { buffer: targets.params } },
         { binding: B.tiles, resource: { buffer: targets.tileList } },
+        { binding: B.mask, resource: { buffer: targets.tileMask } },
         { binding: B.linear, resource: targets.views.sceneDepth },
         { binding: B.water, resource: targets.views.waterDepth },
       ],

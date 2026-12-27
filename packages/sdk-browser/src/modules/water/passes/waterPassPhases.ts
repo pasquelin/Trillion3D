@@ -249,7 +249,7 @@ export function encodeShading(f: WaterFrame) {
     f.rt,
     f.device,
     pass,
-    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated) },
+    { at: (rank) => f.pipelines.shade(rank, !prepass, f.separated, f.skyShare) },
     // The part of the blend group the shading reads (`waterBlendLayout`).
     { water: 'only', group: waterBlendGroup(f.rt, f.device, 'shade') },
   )

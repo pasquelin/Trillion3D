@@ -5,7 +5,7 @@ import type { ContractKey } from '../../../lighting/deferred/contractCuts.ts'
 import type { WaterPipelines } from '../waterPipelines.ts'
 import { waterFogCopy, waterFogsOf } from './waterFogCopy.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { waterSunLanded } from './waterProgramSet.ts'
+import { waterShadeLanded } from './waterProgramSet.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
@@ -65,6 +65,8 @@ export interface WaterFrame {
   prepass: boolean
   /** The reflection composite is drawn: the water reflects something. */
   reflects: boolean
+  /** The shading writes the sky's share of its colour, for the fog the image draws into textures of its own. */
+  skyShare: boolean
   /** The sun is kept apart from the shading, for a shadow this image lays on it. */
   separated: boolean
   /** The layer of the projection's mask that holds the forward sun, where the sun's shadow on the water is the projection's
@@ -121,7 +123,7 @@ function writeWaterSun(
   fogs: ReturnType<typeof waterFogsOf>,
 ) {
   // Asked beside the shadow's own programs, so that they compile together.
-  const landed = waterKeepsSun(rt) && waterSunLanded(device, pipelines, rt.run.gate)
+  const landed = waterKeepsSun(rt) && waterShadeLanded(device, pipelines, rt.run.gate, true, false)
   // The sun's shadow is projected over the listed tiles (from the water's depth, before or after the shading).
   // The shadows' code projects them, none while it is absent: no light takes a shadow then.
   const shadows = shadowsCode()
@@ -135,6 +137,8 @@ function writeWaterSun(
   // The water's sun mask lives only while the water uses the field shadow.
   if (!fieldSun) shadows?.releaseFieldWaterMask(rt.gpu)
   const separated = sunLayer >= 0 || !!fieldSun
+  if (fogs[0] === 2 && !waterShadeLanded(device, pipelines, rt.run.gate, separated, true))
+    fogs[0] = 1
   waterSun.separated = separated
   waterSun.sunLayer = sunLayer
   waterSun.fieldSunLayer = fieldSunLayer
@@ -165,7 +169,9 @@ function readyWater(rt: WebgpuPagesRuntime, device: GPUDevice, pipelines: WaterP
     waterTargetsOf(rt, device)
   waterFogCopy(rt, device)
   const shadows = shadowsCode()
-  if (waterKeepsSun(rt)) waterSunLanded(device, pipelines, rt.run.gate)
+  const apart = waterKeepsSun(rt)
+  if (apart) waterShadeLanded(device, pipelines, rt.run.gate, true, false)
+  if (rt.gpu.fogSeparate?.look) waterShadeLanded(device, pipelines, rt.run.gate, apart, true)
   // Each setting read alone: the targets' own watch (`WaterTargets.watch`) tells its moves to the next image drawn.
   if (waterProjectionAsked(rt)) shadows?.waterSunLayer(rt, device)
   if (waterFieldAsked(rt)) shadows?.forwardFieldSun(rt, device)
@@ -243,6 +249,7 @@ function waterFrameOf(
     settings,
     fogCopy: fogs[0] || fogs[1] ? fogCopy : undefined,
     fogsBeds: fogs[1] !== 0,
+    skyShare: fogs[0] === 2,
     width,
     height,
     copyWidth: ceilDiv(width, targets.factor),

@@ -5,6 +5,8 @@ import { WATER_REFLECTION_CODE } from './waterLayout.ts'
 import { WATER_WAY_WGSL } from './waterWayWgsl.ts'
 
 const WATER_VOLUME_TEXT = `struct WaterSun{illuminance:vec3f,toward:vec3f,shadow:f32,color:vec3f,}
+// Whether the shading writes the sky's share of its colour, for the fog the image draws into textures of its own: a variant.
+override WATER_SKY_SHARE:bool=false;
 struct WaterVolume{luminance:vec3f,toScene:vec3f,toSceneToLight:vec3f,depth:f32,shore:f32,sunLuminance:vec3f,skyShare:vec3f,}
 // What lies behind the water where the bent ray \`bent\` meets it (\`waterRefract\`): its colour, the water's way to it and its fall under the surface, in centimetres,
 // how far the pixel lies from the shore, 0 to 1, and the share of the read that is the sky, where no surface lies there.
@@ -42,7 +44,8 @@ fn waterBed(in:VSOut,surfaceDepth:f32,slope:f32,N:vec3f,V:vec3f,specular:f32,gra
  let behind=waterWorldAt(behindUv*size,size,behindDepth);
  let fall=max(0.0,(in.view.y-behind.y)*WATER_CM);
  // A read is as deep as the share of its texels with no surface; none over a bed.
- let sky=select(0.0,saturate(behindDepth/WATER_FAR),behindDepth>=WATER_NO_BED);
+ var sky=0.0;
+ if(WATER_SKY_SHARE){sky=select(0.0,saturate(behindDepth/WATER_FAR),behindDepth>=WATER_NO_BED);}
  return WaterBed(waterBehindColor(behindUv,behindWeights),volumeDepth,r,fall,saturate(below*WATER_CM*0.02),sky);
 }
 fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec3f,sun:WaterSun,ambient:vec3f,fresnel:vec3f,visibility:f32,separate:bool)->WaterVolume{
@@ -68,7 +71,7 @@ fn waterVolume(bed:WaterBed,scatter:vec3f,absorb:vec3f,phaseG:f32,colorScale:vec
  // what lies behind. Where nothing is added, no reflection or the view of the indirect diffuse light, nothing is taken.
  let entering=vec3f(1.0)-fresnel*select(out.shore,0.0,water.modes.x==${WATER_REFLECTION_CODE.disabled}u||uni.lightView==${LIT_VIEW.indirectDiffuse}u);
  out.luminance=visibility*(scattered+transmittance*entering*(behindLuminance*scaleBehind));
- out.skyShare=visibility*transmittance*entering*scaleBehind*bed.sky;
+ if(WATER_SKY_SHARE){out.skyShare=visibility*transmittance*entering*scaleBehind*bed.sky;}
  out.toScene=transmittance;
  out.toSceneToLight=transmittance*toLight;
  // The sun's in-scattering kept apart (the separated sun), faded by the Fresnel and the visibility as the rest is.
