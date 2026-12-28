@@ -127,24 +127,20 @@ async function flatFacesFor(drawn: DrawnTriangles) {
   return flatFacesOf(hostGeometry(drawn))
 }
 
-/** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
- *  error, in milliseconds: no tree — rays meet the mesh once its own cut lands. Its flat faces are
- *  those of its own coarse triangles, the ones its pages draw: a pass over a few thousand triangles,
- *  where the mesh's would hold it for seconds, and a mesh's plane stays its plane in it, so what
- *  lies on that plane is layered over it from its first image (`placement/coplanar`). */
+/** The stand-in of the drawn triangles `source` packs, cut with the quick levels in a second or
+ *  less (`geometry-rust/src/runtime/quick.rs`): no tree — rays meet the mesh once its own cut lands.
+ *  Its flat faces are those its roots draw: a pass over a few thousand triangles, where the mesh's
+ *  would hold it for seconds, and a mesh's plane stays its plane in them, so what lies on that
+ *  plane is layered over it from its first image (`placement/coplanar`). */
 async function standInCutOf(source: ArrayBuffer) {
-  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles, sharesCut }] = await Promise.all([
+  const [{ unpackDrawn }, { cutDrawnTriangles }] = await Promise.all([
     import('../runtime/runtimePack.ts'),
-    import('../runtime/standIn.ts'),
     import('../runtime/runtimeCut.ts'),
   ])
-  const { drawn, faces, blended } = unpackDrawn(source)
-  const shown = standInOf(drawn)
-  if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
-  const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
-  cut.standIn = shown.error
-  if (sharesCut(drawn, faces, blended)) cut.flatFaces = await flatFacesFor(shown.drawn)
-  return cut
+  const { drawn, faces, blended, levels } = unpackDrawn(source)
+  const { roots, ...cut } = await cutDrawnTriangles(drawn, faces, blended, levels, true)
+  if (roots) cut.flatFaces = await flatFacesFor(roots.drawn)
+  return { ...cut, standIn: 0 }
 }
 
 /** The roots and placements `source` packs (`packAssembly`), assembled. */

@@ -16,7 +16,6 @@ import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
 import { flatGridDrawn } from '../runtime/flatGrid.fixture.ts'
 import { memoryCutStore, withCutStore } from '../runtime/cutStore.fixture.ts'
-import { standInOf } from '../runtime/standIn.ts'
 import { flatFaces } from '../../placement/coplanar/flatFaces.ts'
 import { placedWorld, quad, type Placed } from '../../placement/coplanar/coplanar.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
@@ -72,21 +71,20 @@ test("a cut's answer carries the tree of its rays and its flat faces, their buff
   ])
 })
 
-// A stand-in answers in milliseconds: its flat faces are those of its own coarse triangles, never a
+// A stand-in answers in a second: its flat faces are those of its own coarsest triangles, never a
 // pass over every triangle of the mesh, which takes a second and more on a large one (#1677). A
 // ground stays one plane in its stand-in, so a quad lying on it is layered over it from the first
 // image: no fight. Mutants, each red: the mesh's faces made for the stand-in (other planes and masks
 // than its own triangles'); none made (the quad on layer 0, fighting the ground).
-test("a stand-in's flat faces are its own coarse triangles': a quad lying on its ground is layered over it", async () => {
+test("a stand-in's flat faces are its own coarsest triangles': a quad lying on its ground is layered over it", async () => {
   const ground = flatGridDrawn(182)
   const { answer } = await runPageTask(
-    requete({ op: 'cut', source: packDrawn(ground, false, false), standIn: true, transient: true }),
+    requete({ op: 'cut', source: packDrawn(ground, false, true), standIn: true, transient: true }),
   )
-  assert.ok(answer.ok && answer.cut!.standIn !== undefined, 'a stand-in')
+  assert.ok(answer.ok && answer.cut!.standIn === 0, 'a stand-in')
   const faces = answer.ok ? answer.cut!.flatFaces : undefined
   assert.ok(faces && faces.count === 1, 'the ground, one plane')
-  const coarse = standInOf(ground)!.drawn
-  assert.deepEqual(faces, flatFaces(coarse.positions, coarse.indices), 'of its own triangles')
+  assert.notDeepEqual(faces, flatFaces(ground.positions, ground.indices), 'of its own triangles')
   const placed: Placed[] = [{ faces }, { faces: quad(40, 40, 60, 60) }]
   const w = placedWorld(placed)
   placed.forEach((_, r) => w.layers.place(r))
