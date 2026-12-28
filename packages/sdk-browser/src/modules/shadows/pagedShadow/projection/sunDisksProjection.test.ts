@@ -15,6 +15,7 @@ import { sizeOf } from '../denoise/penumbraTiles.fixture.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { camera, sun } from './projectionScene.fixture.ts'
+import { firstPersonSuns, pipelinesFor, sunDisksPass } from './projectionPipelines.ts'
 import { encodeSunDisks } from './sunDisksProjection.ts'
 import { PAGED_SHADOW_PROJECTION_BINDING, pagedShadowSunsProjectionWgsl } from './projectionWgsl.ts'
 
@@ -198,4 +199,22 @@ test('at the side of a wide view the disk is read out to its occluder, and held 
       assert.ok(Math.abs(disk.held[axis]! / held - 1) < 0.01, `${disk.held} for ${radius}`)
     }
   }
+})
+
+test('the opaque disks run without the first-person clipmap’s trace while no sun holds one, by the module and the layout of those that do', () => {
+  const { device } = projectionKit()
+  const p = pipelinesFor(
+    device,
+    pagedShadowLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 }),
+  )
+  const [without, held] = [sunDisksPass(p, 'opaque'), sunDisksPass(p, 'opaqueFirstPerson')]
+  assert.equal(without.module, held.module)
+  assert.equal(without.groupLayout, held.groupLayout)
+  assert.notEqual(without.pipeline, held.pipeline)
+  assert.equal(firstPersonSuns([sun]), false)
+  assert.equal(
+    firstPersonSuns([sun, { ...sun, firstPersonMapId: 0 }]),
+    true,
+    'the first map is a map',
+  )
 })
