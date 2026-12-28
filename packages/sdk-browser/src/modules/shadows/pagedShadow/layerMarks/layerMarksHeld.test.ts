@@ -2,6 +2,7 @@
 // which images draw them, and the kernels that hold a page, run over a made-up pool.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { DEG2RAD } from '../../../../../../math/src/constants.ts'
 import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
 import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
@@ -20,12 +21,19 @@ import { HELD_PAGES_ENTRY, pagedShadowHeldPagesWgsl } from './heldPagesWgsl.ts'
 import { holdsLayerPages } from './layerMarksPass.ts'
 import { ready } from './layerMarksSession.fixture.ts'
 
+/** The world matrix of a camera turned by `degrees` about the vertical, `metres` along its first axis from the origin. */
+const place = (degrees: number, metres: number) => {
+  const [c, s] = [Math.cos(degrees * DEG2RAD), Math.sin(degrees * DEG2RAD)]
+  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, metres, 0, 0, 1]
+}
+
 /** A session whose images are drawn one after the other: each says whether it drew the marks. */
 async function images() {
   const made = await ready()
   const { rt, res, marking, image, draw } = made
   const cache = { mapsDropped: false, pressureBias: 0 }
   const gate = { temporalRevision: 0 }
+  const cam = { world: place(0, 0), perspective: 1 }
   const run = Object.assign(rt.run, { viewFrames: 0, gate: Object.assign(rt.run.gate ?? {}, gate) })
   Object.assign(res, { prevFrameKept: true })
   assert.equal(marking.holdsPages(), false, 'its program is asked')
@@ -33,12 +41,12 @@ async function images() {
   const next = (more: object = {}) => {
     run.viewFrames++
     Object.assign(image, { throttled: false }, more)
-    image.holdsLayers = holdsLayerPages(rt, { marking, res, state: { cache } } as never, image)
+    image.holdsLayers = holdsLayerPages(rt, { marking, res, state: { cache } } as never, image, cam)
     return draw() > 0
   }
   // The first image has nothing to hold.
   assert.equal(next(), true)
-  return { ...made, cache, run, next }
+  return { ...made, cache, run, cam, next }
 }
 
 test('the marks are drawn one image in eight once two are drawn, and at once after an image that asked none', async () => {
@@ -51,6 +59,21 @@ test('the marks are drawn one image in eight once two are drawn, and at once aft
   )
   run.viewFrames++
   assert.equal(next(), true)
+})
+
+test('the marks are drawn as soon as the camera has gone from where they were, at each image of a fast turn and no sooner in a slow one', async () => {
+  const drawn = async (degrees: number, metres: number) => {
+    const { next, cam } = await images()
+    next()
+    return Array.from({ length: 8 }, (_, k) => {
+      cam.world = place(degrees * (k + 1), metres * (k + 1))
+      return next() ? 1 : 0
+    }).join('')
+  }
+  assert.equal(await drawn(7, 0), '11111111', 'a fast turn')
+  assert.equal(await drawn(0, 0.3), '11111111', 'a fast move')
+  assert.equal(await drawn(0.75, 0), '00100100', 'two degrees gone')
+  assert.equal(await drawn(0.1, 0.0125), '00000001', 'a slow pan')
 })
 
 test('an image that draws the marks and one that holds their pages are one work to the frame’s signature', async () => {

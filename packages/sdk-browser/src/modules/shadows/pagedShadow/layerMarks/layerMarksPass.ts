@@ -3,6 +3,8 @@ import { drawBlendRuns, type BlendRuns } from '../../../../blend/draw.ts'
 import { blendItemsGroup } from '../../../../blend/itemsGroup.ts'
 import type { EnginePagedShadow } from '../frame/enginePagedShadow.ts'
 import { waterShown } from '../../../water/engine.ts'
+import { createCameraReach } from '../../../../camera/cameraJump.ts'
+import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
@@ -34,6 +36,13 @@ import {
 } from './layerMarksStage.ts'
 import { LAYER_MARKS_DEPTH_BINDING, LAYER_MARKS_GROUP } from './layerMarksWgsl.ts'
 
+/** The images of one drawing of the layers' marks: it, then those that hold the pages it asked. */
+const LAYER_MARKS_IMAGES = 8
+/** How far the camera goes from where the marks were drawn, in metres and in degrees of turn, before they are drawn again: past it the view
+ *  shows parts of the layers whose pages no mark asked. */
+const LAYER_MARKS_METRES = 0.25
+const LAYER_MARKS_DEGREES = 2
+
 /** What the layers' marks keep beside a marking: the view of the frame its lights' group names, that group and the tables' of each frame set. */
 function keep(params: GPUBuffer) {
   const state = {
@@ -44,6 +53,8 @@ function keep(params: GPUBuffer) {
     /** The last image that asked the layers' pages, the last that drew their marks, and what the first was drawn for. */
     asked: -1,
     drawn: -1,
+    /** Where the camera was when the marks were last drawn. */
+    reach: createCameraReach(LAYER_MARKS_METRES, LAYER_MARKS_DEGREES),
     source: undefined as unknown,
     viewKey: undefined as unknown,
     cut: 0,
@@ -115,9 +126,6 @@ export const layerMarksCells = (
   return [Math.ceil(x + width), Math.ceil(y + height)]
 }
 
-/** The images of one drawing of the layers' marks: it, then those that hold the pages it asked. */
-const LAYER_MARKS_IMAGES = 8
-
 /** The shadow settings of an image whose layers ask pages: a layer prepared this image, a page they read marked (`marksTranslucentPages`)
  *  and maps marked from the view (`marksFromView`); none otherwise. */
 function layersAsk(rt: WebgpuPagesRuntime, frame: PagedShadowMarkingFrame) {
@@ -132,13 +140,14 @@ function layersAsk(rt: WebgpuPagesRuntime, frame: PagedShadowMarkingFrame) {
 /**
  * Whether the image holds the pages its layers asked rather than draw their marks: the marks of one image in `LAYER_MARKS_IMAGES` are drawn,
  * and their pages asked again by a dispatch over the pool in the others (`heldPagesWgsl.ts`). They are drawn at once where the pages held
- * would not be those: the first image, another view or a cut of it, a layer more or less, a light new or moved, whose maps begin with no page
+ * would not be those: the first image, a camera gone from where they were drawn (`LAYER_MARKS_METRES`, `LAYER_MARKS_DEGREES`), another view or a cut of it, a layer more or less, a light new or moved, whose maps begin with no page
  * (`PagedShadowCacheManager.mapsDropped`), and a resolution bias that moved.
  */
 export function holdsLayerPages(
   rt: WebgpuPagesRuntime,
   { marking, res, state: { cache } }: Pick<EnginePagedShadow, 'marking' | 'res' | 'state'>,
   frame: PagedShadowMarkingFrame,
+  cam: Pick<EngineCamera, 'world' | 'perspective'>,
 ) {
   const state = kept.get(marking)
   if (!state || !layersAsk(rt, frame)) return false
@@ -158,8 +167,11 @@ export function holdsLayerPages(
     bias !== state.bias ||
     cache.mapsDropped ||
     !res.prevFrameKept ||
-    !!frame.throttled
-  return !moved && image - state.drawn < LAYER_MARKS_IMAGES && marking.holdsPages()
+    !!frame.throttled ||
+    state.reach.left(cam)
+  const holds = !moved && image - state.drawn < LAYER_MARKS_IMAGES && marking.holdsPages()
+  if (!holds) state.reach.hold(cam)
+  return holds
 }
 
 /**
