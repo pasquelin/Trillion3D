@@ -121,6 +121,20 @@ test('the roots’ offsets are read once for a change, never each image: the sur
   assert.equal(root.rt.vis.rootOffsets.rowOf(0)!.most, 5)
 })
 
+test('a root that joins has its offsets read alone', () => {
+  const { rt, root } = offsetRoot(sway),
+    { pages } = root,
+    joined = { ...root }
+  let read = 0
+  Object.defineProperty(root, 'pages', { get: () => (read++, pages) })
+  followOffsets(rt)
+  read = 0
+  rt.layout.selectionRoots.push(joined)
+  followOffsets(rt)
+  assert.ok(rt.vis.rootOffsets.rowOf(1), 'the root that joined holds a row')
+  assert.equal(read, 0, 'the other is not read again')
+})
+
 test('the object’s switches decide: off it reaches nothing; only `always` is declared to the scheduler', () => {
   const off = offsetRoot(sway)
   off.node.evaluateWorldPositionOffset = false

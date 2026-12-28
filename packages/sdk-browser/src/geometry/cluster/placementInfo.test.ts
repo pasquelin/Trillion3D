@@ -3,8 +3,9 @@
 // it already carried, and its light groups stored from `PLACEMENT_CHANNELS_SHIFT` (zero for the default).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { placementWords } from './placementInfo.fixture.ts'
-import { createPlacementInfo } from './placementInfo.ts'
+import { copySource, placementWords } from './placementInfo.fixture.ts'
+import { createPlacementInfo, type PlacementInfoSource } from './placementInfo.ts'
+import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_EVALUATE,
@@ -165,4 +166,44 @@ test('a placement a world’s switch draws carries its bit, under the HLOD index
     PLACEMENT_WORLD_SWITCHED > PLACEMENT_LAYER_MASK << PLACEMENT_LAYER_SHIFT,
     'above the coplanar layer',
   )
+})
+
+test('a placement that joins thousands writes its record and its results alone, and a table made again after a compaction all of them', () => {
+  const COUNT = 5000
+  const made: number[] = [],
+    writes: number[][] = []
+  const deformed = [{ table: 1 }] as unknown as ReturnType<PlacementInfoSource['outputs']>
+  const info = createPlacementInfo()
+  info.bind(
+    copySource((rank) => (made.push(rank), undefined), {
+      outputs: (rank) => (rank === 3 || rank === COUNT ? deformed : undefined),
+      pageCount: () => 1,
+    }),
+  )
+  const device = {
+    queue: {
+      writeBuffer: (_: unknown, at: number, data: ArrayBufferView) =>
+        writes.push([at, data.byteLength]),
+    },
+  } as unknown as GPUDevice
+  const buffer = { size: 1 << 24 } as GPUBuffer
+  const flush = () => {
+    made.length = writes.length = 0
+    info.flush(device, buffer, buffer, false)
+  }
+  info.ensure(COUNT + 8)
+  info.markAll(COUNT)
+  flush()
+  assert.equal(info.outputWords, 2)
+  info.joined(COUNT + 1)
+  flush()
+  assert.deepEqual(made, [COUNT])
+  assert.deepEqual(writes, [
+    [COUNT * PLACEMENT_INFO_BYTES, PLACEMENT_INFO_BYTES],
+    [0, 16],
+  ])
+  info.renumber(renumberingOf(COUNT + 1, (rank) => rank !== 7))
+  info.joined(COUNT + 1)
+  flush()
+  assert.equal(made.length, COUNT + 1)
 })

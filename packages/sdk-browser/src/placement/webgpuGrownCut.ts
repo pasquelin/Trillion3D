@@ -9,11 +9,11 @@
  */
 import { markFields } from '../lighting/fieldMarks.ts'
 import { blendedPageCountOf } from '../frame/prepare/layout.ts'
-import { postPackedBases } from '../geometry/selection/placements.ts'
+import { appendPackedBases } from '../geometry/selection/placements.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { forgetRowRoots } from './update.ts'
+import { joinRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
@@ -150,24 +150,25 @@ function joinAdded(
   // A row a parent composed for its readers while its root waited is the roots pass's now.
   adoptRootedReaders(rt)
   placeDeformation(rt)
-  layout.clusters.placementInfo.layOut(layout.selectionRoots.length)
+  layout.clusters.placementInfo.joined(layout.selectionRoots.length)
   // The worlds the cut takes, laid out for every placement its tables hold: a growth into its room
   // keeps them, one past it lays them out once more.
   layOutWorlds(layout, Math.max(1, layout.selectionRoots.length, cut.worldCapacity))
   followPlacementMobility(rt)
 }
 
-/** `added` join the roots behind the others: the placement tables are rewritten in place for them
+/** `added` join the roots behind the others: the placement tables grow in place for them
  *  — the new clusters read their primitive's own shared records (#1235), and the pool's copies
  *  follow the instances (`clusters.addPages`) —, and the retained ranks read their packed pages. */
 function joinRoots(rt: WebgpuPagesRuntime, added: readonly ClusterRoot<PageRec>[]) {
-  const { layout, setup } = rt
+  const { layout, setup } = rt,
+    from = layout.selectionRoots.length
   for (const root of added) {
     layout.selectionRoots.push(root)
     setup.roots.push(root)
   }
-  forgetRowRoots(layout.selectionRoots)
-  postPackedBases(layout.selectionRoots, layout.placement) // in place: readers hold this object
+  joinRowRoots(layout.selectionRoots, from)
+  appendPackedBases(layout.selectionRoots, from, layout.placement) // in place: readers hold this object
   // The meshes' fields may have landed or left since their pages were collected.
   markFields(rt.context, added)
   setup.hostRanks.layOut()
