@@ -567,7 +567,7 @@ function encodePagedShadowMarking(
   // marking's pixels read the bias it adds to the maps' records.
   markingFrame.afterRects = throttleAfterRects(frame)
   // The pages the blended surfaces and the water asked are held between the images that draw their marks.
-  markingFrame.holdsLayers = holdsLayerPages(rt, pagedShadow, markingFrame)
+  markingFrame.holdsLayers = holdsLayerPages(rt, pagedShadow, markingFrame, frame.cam)
   encodePagedShadowPageCarry(marking, res, pmFrame)
   pagedShadow.marking.encode(marking, markingFrame)
   throttleRun.frame = undefined
