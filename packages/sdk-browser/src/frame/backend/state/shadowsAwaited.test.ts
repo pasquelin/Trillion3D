@@ -83,3 +83,16 @@ test('a still scene still waits for its maps to be drawn, a capture for them to 
   assert.ok(wait.arrived)
   assert.equal(drain(true, still).images, LATE + 2, 'the capture until a count says none drawn')
 })
+
+test('a capture waits for the pages of the see-through surfaces, the maps settled, and a page wait for none', () => {
+  const { lights, settle } = sunLights()
+  const awaited = (layersOwed: boolean) => {
+    notePagedShadowFrame(settle, 1, { ...imagePlan(false), layersOwed }, 0, 0, true)
+    // The count of that image read back: no page drawn, the maps settled.
+    Object.assign(settle, { landedFrame: 1, landedRendered: 0 })
+    return [shadowsAwaited(lights, true), shadowsAwaited(lights, false)]
+  }
+  assert.deepEqual(awaited(false), [false, false])
+  assert.deepEqual(awaited(true), [true, false])
+  assert.deepEqual(awaited(false), [false, false], 'asked')
+})

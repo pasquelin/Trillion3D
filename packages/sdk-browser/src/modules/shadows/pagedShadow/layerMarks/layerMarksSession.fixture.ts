@@ -28,6 +28,7 @@ export function session({ lights = {}, blend = {}, context = {}, frame = {}, qua
     context,
     setup: { translucentShadow: { quality, localShadows: false } },
     gpu: { device, targetSize: [64, 32], allocatedSize: [72, 40], viewKey },
+    capture: { capturing: false },
     run: {
       frame: 5,
       gpuDrawCalls: 0,

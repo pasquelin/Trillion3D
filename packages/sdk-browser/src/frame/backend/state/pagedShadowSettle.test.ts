@@ -93,17 +93,6 @@ test('casters that move invalidate pages every frame: the maps never settle, yet
   }
 })
 
-test('see-through surfaces that owe their marks are a cause and no arrival: the view goes on until they are drawn', () => {
-  const { settles, settle } = viewSettle()
-  const staging = {} as GPUBuffer
-  for (const [frame, owed] of [true, true, false].entries()) {
-    notePagedShadowFrame(settle, frame + 1, { ...planOf(), layersOwed: owed }, 0, 0, true)
-    stampPagedShadowStats(settle, staging, owed ? frame : frame + 1)
-    settles.land(staging, 0)
-    assert.equal(pagedShadowUnsettled(settle, true), owed, `frame ${frame + 1}`)
-  }
-})
-
 test('a distant lamp owed its turn is a cause as an invalidation is, never an arrival: the maps wait for its turn, yet they arrive', () => {
   const { settles, settle } = viewSettle()
   const staging = {} as GPUBuffer

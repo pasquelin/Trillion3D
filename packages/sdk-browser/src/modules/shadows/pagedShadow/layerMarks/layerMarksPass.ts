@@ -6,7 +6,8 @@ import { waterShown } from '../../../water/engine.ts'
 import { createCameraReach } from '../../../../camera/cameraJump.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
 import { ITEM_DEFORM_WORD, ITEM_PLACEMENT_WORD } from '../../../../blend/items.ts'
-import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
+import { offsetsMoving } from '../../../../materials/graph/offsetClocks.ts'
+import { slotsMoveBySelf } from '../../../../frame/slots/run.ts'
 import {
   noDofBias,
   type PagedShadowDofBias,
@@ -66,9 +67,9 @@ function keep(params: GPUBuffer) {
     drawn: NEVER,
     /** Where the camera was when the marks were last drawn, and its lens. */
     reach: createCameraReach(LAYER_MARKS_METRES, LAYER_MARKS_DEGREES),
-    /** The frame's revisions, summed, at the last image that asked the pages. */
+    /** The frame's revisions and the poses of the animation banks (`tracks.poses`), summed, at the last image that asked the pages. */
     revision: 0,
-    /** Whether something moved since the marks were last drawn: a revision, or what moves with none (`imageMovers`). */
+    /** Whether something moved since the marks were last drawn: a revision, or what moves with none (`stirs`). */
     stirred: false,
   }
   state.bound.entries[0] = [
@@ -147,6 +148,14 @@ function layersAsk(rt: WebgpuPagesRuntime, frame: PagedShadowMarkingFrame) {
   return marksFromView(settings) && marksTranslucentPages(rt) ? settings : undefined
 }
 
+/** The stage the marks of `frame` are drawn with. */
+const marksStage = (
+  device: GPUDevice,
+  { vis }: WebgpuPagesRuntime,
+  { layout }: PagedShadowResources,
+  { throttled }: PagedShadowMarkingFrame,
+) => layerMarksStage(device, vis.blendPipelines!.layerMarks!, layout, !!throttled)
+
 /** Whether `value`, the one of rank `rank` an image is drawn for, is that of the image before; held from then on. */
 function followed(seen: unknown[], rank: number, value: unknown) {
   const same = seen[rank] === value
@@ -183,12 +192,22 @@ function followsImage(
  *  (`ITEM.deform`) moved, no other object's. A track of an animation bank has none to read. */
 function layersDeform({ vis, blendState }: WebgpuPagesRuntime) {
   const { blendGpu, itemInts, itemWords } = blendState
-  const moving = blendState.deformed ? vis.deformation?.frame.moving : undefined
-  if (!moving) return false
+  const deformation = blendState.deformed ? vis.deformation : undefined
+  if (!deformation) return false
+  const { moving } = deformation.frame
   for (let at = 0; at < blendGpu.length * itemWords; at += itemWords)
-    if (itemInts[at + ITEM_DEFORM_WORD] && moving[itemInts[at + ITEM_PLACEMENT_WORD]]) return true
+    if (
+      itemInts[at + ITEM_DEFORM_WORD] &&
+      moving[deformation.entryOf(itemInts[at + ITEM_PLACEMENT_WORD])]
+    )
+      return true
   return false
 }
+
+/** Whether something moved in this image that no revision tells: a skeleton's or a morph's record, a graph's clock, the wind in the grass.
+ *  What a bank's tracks move is counted (`tracks.poses`): one that is paused moves nothing, and the view rests. */
+const stirs = (rt: WebgpuPagesRuntime) =>
+  !!rt.vis.deformation?.frame.moving.includes(1) || offsetsMoving(rt) || slotsMoveBySelf(rt)
 
 /** Whether the view held pages in this image over marks something moved since: it goes on being drawn until they are drawn again, at most
  *  `LAYER_MARKS_IMAGES` images after the last, so that a door that stops before a pane leaves no page unasked at rest. */
@@ -203,7 +222,7 @@ export function layerMarksOwed({ run }: WebgpuPagesRuntime, marking: PagedShadow
  * would not be those: the first image, a camera gone from where they were drawn (`LAYER_MARKS_METRES`, `LAYER_MARKS_DEGREES`) or of another
  * lens, another view, a cut of it or another size, a layer more, less or moved (`followsImage`), by its pose or its skeleton (`layersDeform`), a
  * light new, moved or back, whose maps hold no page of theirs (`PagedShadowCacheManager.mapsDropped`), and a resolution bias that moved. Until they
- * are drawn after something moved, the view does not rest (`layerMarksOwed`).
+ * are drawn after something moved, the view does not rest (`layerMarksOwed`). A capture draws them at each of its images.
  */
 export function holdsLayerPages(
   rt: WebgpuPagesRuntime,
@@ -216,23 +235,26 @@ export function holdsLayerPages(
   const { asked, revision } = state,
     { revisions } = rt.run.gate
   const image = (state.asked = rt.run.viewFrames)
-  state.revision = revisions.scene + revisions.view + revisions.resources
+  state.revision =
+    revisions.scene + revisions.view + revisions.resources + (rt.vis.deformation?.tracks.poses ?? 0)
   const follows = followsImage(state.seen, rt, frame, maps) && followsLast(asked, image)
-  state.stirred ||= imageMovers(rt, state.revision !== revision)
+  state.stirred ||= state.revision !== revision || stirs(rt)
+  const held = !!res.prevFrameKept && marking.holdsPages()
   const holds =
+    held &&
     follows &&
+    !rt.capture.capturing &&
     !layersDeform(rt) &&
     !maps.cache.mapsDropped &&
-    !!res.prevFrameKept &&
     !frame.throttled &&
     !state.reach.left(cam) &&
-    image - state.drawn < LAYER_MARKS_IMAGES &&
-    marking.holdsPages()
-  if (!holds) {
-    state.reach.hold(cam)
-    state.drawn = NEVER
-  }
-  return holds
+    image - state.drawn < LAYER_MARKS_IMAGES
+  if (holds) return true
+  state.reach.hold(cam)
+  state.drawn = NEVER
+  // While their program compiles, the pages asked before are held; refused, none are: they would stay those of this image.
+  const stage = marksStage(rt.gpu.device!, rt, res, frame)
+  return !programSwapped(rt.gpu.device!, stage, rt.run.gate) && stage.pending && held
 }
 
 /**
@@ -257,7 +279,7 @@ export function encodeLayerMarks(
     source = rt.vis.blendPipelines?.layerMarks,
     settings = layersAsk(rt, frame)
   if (!source || !settings || frame.holdsLayers) return 0
-  const stage = layerMarksStage(device, source, res.layout, !!frame.throttled)
+  const stage = marksStage(device, rt, res, frame)
   if (!programSwapped(device, stage, run.gate)) return 0
   const stride: [number, number] = [
     markStride(settings.shadowPageMarkingPixelStrideX),

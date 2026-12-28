@@ -45,6 +45,8 @@ export interface PagedShadowSettle {
   readonly stamps: Map<GPUBuffer, number>
   /** The frame of the last `finishPagedShadowFrame`. */
   frame: number
+  /** Whether the last frame owed the pages of its see-through surfaces (`PagedShadowFramePlan.layersOwed`): no cause, the maps settle meanwhile. */
+  layersOwed: boolean
 }
 
 const createPagedShadowSettle = (): PagedShadowSettle => ({
@@ -56,6 +58,7 @@ const createPagedShadowSettle = (): PagedShadowSettle => ({
   lodBias: Number.NaN,
   stamps: new Map(),
   frame: 0,
+  layersOwed: false,
 })
 
 /**
@@ -63,8 +66,7 @@ const createPagedShadowSettle = (): PagedShadowSettle => ({
  * starts or restarts uncached a light whose maps keep their pages (`plan.uncachedDrawn`, read before
  * the raster marked the lights rendered), changes the resolution bias, or skipped its raster — and
  * while a distant light it holds is owed its turn (`plan.distantOwed`): its map stale until the turn
- * draws it, as a caster's invalidated pages are until they are drawn, a cause and no arrival. So is an image whose see-through surfaces
- * have not asked their pages again since something moved (`plan.layersOwed`).
+ * draws it, as a caster's invalidated pages are until they are drawn, a cause and no arrival.
  */
 export function notePagedShadowFrame(
   settle: PagedShadowSettle,
@@ -75,10 +77,11 @@ export function notePagedShadowFrame(
   rendered: boolean,
 ) {
   settle.frame = frame
+  settle.layersOwed = plan.layersOwed
   const arrival = !rendered || lodBias !== settle.lodBias || plan.uncachedDrawn
   settle.lodBias = lodBias
   if (arrival) settle.arrivalFrame = frame
-  if (arrival || invalidations > 0 || plan.distantOwed || plan.layersOwed) settle.causeFrame = frame
+  if (arrival || invalidations > 0 || plan.distantOwed) settle.causeFrame = frame
   if (plan.overflow || plan.projectionCount === 0) noteNoMapFrame(settle, frame)
 }
 
@@ -102,6 +105,7 @@ function notePagedShadowIdleFrame(settle: PagedShadowSettle, frame: number) {
 /** A frame with no map draws nothing and reads no count: it is its own answer. A copy of an older
  *  frame still in flight lands with an older stamp, which `landPagedShadowStats` ignores. */
 function noteNoMapFrame(settle: PagedShadowSettle, frame: number) {
+  settle.layersOwed = false
   settle.landedFrame = frame
   settle.landedRendered = 0
 }
