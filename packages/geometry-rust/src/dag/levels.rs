@@ -140,7 +140,8 @@ impl Climber {
         }
         let planned = if self.current.len() < 2 {
             let vertices = Grown::level(&self.grown, source.0, source.1).0.len() / 3;
-            let thinner = || thin::plan_thinner(&self.dag, &self.current, vertices);
+            let made = self.thinned_from.map_or(0, |from| self.level - from);
+            let thinner = || thin::plan_thinner((&self.dag, &self.current), vertices, made);
             self.thin_root.then(thinner).flatten()
         } else {
             let of = (&self.dag[..], &self.current[..]);
