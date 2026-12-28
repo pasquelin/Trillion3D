@@ -6,7 +6,7 @@ import type { GlobalPipelines } from './globalPipelines.ts'
 import { createGlobalResources, resourceShape, type GlobalResources } from './globalResources.ts'
 import { encodeGlobalUpdate } from './globalUpdate.ts'
 import { GDF_VIEW } from './globalReadWgsl.ts'
-import { holdPlacements, holdStanding, type HeldBox } from './heldBox.ts'
+import { holdPlacements, holdRefined, holdStanding, type HeldBox } from './heldBox.ts'
 import type { MeshFieldState } from './meshFieldScene.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
@@ -128,7 +128,7 @@ function planFrame(
     frame: frame.frame,
     delta: frame.delta,
     modified: mesh.modified,
-    refined: mesh.refined,
+    refined: holdRefined(state.held, mesh.refined),
     token: state.token,
     reallocated,
   })
@@ -183,7 +183,7 @@ function updateField(
   holdPlacements(state.held, mesh)
   if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
     // No field to composite the refined copies again in: a view at rest waits for none.
-    mesh.refined?.(() => undefined)
+    holdRefined(state.held, mesh.refined)?.(() => undefined)
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
     device.queue.writeBuffer(viewBuffer, 0, viewWords)
