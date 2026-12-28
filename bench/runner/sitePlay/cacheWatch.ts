@@ -31,9 +31,10 @@ function refusedFile(url: string, status: number) {
   return path !== null && !(ABSENT.has(status) && optional(path))
 }
 /** The engine's codes for a cache it read and refuses: not ready or not the one asked, of another
- *  version, or a file that is not what it should be. */
+ *  version, or a file that is not what it should be — or the words of another version's refusal,
+ *  all an earlier engine prints (`cache.ts`). */
 const CACHE_REFUSED =
-  /\b(INVALID_POINTER|CACHE_NOT_READY|SCOPE_MISMATCH|INVALID_CACHE|STALE_CACHE|UNSUPPORTED_FORMAT|INVALID_JSON_RESPONSE)\b/
+  /\b(INVALID_POINTER|CACHE_NOT_READY|SCOPE_MISMATCH|INVALID_CACHE|STALE_CACHE|UNSUPPORTED_FORMAT|INVALID_JSON_RESPONSE)\b|\bExpected cache format |; recompile (with|the cache) /
 /** A request the page itself gave up — a stream cut short, a page left —: no failure of the cache. */
 const ABORTED = 'net::ERR_ABORTED'
 
@@ -43,8 +44,8 @@ interface ConsoleLine {
   text(): string
 }
 
-/** A request the network failed, as Playwright hands it. */
-interface FailedRequest {
+/** A request the page made, as Playwright hands it. */
+interface PageRequest {
   url(): string
   headers(): Record<string, string>
   failure(): { errorText: string } | null
@@ -53,13 +54,14 @@ interface FailedRequest {
 /** What a page tells of its loads, as Playwright's page tells it. */
 export interface PageLoads {
   on(event: 'response', listener: (response: { url(): string; status(): number }) => void): unknown
-  on(event: 'requestfailed', listener: (request: FailedRequest) => void): unknown
+  on(event: 'requestfailed', listener: (request: PageRequest) => void): unknown
+  on(event: 'requestfinished', listener: (request: PageRequest) => void): unknown
   on(event: 'console', listener: (message: ConsoleLine) => void): unknown
   on(event: 'pageerror', listener: (error: Error) => void): unknown
 }
 
 /** Stops the play (`stop`) on the first cache file `page` is refused, or whose one read the network
- *  failed `QUICK_TRIES` times — a failure alone, the engine asks again and goes on —, or the first
+ *  failed `QUICK_TRIES` times in a row — a failure alone, the engine asks again and goes on —, or the first
  *  error, logged or uncaught, in which the engine refuses a cache it read: by the code an
  *  engine's error says wherever it is printed (`EngineError`). */
 export function watchCaches(page: PageLoads, stop: (why: string) => void) {
@@ -67,17 +69,19 @@ export function watchCaches(page: PageLoads, stop: (why: string) => void) {
     if (refusedFile(response.url(), response.status()))
       stop(`SITE_PLAY_CACHE: ${response.url()} answered ${response.status()}`)
   })
-  // The network's failures of each read: a file, or a range of it.
+  // The network's failures in a row of each read: a file, or a range of it.
+  const readOf = (request: PageRequest) => `${request.url()} ${request.headers().range ?? ''}`
   const failures = new Map<string, number>()
   page.on('requestfailed', (request) => {
     const failure = request.failure()?.errorText ?? 'failed'
     if (failure === ABORTED || neededFile(request.url()) === null) return
-    const read = `${request.url()} ${request.headers().range ?? ''}`
+    const read = readOf(request)
     const failed = (failures.get(read) ?? 0) + 1
     failures.set(read, failed)
     if (failed === QUICK_TRIES)
       stop(`SITE_PLAY_CACHE: ${request.url()} could not be read: ${failure}`)
   })
+  page.on('requestfinished', (request) => failures.delete(readOf(request)))
   // Said by its first line: an error's stack follows it.
   const refused = (text: string) => {
     if (CACHE_REFUSED.test(text))

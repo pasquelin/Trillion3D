@@ -19,7 +19,7 @@ const NATIVE = 'http://127.0.0.1:4300/assets/examples/district/cache/native'
 const CACHE = `${NATIVE}/full`
 
 /** A console line of `type` saying `text`, as Chrome writes it: an engine's error logged by its
- *  stack, whose head says its message and its code. */
+ *  stack, whose head says its code. */
 const line = (type: string, text: string) => ({ type: () => type, text: () => text })
 
 test('a cache file the server refuses stops the play; any other answer does not', () => {
@@ -32,7 +32,8 @@ test('a cache file the server refuses stops the play; any other answer does not'
 })
 
 // Behaviour: the engine asks again a read the network failed, and the page goes on: a cut that
-// passes, over many files or many ranges of one, stops nothing; one read failed each time does.
+// passes, over many files, many ranges of one or many loads, stops nothing; one read failed each
+// time does.
 test('a cache file the network keeps failing stops the play; a cut that passes does not', () => {
   const { page, stops } = heard()
   const failed = (errorText: string, file = 'full/key/clusters.json', range?: string) => ({
@@ -45,8 +46,11 @@ test('a cache file the network keeps failing stops the play; a cut that passes d
     page.emit('requestfailed', failed('net::ERR_NETWORK_CHANGED', 'objects/ab.bin', `bytes=${k}-`))
     page.emit('requestfailed', failed('net::ERR_CONNECTION_RESET', 'textures/v13/ab/base-3.bc7'))
   }
-  for (let k = 1; k < QUICK_TRIES; k++)
-    page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
+  for (let load = 0; load < 2; load++) {
+    if (load > 0) page.emit('requestfinished', failed(''))
+    for (let k = 1; k < QUICK_TRIES; k++)
+      page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
+  }
   assert.deepEqual(stops, [])
   page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
   assert.deepEqual(stops, [
@@ -58,11 +62,27 @@ test("the engine's refusal of a cache it read, logged, stops the play by its cod
   const { page, stops } = heard()
   const logged = `World session failed ${new EngineError('STALE_CACHE', 'Cache error model').stack}`
   page.emit('console', line('warning', 'STALE_CACHE said as a warning'))
-  page.emit('console', line('error', 'World session failed EngineError: x (SESSION_OPEN_FAILED)'))
+  page.emit('console', line('error', 'World session failed EngineError SESSION_OPEN_FAILED: x'))
   page.emit('console', line('error', logged))
   assert.deepEqual(stops, [
-    'SITE_PLAY_CACHE: the engine refused a cache: World session failed EngineError: Cache error model (STALE_CACHE)',
+    'SITE_PLAY_CACHE: the engine refused a cache: World session failed EngineError STALE_CACHE: Cache error model',
   ])
+})
+
+// Behaviour: the site plays its pinned engine by default, and any commit `--engine` names: one from
+// before the code stood in the name prints a version's refusal by its words alone.
+test('the refusal of an engine that prints no code stops the play by its words', () => {
+  for (const words of [
+    'Cache error model absent cannot be used; recompile with dag-group-qem-v4',
+    'Cache texture levels are version 12, this runtime reads 13; recompile the cache (…)',
+    'Expected cache format 12, 13, received 9',
+  ]) {
+    const { page, stops } = heard()
+    page.emit('console', line('error', `World session failed EngineError: ${words}\n    at x`))
+    assert.deepEqual(stops, [
+      `SITE_PLAY_CACHE: the engine refused a cache: World session failed EngineError: ${words}`,
+    ])
+  }
 })
 
 // Behaviour: every file of a cache counts — the clusters' pages under `objects/` as the manifest —
@@ -97,6 +117,6 @@ test("an engine's refusal the page left uncaught stops the play by its code", ()
   page.emit('pageerror', new EngineError('UNSUPPORTED_FORMAT', 'Expected cache format 13'))
   page.emit('pageerror', new Error('no code here'))
   assert.deepEqual(stops, [
-    'SITE_PLAY_CACHE: the engine refused a cache: EngineError: Expected cache format 13 (UNSUPPORTED_FORMAT)',
+    'SITE_PLAY_CACHE: the engine refused a cache: EngineError UNSUPPORTED_FORMAT: Expected cache format 13',
   ])
 })

@@ -75,7 +75,8 @@ heights>`), read 2 s by default; `idle[:<seconds>]` does nothing;
   page again before each later pass). A device loss (`WEBGPU_LOST` on the console), a crash,
   `--timeout` or any refusal stops the play at once: what was read is written, the panel's report of
   that moment as `stopped.json`, the page never reloaded. A scene cache the page cannot read stops
-  it too, with the cause (`SITE_PLAY_CACHE`: the file refused, or the engine's error by its code).
+  it too, with the cause (`SITE_PLAY_CACHE`: the file refused, or failed six times in a row by the
+  network, or the engine's error).
   The tab is parked on the server's blank page before Chrome closes.
 - **Pictures.** `--view <view>,… --series <everyMs>,<forMs>`: after the timed passes, one pass per
   view, chosen in the panel's view list (a view the panel does not offer is refused before the first
