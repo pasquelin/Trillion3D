@@ -120,6 +120,7 @@ function updateScene(
     frame.revision,
     frame.writtenRank,
     frame.ranksEpoch,
+    frame.barrier,
   )
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
@@ -226,9 +227,9 @@ export function createMeshFieldScene(
     get revision() {
       return scene.revision
     },
-    /** Whether copies of a mesh that took a mip still wait for the field to composite them again. */
+    /** Whether copies of a mesh that took a mip still wait for the field to composite them again, or those whose field landed to be placed. */
     get refining() {
-      return !!tracker.refined()
+      return !!tracker.refined() || tracker.landing()
     },
     /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */

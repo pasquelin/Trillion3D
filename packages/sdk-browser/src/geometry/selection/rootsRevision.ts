@@ -1,3 +1,5 @@
+import { ANY_WRITTEN, createWriteRing } from '../../../../math/src/sequence/writeRing.ts'
+
 /**
  * THE ONE NUMBER THAT MOVES WHEN A ROOT MAY READ OTHERWISE, AND WHAT EACH MOVE NAMED, for a reader
  * that would walk every root each frame to find nothing changed, or one thing
@@ -13,27 +15,21 @@
  * a look at a placement that finds it level, never a change it misses. Only numbers are kept, so a
  * session gone leaves nothing held.
  */
-let revision = 0
-
-/** How many of the last writes are kept, a power of two: a reader further behind reads every root. */
-const WRITES_KEPT = 1 << 16
-
-const writes = new Int32Array(WRITES_KEPT)
+const ring = createWriteRing(1 << 16)
 
 /** What a write that is no one root's names: every reader reads all its roots again. */
-export const ANY_RANK = -1
+export const ANY_RANK = ANY_WRITTEN
 
 /** A root's world, flags or mark were written, or whether a placement moves: at `rank` of the cut's
  *  roots, or at any. */
 export function rootWritten(rank = ANY_RANK) {
-  writes[revision++ & (WRITES_KEPT - 1)] = rank
+  ring.write(rank)
 }
 
 /** The number `rootWritten` moves: the same at two reads, no root reads otherwise. */
-export const rootsRevision = () => revision
+export const rootsRevision = ring.revision
 
 /** The rank write number `write` named, counted as `rootsRevision` counts them: the writes since a
  *  reader's last read are those from the number it read to the one it reads now, less one.
  *  `ANY_RANK` for one that named none, or one no longer kept. */
-export const writtenRank = (write: number) =>
-  revision - write > WRITES_KEPT ? ANY_RANK : writes[write & (WRITES_KEPT - 1)]
+export const writtenRank = ring.at
