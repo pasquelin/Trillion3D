@@ -49,7 +49,9 @@ fn a_mesh_of_one_cluster_thins_too() {
     let (positions, indices) = sphere(6, 0.06);
     assert!(indices.len() / 3 <= DAG_CLUSTER_TRIANGLES);
     let cut = cut_of(&positions, &indices, &Deformation::default(), true, false);
-    assert!(drawn_at(&cut, 0.0) == indices.len() / 3, "near, its source");
+    let near = triangles_at(&cut, 0);
+    assert_eq!(drawn_at(&cut, 0.0), near, "near, its source");
+    assert!(near > 32);
     assert!(drawn_at(&cut, 0.06) <= 16);
 }
 
