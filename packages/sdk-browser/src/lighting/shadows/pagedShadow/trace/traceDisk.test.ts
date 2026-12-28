@@ -193,3 +193,17 @@ test('the light between the slats of a blind stays, at every count of half lines
     }
   }
 })
+
+test('the light under a higher occluder comes back by degrees as its height parts from the lower one’s', () => {
+  for (const asked of [4, 8]) {
+    const light = Array.from({ length: 28 }, (_, i) => {
+      const reach = 20 + i * 0.5
+      const over = { reach, covers: (x: number) => x >= 128 }
+      const map = mapOf([{ reach: 10, covers: () => true }, over], [0, 0], undefined, asked)
+      const shares = NOISES.map((n) => map.disk(128 + 0.4 * reach, 128, n).shadowFactor)
+      return shares.reduce((a, b) => a + b) / shares.length
+    })
+    const jump = light.slice(1).reduce((most, v, i) => Math.max(most, Math.abs(v - light[i]!)), 0)
+    assert.ok(jump < 0.06, `${asked} half lines: ${jump}`)
+  }
+})
