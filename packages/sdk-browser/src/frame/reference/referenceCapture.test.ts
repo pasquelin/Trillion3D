@@ -63,6 +63,7 @@ function session(
       log.push('stand'),
       {
         settleExposure: () => void log.push('exposure jumps'),
+        landed: async () => {},
         beginSamples: async () => void ((sampling = true), log.push('samples')),
         sample(next: SampleOffset) {
           offset = next

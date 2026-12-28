@@ -124,6 +124,7 @@ async function referenceWorld(scene: Scene, physics: Physics) {
         (drawn = 0),
         {
           settleExposure() {},
+          landed: async () => {},
           beginSamples: async () => void (sampling = true),
           sample() {},
           sampleDrawn() {},
