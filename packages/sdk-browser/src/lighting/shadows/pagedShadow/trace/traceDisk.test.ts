@@ -175,3 +175,21 @@ test('no light passes between an occluder and the lower one that goes on under i
       assert.ok(light < 0.02, `${low} under ${high}, ${asked} half lines: ${light}`)
     }
 })
+
+// Slats of close heights, light between them: past the fewest half lines, the first round reads every other texel, and what it links
+// over the ones it left would shut that light.
+test('the light between the slats of a blind stays, at every count of half lines', () => {
+  for (const [reach, climb] of [
+    [12, 1.5],
+    [20, 2],
+  ] as const) {
+    const slats = Array.from({ length: 9 }, (_, k) => ({
+      reach: reach + climb * (k - 4),
+      covers: between(88 + k * 10, 94 + k * 10),
+    }))
+    for (const asked of [5, 6, 8]) {
+      const { eight } = errorsOf(mapOf(slats, [0, 0], undefined, asked), slats, 108, 148)
+      assert.ok(eight < 9, `${reach} pixels, ${asked} half lines: ${eight}`)
+    }
+  }
+})
