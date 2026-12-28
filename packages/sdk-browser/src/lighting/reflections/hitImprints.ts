@@ -261,8 +261,7 @@ class HitTable {
     this.#patch.forget()
     const count = instanceWordCount(words),
       table = this.#table
-    if (table && words[0] === table.uploaded[0] && sameRange(table.uploaded, words, count))
-      return table
+    if (table && sameRange(table.uploaded, words, count)) return table
     return uploadWhole(this.#device, table, words.slice(0, count))
   }
 
