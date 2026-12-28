@@ -2,62 +2,17 @@ import type { HostRetentionDelta } from './types.ts'
 import { eachRankUrl } from './streamingPins.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import type { RankList } from '../cut/adoption/copyRanks.ts'
-import {
-  createRankClosures,
-  isRank,
-  rankWord,
-  tableClosures,
-  vacateRanks,
-  type RankClosures,
-  type Ranked,
-} from './rankClosures.ts'
-import { arenaInts, type Ints } from '../../wasm/arenaInts.ts'
-import type { SdkWasm } from '../../wasm/sdkWasm.ts'
+import { createRankClosures, tableClosures, vacateRanks, type Ranked } from './rankClosures.ts'
+import { arenaInts } from '../../wasm/arenaInts.ts'
 import { loadedMathBatchModule } from '../decode/batchState.ts'
 import { nextPass } from './rankStamps.ts'
+import { layOut, repage, type Catalogue, type RankPass } from './rankPages.ts'
 
 /** A list of packed pages the kernel reads where it lives: its list in the arena, and its count. */
 export type PackedList = Pick<RankList, 'ints' | 'count'>
 
-/** The catalogue by page (`place`): its packed pages, read live, and the records of the root cover. */
-type Catalogue = {
-  pages: { readonly length: number }
-  recordOf: (packed: number) => Ranked | undefined
-  bootstrap: readonly Ranked[]
-}
-
 /** The words of the lists' block: the three lists' offsets, then their lengths. */
 const LIST_WORDS = 6
-
-/** What the delta keeps: the catalogue's tables, the pass's stamps and marks, all in the arena. */
-interface RankPass {
-  /** Ranks past the table name no address: they are never marked. */
-  capacity: number
-  /** The bundles each rank is installed after, as ranks (`./rankClosures.ts`). */
-  closures: RankClosures
-  /** The pass each rank was last marked in, and the pass its bundles were last walked in. */
-  passes: Ints
-  closed: Ints
-  /** The ranks the pass marks, in marking order: room for every rank of the table. */
-  marked: Ints
-  pass: number
-  /** By page — the packed pages, then a row a record of the root cover —: its rank, and the
-   *  bundles of the pages closed from their own (`ownBundles`). */
-  rankOf: Ints
-  pageStarts: Ints
-  pageRanks: Ints
-  /** The root cover's list: its rows. */
-  bootstrap: Ints
-  lists: Ints
-  catalogue: Catalogue | undefined
-  /** The pages laid out — the packed ones, then the cover's rows —, the packed ones of them, and
-   *  the closures' `untabled` they were laid out at. */
-  pages: number
-  packed: number
-  untabled: number
-  wasm: SdkWasm | undefined
-  difference: ReturnType<typeof createCutDelta>
-}
 
 /** The published delta over `difference`. */
 const retentionDelta = (difference: RankPass['difference'], urls: readonly string[]) =>
@@ -82,82 +37,6 @@ const retentionDelta = (difference: RankPass['difference'], urls: readonly strin
       return difference.count
     },
   }) satisfies HostRetentionDelta
-
-/** Whether `rec`'s page is closed from its own bundles: its rank untabled, past the table or none. */
-function ownBundles(r: RankPass, tabled: Int32Array, rec: Ranked) {
-  const rank = rec.requestIndex
-  return !(isRank(rank) && rank < r.capacity && tabled[rank])
-}
-
-/**
- * The tables by page laid out, from the packed pages the last one left — all of them when a rank
- * they hold has left the rank table since, whose pages are closed from their own bundles from then
- * on —, then a row a record of the root cover, which its list names. Made when the catalogue opens,
- * grows or its cover changes, never in a frame.
- */
-function layOut(r: RankPass) {
-  const c = r.catalogue
-  if (!c || !r.capacity) return
-  const packed = c.pages.length,
-    cover = c.bootstrap.length
-  const kept = r.untabled === r.closures.untabled ? Math.min(r.packed, packed) : 0,
-    base = kept ? r.pageStarts.view[kept] : 0
-  let tabled = r.closures.tabled.view,
-    total = base
-  for (let p = kept; p < packed; p++) {
-    const rec = c.recordOf(p)
-    if (rec && ownBundles(r, tabled, rec)) total += rec.dependencies?.length ?? 0
-  }
-  r.rankOf.fit(packed + cover, kept)
-  r.pageStarts.fit(packed + cover + 1, kept + 1)
-  r.pageRanks.fit(total, base)
-  r.bootstrap.fit(cover)
-  // Read once every list holds its room: a list given room may move the others' views.
-  tabled = r.closures.tabled.view
-  const rankOf = r.rankOf.view,
-    starts = r.pageStarts.view,
-    ranks = r.pageRanks.view,
-    rows = r.bootstrap.view
-  let at = (starts[kept] = base)
-  for (let p = kept; p < packed; p++) {
-    const rec = c.recordOf(p)
-    rankOf[p] = rec ? rankWord(rec) : -1
-    const dependencies = rec && ownBundles(r, tabled, rec) ? rec.dependencies : undefined
-    if (dependencies)
-      for (let k = 0; k < dependencies.length; k++) ranks[at++] = rankWord(dependencies[k])
-    starts[p + 1] = at
-  }
-  for (let i = 0; i < cover; i++) {
-    rankOf[packed + i] = rankWord(c.bootstrap[i])
-    starts[packed + i + 1] = at
-    rows[i] = packed + i
-  }
-  r.pages = packed + cover
-  r.packed = packed
-  r.untabled = r.closures.untabled
-}
-
-/** The rows of the `count` packed pages from `base` on, whose records are others now. Laid out whole
- *  where one of them is closed from its own bundles, or was: the rows behind it move. Whether it
- *  was: every other row is then read again too. */
-function repage(r: RankPass, base: number, count: number) {
-  const c = r.catalogue
-  // Those past the pages laid out are the next layout's.
-  const end = Math.min(base + count, r.packed)
-  if (!c || !r.capacity || base >= end) return false
-  const { view: starts } = r.pageStarts,
-    { view: tabled } = r.closures.tabled
-  let moves = starts[base] !== starts[end] || r.untabled !== r.closures.untabled
-  for (let p = base; p < end && !moves; p++) {
-    const rec = c.recordOf(p)
-    moves = !!rec?.dependencies?.length && ownBundles(r, tabled, rec)
-    r.rankOf.view[p] = rec ? rankWord(rec) : -1
-  }
-  if (!moves) return false
-  r.packed = 0
-  layOut(r)
-  return true
-}
 
 /** The tables of `count` ranks at least, the ranks of `records` tabled, then the pages laid out
  *  again on them. The stamps are kept; a rank added starts with none. */

@@ -16,6 +16,9 @@ type PackedPages = JoinedObject & {
   /** Where the instance's deformation writes the results of its page, none for a page that is not
    *  deformed (`ClusterRoot.deformationOutputs`). */
   outputOf?(packed: number): DeformationOutput | undefined
+  /** Hands `visit` the pages of each root from packed page `from` on — one array shared by every
+   *  placement of a primitive — and the packed page they start at. */
+  eachRoot?(from: number, visit: (pages: readonly PageRec[], base: number) => void): void
 }
 
 /** A list of packed pages: a flat array (a fixture) or a layout's view. */
@@ -47,6 +50,11 @@ export function createPackedPages(
       return root < 0
         ? undefined
         : roots[root]?.deformationOutputs?.[packed - placement.baseOfRoot[root]]
+    },
+    eachRoot(from: number, visit: (pages: readonly PageRec[], base: number) => void) {
+      if (from >= placement.packedCount) return
+      for (let root = rootOfPacked(placement, from); root < roots.length; root++)
+        visit(roots[root].pages, placement.baseOfRoot[root])
     },
   })
 }
