@@ -32,7 +32,6 @@ import {
   listPlaced,
   otherRanks,
   placedAt,
-  type PlacedIndex,
 } from './placedIndex.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 
