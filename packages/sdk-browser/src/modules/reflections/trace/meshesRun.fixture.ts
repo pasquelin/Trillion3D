@@ -55,6 +55,8 @@ export interface MeshRay {
   told?: number
   met?: boolean
   boxes?: readonly MeshBox[]
+  /** The image's turn of the reflections' noise (`ReflectionView.temporal.y`). */
+  turn?: number
   /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default). */
   layer?: number
 }
@@ -148,7 +150,7 @@ export function meshRayRun(ray: MeshRay) {
     reflectionStoredRay: () => ({ ray: { R: ray.R }, cone: 0.001 }),
     reflectionView: {
       reach: [BIAS, 0, 0, 0],
-      temporal: [0, 0, 0, 0],
+      temporal: [0, ray.turn ?? 0, 0, 0],
       slab: [0, 0, 0, 1],
       thickness: THICKNESS,
       ...ray.field,
@@ -179,7 +181,8 @@ export function meshRayRun(ray: MeshRay) {
     },
     msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
     view: ray.view ?? { camera: [0, -10, 0, 1] },
-    interleavedGradientNoise: () => 0.5,
+    // Half on the image of the turn 0, a noise of its own on each other.
+    interleavedGradientNoise: (_: number[], turn: number) => (0.5 + turn / 8) % 1,
     scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: ray.carded ?? true }),
     reflectionUncardedLight: () => [0.7, 0.8, 0.9],
     reflectionHitSpread: () => 0,

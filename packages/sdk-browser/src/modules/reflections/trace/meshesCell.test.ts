@@ -246,6 +246,24 @@ test('the scatter fills the slices from the nearest pane of a column to the fart
   assert.deepEqual(paneSlices([5, 9], 0, 1e9, 1), [])
 })
 
+// Mutant: the noise of the image 0 at every image, a still scatter of the mesh and of the field's thick copy of it.
+test('in the last third of the reach a hit answers on some images and not on others, for the history to average', () => {
+  const answers = Array.from(
+    { length: 8 },
+    (_, turn) =>
+      meshRayRun({
+        R: toward(30),
+        field: BAND,
+        meets: 153,
+        z: NEAR / 5,
+        texel: PIXEL,
+        msdf: PERSPECTIVE,
+        turn,
+      }).stores.length,
+  )
+  assert.ok(answers.includes(0) && answers.includes(1), `${answers}`)
+})
+
 test('a pane farther than a mesh is traced at leaves its rays to the field', () => {
   assert.equal(paneRay(39, 40).wanted, true)
   assert.equal(paneRay(41, 40).wanted, false)
