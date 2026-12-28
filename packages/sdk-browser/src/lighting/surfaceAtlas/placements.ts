@@ -135,6 +135,8 @@ export interface PlacementState {
   /** The placements that no longer stand where their roots do: one of them retired, moved away from the others or moved
    *  while hidden, or another placement met. The next read of the roots reads theirs again (`rereadPart.ts`). */
   readonly strayed: Set<Held>
+  /** The least face an imprint took at the last sync (`surfaceAtlasMeshImprintsMinSize`). */
+  leastFace: number
   /** The placements held by what they place and where; none where the roots are read as a whole alone. */
   told?: ReturnType<typeof createToldIndex<Held>>
   /** Whether the record of a surface is held on what it wore (`MaterialTable.holds`), and whether a
@@ -643,6 +645,7 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
     version: 0,
     stale: false,
     strayed: new Set<Held>(),
+    leastFace: NaN,
     holds: () => false,
     holding: false,
   }
@@ -724,6 +727,16 @@ function setImprints(state: PlacementState, imprints: readonly MeshImprints[]) {
   state.stale = true
 }
 
+/** Whether the least face an imprint takes is another than at the last sync: the placements the cache did not follow are told
+ *  again at the next poll. */
+function admitsOthers(state: PlacementState, { settings }: SurfaceAtlas) {
+  const least = settings.surfaceAtlasMeshImprintsMinSize
+  if (least === state.leastFace) return false
+  state.leastFace = least
+  for (const entry of state.held) if (!entry.followed) entry.version = NaN
+  return true
+}
+
 /** What syncs the placements of `state` (`Syncing`), found by where they stand from now (`createToldIndex`). */
 function syncingOf(state: PlacementState): Syncing {
   const reading = createReading()
@@ -781,7 +794,7 @@ export function createImprintPlacements(imprints: readonly MeshImprints[]) {
       ) {
         state.holds = holds
         const reread = relist(syncing, cache, roots, epoch, runtimeImprints)
-        polls.due(cache, channelsOfRank, reread, channelsRevision)
+        polls.due(cache, channelsOfRank, admitsOthers(state, cache) || reread, channelsRevision)
       },
       setImprints(imprints: readonly MeshImprints[]) {
         setImprints(state, imprints)
