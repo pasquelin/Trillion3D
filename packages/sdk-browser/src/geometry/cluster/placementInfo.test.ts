@@ -202,8 +202,16 @@ test('a placement that joins thousands writes its record and its results alone, 
     [COUNT * PLACEMENT_INFO_BYTES, PLACEMENT_INFO_BYTES],
     [0, 16],
   ])
-  info.renumber(renumberingOf(COUNT + 1, (rank) => rank !== 7))
-  info.joined(COUNT + 1)
+  // Past the room of its table, it is sent with the others, none of them made again.
+  info.joined(COUNT + 9)
   flush()
-  assert.equal(made.length, COUNT + 1)
+  assert.deepEqual(
+    made,
+    [1, 2, 3, 4, 5, 6, 7, 8].map((k) => COUNT + k),
+  )
+  assert.deepEqual(writes[0], [0, (COUNT + 9) * PLACEMENT_INFO_BYTES])
+  info.renumber(renumberingOf(COUNT + 9, (rank) => rank !== 7))
+  info.joined(COUNT + 9)
+  flush()
+  assert.equal(made.length, COUNT + 9)
 })
