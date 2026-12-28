@@ -42,6 +42,7 @@ import {
   markImageGroups,
 } from '../../../lighting/bounce/pool/poolMarkWgsl.ts'
 import { POOL_FINISH_SHADER, POOL_SHADER } from './poolWgsl.ts'
+import { POOL_ORDERED_SHADER, runsInOrder } from './poolOrderedWgsl.ts'
 import type { MarkProbes, MarkSurface, PoolStats } from '../../../lighting/bounce/pool/marks.ts'
 import { uniformBuffer } from '../../../gpu/core/uniformBlock.ts'
 
@@ -178,10 +179,9 @@ const compileFinish = oncePerDevice(async (device: GPUDevice) => {
   return { finishLayout, ...finish }
 })
 
-/** The pool's own kernels (`compilePool`): its module, its layout and its pipelines by entry point —
- *  made once for a device, kept when the finish pass's are refused. */
-const compileKernels = oncePerDevice(async (device: GPUDevice) => {
-  const module = await createCheckedShaderModule(device, POOL_SHADER, 'BOUNCE_POOL')
+/** The pool's own kernels (`compilePool`), the program `shader`'s: its module, its layout and its pipelines by entry point. */
+async function buildKernels(device: GPUDevice, shader: string) {
+  const module = await createCheckedShaderModule(device, shader, 'BOUNCE_POOL')
   const layout = device.createBindGroupLayout({
     entries: [
       computeBufferEntry(B.grid, 'uniform'),
@@ -211,15 +211,23 @@ const compileKernels = oncePerDevice(async (device: GPUDevice) => {
     'publishTable',
   ] as const)
   return { layout, pipelines }
-})
+}
 
-/** The pool's kernels and the finish pass's, compiled side by side, never one waiting for the other's
+/** The pool's own kernels, made once for a device, kept when the finish pass's are refused: a play's, and a reference's, which take
+ *  their slots and their budget in order (`POOL_ORDERED_SHADER`). */
+const compileKernels = oncePerDevice((device: GPUDevice) => buildKernels(device, POOL_SHADER))
+const compileOrdered = oncePerDevice((device: GPUDevice) =>
+  buildKernels(device, POOL_ORDERED_SHADER),
+)
+
+/** The pool's kernels, `ordered` or not, and the finish pass's, compiled side by side, never one waiting for the other's
  *  answer: made once for a device, whatever the pool they run over; one refused is asked again by
  *  the next pool, the other kept (`oncePerDevice`), never compiled twice. */
-const compilePool = oncePerDevice(async (device: GPUDevice) => {
-  const [kernels, finish] = await Promise.all([compileKernels(device), compileFinish(device)])
-  return { ...kernels, ...finish }
-})
+async function compilePool(device: GPUDevice, ordered: boolean) {
+  const own = ordered ? compileOrdered(device) : compileKernels(device)
+  const [kernels, finish] = await Promise.all([own, compileFinish(device)])
+  return { ...kernels, ...finish, ordered }
+}
 
 /** What one image asks of the pool's pass: the budget in probes, the probes its queue may hold (`queueProbes`, the block of the queue the probe cache's
  *  atlases follow), the frames a probe nothing reads is kept, the factors the image is
@@ -352,9 +360,11 @@ function encodePoolKernels(
 ) {
   const { pipelines } = compiled
   pass.setBindGroup(0, groups.kernels)
+  const inOrder = (name: string) => compiled.ordered && runsInOrder(name)
   const over = (name: keyof typeof pipelines, threads: number) => {
     pass.setPipeline(pipelines[name])
-    pass.dispatchWorkgroups(workgroupCount(threads, WORKGROUP_THREADS), 1, 1)
+    const groups = inOrder(name) ? 1 : workgroupCount(threads, WORKGROUP_THREADS)
+    pass.dispatchWorkgroups(groups, 1, 1)
   }
   const alone = (name: keyof typeof pipelines) => over(name, 1)
   /** A kernel of the finish pass (the arguments over the slots ever given, written from `high`; the arguments over the queue), the kernels' group set back after it. */
@@ -366,6 +376,7 @@ function encodePoolKernels(
   }
   /** A kernel a slot, over the slots ever given (`high`), none while none was. */
   const slots = (name: keyof typeof pipelines) => {
+    if (inOrder(name)) return alone(name)
     pass.setPipeline(pipelines[name])
     pass.dispatchWorkgroupsIndirect(args, POOL_ARGS.slots * 4)
   }
@@ -397,6 +408,8 @@ interface PoolParts {
   surfaceMarks: boolean
   /** Whether the cells take adaptive probes where the pixels miss the interpolation (the diffuse grid's: `diffuseGridAdaptivePlacement`); the others' results are the same without. */
   adaptive: boolean
+  /** Whether the slots and the budget are taken in order, never by the race of the device's threads: a reference's (`POOL_ORDERED_SHADER`). */
+  ordered: boolean
 }
 
 /** What the pool keeps between two images. */
@@ -482,7 +495,7 @@ async function createPoolKit(
   const shape = poolShapeOf(cascades)
   const buffers = createPoolBuffers(device, cascades.probes, shape, parts.adaptive)
   const [made, image, probe] = await Promise.allSettled([
-    compilePool(device),
+    compilePool(device, parts.ordered),
     parts.surfaceMarks && createImageMarks(device, parts.grid, buffers.marks, buffers.params),
     parts.surfaceMarks && createProbeMarks(device, parts.grid, buffers.marks),
   ])

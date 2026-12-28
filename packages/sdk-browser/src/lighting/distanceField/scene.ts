@@ -41,10 +41,13 @@ export function createDistanceFieldScene(
   gate: LandingGate,
   runtime?: RuntimeField,
   ended?: EndedFields,
+  /** Whether the scene is a reference's, its field's pages given in order (`globalPipelinesOf`). */
+  ordered = false,
 ) {
   // The device's, made ahead where the session will need them (`startDistanceFieldPrograms`).
-  const pipelines = globalPipelinesOf(device)
-  const meshes = createMeshFieldScene(device, fields, pipelines.layouts.scene, runtime, ended)
+  const pipelines = globalPipelinesOf(device, ordered)
+  const { scene: sceneLayout } = pipelines.layouts
+  const meshes = createMeshFieldScene(device, fields, sceneLayout, runtime, ended, ordered)
   const field = createGlobalField(device, pipelines)
   const none = createNoGlobalField(device)
   let occlusionDistance = DEFAULT_OCCLUSION_DISTANCE

@@ -263,6 +263,9 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     /** The bind group entries of the reads from `first`, over the resources now, none while off. */
     readEntries: (first: number, none: ReadResources) =>
       globalReadGroupEntries(first, { buffer: viewBuffer }, state.res ?? none),
+    /** The field composited whole at its next update, its pages taken from a list made anew: the places the updates before gave them are
+     *  forgotten (`restartLight`). */
+    restart: () => release(state),
     dispose() {
       release(state)
       viewBuffer.destroy()

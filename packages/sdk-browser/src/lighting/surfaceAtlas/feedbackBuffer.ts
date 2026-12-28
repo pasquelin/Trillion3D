@@ -20,6 +20,7 @@ import {
   WORKGROUP_THREADS,
 } from '../../gpu/dispatch/grid.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { pairsInOrder } from '../../gpu/core/listInOrder.ts'
 import { createReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { FEEDBACK_AT, FEEDBACK_HEADER_WORDS, feedbackWords } from './feedbackLayout.ts'
 import {
@@ -271,25 +272,32 @@ function createFeedbackBuffer(device: GPUDevice) {
   })
 }
 
-/** The ring the compacted list is read back through, handing each list that came back to `received`. */
-function createFeedbackRing(device: GPUDevice, received: (feedback: Feedback) => void) {
+/** The ring the compacted list is read back through, handing each list that came back to `received`, in the order of its values where
+ *  `ordered`. */
+function createFeedbackRing(
+  device: GPUDevice,
+  ordered: boolean,
+  received: (feedback: Feedback) => void,
+) {
   return createReadbackRing<number>(
     device,
     { label: 'Trillion3D surface atlas feedback readback', bytes: 16, count: IN_FLIGHT },
     (mapped, _staging, bufferSize) => {
-      const words = new Uint32Array(mapped.slice(0))
-      received({ words, capacity: words.length / 2, bufferSize })
+      const words = new Uint32Array(mapped.slice(0)),
+        capacity = words.length / 2
+      if (ordered) pairsInOrder(words, 2, Math.min(words[0], capacity - 1))
+      received({ words, capacity, bufferSize })
     },
   )
 }
 
-/** The surface atlas's feedback on `device`. */
-export function createSurfaceFeedback(device: GPUDevice) {
+/** The surface atlas's feedback on `device`; `ordered`, a reference's, whose pages take their places in one order (`pairsInOrder`). */
+export function createSurfaceFeedback(device: GPUDevice, ordered = false) {
   const compaction = createCompaction(device)
   const rays = createFeedbackBuffer(device)
   let latest: Feedback | undefined
   let active = false
-  const ring = createFeedbackRing(device, (feedback) => (latest = feedback))
+  const ring = createFeedbackRing(device, ordered, (feedback) => (latest = feedback))
   return joined({
     /** The buffer of the image `begin` made ready, none where the image writes no feedback. */
     get buffer() {

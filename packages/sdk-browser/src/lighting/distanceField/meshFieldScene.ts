@@ -168,6 +168,7 @@ function createSceneParts(
   sceneLayout: GPUBindGroupLayout,
   runtime: RuntimeField | undefined,
   ended: EndedFields | undefined,
+  ordered: boolean,
 ): SceneParts {
   const atlas = createAtlasState()
   const meshes = tilesOf(new Map(), fields)
@@ -179,7 +180,7 @@ function createSceneParts(
     tracker: createObjectTracker(meshes, atlas, runtime, ended),
     hlod: createHlodObjects(fields),
     objects,
-    streaming: createStreaming(device, sceneLayout),
+    streaming: createStreaming(device, sceneLayout, ordered),
     budget: createBudget(),
     group: createSceneGroup(device, sceneLayout, objects),
     revision: 0,
@@ -187,15 +188,16 @@ function createSceneParts(
   }
 }
 
-/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`. */
+/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`; `ordered`, a reference's (`createStreaming`). */
 export function createMeshFieldScene(
   device: GPUDevice,
   fields: readonly MeshField[],
   sceneLayout: GPUBindGroupLayout,
   runtime?: RuntimeField,
   ended?: EndedFields,
+  ordered = false,
 ) {
-  const scene = createSceneParts(device, fields, sceneLayout, runtime, ended)
+  const scene = createSceneParts(device, fields, sceneLayout, runtime, ended, ordered)
   const { atlas, objects, tracker, streaming } = scene
   return {
     atlas,
