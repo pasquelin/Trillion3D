@@ -610,9 +610,9 @@ export function createPolls(
       state.polled = 0
       const due = reading.due(reread || state.holding, channelsRevision)
       state.holding = false
-      if (due === POLL_NONE && !slots.owing()) return
+      if (due === POLL_NONE && !slots.owed.size) return
       if (due === POLL_ALL || !pollWritten(cache, channelsOf)) pollAll(cache, channelsOf)
-      slots.polled()
+      slots.owed.clear()
       reading.polled(channelsRevision)
     },
   }
