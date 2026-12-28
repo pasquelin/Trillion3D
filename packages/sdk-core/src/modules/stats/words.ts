@@ -2774,7 +2774,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
   'reason.casterSettling': word(
     'shadow casters settling',
-    'Shadow casters moved recently: their shadows are still settling.',
+    'Something moved recently: its shadows are still settling.',
   ),
   'reason.noisePhase': word(
     'noise phase',

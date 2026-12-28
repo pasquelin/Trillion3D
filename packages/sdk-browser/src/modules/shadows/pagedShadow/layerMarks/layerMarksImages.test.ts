@@ -18,11 +18,16 @@ const place = (degrees: number, metres: number) => {
 const lens = (scale: number) =>
   Float64Array.of(scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0)
 
-/** What moves by itself, no revision announcing it: a skinned placement whose record moves where `moving`. */
-const skinned = (rt: Awaited<ReturnType<typeof ready>>['rt'], moving: boolean) =>
+/** What moves by itself, no revision announcing it: a skinned placement whose record moves where `moving`, the second of two records and the
+ *  sixth placement; `poses` how many times a bank's tracks moved what they draw. */
+const skinned = (rt: Awaited<ReturnType<typeof ready>>['rt'], moving: boolean, poses = 0) =>
   void Object.assign(rt.vis, {
     deformationCompute: {},
-    deformation: { tracks: { count: 0 }, frame: { moving: [0, +moving] } },
+    deformation: {
+      tracks: { count: 1, poses },
+      frame: { moving: [0, +moving] },
+      entryOf: (rank: number) => [0, -1, -1, -1, -1, 1][rank] ?? -1,
+    },
   })
 
 /** The second layer deformed, its record that of placement `rank`, of the two only the second moving. */
@@ -110,7 +115,8 @@ test('the marks are drawn at once where the pages held would not be those the la
     'a light new or moved': ({ cache }) => void (cache.mapsDropped = true),
     'another resolution bias': ({ cache }) => void (cache.pressureBias = 0.5),
     'another focus': ({ maps }) => void (maps.dof.focusDistance = 3),
-    'a layer its skeleton moves': ({ rt }) => layerDeforms(rt, 1),
+    'a layer its skeleton moves': ({ rt }) => layerDeforms(rt, 5),
+    'a capture': ({ rt }) => void (rt.capture.capturing = true),
     'a layer less': ({ rt }) => void rt.blendState.runCount--,
     'another view': ({ rt }) => void Object.assign(rt.gpu, { viewKey: rt.gpu.viewKey && {} }),
     'another size': ({ image }) => void (image.view!.viewSize[0] /= 2),
@@ -130,8 +136,11 @@ test('the marks are drawn at once where the pages held would not be those the la
       const views = rt.blendState.viewGroups as WeakMap<object, unknown>
       views.set(rt.gpu.viewKey!, { identity: { slot: 0 }, sharedGroups: [], filteredGroups: [] })
     }
-    // Throttled maps have a stage of their own, which this session did not make: what is held is asked alone.
+    // Throttled maps have a stage of their own, compiled once asked: what is held then is asked alone.
     if (name === 'throttled maps') {
+      made.next(image)
+      assert.equal(made.image.holdsLayers, true, 'its program compiles')
+      await new Promise((done) => setTimeout(done))
       made.next(image)
       assert.equal(made.image.holdsLayers, false, name)
     } else assert.equal(made.next(image), true, name)
@@ -171,17 +180,38 @@ test('a view that held pages over marks something moved since goes on until they
     seen('000001100000', (on) => skinned(rt, on)),
     'ooooDooooooo',
   )
+  // The tracks of an animation bank: paused, they move nothing, and the view rests.
+  let poses = 0
+  skinned(rt, false)
+  next()
+  const paused = seen('00001100000000000000', (on) => skinned(rt, false, (poses += +on))).slice(12)
+  assert.match(paused, /^[.D]+$/, 'nothing is owed')
+  assert.ok(seen('1', (on) => skinned(rt, false, (poses += +on))).match(/[oD]/), 'they play')
 })
 
 test('marks an image was to draw and could not are drawn by the next that can', async () => {
-  const { next, rt } = await images()
+  const { next, rt, image } = await images()
   assert.deepEqual([next(), next()], [true, false])
   const source = rt.vis.blendPipelines!.layerMarks
   // Programs built again whose mark still compiles.
   const other = { ...source, translucentShadow: { quality: 1, localShadows: true } }
   Object.assign(rt.vis.blendPipelines!, { layerMarks: other })
-  assert.equal(next(), false)
-  assert.equal(next(), false)
+  for (let k = 0; k < 2; k++)
+    assert.deepEqual([next(), image.holdsLayers], [false, true], 'the pages asked before are held')
   await new Promise((done) => setTimeout(done))
   assert.equal(next(), true)
+})
+
+test('a refused program holds no page: they would stay those of the image that asked them', async () => {
+  const { next, rt, image } = await images()
+  assert.deepEqual([next(), next()], [true, false])
+  const source = rt.vis.blendPipelines!.layerMarks
+  Object.assign(rt.gpu.device!, {
+    createRenderPipelineAsync: () => Promise.reject(new Error('refused')),
+  })
+  const other = { ...source, translucentShadow: { quality: 2, localShadows: false } }
+  Object.assign(rt.vis.blendPipelines!, { layerMarks: other })
+  assert.deepEqual([next(), image.holdsLayers], [false, true], 'it compiles')
+  await new Promise((done) => setTimeout(done))
+  assert.deepEqual([next(), image.holdsLayers], [false, false], 'refused')
 })

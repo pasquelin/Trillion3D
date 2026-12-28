@@ -64,8 +64,11 @@ function crowd(looping: boolean, read = true) {
   const image = (...steps: number[]) => {
     for (const seconds of steps) advanceBankClocks(scene, seconds)
     tracks.write(settings.scale, settings.blend)
+    const { poses } = tracks
     tracks.play(VOTERS, settings.minScreenSize)
-    return tracks.playing.some((banked) => banked.moved)
+    const moved = tracks.playing.some((banked) => banked.moved)
+    assert.equal(tracks.poses > poses, moved, 'the count of the poses moves with them, and stands')
+    return moved
   }
   return { image, owner, mesh, settings, track }
 }
