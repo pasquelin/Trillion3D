@@ -142,10 +142,10 @@ test('a run holds its images to the anchor, says a path with none, and writes it
 test('a change of look is anchored again only when asked, the moves said', (t) => {
   const file = join(dir(t), 'p-walk.anchor.json')
   writeAnchor(file, makeAnchor(run(file), seen('ref'), decode))
-  const lines = rewriteAnchor({ ...run(file), commit: 'd84d44d068' }, seen('half'), '', decode)
+  const lines = rewriteAnchor({ ...run(file), commit: '9ccc3816c5' }, seen('half'), '', decode)
   assert.deepEqual(lines.slice(0, 2), [
-    `anchor: ${file} written from the references of d84d44d068`,
-    'anchor: against the one of e6f4a9e896, 3 of 3 instants moved',
+    `anchor: ${file} written from the references of 9ccc3816c5`,
+    'anchor: against the one of e6ab07f722, 3 of 3 instants moved',
   ])
   assert.match(lines[2], /^anchor: moved p-f0: 50\.0 % of the cells/)
   assert.deepEqual(lines.slice(-2), [

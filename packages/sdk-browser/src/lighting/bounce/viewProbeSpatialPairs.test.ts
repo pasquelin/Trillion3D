@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { groupSpan, spatialFilterShader } from '../../modules/bounce/kit.fixture.ts'
 
-/** The neighbour's light for a texel as the filter made it at the texel, every term of the pair with it (`60e411b69c`). */
+/** The neighbour's light for a texel as the filter made it at the texel, every term of the pair with it (`9f9e7de658`). */
 const AT_THE_TEXEL = `
 fn spGatherNeighbourAtTexel(tile:vec2i,t:vec2u,own:SpProbe,pixel:vec2u,direction:vec3f,hit:f32,relax:bool,surface:bool)->SpNeighbour{
  let none=SpNeighbour(vec4f(0.0),0.0);

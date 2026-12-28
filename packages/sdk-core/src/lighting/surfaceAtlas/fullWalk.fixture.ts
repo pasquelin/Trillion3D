@@ -1,6 +1,6 @@
 // The oracle of the surface atlas's walks (`cullPlacements`, `planRequests`): the full walk the cache made before
 // it kept its answers under the eyes' odometer — every placement judged, every imprint asked, at every image —, the
-// code of `develop` at 45573eeca9 with its memo taken out. `wholeImage` serves an image with it, the rest of the
+// code of `develop` at ebce711010 with its memo taken out. `wholeImage` serves an image with it, the rest of the
 // image the cache's own (`updateSurfaceAtlas` before the walks, `processRequests` after). The full request walk
 // is in `fullWalkPlan.fixture.ts`.
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'

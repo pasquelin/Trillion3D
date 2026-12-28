@@ -31,7 +31,7 @@ import type { Shown } from './waterTargetSizePage.ts'
 const MORE = 1.5
 const BESIDE = 20
 /** The dry bank's dots, by world: the fewest a version of this scene showed (`fewest`), which the places allowed under the water are counted
- *  from at the most, so a bank that shows more allows the water no more; and `develop`'s (`develop`, `b2f24eb67e`), a fifth more of which
+ *  from at the most, so a bank that shows more allows the water no more; and `develop`'s (`develop`, `55b85cb636`), a fifth more of which
  *  this bank may show, as runs of one version differ by it: what the water is given takes nothing from what lies dry. */
 const DRY = {
   rippled: { fewest: 12.1, develop: 54.1 },
