@@ -17,7 +17,7 @@ import {
   PLACEMENT_OBJECT_BITS,
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
-import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { grownLength, resized } from '../../../../math/src/sequence/resized.ts'
 import { rowFadeGroup, rowRandom, type PlacementOf } from '../../placement/rows/rows.ts'
 import {
   compactRuns,
@@ -74,6 +74,8 @@ interface InfoTables {
   outputs: Uint32Array<ArrayBuffer>
   outputsBase: Int32Array
   outputsUsed: number
+  /** The first placements whose results are laid out: a compaction leaves none. */
+  laid: number
   dirty: ReturnType<typeof createChangedRuns>
   outputsDirty: boolean
   grown: boolean
@@ -146,19 +148,20 @@ const make = (s: InfoTables, rank: number) => {
 /** Scratch: a copy's centre. */
 const centre = new Float64Array(3)
 
-/** The deformed results of every placement laid out again, two words a page, the placements that
- *  deform none holding none. */
-const layOutputs = (s: InfoTables, placements: number) => {
-  const { source, outputsBase } = s
-  let used = 0
-  for (let rank = 0; rank < placements; rank++) {
+/** The deformed results of the placements from `from` on laid out behind the others', two words a page, the placements that
+ *  deform none holding none: from 0, those of every placement again. */
+const layOutputs = (s: InfoTables, placements: number, from = 0) => {
+  const { source, outputsBase } = s,
+    held = from ? s.outputsUsed : 0
+  let used = held
+  for (let rank = from; rank < placements; rank++) {
     const list = source.outputs(rank)
     outputsBase[rank] = list?.some(Boolean) ? used : -1
     if (outputsBase[rank] >= 0) used += 2 * source.pageCount(rank)
   }
-  if (s.outputs.length < used) s.outputs = new Uint32Array(Math.max(used, 2 * s.outputs.length))
+  s.outputs = resized(s.outputs, used)
   const { outputs } = s
-  for (let rank = 0; rank < placements; rank++) {
+  for (let rank = from; rank < placements; rank++) {
     const list = source.outputs(rank),
       base = outputsBase[rank]
     if (base < 0) continue
@@ -168,12 +171,12 @@ const layOutputs = (s: InfoTables, placements: number) => {
     }
   }
   s.outputsUsed = used
-  s.outputsDirty = true
+  s.laid = placements
+  s.outputsDirty ||= !from || used > held
 }
-
-/** Every placement's record marked to be made again. */
-const markRange = (s: InfoTables, placements: number) => {
-  for (let rank = 0; rank < placements; rank++) s.dirty.mark(rank)
+/** The records of the placements from `from` on marked to be made again. */
+const markRange = (s: InfoTables, placements: number, from = 0) => {
+  for (let rank = from; rank < placements; rank++) s.dirty.mark(rank)
 }
 
 /** The records sent to `buffer`, whole when `whole` or the table grew, else the runs marked; the
@@ -205,6 +208,13 @@ const remakeAll = (s: InfoTables, placements: number) => {
   markRange(s, placements)
 }
 
+/** The tables fitted to `placements`, the results and the records of those that joined alone made: the others' stand. */
+const joinedTo = (s: InfoTables, placements: number) => {
+  const from = Math.min(s.laid, placements)
+  fit(s, placements)
+  layOutputs(s, placements, from)
+  markRange(s, placements, from)
+}
 /** The tables at the placements `r` keeps (`../../placement/ranks/rankMap.ts`), between two images:
  *  each record moved down to its new rank in place, its words as last made — what the record made
  *  again is compared with, the point a copy is culled at among them (`make`) —, the marks at their
@@ -215,6 +225,7 @@ const renumberInfo = (s: InfoTables, r: Renumbering) => {
   compactRuns(s.words, r, PLACEMENT_INFO_WORDS)
   renumberMarks(s.dirty, r)
   s.count = keptBefore(r, s.count)
+  s.laid = 0
 }
 
 /** The records marked made and written to `buffer`, run by run. */
@@ -257,6 +268,7 @@ export function createPlacementInfo() {
     outputs: new Uint32Array(2),
     outputsBase: new Int32Array(1).fill(-1),
     outputsUsed: 0,
+    laid: 0,
     dirty: createChangedRuns(),
     outputsDirty: true,
     grown: true,
@@ -278,6 +290,8 @@ export function createPlacementInfo() {
     /** The results of the placements laid out again: a root's deformation started or stopped, the
      *  float pool's tail moved. Every placement's record is made again, those that hold a base. */
     layOut: (placements: number) => remakeAll(s, placements),
+    /** Placements joined behind the others, up to `placements`: what a join costs, not the session's. */
+    joined: (placements: number) => joinedTo(s, placements),
     /** The tables at the placements a compaction keeps (`renumberInfo`). */
     renumber: (r: Renumbering) => renumberInfo(s, r),
     /** The records sent to `buffer`, whole when `buffer` is another than the last (or the table

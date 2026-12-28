@@ -104,24 +104,24 @@ interface Scanned {
 }
 const scanned = new WeakMap<object, Scanned>()
 
-/** Whether the roots' offsets are to be read again: something they depend on moved since the last
- *  scan. */
-function stale(rt: WebgpuPagesRuntime, epoch: number) {
+/** The first rank whose root's offsets are to be read: 0 where something they depend on moved since the last scan, that of the first
+ *  root that joined where nothing else did, none past the last. */
+function staleFrom(rt: WebgpuPagesRuntime, epoch: number) {
   const last = scanned.get(rt.vis.rootOffsets),
     roots = rt.layout.selectionRoots,
     revision = rt.layout.rootIndex.revision,
     switches = offsetSwitchEdits(),
     { rasters } = rt.vis
-  if (
+  const stands =
     last &&
     last.epoch === epoch &&
     last.roots === roots &&
-    last.length === roots.length &&
+    last.length <= roots.length &&
     last.revision === revision &&
     last.switches === switches &&
     last.rasters === rasters
-  )
-    return false
+  const from = stands ? last.length : 0
+  if (stands && from === roots.length) return from
   scanned.set(rt.vis.rootOffsets, {
     epoch,
     roots,
@@ -130,7 +130,7 @@ function stale(rt: WebgpuPagesRuntime, epoch: number) {
     switches,
     rasters,
   })
-  return true
+  return from
 }
 
 /** A root's pages were or are `pages`, others than the last scan read: where they wear an offset, the
@@ -147,7 +147,8 @@ export function offsetsMoved(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) 
  * are marked as the raster draws them.
  */
 export function followOffsets(rt: WebgpuPagesRuntime) {
-  if (stale(rt, rt.vis.materialTable.offsetEpoch)) readRoots(rt)
+  const from = staleFrom(rt, rt.vis.materialTable.offsetEpoch)
+  if (!from || from < rt.layout.selectionRoots.length) readRoots(rt, from)
   for (const rank of rt.vis.rootOffsets.always())
     if (!(rt.lights.mobility.words[rank] & MOBILITY_SHADOWLESS)) noteDeformed(rt, rank, 0)
 }
@@ -166,14 +167,14 @@ function switchesOfRoot(root: ClusterRoot<PageRec>, node: Object3D | undefined) 
  *  into its own field): its row carries the order, which the coplanar layers read (`../../placement/coplanar/`). */
 const ordered = (node: Object3D | undefined) => (node?.renderOrder ?? 0) !== 0
 
-/** Reads the roots again: which wear an offset the session holds, their reach, the bits of their objects
+/** Reads the roots from rank `from` on: which wear an offset the session holds, their reach, the bits of their objects
  *  and the words of their rows — those of a root whose words changed written again. */
-function readRoots(rt: WebgpuPagesRuntime) {
+function readRoots(rt: WebgpuPagesRuntime, from: number) {
   const { rootOffsets: held, rasters, materialTable } = rt.vis,
     { viewHidden } = rt.layout,
     roots = rt.layout.selectionRoots,
     epoch = materialTable.offsetEpoch
-  for (let rank = 0; rank < roots.length; rank++) {
+  for (let rank = from; rank < roots.length; rank++) {
     const root = roots[rank]!,
       facts = factsOf(root.pages, epoch, rasters)
     const node = rootSource(root),
