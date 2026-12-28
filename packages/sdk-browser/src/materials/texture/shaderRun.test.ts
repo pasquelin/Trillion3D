@@ -117,7 +117,7 @@ test('a block comment is skipped as WGSL skips it: between tokens, over lines, n
 })
 
 // The runner, all doubles, made an integer of a quotient only at a return, an index or a constructor:
-// `pixel/vec2u(SP_GROUP)` inside an expression gave fractions where WGSL truncates (974ce715c6). The
+// `pixel/vec2u(SP_GROUP)` inside an expression gave fractions where WGSL truncates (1548633b01). The
 // operands' types — parameters, locals, literals, casts, module values, members — tell it now.
 test('a division or a remainder of integers truncates toward zero wherever it stands, by its operands’ types; a float one does not', () => {
   type V = number[]

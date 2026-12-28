@@ -1,7 +1,7 @@
 // A quiet view whose offsets sway with a moving clock: no image of it is still (`imageStill`), so its
 // temporal history converges on nothing while the clock runs, and every image is drawn for that clock
 // (`graphsAnimated`), never for a convergence that cannot end — `hiddenClocks.test.ts`'s member shown
-// again, whose images all named `taaConverging` or what a change left unsettled once 298e06162e made
+// again, whose images all named `taaConverging` or what a change left unsettled once e587c460be made
 // such images not still. The clock stood, the images are still and the history converges on them,
 // the view drawn for it till it is whole.
 import test from 'node:test'

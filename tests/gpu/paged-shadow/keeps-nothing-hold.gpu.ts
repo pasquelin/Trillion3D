@@ -2,7 +2,7 @@
 // maps keep their pages is: the page (`keepsNothingHoldPage.ts`) opens a floor and a box in a fresh
 // world a case and draws each until its view holds. Under a casting sun: the defaults, a box standing
 // for a first-person one (the sun's first-person clipmap), `shadowPrefilteredDistant`,
-// `shadowForceInvalidateDirectional`, `shadowCache` off — red at 507fb06799's parent for the
+// `shadowForceInvalidateDirectional`, `shadowCache` off — red at 3e0a219e99's parent for the
 // first-person, prefiltered and forced cases: such a map, drawn uncached on every frame, was a cause
 // of the maps' settle on every frame. Under a distant spot (`shadowDistantLightMode` 2) — red before
 // the distant turn's cure: its turn in the schedule drew it again on every frame —, and that spot with

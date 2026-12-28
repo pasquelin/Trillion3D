@@ -2,7 +2,7 @@
   "format": "trillion3d-ghost-anchor/1",
   "page": "ragdoll-wall-slide",
   "path": "wallSlidePush",
-  "commit": "e6f4a9e8961daea981407342ac2fe9ea5bc25f67",
+  "commit": "e6ab07f72250df63e70fbe6ff2fbe734466e1d3d",
   "grid": [48, 32],
   "instants": [
     {

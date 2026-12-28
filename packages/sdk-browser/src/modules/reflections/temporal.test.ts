@@ -154,8 +154,8 @@ test('the accumulation holds a history within its neighbourhood, carries its sec
   // a history is held within the neighbourhood: twice its extent for a reconstructed sample, its own noise only where it was read at rest, by the lobe’s rough share
   {
     // The scatter the box reaches at rest (temporalNoise.test.ts), none for a history read between texels nor for a true mirror, a near
-    // mirror's by its rough share (56dd038e7d, temporalWidened.test.ts); the window's extent, twice for a reconstructed sample, named apart
-    // since the box without the scatter decides whether a history settles (903df2ccc8, temporalWidened.test.ts).
+    // mirror's by its rough share (298c400717, temporalWidened.test.ts); the window's extent, twice for a reconstructed sample, named apart
+    // since the box without the scatter decides whether a history settles (4850e90e4f, temporalWidened.test.ts).
     assert.match(text, /let spread=window\.extent\*select\(1\.0,2\.0,reconstructed\);/)
     assert.match(text, /let extent=max\(spread,vec3f\(scatter\)\);/)
     assert.match(text, /temporalBox\(window,spread,scatter,mirrorShare\)/)
@@ -169,7 +169,7 @@ test('the accumulation holds a history within its neighbourhood, carries its sec
     // Its spread round its own luminance kept round the clamped one's (temporalNoise.test.ts).
     assert.match(text, /moment=mix\(heldSpread\+clampedLuminance\*clampedLuminance,moment,fresh\);/)
     assert.doesNotMatch(text, /variance/, 'the history stores a moment, never a variance')
-    // The light made finite and held above zero, then rounded into its halves by chance (34eb248988), which keeps it finite, above zero and
+    // The light made finite and held above zero, then rounded into its halves by chance (f922f54327), which keeps it finite, above zero and
     // within a step of a half (temporalStored.test.ts).
     assert.match(
       text,
@@ -276,7 +276,7 @@ test('a fresh hit is held at the miss distance, 65504 cm, as far as a ray goes; 
 test('a view cut, a lit image no cut has left alone and the temporal setting off each start the history again: the pixel keeps its fresh light and counts no image', () => {
   const written = (traced: number, accumulating: boolean) =>
     temporalPixelOf(0.5, {
-      // No movers' list this image (`reflectionMoversListed`, which every pixel asks since 2fe3b93e12).
+      // No movers' list this image (`reflectionMoversListed`, which every pixel asks since f5f90a55d3).
       reflectionView: { traced: [traced, 0, 0, 0], lobe: [0, 0, 0, 0], temporal: [0, 0, 0, 0] },
       reflectionDone: () => accumulating,
     })
