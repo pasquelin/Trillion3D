@@ -7,6 +7,7 @@
  * pages streamed under the budget. Packed, a cover costs the root region its own bytes — a grain of
  * the root region holds one root page (`../pages/pool/placement.ts`) —, never a grain a page: a
  * content cut on one level, every cluster a root, takes as many root pages as its bytes fill.
+ * Its finer pages are packed alike, in streaming pages (`PageRec.streamUnit`).
  */
 import type { PageRec } from '../selection/types.ts'
 import { hasPage, pageAddress, paddedPageBytes } from '../rows/page/pageSlots.ts'
@@ -66,15 +67,42 @@ export function runtimeRootPages(pages: readonly PageRec[]) {
  * pages at most.
  */
 export function packRuntimeCover(records: readonly PageRec[]) {
+  const cover = runtimeRootPages(records)
+  pack(cover, 'rootUnit', '#root')
+  const covered = new Set(cover)
+  pack(streamedPages(records, covered), 'streamUnit', '#stream')
+}
+
+/** `pages` packed in their order in streaming pages of `ROOT_PAGE_BYTES` at most, each named by
+ *  its first page and `suffix`: the place of each written in its `field`. */
+function pack(pages: readonly PageRec[], field: 'rootUnit' | 'streamUnit', suffix: string) {
   let unit = '',
     filled = ROOT_PAGE_BYTES
-  for (const page of runtimeRootPages(records)) {
+  for (const page of pages) {
     const bytes = paddedPageBytes(page)
     if (filled + bytes > ROOT_PAGE_BYTES) {
-      unit = `${pageAddress(page)}#root`
+      unit = `${pageAddress(page)}${suffix}`
       filled = 0
     }
-    page.rootUnit = { unit, offset: filled }
+    page[field] = { unit, offset: filled }
     filled += bytes
   }
+}
+
+/**
+ * The pages of `records` past the cover, in the order they are packed in streaming pages
+ * (`PageRec.streamUnit`), as the cook bundles a compiled mesh's: coarsest groups first, a group's
+ * pages side by side. So a page's parents, of a coarser group, lie in its streaming page or in one
+ * before it: no two streaming pages depend on each other. A cluster a streaming page, a large
+ * mesh's quick cut asked thousands of reads and installs, 128 a frame: seen from near, it stood
+ * seconds at its coarsest (#1606). A page with no geometry page, rewritten in place, stays alone.
+ */
+function streamedPages(records: readonly PageRec[], covered: ReadonlySet<PageRec>) {
+  const streamed = records.filter(
+    (page) => hasPage(page) && page.geometryPage && page.group != null && !covered.has(page),
+  )
+  const level = new Map<number, number>()
+  for (const { group, level: own = 0 } of streamed)
+    level.set(group!, Math.max(level.get(group!) ?? 0, own))
+  return streamed.sort((a, b) => level.get(b.group!)! - level.get(a.group!)! || a.group! - b.group!)
 }
