@@ -91,6 +91,8 @@ export const ITEM_FLAGS_WORD = ITEM.flags
 export const ITEM_MATERIAL_WORD = ITEM.material
 /** The deformation word's place in a record, none where the item is not deformed. */
 export const ITEM_DEFORM_WORD = ITEM.deform
+/** The placement word's place in a record (`NO_PLACEMENT`). */
+export const ITEM_PLACEMENT_WORD = ITEM.placement
 /** The offset word's place in a record, none where no offset moves its vertices. */
 export const ITEM_WPO_WORD = ITEM.wpo
 /** The placement word of an item no root of the cut places: its motion is none the poses can tell. */

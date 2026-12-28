@@ -14,6 +14,10 @@ export const castersSettling = (rt: WebgpuPagesRuntime) =>
   shadowsDrawn(rt) &&
   !!rt.lights.pagedShadow?.state.cache.acceptsInvalidations()
 
+/** Whether something moved since the pages of the image's see-through surfaces were asked (`PagedShadowSettle.layersOwed`): the view is drawn until they are. */
+export const layersOwed = (rt: WebgpuPagesRuntime) =>
+  !!rt.lights.pagedShadow?.settle.layersOwed && shadowsDrawn(rt)
+
 /** The moves of the shadow casters an image that draws shadows has seen, -1 in one that draws none: what the light the bounce's probes trace
  *  crosses moves with them, whether the shadow pages are cached (`castersSettling`) or drawn anew at each image (#1773). Those of a caster
  *  that pins its shadows to the cache count only while no cache holds them: held, its shadow stands however it moves. */

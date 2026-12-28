@@ -142,9 +142,9 @@ strands' draws its code lends as it loads), `kit.fixture.ts` the tests' and the 
 passes' programs, its code as its family loads it).
 
 The water keeps it so (`modules/water/`, the world's `SlotGate` and its `createSlotLife`): the
-thin water's passes — its depth among the layers the sun's page marking reads, its copies,
+thin water's passes — its depth, its copies,
 tiles, shading, sun and composite within the transparents — and their own programs, drawn behind a
-row of the renderer's pass slots (`WATER_SLOT`: `markedLayers`, `inTransparents`), on by default.
+row of the renderer's pass slots (`WATER_SLOT`: `inTransparents`), on by default.
 The module is a switch over the setting `thinWater`, not the setting itself: a world that
 says nothing draws exactly as before the module, and a saved scene, the page (`createWorld`'s
 options, `world.thinWater`), the explorer (`setThinWater`) or the editor that writes

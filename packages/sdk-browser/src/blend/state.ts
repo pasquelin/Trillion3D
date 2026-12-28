@@ -179,6 +179,8 @@ function translucentState() {
      *  (`ITEM.deform`, `ITEM.wpo`): its layer may move by itself with no pose moved, wherever a
      *  deformation or an offset that reads a clock moves (`layerMovers`). Set with the records. */
     unposed: false,
+    /** Of those, one is deformed (`ITEM.deform`): it goes as far as its skeleton takes it (`holdsLayerPages`). Set with the records. */
+    deformed: false,
     /** An item's object is in a light group set other than the default's (`ITEM_NEEDS.channelled`): the
      *  translucent lights hold the test of the channels (`ContractKey.channelless`). Set with the records. */
     channelled: false,
