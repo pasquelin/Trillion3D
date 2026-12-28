@@ -116,7 +116,7 @@ export async function runProofs(args = process.argv.slice(2)) {
   takeBenchLock(chrome ? 'Chrome proofs' : 'GPU proofs')
   // Cooked under the lock: a compile beside a measurement would disturb it.
   const { compileCaches } = await import('../../scripts/native/scene-caches.ts')
-  compileCaches()
+  await compileCaches()
   const excluded = reportedExclusions(suffix)
   if (targets.length === 0 && excluded.length > 0)
     console.log(`${excluded.length} proofs excluded:\n${excluded.join('\n')}\n`)
