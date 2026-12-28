@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { rootBlended } from '../../geometry/selection/collectBlend.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { createClusterState } from '../../geometry/cluster/clusterState.ts'
@@ -14,14 +15,18 @@ export type WebgpuPagesLayout = ReturnType<typeof createWebgpuPagesLayout>
 /** A root as the transparent pass counts its pages. */
 type BlendedRoot = { pages: readonly { transparent?: boolean }[] }
 
-/** The pages of `root` the transparent pass draws: those whose page is blended (`PageRec.transparent`),
- *  wherever its root is filed. */
-const blendedPagesOf = (root: BlendedRoot) =>
-  root.pages.reduce((total, page) => total + (page.transparent ? 1 : 0), 0)
+const blendedOf = (pages: BlendedRoot['pages']) =>
+  pages.reduce((sum, page) => sum + (page.transparent ? 1 : 0), 0)
 
-/** The pages of `roots` the transparent pass draws (`blendedPagesOf`). */
-export const blendedPageCountOf = (roots: readonly BlendedRoot[]) =>
-  roots.reduce((total, root) => total + blendedPagesOf(root), 0)
+/** The pages of `roots` the transparent pass draws: those whose page is blended
+ *  (`PageRec.transparent`), wherever its root is filed. Counted once a primitive, whose placements
+ *  share one array of pages. */
+export function blendedPageCountOf(roots: readonly BlendedRoot[]) {
+  const counted = new Map<BlendedRoot['pages'], number>()
+  let total = 0
+  for (const { pages } of roots) total += entryOf(counted, pages, blendedOf)
+  return total
+}
 
 /** The roots of the cut in order, the packed pages they make, and the one catalogue over them. */
 function packedCatalogue(setup: WebgpuPagesSetup) {

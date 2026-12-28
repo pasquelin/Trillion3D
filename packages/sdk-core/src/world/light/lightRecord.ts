@@ -136,7 +136,8 @@ function recordFacing(
 
 /** What only a directional light records: its angular radius, its atmosphere sun and its priority. */
 function recordSun(light: Light, record: SceneLight) {
-  if (light.angularRadius > 0) record.angularRadius = light.angularRadius
+  // 0 too: a record without one takes the setting's disk.
+  record.angularRadius = light.angularRadius
   if (light.softAngle > 0) record.softAngle = light.softAngle
   if (!light.atmosphereSun) record.atmosphereSun = false
   if (light.atmosphereSunIndex !== 0) record.atmosphereSunIndex = light.atmosphereSunIndex
