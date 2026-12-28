@@ -15,6 +15,9 @@ import { createSceneLightStore } from './store.ts'
 import { baseOf } from './fields.ts'
 import { atmosphereBlock, sunLight } from './store.fixture.ts'
 import type { SceneLight } from './contracts.ts'
+import { LIGHT_SETTINGS } from './contracts.ts'
+import { Light } from '../../world/light/light.ts'
+import { lampRecord, lightFromRecord } from '../../world/light/lightRecord.ts'
 
 const source = sunLight({ id: 'disk', castsShadow: true })
 /** The same light made a point 10 m in range at the origin, with `extra`: what only a sun may carry is refused on it. */
@@ -110,4 +113,14 @@ test('a sun whose disk is a point draws no disk: a radius of 0 is kept, a cosine
   assert.equal(diskSolidAngle(0), 0)
   assert.deepEqual(atmosphereBlock(store, ATMOSPHERE_SLOT.sunDisk), [0, 0, 0, 1])
   assert.equal(atmosphereBlock(store, ATMOSPHERE_SLOT.sunDirection)[3], 1)
+})
+
+test('a sun of no disk is recorded as one, never as the setting’s: its shadow stays hard', () => {
+  for (const angularRadius of [0, 0.01, undefined]) {
+    const sun = new Light('directional', { angularRadius })
+    const record = lampRecord(sun, 'sun', () => 9)!
+    assert.equal(record.angularRadius, angularRadius ?? LIGHT_SETTINGS.sunAngularRadius)
+    assert.equal(lightFromRecord(record).angularRadius, sun.angularRadius)
+  }
+  assert.ok(!('angularRadius' in lampRecord(new Light('spot'), 'spot', () => 9)!), 'a sun’s alone')
 })
