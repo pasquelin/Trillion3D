@@ -85,3 +85,50 @@ test('a finer page that replaces a row shown whole appears at once', () => {
   )
   assert.deepEqual(beside, [0, 0, arrivalWord(11, false)], 'no hole where the first root stood')
 })
+
+test('the records of a mesh are walked once a sync, however many of its roots land', () => {
+  // A flat cut: every page is a root, the last one shown before the others land.
+  const pages = Array.from({ length: 40 }, (_, n) => page(`flat${n}`, { parentError: null }))
+  const slots = pages.map(() => -1)
+  let clock = 0,
+    walks = 0
+  const clusters = createClusterState(
+    pages,
+    undefined,
+    (address) => slots[pages.findIndex(({ url }) => address === url)],
+  )
+  const counted = new Proxy(pages, {
+    get(list, key) {
+      if (key === 'length') walks++
+      return Reflect.get(list, key)
+    },
+  })
+  const { device } = infoTarget(pages.length)
+  const target = {
+    device,
+    infoShift: new Uint32Array(1),
+    buffer: { size: pages.length * CLUSTER_INFO_WORDS * 4 } as GPUBuffer,
+    placement: { baseOfRoot: new Int32Array([0]), packedCount: pages.length },
+    measure() {},
+  }
+  const blank = () => ({ words: new Uint32Array(CLUSTER_INFO_WORDS), classKey: 0, clocks: 0 })
+  const residency = residencyOf(pages, clusters, blank, {
+    roots: [{ pages: counted }],
+    target: () => target,
+    arrives: () => clock > 0,
+    clock: () => clock,
+  })
+  const land = (...ranks: number[]) => {
+    for (const n of ranks) {
+      slots[n] = n
+      clusters.touchPage(n)
+    }
+    walks = 0
+    residency.sync()
+    return walks
+  }
+  land(39)
+  clock = 1
+  const one = land(0)
+  assert.equal(land(...Array.from({ length: 30 }, (_, n) => n + 1)), one, 'thirty roots as one')
+})
