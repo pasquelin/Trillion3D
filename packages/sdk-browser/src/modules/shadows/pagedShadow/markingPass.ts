@@ -20,11 +20,7 @@
  * Pipelines are cached per device and per shader text; bind groups once per frame set (`res.current`,
  * the two in turn), the pixel pass's view group again only when a resource of the view moved.
  */
-import {
-  HELD_PAGES_ENTRY,
-  HELD_PAGES_SPECS,
-  pagedShadowHeldPagesWgsl,
-} from './layerMarks/heldPagesWgsl.ts'
+import { HELD_PAGES_LABEL, HELD_PAGES_SPECS, heldPagesPipe } from './layerMarks/heldPagesWgsl.ts'
 import { LIGHT_KIND } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import {
   PAGED_SHADOW_GROUP_WIDTH,
@@ -403,8 +399,7 @@ const RECT_LABEL = 'pagedShadow.initPageRects',
   COARSE_LABEL = 'pagedShadow.markCoarse',
   DENSE_LABEL = 'pagedShadow.markDense',
   PRUNE_LABEL = 'pagedShadow.pruneLightGrid',
-  PIXELS_LABEL = 'pagedShadow.markPagesFromPixels',
-  HELD_PAGES_LABEL = 'pagedShadow.holdLayerPages'
+  PIXELS_LABEL = 'pagedShadow.markPagesFromPixels'
 /** The pixel pass's programs, by the pixels they mark: the surfaces', or the hair strands' (input `strands`). */
 type PixelsVariant = 'pixels' | 'pixelsStrands'
 const pixelsVariant = (input: PagedShadowInputType): PixelsVariant =>
@@ -472,7 +467,6 @@ type HeldPipes = Partial<
     | 'rect'
     | 'coarse'
     | 'dense'
-    | 'heldPages'
     | `${PixelsVariant}${'' | 'Throttled'}${'' | 'NoLocals'}`
     | 'samples'
     | 'samplesThrottled'
@@ -581,15 +575,6 @@ function pagePipes(
         'pagedShadowMarkCoarse',
         [[...entries(PAGED_SHADOW_COARSE_SPECS), computeUniformEntry(4)]],
       )),
-    /** The hold of the pages the layers asked, made when a layer first marks. */
-    heldPages: () =>
-      (held.heldPages ??= pagedShadowComputePipe(
-        device,
-        HELD_PAGES_LABEL,
-        pagedShadowHeldPagesWgsl(layout),
-        HELD_PAGES_ENTRY,
-        [entries(HELD_PAGES_SPECS)],
-      )),
     /** The dense marking of the classic shadow maps, made when the first frame with `shadowVirtualEnable` off asks for it. */
     dense: () =>
       (held.dense ??= pagedShadowComputePipe(
@@ -688,7 +673,7 @@ export interface PagedShadowMarking {
   /** The target of the blended layers' marks, of `size` cells at least: the largest asked is kept, so that a view and a capture that
    *  alternate make none again — nothing is read of it, and each draws within its own viewport. None past the device's texture edge. */
   layerCells(size: readonly [number, number]): GPUTextureView | undefined
-  /** Whether the layers' pages can be held (`PagedShadowMarkingFrame.holdsLayers`): its program, asked here, has landed. */
+  /** Whether the layers' pages can be held (`PagedShadowMarkingFrame.holdsLayers`): its program, compiled with the layers' mark, has landed. */
   holdsPages(): boolean
   /** The atlas buffer of the classic shadow maps' tiles (`ATLAS_MAP_WORDS` a map), written by the dense marking; none while the maps are virtual or the marking did not run this frame (its pipeline compiling). */
   atlasBuffer(): GPUBuffer | undefined
@@ -1253,7 +1238,7 @@ function encodeMarking(
   // The strands' pages after the surfaces', whichever marked them.
   if (v.hair) markFromStrands(state, pass, v, v.hair, groups, !!frame.throttled)
   if (frame.holdsLayers) {
-    const pages = pipes.heldPages()
+    const pages = heldPagesPipe(device, state.res.layout)
     groups.heldPages ??= state.group(HELD_PAGES_LABEL, pages, HELD_PAGES_SPECS)
     const count = ceilDiv(state.res.layout.poolPages, PAGED_SHADOW_GROUP_WIDTH)
     dispatch(pass, pages, groups.heldPages, undefined, count)
@@ -1335,7 +1320,7 @@ export function createPagedShadowMarking(
     encode: (pass, frame) => encodeMarking(state, pass, frame),
     params,
     layerCells: (size) => layerCellsOf(state, size),
-    holdsPages: () => !!pipes.heldPages().pipeline,
+    holdsPages: () => !!heldPagesPipe(device, res.layout).pipeline,
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
     destroy: () => releaseMarking(state),
   }

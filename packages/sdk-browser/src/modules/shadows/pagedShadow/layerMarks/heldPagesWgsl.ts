@@ -18,7 +18,12 @@ import {
 import { prefilteredDeps } from '../../../../lighting/shadows/pagedShadow/prefilteredWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_DATA_READ_WGSL } from '../../../../lighting/shadows/pagedShadow/projection/projectionDataWgsl.ts'
 import {
+  type PagedShadowComputePipe,
+  pagedShadowComputePipe,
+} from '../../../../lighting/shadows/pagedShadow/passKit.ts'
+import {
   type PagedShadowBindingSpec,
+  pagedShadowBindGroupLayoutEntries,
   pagedShadowBindingsWgsl,
 } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 
@@ -30,10 +35,12 @@ export const HELD_PAGES_SPECS: readonly PagedShadowBindingSpec[] = [
   { resource: 'receiverCover', binding: 3, access: 'read_write' },
   { resource: 'poolPageInfo', binding: 4 },
 ]
+export const HELD_PAGES_LABEL = 'pagedShadow.holdLayerPages'
+/** @internal */
 export const HELD_PAGES_ENTRY = 'pagedShadowHoldLayerPages'
 
 /**
- * THE LAYERS' PAGES HELD, a thread a pool page: a page the layers asked in the last image that drew their marks
+ * @internal THE LAYERS' PAGES HELD, a thread a pool page: a page the layers asked in the last image that drew their marks
  * (`PAGED_SHADOW_PAGE_LAYER`, which the keep rule leaves on it) is asked again, at the place the carry gave it in this image's tables. Whole
  * receiver cover: which cells of it the layers stand on is not kept. A page the pool lost is asked by the next marks.
  */
@@ -63,3 +70,24 @@ export const pagedShadowHeldPagesWgsl = (layout: PagedShadowLayout) =>
       PAGED_SHADOW_FILL_COVER_WGSL,
     ],
   )
+
+const pipes = new WeakMap<GPUDevice, WeakMap<PagedShadowLayout, PagedShadowComputePipe>>()
+
+/** The hold's pipe over the tables of `layout`, made once: compiled with the layers' mark (`layerMarksCompiles`), so that no image asks it. */
+export function heldPagesPipe(device: GPUDevice, layout: PagedShadowLayout) {
+  let made = pipes.get(device)
+  if (!made) pipes.set(device, (made = new WeakMap()))
+  let pipe = made.get(layout)
+  if (!pipe)
+    made.set(
+      layout,
+      (pipe = pagedShadowComputePipe(
+        device,
+        HELD_PAGES_LABEL,
+        pagedShadowHeldPagesWgsl(layout),
+        HELD_PAGES_ENTRY,
+        [pagedShadowBindGroupLayoutEntries(HELD_PAGES_SPECS, GPUShaderStage.COMPUTE)],
+      )),
+    )
+  return pipe
+}

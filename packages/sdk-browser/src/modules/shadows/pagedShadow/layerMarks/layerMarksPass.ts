@@ -208,7 +208,9 @@ export function encodeLayerMarks(
   pass.setBindGroup(LAYER_MARKS_GROUP + 1, lightsGroup(device, state))
   const encoded = drawBlendRuns(rt, device, pass, stage, RUNS)
   pass.end()
+  // An image that holds the pages asks the same ones: the two are one work to the frame's signature.
   run.gpuDrawCalls += encoded
+  run.postDrawCalls += encoded
   state.drawn = run.viewFrames
   return encoded
 }
