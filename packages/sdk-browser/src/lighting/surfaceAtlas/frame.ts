@@ -77,6 +77,7 @@ import { createGpuDrivenUpdate, type GpuDrivenUpdate } from './gpuDriven.ts'
 import {
   askLightingKernels,
   disposeSurfaceLighting,
+  restartLighting,
   type SurfaceLightingState,
 } from './lighting/surfaceLighting.ts'
 import { placementChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
@@ -214,7 +215,7 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceAtlasFra
     landings: createLandingFollow(),
     reads: createPageReads(cache),
     viewAt: -1,
-    feedback: createSurfaceFeedback(device),
+    feedback: createSurfaceFeedback(device, !!rt.context.reference),
     hit: createHitImprints(device),
     demanded: false,
     busy: false,
@@ -578,6 +579,29 @@ function capture(
   }
 }
 
+/** The cache made again with nothing in it, and what follows it on the GPU: its tables, its rays' feedback. */
+function forgetCache(state: SurfaceAtlasFrameState) {
+  state.tables.dispose()
+  state.feedback.reset()
+  state.cache = createSurfaceAtlas(state.settings)
+  state.reads = createPageReads(state.cache)
+  state.placements.dispose()
+  state.placements = createImprintPlacements(state.source.meshImprints ?? [])
+  state.busy = false
+  state.imprintsOwedAt = -1
+}
+
+/** The surface atlas of `rt` begun again as its first image finds it, its atlases and its kernels kept: no page captured, no light
+ *  begun, every clock at its start (`restartLight`). */
+export function restartSurfaceAtlas(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas'>) {
+  const state = rt.surfaceAtlas
+  if (!state?.atlases) return
+  state.gpuDriven?.reset()
+  state.atlases.cleared = false
+  forgetCache(state)
+  if (state.lighting) restartLighting(state.lighting)
+}
+
 /** Gives back what the cache holds on the GPU, and its place in the scene: the next image that asks
  *  makes them again. */
 function release(state: SurfaceAtlasFrameState) {
@@ -587,17 +611,10 @@ function release(state: SurfaceAtlasFrameState) {
   state.shading?.dispose()
   state.raster.dispose()
   state.atlases?.dispose()
-  state.tables.dispose()
-  state.feedback.reset()
   state.gpuDriven?.dispose()
   state.gpuDriven = undefined
   state.viewer = state.kernels = state.shading = state.atlases = undefined
-  state.cache = createSurfaceAtlas(state.settings)
-  state.reads = createPageReads(state.cache)
-  state.placements.dispose()
-  state.placements = createImprintPlacements(state.source.meshImprints ?? [])
-  state.busy = false
-  state.imprintsOwedAt = -1
+  forgetCache(state)
   state.refused = false
   state.metrics = null
   state.why = null

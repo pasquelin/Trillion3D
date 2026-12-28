@@ -29,6 +29,8 @@ export interface ProbeOptions {
   beforeUpdate?: AfterUpdate
   /** Whether the cells take adaptive probes where the pixels miss the interpolation (`diffuseGridAdaptivePlacement`): the diffuse grid's cache alone. */
   adaptive?: boolean
+  /** Whether the pool takes its slots and its budget in order (`PoolParts.ordered`): in reference mode, for an image that repeats. */
+  ordered?: boolean
   /** The image's noise phase, read at each encode (`lightingPhase`): the rays, the marks and the cache's dither turn on it, so that a
    *  view at rest holds the noise of its canonical phase whatever image the probes were rigged at; the pool's own image count, which
    *  started at the rig, where none is named. */
@@ -43,7 +45,7 @@ async function createProbeRig(
   device: GPUDevice,
   bounds: readonly number[],
   light: LightAtlasFormat,
-  { shape = BOUNCE_SETTINGS, surfaceMarks = true, adaptive = false }: ProbeOptions,
+  { shape = BOUNCE_SETTINGS, surfaceMarks = true, adaptive = false, ordered = false }: ProbeOptions,
 ) {
   const cascades = createBounceCascades(bounds, shape)
   const extent = tableExtent(cascades.levels.length * cascades.cells)
@@ -71,6 +73,7 @@ async function createProbeRig(
       queue,
       surfaceMarks,
       adaptive,
+      ordered,
     }),
   ])
   if (kernels.status === 'rejected' || made.status === 'rejected') {
