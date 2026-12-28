@@ -11,8 +11,8 @@ const ORIGIN = 'http://localhost'
 const FOLDER = `${ORIGIN}/cache/native/full`
 
 /** Loads the cache of `m`, its root changed by `change` and its pointer by `pointed`, from a server
- *  that answers its files. */
-function load(t: TestContext, m: object, change: object = {}, pointed: object = {}) {
+ *  that answers its files, each page short of a byte when `cut`. */
+function load(t: TestContext, m: object, change: object = {}, pointed: object = {}, cut = false) {
   const whole = { ...manifest(), ...m }
   const { root, files } = pagedManifest(whole)
   const json = (value: object) => new TextEncoder().encode(JSON.stringify(value))
@@ -21,7 +21,8 @@ function load(t: TestContext, m: object, change: object = {}, pointed: object = 
     [`${FOLDER}/manifest.json`, json(pointer)],
     [`${FOLDER}/key/clusters.json`, json({ ...root, ...change })],
   ])
-  for (const [name, bytes] of files) all.set(`${FOLDER}/key/${name}`, bytes)
+  for (const [name, bytes] of files)
+    all.set(`${FOLDER}/key/${name}`, cut ? bytes.subarray(1) : bytes)
   // The page's own address, which a load resolves the manifest's against: none in Node.
   t.after(pageLocation({ href: `${ORIGIN}/` }))
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
@@ -63,6 +64,14 @@ test("a pointer that says no status is refused naming the pointer's address", as
       error.message.startsWith(`${FOLDER}/manifest.json: preparation pointer`),
       error.message,
     )
+    return true
+  })
+})
+
+test("a manifest page that is not what its root announced is refused naming the page's address", async (t) => {
+  await assert.rejects(load(t, {}, {}, {}, true), (error: Error) => {
+    assert.match(error.message, /^Corrupt cache object: \d+ bytes received/)
+    assert.ok(error.message.includes(`${FOLDER}/key/`), error.message)
     return true
   })
 })
