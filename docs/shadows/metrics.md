@@ -351,7 +351,8 @@ clipmap, levels `shadowFirstPersonClipmapFirstLevel` (8) to `shadowFirstPersonCl
 (`Object3D.firstPersonWorldSpaceRepresentation`, the player's body). Only those objects are drawn
 into it (`pagedShadowRenderCullCandidate`). The sun's trace reads it beside its own for every pixel not a
 first-person object's (`Object3D.firstPerson`, mark `FIRST_PERSON_SURFACE_FLAG`), the more
-shadowed taken (`pagedShadowFirstPersonTrace`). First-person pixels ask the regular clipmap
+shadowed taken (`pagedShadowFirstPersonTrace`); while no sun holds one, the opaque surfaces' suns that
+trace no ray and their disks run it compiled out (`PAGED_SHADOW_FIRST_PERSON`), same shares. First-person pixels ask the regular clipmap
 `shadowFirstPersonPixelRequestBias` (2) levels coarser, never finer than level
 `shadowFirstPersonRequestMinLevelClamp` (8), and nothing where the bias is negative; a first-person
 object casts no dynamic shadow of its own. The main camera's view does not draw the
