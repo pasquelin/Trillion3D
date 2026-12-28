@@ -1,7 +1,7 @@
 // A run-time field that lands places the placements of its own tree, never reading every root and
 // placement again (`placeEnded`, #1606): the table it leaves is the one a whole read of the roots
 // leaves — the same placements, in the same order, with the same records and the same regions
-// named —, on generated worlds of several trees of many placements each, their fields landing in
+// named, or handed over with the copies of the meshes that took a mip —, on generated worlds of several trees of many placements each, their fields landing in
 // any order, a few at a time, roots moving, hiding and parking between the landings. Where roots
 // move in the very image a field lands, the placements are the same, each with the same numbers:
 // a whole read finds a moved placement by the world it last took, so it takes it out and adds it

@@ -66,22 +66,33 @@ function createChains() {
 
 type Chains = ReturnType<typeof createChains>
 
+/** Item `at` held in `chains` as one of those of `owner`. */
+function link(chains: Chains, at: number, owner: number) {
+  const made = chains.links++
+  chains.first = resized(chains.first, owner + 1, -1)
+  chains.sizes = resized(chains.sizes, owner + 1)
+  chains.next = resized(chains.next, made + 1)
+  chains.item = resized(chains.item, made + 1)
+  chains.item[made] = at
+  chains.next[made] = chains.first[owner]
+  chains.first[owner] = made
+  chains.sizes[owner]++
+}
+
+/** Whether `chains` hold item `at` as one of those of `owner`. */
+function holds({ first, next, item }: Chains, at: number, owner: number) {
+  let held = owner < first.length ? first[owner] : -1
+  while (held >= 0 && item[held] !== at) held = next[held]
+  return held >= 0
+}
+
 /** `chains` made again over the owners `eachOwner` names. */
 function index(chains: Chains, eachOwner: EachOwner) {
   chains.first.fill(-1)
   chains.sizes.fill(0)
   chains.links = 0
   eachOwner((at, owner) => {
-    if (owner < 0) return
-    const link = chains.links++
-    chains.first = resized(chains.first, owner + 1, -1)
-    chains.sizes = resized(chains.sizes, owner + 1)
-    chains.next = resized(chains.next, link + 1)
-    chains.item = resized(chains.item, link + 1)
-    chains.item[link] = at
-    chains.next[link] = chains.first[owner]
-    chains.first[owner] = link
-    chains.sizes[owner]++
+    if (owner >= 0) link(chains, at, owner)
   })
 }
 
@@ -98,6 +109,12 @@ export function createWrittenItems() {
     /** The items changed — read as a whole, one lost or added —: the chains no longer hold them. */
     forget() {
       indexed = -1
+    },
+    /** `item`, one of those the chains hold or the next, is read from `owner` too: the chains, where they stand, hold it so. */
+    own(item: number, owner: number) {
+      if (indexed < 0) return
+      if (owner >= 0 && !holds(chains, item, owner)) link(chains, item, owner)
+      indexed = Math.max(indexed, item + 1)
     },
     /** Lists the `count` items the writes `from` to `to`, less one, name, `eachOwner` naming each
      *  one's owners where the chains are made again; false where the poll of them all is due: no

@@ -13,6 +13,7 @@ import {
   type RuntimeField,
   type TrackedRoot,
 } from './objectTracker.ts'
+import type { RefinedCopies } from './objectTakes.ts'
 import { sceneBindEntries } from './sceneBindings.ts'
 import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
@@ -59,6 +60,8 @@ export interface MeshFieldFrame {
   /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
    *  switch; on where none. */
   readonly instanceDrawDistances?: boolean
+  /** Whether the image is a barrier's (`textureConverging`): every copy that waits is composited again, none left to the next. */
+  readonly barrier?: boolean
 }
 
 /** What a frame leaves for the global field. */
@@ -68,6 +71,8 @@ export interface MeshFieldState {
   /** The placements, `objects` of them, each with its world box: read within the frame, never kept. */
   readonly placements: readonly { readonly box: Float64Array }[]
   readonly modified: ModifiedBoxes
+  /** The copies whose mesh took a mip, for the field to mark where it holds them (`refinedCells.ts`); none where none did. */
+  readonly refined?: RefinedCopies
   /** Whether a buffer or the atlas was made anew: the bind group is not the one before. */
   readonly remade: boolean
 }
@@ -115,11 +120,12 @@ function updateScene(
     frame.revision,
     frame.writtenRank,
     frame.ranksEpoch,
+    frame.barrier,
   )
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
   const step = stepAtlas(atlas, budget, streaming.takeAnswer())
-  // A placement composited from fewer mips than its mesh now holds has another shape: its region is composited again.
+  // A copy composited from fewer mips than its mesh now holds has another shape: its region is composited again where the field holds it.
   if (step.refined.size && settings.worldFieldRecacheOnStreaming) tracker.noteRefined(step.refined)
   const count = tracker.objects.length
   gpu.apply(atlas, step, budget, count)
@@ -147,6 +153,7 @@ function updateScene(
     objects: count,
     placements: tracker.objects,
     modified: tracker.takeModified(),
+    refined: tracker.refined(frame.barrier),
     remade,
   }
 }
@@ -223,6 +230,10 @@ export function createMeshFieldScene(
     /** How many frames changed the placements or the bricks the passes read (moves, appearances, streaming); 0 before the first. */
     get revision() {
       return scene.revision
+    },
+    /** Whether copies of a mesh that took a mip still wait for the field to composite them again, or those whose field landed to be placed. */
+    get refining() {
+      return !!tracker.refined() || tracker.landing()
     },
     /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */

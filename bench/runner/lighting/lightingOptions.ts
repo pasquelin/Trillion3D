@@ -10,6 +10,9 @@ export function lightingSettings(
     bounce: (flags.get('bounce') ?? 'off') === 'on',
     // Contract lights placed by generic rule in `lighting/lamps.ts`: count, shadow status, and motion.
     lights: number('lights', 0),
+    // `--translucent-shadows on` opens the world with the translucent surfaces' shadow traced, the local
+    // lights' included (`shadowTranslucentQuality` 1, `shadowTranslucentLocalLights`).
+    translucentShadows: flags.get('translucent-shadows') === 'on',
     lightShadows: (flags.get('shadows') ?? 'on') !== 'off',
     // `--intensity` sets point light emission uniformly across scenes.
     lightIntensity: number('intensity', 40),

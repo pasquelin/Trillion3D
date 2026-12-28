@@ -1,7 +1,7 @@
 // The thin water's door: what the renderer reads of it while its code may be absent — its
 // row of the pass slots (`WATER_SLOT`); the predicates the frame, the lights and the shadows decide
-// by (whether an image draws water, its depth ahead of the marking and that depth marked, the sun
-// kept apart, its reflection's trace and front layer); where the camera stands against it
+// by (whether an image draws water, whether its sun's shadow is projected, the sun kept apart,
+// its reflection's trace and front layer); where the camera stands against it
 // (`waterViewOf`), which orders the sky, the fog and the layers about it; the bytes its targets
 // cost and their release at a session's close; its exclusion volumes and their table, which the
 // front layer and the object shadows bind; and what other owners' programs are built with — the
@@ -44,10 +44,9 @@ export { createWaterPipelines, type WaterPipelines } from './waterPipelines.ts'
 export { waterFrontOf, waterTraces } from './waterReflection.ts'
 export {
   disposeWaterTargets,
-  waterDepthMarked,
-  waterDepthPrepassWanted,
   waterFieldAsked,
   waterKeepsSun,
+  waterProjectionAsked,
   waterWanted,
   type WaterTargets,
 } from './waterTargets.ts'
@@ -59,8 +58,7 @@ const isWater = ({ surface }: DeclaredSurface) => surface.water === true
 const declaresWater = (rt: WebgpuPagesRuntime) =>
   !!rt.context.declared?.surfaces.some(isWater) && waterRuns(rt)
 
-/** The water's row of the pass slots: its depth among the layers the sun's page marking reads where
- *  the marking reads it (`markedLayers`), its passes within the transparents, before the layers
+/** The water's row of the pass slots: its passes within the transparents, before the layers
  *  drawn over it (`inTransparents`), and, before the lit passes (`litPass`), the map of the caustics
  *  its sun's pass reads (`DirectLightResources.waterCaustics`), its to fill; wanted where the image may draw water under the module's word
  *  and the settings (`waterWanted`: the plan holds a water item, the module runs and
@@ -69,13 +67,13 @@ const declaresWater = (rt: WebgpuPagesRuntime) =>
  *  depth, its velocity, its sun's masks and the surface the clouds read are all written inside that
  *  frame, and it asks its programs under the same word. No history nor metric: while
  *  its code is absent the image is drawn as one whose water's programs still compile — no water
- *  shaded, its depth not marked, what was held back for it laid without its flag. Its code is asked
+ *  shaded, what was held back for it laid without its flag. Its code is asked
  *  as the preparation starts where the scene holds water or declares some not cut yet (`early`),
  *  which the preparation waits for in the first case alone; the first image waits for it, a bounded
  *  time, where water stands in its view (`shows`, `../../frame/loop/firstImageWaits.ts`, #1745). */
 export const WATER_SLOT: PassSlot = {
   family: 'water',
-  points: ['markedLayers', 'inTransparents', 'litPass'],
+  points: ['inTransparents', 'litPass'],
   fills: ['waterCaustics'],
   term: 'waterRipples',
   early: (rt) => waterWanted(rt) || declaresWater(rt),
