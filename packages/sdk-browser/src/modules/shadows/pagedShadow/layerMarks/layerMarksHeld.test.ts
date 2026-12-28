@@ -159,28 +159,51 @@ test('a held page is asked again where the carry put it, as the layers asked it,
   assert.deepEqual(covered, [[3, 2, 3, 7]])
 })
 
-test('the keep rule leaves a page told as the layers’ while they ask it, and no longer', () => {
+/** A pool of one page under the maps' two rules, `LAYERS_KEEP` images its age at most: an image that draws the layers' marks (`asks`, whether
+ *  they ask the page; `opaque`, whether the opaque surfaces do) or that holds their pages (`null`). Tells what the page is after it. */
+const LAYERS_KEEP = 3
+function onePagePool() {
   const { code } = pagedShadowPoolPageKernels(SUNS_LAYOUT, { stats: false }).keepPages
+  const hold = pagedShadowHeldPagesWgsl(SUNS_LAYOUT)
   const K = wgslConstants(code)
-  const kept = (flags: number, request: number) => {
+  const ASKED = K.PAGED_SHADOW_PAGE_WANTED! | K.PAGED_SHADOW_PAGE_FINE!
+  const pool = [{ flags: ASKED, mapId: 1, pageAddress: [0, 0], mipLevel: 0, lastWantedStamp: 99 }]
+  let frameStamp = 99
+  return (asks: boolean | null, opaque = false) => {
+    let request = opaque ? ASKED : 0
+    const shared = {
+      pagedShadow: {
+        poolPages: 1,
+        frameStamp: ++frameStamp,
+        pageKeepFrames: LAYERS_KEEP,
+        deferredBudget: 0,
+      },
+      pagedShadowPoolPageInfo: pool,
+      pagedShadowHandleFromId: () => ({ id: 1 }),
+      pagedShadowTableEntryOf: () => ({ tableXY: [0, 0] }),
+      pagedShadowProjectionOf: () => ({ lightUnseen: false, useCover: false }),
+    }
+    if (asks) request |= ASKED | LAYER
+    if (asks === null)
+      shaderRun<Record<string, (index: { x: number }) => void>>(hold, [HELD_PAGES_ENTRY], {
+        ...shared,
+        pagedShadowRequestPage: (_at: unknown, flags: number) => void (request |= flags),
+        pagedShadowFillCover: () => {},
+      })[HELD_PAGES_ENTRY]!({ x: 0 })
     const previous = new Array<number>(8).fill(0)
     previous[K.PM_LIST_REQUESTED! * 2 + 1] = 1
-    const pool = [{ flags, mapId: 1, pageAddress: [0, 0], mipLevel: 0, lastWantedStamp: 99 }]
+    const lists = new Array<number>(8).fill(0)
     shaderRun<{ pagedShadowKeepPages: (index: { x: number }) => void }>(
       code,
       ['pagedShadowKeepPages'],
       {
-        pagedShadow: { poolPages: 1, frameStamp: 100, pageKeepFrames: 10, deferredBudget: 0 },
+        ...shared,
         pagedShadowPm: { hasPrevFrame: 1, lruAllocation: 1, skipDynamicInvalidation: 0 },
-        pagedShadowFreePages: new Array<number>(8).fill(0),
+        pagedShadowFreePages: lists,
         pagedShadowPrevFreePages: previous,
-        pagedShadowPoolPageInfo: pool,
-        pagedShadowHandleFromId: () => ({ id: 1 }),
-        pagedShadowTableEntryOf: () => ({ tableXY: [0, 0] }),
         pagedShadowTableIndex: () => 0,
         pagedShadowPageMarkIndex: () => 0,
         pagedShadowPageRequestsLoad: () => request,
-        pagedShadowProjectionOf: () => ({ lightUnseen: false }),
         pagedShadowPageMarksStore: () => {},
         pagedShadowPageTableStore: () => {},
         pagedShadowPackTableEntry: () => 0,
@@ -188,12 +211,33 @@ test('the keep rule leaves a page told as the layers’ while they ask it, and n
         pagedShadowCount: () => {},
       },
     ).pagedShadowKeepPages({ x: 0 })
-    return (pool[0]!.flags & LAYER) !== 0
+    return { layers: (pool[0]!.flags & LAYER) !== 0, freed: lists[K.PM_LIST_EMPTY! * 2 + 1] === 1 }
   }
-  const ASKED = K.PAGED_SHADOW_PAGE_WANTED! | K.PAGED_SHADOW_PAGE_FINE!
-  assert.equal(kept(ASKED, ASKED | LAYER), true, 'asked by a layer')
-  assert.equal(kept(ASKED | LAYER, ASKED), false, 'asked by the opaque surfaces alone')
-  assert.equal(kept(ASKED | LAYER, 0), false, 'asked by none')
+}
+
+test('a page the layers alone ask outlives the seven images that draw no marks, whatever the age the pool keeps pages', () => {
+  const image = onePagePool()
+  assert.deepEqual(image(true), { layers: true, freed: false })
+  for (let k = 0; k < 7; k++)
+    assert.deepEqual(image(null), { layers: true, freed: false }, `held ${k}`)
+  assert.deepEqual(image(true), { layers: true, freed: false }, 'asked again')
+})
+
+test('a page the layers no longer ask leaves their pages at the next marks and the pool at its age: the hold asks it no more', () => {
+  const image = onePagePool()
+  image(true)
+  image(null)
+  assert.deepEqual(image(false), { layers: false, freed: false }, 'the marks ask it no more')
+  const freed = Array.from({ length: LAYERS_KEEP + 1 }, () => image(null).freed)
+  assert.ok(freed.includes(true), 'held images do not keep it')
+})
+
+test('a page the opaque surfaces go on asking is told as theirs alone once the layers leave it', () => {
+  const image = onePagePool()
+  assert.equal(image(true, true).layers, true)
+  assert.equal(image(null, true).layers, true, 'both ask it')
+  assert.equal(image(false, true).layers, false)
+  assert.deepEqual(image(null, true), { layers: false, freed: false })
 })
 
 test('the bit of the layers’ pages is none of the page marks, the pool page info’s or the prefiltered requests’', () => {
