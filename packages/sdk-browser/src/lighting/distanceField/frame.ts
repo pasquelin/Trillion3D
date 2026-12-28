@@ -184,6 +184,7 @@ export function encodeDistanceFields(
       revision: rootsRevision(),
       writtenRank,
       origin,
+      view: cam.world,
       gate: rt.run.gate,
       // The objects' draw distances at the view's scale, an instance's while their cull is on, as
       // the cut culls them.

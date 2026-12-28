@@ -9,7 +9,7 @@ import {
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import type { RefinedCopies } from './objectTakes.ts'
 import { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes } from './objectTracker.ts'
-import { cellMarker, MOST_CELLS, takeCells } from './refinedCells.ts'
+import { cellMarker, MOST_COPIES, takeCells, type MarkedCells } from './refinedCells.ts'
 import {
   holdBox,
   keepReaching,
@@ -80,7 +80,7 @@ interface ClipmapMemory {
   /** The regions changed since this clipmap last updated, per cache. */
   modified: [number[], number[]]
   /** The cells that hold a copy whose mesh took a mip, not composited since (`refinedCells.ts`). */
-  refined: Set<number>
+  refined: MarkedCells
   /** Whether this frame composites it whole whatever its turn. */
   forced: boolean
   /** The mip factor its coarse mip was last propagated at; 0 before. */
@@ -108,7 +108,7 @@ export function createRegionState() {
       separately: true,
       token: undefined,
       modified: [[], []],
-      refined: new Set(),
+      refined: new Map(),
       forced: false,
       mipFactor: 0,
     })),
@@ -127,6 +127,8 @@ export interface RegionInputs {
   readonly delta: number
   /** The regions changed since the last frame, per cache. */
   readonly modified: ModifiedBoxes
+  /** The camera's world matrix. */
+  readonly view: ArrayLike<number>
   /** The copies whose mesh took a mip, its first among them where its field just landed; none where none did. */
   readonly refined?: RefinedCopies
   /** A token that changes when the scene's meshes or their fields were remade. */
@@ -306,17 +308,18 @@ function holdRegions(
 
 /** Marks in each clipmap, where it stands, the copies whose mesh took a mip, and holds the regions of the cells the frame
  *  composites again (`refinedCells.ts`), with the static ones where those are kept apart: the movable clipmap inherits them. */
-function refineRegions(state: RegionState, { settings, clipmaps, refined }: RegionInputs) {
+function refineRegions(state: RegionState, { settings, clipmaps, refined, view }: RegionInputs) {
   if (!refined && !state.refining) return
   const cache = settings.worldFieldCacheMostlyStaticSeparately ? CACHE_STATIC : CACHE_FULL
   const held = state.clipmaps.slice(0, clipmaps)
   const places = held.map(({ lastOrigin }, index) => placedAt(settings, index, lastOrigin))
   const marks = held.map(({ refined }, index) => cellMarker(refined, settings, places[index]))
   refined?.((copy) => marks.forEach((mark) => mark(copy)))
-  let left = MOST_CELLS
-  held.forEach(({ refined, modified }, index) => {
-    left = takeCells(refined, places[index], modified[cache], left)
-  })
+  let left = MOST_COPIES
+  for (const ahead of [true, false])
+    held.forEach(({ refined, modified }, index) => {
+      left = takeCells(refined, places[index], modified[cache], left, view, ahead)
+    })
   state.refining = held.some(({ refined }) => refined.size)
 }
 

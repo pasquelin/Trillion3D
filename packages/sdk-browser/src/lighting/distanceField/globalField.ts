@@ -40,6 +40,8 @@ import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 export interface GlobalFieldFrame {
   /** The camera, centimetres. */
   readonly origin: Vec3
+  /** Its world matrix, metres. */
+  readonly view: ArrayLike<number>
   readonly frame: number
   /** Seconds since the frame before. */
   readonly delta: number
@@ -125,6 +127,7 @@ function planFrame(
     settings,
     clipmaps,
     origin: frame.origin,
+    view: frame.view,
     frame: frame.frame,
     delta: frame.delta,
     modified: mesh.modified,

@@ -3,6 +3,7 @@
 // small, or out of reach — cost nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
@@ -22,7 +23,8 @@ import { createRegionState, endFrame, planRegions, type RegionPlan } from './upd
 const settings = resolveSettings(WORLD_FIELD_RULES, {})
 const clipmaps = numClipmaps(settings)
 /** The cells an image composites again at most, and the copies it looks at. */
-const CELLS = 8
+const CELLS = 64
+const COPIES = 32_768
 const LOOKED = 8192
 
 /** A copy at (`x`, `z`) metres, `scale` metres from its centre to each side of its box. */
@@ -55,6 +57,7 @@ function standing(roots: Root[], origin: Vec3 = [0, 0, 0]) {
       settings,
       clipmaps,
       origin,
+      view: IDENTITY_MATRIX4,
       frame,
       delta: 1 / 60,
       modified: tracker.takeModified(),
@@ -161,7 +164,7 @@ test('a copy is composited again in the clipmaps that hold it alone', () => {
 
 test('an image composites a few cells again, as many images for ten times the copies', () => {
   const images = [2_000, 20_000].map((count) => {
-    const field = standing(square(count, 40, 0.5))
+    const field = standing(square(count, 200, 0.5))
     field.arrive()
     if (count > LOOKED) field.image()
     const plans = field.rest()
@@ -175,19 +178,48 @@ test('an image composites a few cells again, as many images for ten times the co
     )
     return plans.length
   })
-  assert.ok(Math.abs(images[0] - images[1]) <= 1, `${images} images`)
+  assert.ok(images[1] <= images[0] + 3, `${images} images`)
 })
 
-test('the cells by the camera are composited first', () => {
-  const field = standing(square(2_000, 40, 0.5))
+test('where cells are crowded an image composites the copies of its budget, whatever the cells', () => {
+  const field = standing(square(90_000, 40, 0.5))
   field.arrive()
-  const near = field
+  while (field.tracker.refined()) field.image()
+  const left = () =>
+    field.state.clipmaps.flatMap(({ refined }) => [...(refined as Map<number, number>).values()])
+  let images = 0
+  for (let before = left(); before.length; images++) {
+    field.image()
+    const after = left()
+    const taken = sum(before) - sum(after)
+    assert.ok(taken > 0 && taken < COPIES + maxOf(before), `${taken} copies in one image`)
+    before = after
+  }
+  assert.ok(images > 2, `${images} images`)
+})
+
+test('the cells ahead of the camera are composited first, the nearest before the others', () => {
+  const field = standing(square(10_000, 160, 0.5))
+  field.arrive()
+  // The camera looks along -Z.
+  const images = field
     .rest()
-    .map(({ caches }) => caches[0][0].updates.map(({ center }) => Math.hypot(...center)))
-  const each = near.filter((image) => image.length)
-  assert.ok(each.length > 2)
-  for (let k = 1; k < each.length; k++)
-    assert.ok(maxOf(each[k - 1]) <= minOf(each[k]) + 1e-6, `image ${k}`)
+    .map(({ caches }) =>
+      caches[0].flatMap(({ updates }, index) =>
+        updates.map(({ center }) => ({ index, apart: Math.hypot(...center), z: center[2] })),
+      ),
+    )
+  const size = 4 * placedAt(settings, 0, [0, 0, 0]).pageSize
+  const behind = images.map((image) => image.filter(({ index, z }) => z > size * 2 ** index).length)
+  const first = behind.findIndex((count) => count > 0)
+  assert.ok(first >= 2, 'several images hold cells ahead alone')
+  assert.ok(images.slice(first + 1).every((image, k) => image.length === behind[first + 1 + k]))
+  for (let k = 1; k < first; k++) {
+    const of = (image: (typeof images)[0]) =>
+      image.filter(({ index }) => index === 0).map(({ apart }) => apart)
+    const [before, after] = [of(images[k - 1]), of(images[k])]
+    if (after.length) assert.ok(maxOf(before) <= minOf(after) + 1e-6, `image ${k}`)
+  }
 })
 
 test('far from the origin the cells named are those the copy lies in', () => {
@@ -216,15 +248,21 @@ test('a second mip while cells wait has every copy composited again after it', (
 })
 
 test('a copy that moves while others wait is composited at once where it was and where it went', () => {
-  const roots = square(1500, 40, 1) as (Root & { worldAt: number })[]
+  const roots = square(1500, 160, 1) as (Root & { worldAt: number })[]
   const field = standing(roots)
   field.arrive()
   field.image()
-  const last = roots.at(-1)!
+  const last = roots[760]
+  const x = elementsOf(last)[12] * 100
   elementsOf(last)[13] = 10
   last.worldAt++
   field.tracker.sync(roots, () => false, 0, 1e9)
-  assert.equal(regionsOf(field.image())[0], CELLS + 2)
+  const { updates } = field.image().caches[0][0]
+  const heights = updates
+    .filter(({ center, extent }) => Math.abs(center[0] - x) < 1 && extent[0] < 400)
+    .map(({ center }) => center[1])
+  assert.ok(field.waiting(), 'the others wait')
+  assert.deepEqual(heights, [0, 1000])
 })
 
 test('a small copy that fades is composited again: its bounds are grown about its whole copy', () => {
