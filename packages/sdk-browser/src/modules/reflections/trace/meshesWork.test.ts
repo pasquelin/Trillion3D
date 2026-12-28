@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BAND, meshRayRun, NEAR, toward, type MeshBox } from './meshesRun.fixture.ts'
 
-/** A ray `degrees` off a pane (the plane z = 0) whose cell lists `boxes`, the opaque surface 40 cm behind it. */
+/** A ray `degrees` off a pane (the plane z = 0) whose cell lists `boxes`. */
 const paneRay = (degrees: number, boxes: readonly MeshBox[], told = 0.02) =>
   meshRayRun({
     R: toward(degrees),
@@ -13,8 +13,6 @@ const paneRay = (degrees: number, boxes: readonly MeshBox[], told = 0.02) =>
     meets: Infinity,
     told,
     z: NEAR / 5,
-    behind: NEAR / 5.4,
-    gap: 0.4,
     layer: 1,
     boxes,
   })
@@ -42,8 +40,8 @@ test('one a slat stands beside, farther than a voxel of the field, is not traced
   assert.equal(paneRay(20, [WALL, SLAT]).wanted, false)
 })
 
-test('one the screen told past what the cell lists of what stands about the pane is not traced', () => {
-  assert.equal(paneRay(90, [SLAT], 1.5).wanted, false)
+test('one the screen told past the trace distance is not traced', () => {
+  assert.equal(paneRay(90, [SLAT], 1.85).wanted, false)
 })
 
 test('a wall the pane stands on, nearer than the field tells, is left to the trace', () => {

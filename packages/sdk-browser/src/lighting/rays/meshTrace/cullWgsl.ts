@@ -18,6 +18,7 @@ import {
   MESH_GRID_LISTS_AT,
   MESH_GRID_BINDING as B,
   MESH_GRID_GROUP,
+  PANE_DEPTH_WORDS,
   SCATTER_ENTRY_WORDS,
 } from './layout.ts'
 
@@ -67,7 +68,8 @@ fn dfCullKeeps(index:u32,bounds:DfObjectBounds,centre:vec3f)->bool{
  * them. With slices, the slices run from the depth that the mesh's near side and the nearest depth of the pixels of the
  * column (the pyramid's nearest bound of the cell, read at the level whose cell is the grid's, in pixels) leave, to the one its far
  * side and the farthest depth of the column (the pyramid's farthest bound of the occluders)
- * leave. Then the mesh's field must come within the radius of the sphere that bounds the cell (its centre and its
+ * leave — and, where the image traces panes, from the nearest pane of the column to the farthest (`msdfPaneSpan`), so that a pane's
+ * rays read the cell of the pane itself, whatever stands behind it. Then the mesh's field must come within the radius of the sphere that bounds the cell (its centre and its
  * corners' farthest, grown by the trace distance) of the cell's centre. A cell it reaches counts the mesh in its
  * `cells` word and takes the next place of the entries list: the mesh and the cell, to be compacted by their cell.
  */
@@ -114,6 +116,19 @@ fn msdfSliceSpan(pixel:vec2u,viewZ:f32,reach:f32)->vec2u{
  maxDepth=min(maxDepth,viewDepthCmOfDevice(msdf.depth,hizCellCullFarthest(cell,i32(level))));
  return vec2u(msdfSliceOf(minDepth),msdfSliceOf(maxDepth));
 }
+/** The slices of the column of the pixel its panes stand in, held to those the object reaches: from past the last slice to none where no pane
+ *  covers the column, or the image traces none (\`MESH_GRID_PANE_DEPTHS_WGSL\`). */
+fn msdfPaneSpan(pixel:vec2u,viewZ:f32,reach:f32)->vec2u{
+ let none=vec2u(msdf.grid.z,0u);
+ if((msdf.counts.w&MSDF_PANES)==0u){return none;}
+ let at=1u+(pixel.y*msdf.grid.x+pixel.x)*${PANE_DEPTH_WORDS}u;
+ let nearest=atomicLoad(&scatterCount[at]);
+ if(nearest==0u){return none;}
+ let minDepth=max(viewZ-reach,viewDepthCmOfDevice(msdf.depth,bitcast<f32>(nearest)));
+ let maxDepth=min(viewZ+reach,viewDepthCmOfDevice(msdf.depth,bitcast<f32>(~atomicLoad(&scatterCount[at+1u]))));
+ if(minDepth>maxDepth){return none;}
+ return vec2u(msdfSliceOf(minDepth),msdfSliceOf(maxDepth));
+}
 @fragment
 fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
  let pixel=vec2u(v.position.xy);
@@ -133,7 +148,9 @@ fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
  planes[3]=c4+c2;
  for(var i=0u;i<4u;i++){planes[i]=planes[i]/length(planes[i].xyz);}
  let span=msdfSliceSpan(pixel,objectView.z,extent.z);
- for(var slice=span.x;slice<=span.y;slice++){
+ let panes=msdfPaneSpan(pixel,objectView.z,extent.z);
+ for(var slice=min(span.x,panes.x);slice<=max(span.y,panes.y);slice++){
+  if((slice<span.x||slice>span.y)&&(slice<panes.x||slice>panes.y)){continue;}
   let coord=vec3u(pixel,slice);
   planes[4]=vec4f(0.0,0.0,1.0,-msdfSliceDepth(f32(slice)));
   planes[5]=vec4f(0.0,0.0,-1.0,msdfSliceDepth(f32(slice)+1.0));
@@ -169,6 +186,40 @@ fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
     deviceDepthOfView,
     viewDepthCmOfDevice,
   ],
+)
+
+/**
+ * THE PANES' DEPTHS OF EACH COLUMN (`msdfPaneDepths`), 8 × 8 threads a column of the grid, each over every eighth pixel of the column's rows
+ * and columns inside the view: the nearest and the farthest depth of the see-through surfaces this image's front pass drew to be reflected
+ * (`FrontLayer`: reverse-Z, the opaque depth where its flags are none), raised into the column's words after the entries' count (`PANE_DEPTH_WORDS`, cleared to zero before the
+ * pass). Cost: a flags load a pixel of the view, a depth load a pixel a pane covers.
+ */
+export const MESH_GRID_PANE_DEPTHS_WGSL = wgslProgram(
+  `@group(0) @binding(${B.scatterCount}) var<storage,read_write> scatterCount:array<atomic<u32>>;
+@group(0) @binding(${B.depth}) var paneDepth:texture_depth_2d;
+@group(0) @binding(${B.depth + 1}) var paneFlags:texture_2d<u32>;
+@compute @workgroup_size(8,8)
+fn msdfPaneDepths(@builtin(workgroup_id) column:vec3u,@builtin(local_invocation_id) local:vec3u){
+ let side=1u<<msdf.grid.w;
+ let size=vec2u(msdf.view.xy);
+ var nearest=0.0;
+ var farthest=1.0;
+ for(var y=local.y;y<side;y+=8u){
+  for(var x=local.x;x<side;x+=8u){
+   let p=column.xy*side+vec2u(x,y);
+   if(any(p>=size)||textureLoad(paneFlags,vec2i(p),0).r==0u){continue;}
+   let z=textureLoad(paneDepth,vec2i(p),0);
+   nearest=max(nearest,z);
+   farthest=min(farthest,z);
+  }
+ }
+ if(nearest>0.0){
+  let at=1u+(column.y*msdf.grid.x+column.x)*${PANE_DEPTH_WORDS}u;
+  atomicMax(&scatterCount[at],bitcast<u32>(nearest));
+  atomicMax(&scatterCount[at+1u],~bitcast<u32>(farthest));
+ }
+}`,
+  [COMMON],
 )
 
 /**

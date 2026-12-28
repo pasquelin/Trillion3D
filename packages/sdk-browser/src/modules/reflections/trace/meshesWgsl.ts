@@ -136,13 +136,6 @@ fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
 fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
 }
-/** How far from a pane's point \`P\` (the front layer's, at pixel \`coord\`) the cell of the opaque surface behind it, of device depth \`z\`, lists every
- *  mesh, centimetres: the grid's slices are cut on the opaque depth, so the pane stands in none of its own, and a cell lists the meshes within a trace
- *  distance of its surface — of the pane, those within what the way between the two leaves of it. Negative where no surface stands near enough behind. */
-fn reflectionPaneReach(P:vec3f,coord:vec2i,z:f32)->f32{
- if(z<=0.0){return -1.0;}
- return msdf.distances.y-100.0*distance(P,worldAt(vec2f(coord)+vec2f(0.5),z));
-}
 /** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`head\` to \`tail\`
  *  (centimetres of the world; a point where they are one): the box a mesh's march clips a ray to (\`msdfTraceMesh\`). */
 fn reflectionMeshBoxMet(cell:u32,head:vec3f,tail:vec3f,grow:f32)->bool{
@@ -279,35 +272,32 @@ fn reflectionMetBack(P:vec3f,R:vec3f,word:u32)->f32{
 fn reflectionPaneVoxel(P:vec3f)->f32{
  return 200.0*max(reflectionView.fieldVoxel,reflectionView.fieldSlope*viewEyeDistance(P));
 }
-/** The grid's cell whose meshes a pane's ray is traced through — the opaque surface's behind the pane — and how far along it that cell lists what
- *  stands about the pane, centimetres (\`reflectionPaneReach\`): negative where that is no farther than \`told\`, the metres the screen told it at. */
-struct ReflectionPaneCell{cell:u32,listed:f32}
-fn reflectionPaneCell(P:vec3f,coord:vec2i,told:f32)->ReflectionPaneCell{
- let z=surfaceDepthAt(0u,coord);
- let behind=viewDepthCmOfDevice(msdf.depth,z);
- let listed=reflectionPaneReach(P,coord,z);
- if(behind>=msdf.distances.x||told*100.0>listed){return ReflectionPaneCell(0u,-1.0);}
- return ReflectionPaneCell(msdfCellIndex(vec2u(coord),behind),listed);
+/** The grid's cell whose meshes the ray of the pixel \`coord\` is traced through, that of its own surface: the opaque one's, or its pane's, which
+ *  the scatter lists too (\`msdfPaneSpan\`). Past every cell, none listed, for a pane as far as no mesh is traced at. */
+fn reflectionMeshCell(coord:vec2i,z:f32)->u32{
+ let depth=viewDepthCmOfDevice(msdf.depth,z);
+ if(REFLECTION_LAYER==1u&&depth>=msdf.distances.x){return msdf.limits.y;}
+ return msdfCellIndex(vec2u(coord),depth);
 }
 /** The ray \`R\` from \`P\` the meshes are traced along, centimetres, from \`begin\` to \`farthest\` metres. */
 fn reflectionMeshRay(P:vec3f,R:vec3f,begin:f32,farthest:f32,g:vec2u)->MsdfRay{
  return MsdfRay((P+R*reflectionView.reach.x)*100.0,R,begin*100.0,farthest*100.0,false,0.0,false,vec2f(g));
 }
-/** Where the field takes up, metres, a ray whose cell lists the meshes over \`listed\` centimetres: no farther than the longest ray. */
-fn reflectionMeshHandover(listed:f32)->f32{return min(listed*0.01,reflectionFar()-reflectionView.reach.x);}
+/** Where the field takes a ray up, metres: past the reach its cell lists the meshes over, no farther than the longest ray. */
+fn reflectionMeshHandover()->f32{return min(msdf.distances.y*0.01,reflectionFar()-reflectionView.reach.x);}
 /** Whether the ray of a pane's list entry \`entry\` may come near a mesh its cell lists (\`reflectionPaneMayNear\`): the trace leaves the others as
  *  the screen told them, so the first compaction lists none of them. */
 fn reflectionPaneWanted(entry:vec2u)->bool{
  let g=vec2u(entry.x&0xffffu,entry.x>>16u);
  let coord=vec2i(reflectionPickedPixel(g));
  let P=surfacePointAt(REFLECTION_LAYER,coord);
- let pane=reflectionPaneCell(P,coord,bitcast<f32>(entry.y));
- if(pane.listed<0.0||pane.cell>=msdf.limits.y){return false;}
+ let cell=reflectionMeshCell(coord,surfaceDepthAt(REFLECTION_LAYER,coord));
+ if(cell>=msdf.limits.y){return false;}
  let R=reflectionStoredRay(vec2i(g)).ray.R;
- let ray=reflectionMeshRay(P,R,reflectionMeshBegin(P,R,entry.y),reflectionMeshHandover(pane.listed),g);
+ let ray=reflectionMeshRay(P,R,reflectionMeshBegin(P,R,entry.y),reflectionMeshHandover(),g);
  let near=reflectionPaneVoxel(P);
- let count=msdfGrid[pane.cell*${CELL_WORDS}u];
- let first=msdfGrid[pane.cell*${CELL_WORDS}u+1u];
+ let count=msdfGrid[cell*${CELL_WORDS}u];
+ let first=msdfGrid[cell*${CELL_WORDS}u+1u];
  for(var k=0u;k<count&&first+k<msdf.limits.x;k++){
   let data=loadFieldObjectData(msdfGrid[${MESH_GRID_LISTS_AT}+first+k]);
   if(reflectionPaneMayNear(data,ray,ray.maxTrace,near,data.surfaceBias*data.volumeScale).may){return true;}
@@ -335,20 +325,11 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  let met=(entry.y&1u)!=0u;
  let begin=reflectionMeshBegin(own.P,R,entry.y);
  // The cell of the pixel at its depth along the view, centimetres, turned back from its device depth by the grid's terms, as the grid's
- // scatter cut its slices (\`msdfSliceSpan\`); a pane's is the opaque surface's behind it (\`reflectionPaneCell\`).
- var cell=0u;
- var listed=msdf.distances.y;
- if(REFLECTION_LAYER==1u){
-  let pane=reflectionPaneCell(own.P,coord,told);
-  if(pane.listed<0.0){return;}
-  cell=pane.cell;
-  listed=pane.listed;
- }else{
-  cell=msdfCellIndex(vec2u(coord),viewDepthCmOfDevice(msdf.depth,own.z));
- }
+ // scatter cut its slices (\`msdfSliceSpan\`).
+ let cell=reflectionMeshCell(coord,own.z);
  // Where the field takes the ray up: the trace distance, not past the longest ray. A hit is looked for farther while the ray stands in the
  // field's band over its surface, where the field would not tell what stands on it from it.
- let handover=reflectionMeshHandover(listed);
+ let handover=reflectionMeshHandover();
  // The pixel's distance from the eye (centimetres), the view's own (its depth under an orthographic view).
  let eye=100.0*viewEyeDistance(own.P);
  var farthest=handover;
@@ -372,7 +353,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
   var face=derived.normal;
   if(dot(face,R)>0.0){face=-face;}
   // Faded out over the last third of the reach it was looked for in (centimetres).
-  let reach=select(listed,farthest*100.0,farthest>handover);
+  let reach=select(msdf.distances.y,farthest*100.0,farthest>handover);
   var fade=saturate(4.0*eye/msdf.distances.x-3.0);
   fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
   if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),0.0)){

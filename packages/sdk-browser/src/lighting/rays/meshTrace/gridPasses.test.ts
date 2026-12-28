@@ -46,6 +46,7 @@ function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {
     endDistance: 1000,
     traceDistance: 100,
     sceneDetail: 1,
+    panes: undefined,
   })
   return { gpu, device, held, inputs }
 }
@@ -102,4 +103,24 @@ test('cells that fill a binding leave the rays to the global field: no buffer th
   assert.match(held.why ?? '', /do not fit a binding/)
   assert.equal(held.view, undefined)
   assert.equal(disposed, 1)
+})
+
+test('an image that traces panes writes their depths before the scatter, one that traces none makes nothing of them', async () => {
+  const made = grid()
+  const { gpu, device, held, inputs } = made
+  await encoded(made, device.createCommandEncoder())
+  const compiled = () =>
+    gpu.computePipelines.filter(({ label }) => label?.includes('paneDepths')).length
+  assert.equal(compiled(), 0, 'no pane, no pipeline')
+  const view = device.createTexture({ size: [256, 256], format: 'depth32float', usage: 4 })
+  const panes = { depth: view.createView(), flags: view.createView() }
+  const ran = () => {
+    const from = gpu.dispatches.length
+    assert.ok(encodeMeshGrid(device, device.createCommandEncoder(), held, { ...inputs(), panes }))
+    return gpu.dispatches.slice(from).map(({ entryPoint }) => entryPoint)
+  }
+  assert.ok(!ran().includes('msdfPaneDepths'), 'no image waits for them')
+  await turns(4)
+  assert.ok(ran().includes('msdfPaneDepths'))
+  assert.equal(compiled(), 1)
 })

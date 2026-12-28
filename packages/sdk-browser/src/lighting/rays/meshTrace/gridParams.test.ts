@@ -79,6 +79,7 @@ test('the uniform holds the grid, the distances and the trace settings', () => {
       traceDistance: 180,
       sceneDetail: 2,
       entries: 777,
+      panes: false,
     },
   })
   const at = MESH_GRID_PARAMS.at
