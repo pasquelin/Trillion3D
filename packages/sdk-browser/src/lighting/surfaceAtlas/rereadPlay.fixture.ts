@@ -140,6 +140,8 @@ export function play(world: World, frames: number, between: (world: World, frame
   const moving = (rank: number) => world.movers.has(rank)
   const channelsOf = (rank: number) => (rank % 3 === world.phase ? 2 : 1)
   const held: [number, number][] = []
+  let polled = 0,
+    headPolled = 0
   for (let frame = 0; frame < frames; frame++) {
     between(world, frame)
     join(world)
@@ -159,10 +161,12 @@ export function play(world: World, frames: number, between: (world: World, frame
     assert.deepStrictEqual(cachedOf(cache), cachedOf(headCache), `${at}: the cache`)
     const { state } = headPlacements
     assert.deepStrictEqual(
-      [placements.count, placements.polled, placements.version],
-      [state.held.size, state.polled, state.version],
+      [placements.count, placements.version],
+      [state.held.size, state.version],
       `${at}: the surface atlas's counts`,
     )
+    polled += placements.polled
+    headPolled += state.polled
     const upTo = state.nextId + 1
     assert.deepStrictEqual(
       namedOf(placements, list, upTo, idOf),
@@ -171,5 +175,7 @@ export function play(world: World, frames: number, between: (world: World, frame
     )
     held.push([tracker.objects.length, placements.count])
   }
+  // A part of the roots read again polls the placements that changed, where the oracle polls them all.
+  assert.ok(polled <= headPolled, `${polled} placements polled for ${headPolled}`)
   return held
 }

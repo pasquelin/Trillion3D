@@ -6,6 +6,7 @@
 // was, began them again without composing that one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   WORLD_FIELD_RULES,
@@ -27,6 +28,7 @@ function planned(frames: number, settingsAt: (f: number) => WorldFieldSettings) 
       settings,
       clipmaps: numClipmaps(settings),
       origin: EYE,
+      view: IDENTITY_MATRIX4,
       frame: f,
       delta: 1 / 30,
       modified: [[], []],
