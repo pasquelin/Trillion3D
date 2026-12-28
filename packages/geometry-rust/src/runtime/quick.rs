@@ -8,9 +8,13 @@
 //! level's triangles about its cell. So the cut picks, under the same pixel error, a level that
 //! strays no farther than the mesh's own would: taken over by it, nothing moves on screen.
 //!
-//! Cost: O(vertices + triangles) a level, `GRIDS` levels at most.
-use super::{cluster_spread, paged, Cut, Drawn, CAPS};
-use crate::dag::{DagAttributes, DagBuild, DagCluster, DagGroup, Grown};
+//! The clusters are runs of the triangles along a space-filling curve (`along_curve`), not the
+//! parts of their graph: the graph was four fifths of the cut's time, and its tighter clusters
+//! serve a shape drawn for good.
+//!
+//! Cost: O(vertices + triangles log(triangles)) a level, `GRIDS` levels at most.
+use super::{paged, Cut, Drawn};
+use crate::dag::{DagAttributes, DagBuild, Grown};
 use crate::Result;
 use trillion3d_math::geometry::triangle::closest_point;
 use trillion3d_math::vector::vec3::point;
@@ -19,12 +23,13 @@ use trillion3d_page_codec::balls::points_ball;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::FLAG_NORMAL;
 
+mod lay;
+use lay::lay;
+
 /// Cells along the longest side of the mesh's box, a coarser level each.
 const GRIDS: [u32; 4] = [96, 48, 24, 12];
 /// A level is kept where it draws at most the triangles of the one below over this.
 const FEWER: usize = 2;
-/// No source corner starts a coarser cluster.
-const NO_RANK: u32 = u32::MAX;
 
 /// The quick cut of a static surface drawn in no order of its own.
 pub(super) fn cut_quick(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
@@ -67,50 +72,6 @@ pub(super) fn cut_quick(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
     }
     let attributes = DagAttributes { carried };
     paged(made, (drawn.positions, attributes), drawn.deformation, true)
-}
-
-/// The clusters of a level's `indices` over `positions`, laid after those `built` holds; for a
-/// coarser level, the outputs of the one group, of the error and ball of `above`, that replaces
-/// every cluster of the level below.
-fn lay(built: &mut DagBuild, positions: &[f32], indices: &[u32], above: Option<(f64, [f64; 4])>) {
-    let clustered = cluster_spread(positions, indices, CAPS);
-    let first = built.clusters.len();
-    let mut from = 0;
-    for to in clustered.ends {
-        let corners = clustered.indices[from..to].to_vec();
-        let sphere = points_ball(positions, &corners);
-        let rank = above.map_or((from / 3) as u32, |_| NO_RANK);
-        (built.clusters).push(DagCluster::leaf(corners, 0.0, sphere, rank));
-        from = to;
-    }
-    let Some((error, sphere)) = above else {
-        return;
-    };
-    let group = built.groups.len();
-    let level = built.clusters[first - 1].level;
-    let below = (0..first).filter(|&c| built.clusters[c].level == level);
-    let children: Vec<usize> = below.collect();
-    for &child in &children {
-        let cluster = &mut built.clusters[child];
-        cluster.group = Some(group);
-        cluster.parent_error = error;
-        cluster.parent_sphere = sphere;
-    }
-    let outputs: Vec<usize> = (first..built.clusters.len()).collect();
-    for cluster in &mut built.clusters[first..] {
-        cluster.level = level + 1;
-        cluster.lod_error = error;
-        cluster.sphere = sphere;
-        cluster.parent_sphere = sphere;
-        cluster.source = Some(group);
-    }
-    built.groups.push(DagGroup {
-        level,
-        error,
-        sphere,
-        children,
-        outputs,
-    });
 }
 
 /// The source a coarser level is read from: its triangles, their attributes and its box.
