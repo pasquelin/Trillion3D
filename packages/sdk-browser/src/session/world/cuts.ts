@@ -444,7 +444,7 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
         if (notices) noticeMissingVertices(notices, mesh, geometry)
         const drawn = drawnTriangles(geometry, primitive, options)
         return drawn && readContent(drawn, asked)
-      })
+      }, geometry.index?.count ?? geometry.attributes.position?.count)
       .catch((error: unknown) => {
         if (ways.get(way)?.read === read) ways.delete(way)
         return refused(state, error)

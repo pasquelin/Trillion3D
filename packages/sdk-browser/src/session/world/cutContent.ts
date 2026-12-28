@@ -98,6 +98,9 @@ export async function readContent(
   }
 }
 
+/** Corners past which a read passes before the shorter ones (`createReadTurns`). */
+const LONG_READ = 3 * 4096
+
 /**
  * The turns of a world's fresh reads (`cuts.ts`, `resourceFor`), over the main thread: each read's
  * own work — its triangles read, packed and copied for their digest — runs once a slice of the
@@ -105,13 +108,33 @@ export async function readContent(
  * once that work is through, so the clock has counted it. A burst of hundreds of contents spreads
  * so over the tasks the budget allows, never one long task; asked all at once, every turn would
  * pass at the slice's start. What a read awaits after its work — its digest — holds no turn.
+ *
+ * Those of `LONG_READ` corners and more pass first, each kind in the order asked: their cut takes
+ * the workers longest, which had none to make while a scene's hundreds of small ones were read
+ * before them, its first image waiting for the last of the long ones (#1606).
  */
 export function createReadTurns() {
-  let last: Promise<unknown> = Promise.resolve()
-  return <T>(work: () => T | PromiseLike<T>): Promise<T> => {
-    // Boxed: the chain waits for the work, not for what it settles to.
-    const done = last.then(served.turn).then(() => ({ out: work() }))
-    last = done.catch(() => {})
-    return done.then(({ out }) => out)
+  const long: (() => void)[] = [],
+    short: (() => void)[] = []
+  let passing = false
+  const pass = async () => {
+    if (passing) return
+    passing = true
+    while (long.length + short.length) {
+      await served.turn()
+      ;(long.length ? long : short).shift()!()
+    }
+    passing = false
+  }
+  return <T>(work: () => T | PromiseLike<T>, corners = 0) => {
+    // Settled by what the work returns, which no later turn waits for.
+    const read = new Promise<T>((resolve) => {
+      ;(corners >= LONG_READ ? long : short).push(() => resolve(boxed(work)))
+    })
+    void pass()
+    return read
   }
 }
+
+/** What `work` returns, or its throw as a rejection. */
+const boxed = async <T>(work: () => T | PromiseLike<T>) => work()
