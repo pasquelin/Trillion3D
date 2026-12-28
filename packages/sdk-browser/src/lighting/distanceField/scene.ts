@@ -73,6 +73,11 @@ export function createDistanceFieldScene(
     set occlusionDistance(distance: number) {
       occlusionDistance = distance
     },
+    /** Whether copies of a mesh that took a mip still wait to be composited again: a view at rest draws till none does. None while the
+     *  passes compile, which no image advances: their landing tells the gate. */
+    get refining() {
+      return pipelines.ready && (meshes.refining || field.refining)
+    },
     /** After `queue.submit` of the frame's encoder. */
     submitted() {
       meshes.submitted()

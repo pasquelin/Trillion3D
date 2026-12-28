@@ -19,10 +19,14 @@ import type { TrackedRoot } from './objectTable.ts'
 
 /** What a placement places: a compiled mesh's field (one of its tiles) or imprints, or an HLOD
  *  cell's. */
-type Placed = Pick<MeshField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
+export type Placed = Pick<MeshField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
 
 /** A number and its two words, hashed. */
 type Words = { readonly bits: Float64Array; readonly words: Uint32Array }
+export function wordsOfDoubles(): Words {
+  const bits = new Float64Array(1)
+  return { bits, words: new Uint32Array(bits.buffer) }
+}
 
 /** No roots: what an index names between two reads. */
 const NO_ROOTS: readonly never[] = []
@@ -38,7 +42,6 @@ const NOT_A_NUMBER = 0x7ff80000,
 /** The placements a read of a list of roots of kind `R` wants of things of kind `P`. Data fields
  *  kept up to date, never an accessor. */
 export function createPlacedIndex<P extends Placed, R extends TrackedRoot>() {
-  const bits = new Float64Array(1)
   return {
     /** How many placements the read lists. */
     count: 0,
@@ -59,8 +62,7 @@ export function createPlacedIndex<P extends Placed, R extends TrackedRoot>() {
     buckets: new Int32Array(0),
     /** The roots read. */
     roots: NO_ROOTS as readonly R[],
-    bits,
-    words: new Uint32Array(bits.buffer),
+    ...wordsOfDoubles(),
   }
 }
 
@@ -69,7 +71,7 @@ export type PlacedIndex<P extends Placed, R extends TrackedRoot> = ReturnType<
 >
 
 /** `hash` with number `x` mixed in: every `NaN` alike, a number missing with them, `-0` as `0`. */
-function mixed(at: Words, hash: number, x: number) {
+export function mixed(at: Words, hash: number, x: number) {
   if (typeof x !== 'number' || x !== x) return Math.imul(hash ^ NOT_A_NUMBER, LOW)
   at.bits[0] = x === 0 ? 0 : x
   return Math.imul(Math.imul(hash ^ at.words[0], LOW) ^ at.words[1], HIGH)
@@ -77,7 +79,7 @@ function mixed(at: Words, hash: number, x: number) {
 
 /** The hash of `placed` placed by `root` at `world`: one for all the placements `samePlaced` holds
  *  the same. */
-function hashOf(at: Words, placed: Placed, root: TrackedRoot, world: ArrayLike<number>) {
+export function hashOf(at: Words, placed: Placed, root: TrackedRoot, world: ArrayLike<number>) {
   let hash = placed.hlodCell ? mixed(at, IN_INSTANCE, root.instance ?? 0) : 0
   hash = mixed(at, hash, placed.mesh)
   hash = mixed(at, hash, placed.tile ?? 0)
@@ -90,9 +92,15 @@ function hashOf(at: Words, placed: Placed, root: TrackedRoot, world: ArrayLike<n
 /** Whether two numbers spell alike in decimal: equal, `-0` as `0`, or both `NaN`. */
 const same = (a: number, b: number) => a === b || (a !== a && b !== b)
 
+/** Whether two worlds spell alike, number by number. */
+export function sameWorld(a: ArrayLike<number>, b: ArrayLike<number>) {
+  for (let k = 0; k < 16; k++) if (!same(a[k], b[k])) return false
+  return true
+}
+
 /** Whether `a` placed by `aRoot` at `aWorld` is `b` placed by `bRoot` at `bWorld` (see the
  *  module's note). */
-function samePlaced(
+export function samePlaced(
   a: Placed,
   aRoot: TrackedRoot,
   aWorld: ArrayLike<number>,
@@ -103,8 +111,7 @@ function samePlaced(
   if (!a.hlodCell !== !b.hlodCell) return false
   if (a.hlodCell && !same(aRoot.instance ?? 0, bRoot.instance ?? 0)) return false
   if (!same(a.mesh, b.mesh) || !same(a.tile ?? 0, b.tile ?? 0)) return false
-  for (let k = 0; k < 16; k++) if (!same(aWorld[k], bWorld[k])) return false
-  return true
+  return sameWorld(aWorld, bWorld)
 }
 
 /** The placement listed, of hash `hash`, that is `placed` placed by `root` at `world`; -1 none. */

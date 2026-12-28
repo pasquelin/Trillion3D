@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../math/src/constants.ts'
+import { sameElements } from '../../../math/src/matrix/matrixElements.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
 import type { EngineCamera } from './engineCamera.ts'
 
@@ -39,20 +40,51 @@ function eyeMove(before: ArrayLike<number>, now: ArrayLike<number>, orthographic
   return Math.sqrt(Math.max(whole * whole - along * along, 0))
 }
 
+/** Whether a camera at `now` stands more than `metres` from one at `before` (`eyeMove`), or has one of its right, up and back axes
+ *  turned past the angle of cosine `cosine` (column-major world matrices). */
+function cameraPast(
+  before: ArrayLike<number>,
+  now: ArrayLike<number>,
+  orthographic: boolean,
+  metres: number,
+  cosine: number,
+) {
+  return (
+    eyeMove(before, now, orthographic) > metres ||
+    axisCosine(before, now, 0) < cosine ||
+    axisCosine(before, now, 4) < cosine ||
+    axisCosine(before, now, 8) < cosine
+  )
+}
+
 /** @internal Whether a camera at `now` is one at `before` put elsewhere (column-major world matrices): its
- *  eye moved past `CAMERA_JUMP_METRES` (`eyeMove`), or its right, up or back axis turned past
- *  `CAMERA_JUMP_DEGREES`. */
+ *  eye moved past `CAMERA_JUMP_METRES`, or one of its axes turned past `CAMERA_JUMP_DEGREES`. */
 export function cameraJumped(
   before: ArrayLike<number>,
   now: ArrayLike<number>,
   orthographic = false,
 ) {
-  return (
-    eyeMove(before, now, orthographic) > CAMERA_JUMP_METRES ||
-    axisCosine(before, now, 0) < JUMP_COSINE ||
-    axisCosine(before, now, 4) < JUMP_COSINE ||
-    axisCosine(before, now, 8) < JUMP_COSINE
-  )
+  return cameraPast(before, now, orthographic, CAMERA_JUMP_METRES, JUMP_COSINE)
+}
+
+/** Whether a camera has left the place it was last held at by more than `metres`, or `degrees` of turn, or changed its lens (its projection):
+ *  what is made for one place of the camera and kept while it stays near. The first reading has left; nothing is allocated per read. */
+export function createCameraReach(metres: number, degrees: number) {
+  const world = new Float64Array(16),
+    projection = new Float64Array(16)
+  const cosine = Math.cos(degrees * DEG2RAD)
+  let held = false
+  return {
+    left: (cam: Pick<EngineCamera, 'world' | 'projection' | 'perspective'>) =>
+      !held ||
+      !sameElements(projection, cam.projection) ||
+      cameraPast(world, cam.world, cam.perspective === 0, metres, cosine),
+    hold(cam: Pick<EngineCamera, 'world' | 'projection'>) {
+      world.set(cam.world)
+      projection.set(cam.projection)
+      held = true
+    },
+  }
 }
 
 /**
