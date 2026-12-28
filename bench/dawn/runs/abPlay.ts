@@ -32,7 +32,9 @@ import {
   type LapSegment,
 } from '../report/abLaps.ts'
 import { abPlayText, type AbHeader, type PoseImage } from '../report/abLapsText.ts'
+import { errorLines } from '../report/reportText.ts'
 import { spread } from '../report/summary.ts'
+import { voidOf } from '../report/voidPairs.ts'
 import { installCostPlant } from './abPlants.ts'
 import { abSides, PLANT_COST, readAbAsk, type AbSide } from './abSwitch.ts'
 import { stamp, type BenchOptions } from './options.ts'
@@ -122,7 +124,7 @@ async function settleView(
   }
 }
 
-/** The A/B, played in this process: its header, its timed laps, its images and the GPU's errors. */
+/** The A/B, played in this process: its header, its timed laps, its images and its errors. */
 export async function abPlay(options: BenchOptions) {
   const began = performance.now()
   const opened = await openPlay(options)
@@ -201,7 +203,8 @@ export async function abPlay(options: BenchOptions) {
       rig.log?.segment(`${side.name}:capture ${name}`)
       const held = await settleView(rig, clock, timeoutMs, posedAt({ from: pose }), true)
       if (!canvas.current) throw new Error('BENCH_AB: the canvas holds no image to read')
-      read.push({ held, ...(await readRgba(gpu, device, canvas.current)) })
+      const incomplete = opened.scene.incomplete ?? undefined
+      read.push({ held, incomplete, ...(await readRgba(gpu, device, canvas.current)) })
     }
     const diff = compareImages(read[0].rgba, read[1].rgba, { alpha: false })
     images.push({
@@ -210,6 +213,7 @@ export async function abPlay(options: BenchOptions) {
       differing: diff.differentPixels,
       largestStep: diff.maxChannelError,
       held: [read[0].held, read[1].held],
+      void: voidOf(read[0], read[1]),
     })
   }
   calibration.destroy()
@@ -242,7 +246,9 @@ export async function abSwitchRun(options: BenchOptions) {
     'BENCH_AB: the play',
     options.timeoutS,
   )) as unknown as AbPlay
-  const text = abPlayText(play.header, play.laps, play.images)
+  const text = [abPlayText(play.header, play.laps, play.images), ...errorLines(play.errors)].join(
+    '\n',
+  )
   writeFileSync(`${stem}.md`, text)
   writeFileSync(
     `${stem}.json`,

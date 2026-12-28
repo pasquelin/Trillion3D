@@ -88,6 +88,19 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
+  A pane's ray the screen missed meets the meshes' own fields first (`reflectionMeshFieldTrace`,
+  `reflectionFrontMeshesOf`), through the grid cell of the opaque surface behind its pixel, as far as
+  that cell lists every mesh from the pane: `meshFieldTraceDistance` less the way between the two. A
+  hit answers it. One that came near a mesh, by the mesh's own field, and missed it is marched through the
+  field from the end of that reach, since the field holds that mesh a voxel thicker. A ray is near a
+  mesh where it stands within a voxel of it, and no farther from it than the way it went, while it
+  does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the wall the
+  pane stands on is not, at any angle. Where the mesh's field cannot tell (a brush shorter than a
+  voxel, a surface half a voxel to a voxel off, a byte of the field), the ray may be left to the field.
+  A ray whose stretch misses the box of every listed mesh, or leaves it, is told so by the boxes
+  alone (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it.
+  A mesh's surface is marched from where the ray came near it, and no other mesh's. Any other ray, or
+  a surface behind too far, leaves it to the field from where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a

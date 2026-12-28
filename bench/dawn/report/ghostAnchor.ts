@@ -18,6 +18,7 @@ import {
   type Rgba,
 } from '../ghost/anchorGrid.ts'
 import { censusMoves, refuseNewRefusals, type Census } from '../ghost/census.ts'
+import { voidOf } from './voidPairs.ts'
 
 const ANCHOR_FORMAT = 'trillion3d-ghost-anchor/1'
 
@@ -36,18 +37,36 @@ export type Anchor = {
 }
 
 /** An image an anchor reads: its capture's name, its file and what the engine drew there. */
-export type Seen = { shot: string; image: string; census?: Census; refusals?: string[] }
+export type Seen = {
+  shot: string
+  image: string
+  census?: Census
+  refusals?: string[]
+  /** Why it may miss an object (`voidOf`): it is held to nothing, and makes no anchor. */
+  incomplete?: string
+}
 
 const decodeFile = (image: string): Rgba => decodePng(readFileSync(image))
 
 /** References' records as an anchor reads them. */
 export const seenOf = (records: Iterable<Seen>): Seen[] =>
-  [...records].map(({ shot, image, census, refusals }) => ({
+  [...records].map(({ shot, image, census, refusals, incomplete }) => ({
     shot,
     image,
     ...(census && { census }),
     ...(refusals && { refusals }),
+    ...(incomplete && { incomplete }),
   }))
+
+/** Why `seen` makes no anchor: an image of it is void — what it may miss is no look to hold to —, or
+ *  it holds none; `null` where every one is whole. */
+function noAnchorOf(seen: readonly Seen[]) {
+  if (!seen.length) return 'no reference to make it from'
+  const voids = seen.flatMap((one) => (one.incomplete ? [`${one.shot}: ${voidOf(one)}`] : []))
+  return voids.length
+    ? `${voids.length} of ${seen.length} references void: ${voids.slice(0, 4).join('; ')}`
+    : null
+}
 
 /** Every refusal `seen` holds, each once. */
 const refusalsIn = (seen: readonly { refusals?: string[] }[]) => [
@@ -88,7 +107,7 @@ export const writeAnchor = (file: string, anchor: Anchor) =>
   writeFileSync(file, `${JSON.stringify(anchor, null, 1)}\n`)
 
 /**
- * How `seen` holds to `anchor`, each instant the anchor keeps that `seen` has: a finding where more
+ * How `seen` holds to `anchor`, each instant the anchor keeps that `seen` has whole: a finding where more
  * than its share of cells moved or its mean shifted (`holdCells`), or a census word moved — `live`
  * images, drawn at their own scale, by the words no scale moves —, its picture (the anchor's cells,
  * these and their difference) written into `pictures`.
@@ -107,7 +126,7 @@ export function holdToAnchor(
   let compared = 0
   for (const instant of anchor.instants) {
     const now = seen.find(({ shot }) => shot === instant.shot)
-    if (!now) continue
+    if (!now || now.incomplete) continue
     compared++
     const kept = new Uint8Array(Buffer.from(instant.cells, 'base64'))
     const cells = coarseGrid(decode(now.image), anchor.grid)
@@ -161,7 +180,8 @@ export type AnchorRun = {
 /** Holds a ghost run's images to its path's anchor before any is judged (`anchorVerdict`): the line
  *  the report's title says. First, a world that could not draw what the anchor's drew — anything,
  *  where the path has no anchor — ends the run by name (`BENCH_WORLD_REFUSED`). A path with none
- *  says so; the run that sets its thresholds writes it from the same references. */
+ *  says so; the run that sets its thresholds writes it from the same references, unless one is void:
+ *  none is written then, and the line says why. */
 export function holdRunToAnchor(
   run: AnchorRun,
   seen: readonly Seen[],
@@ -174,6 +194,8 @@ export function holdRunToAnchor(
   if (!anchor) {
     if (!run.setsThresholds || run.live)
       return `anchor: none for ${run.page}-${run.path}: its images are held to nothing`
+    const why = noAnchorOf(seen)
+    if (why) return `anchor: not written, ${why}`
     writeAnchor(run.file, makeAnchor(run, seen, decode))
     return `anchor: written with the thresholds, from these references: ${run.file}`
   }
@@ -183,13 +205,16 @@ export function holdRunToAnchor(
 
 /** `--ghost-anchor write`: the anchor made again from `seen`, the references of `run.commit`, and
  *  what moved from the one before, instant by instant, its pictures in `pictures` — the diff a
- *  reviewer reads before the file is committed. The lines said. */
+ *  reviewer reads before the file is committed. The lines said. Refused by name where a reference is
+ *  void, the anchor there kept. */
 export function rewriteAnchor(
   run: AnchorRun,
   seen: readonly Seen[],
   pictures: string,
   decode = decodeFile,
 ) {
+  const why = noAnchorOf(seen)
+  if (why) throw new Error(`BENCH_GHOST_ANCHOR: ${run.file} not written: ${why}`)
   const before = readAnchor(run.file)
   const anchor = makeAnchor(run, seen, decode)
   const lines = [`anchor: ${run.file} written from the references of ${run.commit.slice(0, 10)}`]

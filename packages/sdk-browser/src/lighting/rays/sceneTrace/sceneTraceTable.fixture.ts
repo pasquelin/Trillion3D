@@ -1,11 +1,11 @@
-// The fixtures of the scene trace's resources tests: a ray tracing file, a cut packing a world DAG, the table's words and the culling of the defaults.
+// The fixtures of the scene trace's resources tests: a ray tracing file, a cut following a world's chain, the table's words and the culling of the defaults.
 import type { TestContext } from 'node:test'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createMaskHold, type MaskHold } from './sceneMaskHold.ts'
 import { ensureSceneTrace, type SceneTrace, type TracedWorld } from './sceneTraceResources.ts'
-import { SCENE_TRACE_CELL_DRAWN, SCENE_TRACE_WORLD_BIT } from './sceneTraceWgsl.ts'
+import { SCENE_TRACE_CELL_DRAWN } from './sceneTraceWgsl.ts'
 
 /** A mask hold for the test `t`, disposed when it ends: the owner's is one for the traces it makes (the trace never makes one). */
 export function testHold(t: TestContext): MaskHold {
@@ -23,9 +23,6 @@ export const ensureTrace = (
   placements: number,
   world?: TracedWorld,
 ) => ensureSceneTrace(held, device, file, placements, world, hold)
-
-/** The word of a placement of the world DAG at instance 0 in the table. */
-export const WORLD = SCENE_TRACE_WORLD_BIT
 
 /** The culling of the defaults, a view looking along -z. */
 export const CULLING = {
@@ -50,7 +47,7 @@ export const fileOf = (): RayTracing => ({
   actorRanks: 0,
 })
 
-/** A cut packing a world DAG of `cells` cells and `instances` instances, the cell `draws(instance, cell)` says drawn. */
+/** A cut following a chain of `cells` cells and `instances` instances, the cell `draws(instance, cell)` says drawn. */
 export const worldOf = (
   cells: number,
   instances: number,

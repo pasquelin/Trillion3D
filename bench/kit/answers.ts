@@ -1,8 +1,8 @@
 // What a bench frame waits for before it begins: every file the page and its workers asked read
-// (`fileFetch.ts`), and its workers at rest (`worker.ts`). A frame then sees the answers to what
-// the frames before it asked, whatever this machine's disk and threads take: the same frame sees
-// the same answers on every play, where a read still in flight would land a frame later or sooner
-// as the disk goes.
+// (`fileFetch.ts`), every digest the page asked (`digests.ts`), and its workers at rest
+// (`worker.ts`). A frame then sees the answers to what the frames before it asked, whatever this
+// machine's disk and threads take: the same frame sees the same answers on every play, where a read
+// still in flight would land a frame later or sooner as the disk goes.
 import { setTimeout as sleep } from 'node:timers/promises'
 import { filesReading, readsBegun, readsInFlight } from './fileFetch.ts'
 import { settleWorkers, workerActivity } from './worker.ts'
@@ -24,7 +24,7 @@ export const answerActivity = () => readsBegun() + workerActivity()
 function stuck(mostMs: number) {
   const named = filesReading().slice(0, 4).join(', ') || 'read by a worker'
   return new Error(
-    `BENCH_READS: the page's files still come ${mostMs / 1000} s after the frame that asked them: ${readsInFlight()} reads in flight (${named})`,
+    `BENCH_READS: the page's files or digests still come ${mostMs / 1000} s after the frame that asked them: ${readsInFlight()} reads in flight (${named})`,
   )
 }
 

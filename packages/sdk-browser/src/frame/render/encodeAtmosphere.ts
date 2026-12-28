@@ -20,6 +20,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameRecord } from '../frameRecord.ts'
 import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
+import { waterViewOf } from '../../modules/water/engine.ts'
 
 /** What the image tells the air's passes, its frame included, rewritten each image: nothing is
  *  allocated. */
@@ -40,7 +41,8 @@ function atmosphereShown(rt: WebgpuPagesRuntime) {
   const air = store.environment?.atmosphere
   if (!air) return undefined
   const on = airStateOf(rt).quality.atmosphereOn
-  store.setAirOn(on)
+  // While its programs compile the image shows no air: its lights are not seen through it either.
+  store.setAirOn(on && !!rt.gpu.atmosphere?.ready)
   return on && litImageShown(rt) ? air : undefined
 }
 
@@ -220,6 +222,7 @@ export function encodeAtmosphere(
   })
   inputs.frame[FRAME_LAYOUT.at.hidden] = air.inMainView ? 0 : 1
   inputs.frame[FRAME_LAYOUT.at.hidden + 1] = atmosphereHoldout(rt) ? 1 : 0
+  inputs.frame[FRAME_LAYOUT.at.hidden + 2] = waterViewOf(rt).stage === 'after' ? 1 : 0
   const maps = previousMapsOf(rt)
   inputs.buffer = lights.buffer
   inputs.version = lights.store.atmosphereVersion
@@ -253,7 +256,7 @@ export function encodeSky(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
 
 /** The haze marched on the opaque surfaces, over the lit image after the sky (`aerialFastOnOpaque`
  *  off; nothing otherwise, nor where the atmosphere is not drawn in the view): each pixel a surface
- *  drew is hazed up to its depth. */
+ *  drew is hazed up to its depth, and each the thin water was shaded on ahead of it. */
 export function encodeOpaqueHaze(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const { gpu } = rt,
     flags = gpu.surfaces?.views()[FLAGS_VIEW]

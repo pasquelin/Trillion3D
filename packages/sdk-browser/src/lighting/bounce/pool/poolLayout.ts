@@ -44,18 +44,27 @@ export function poolShapeOf({ levels, cells }: Pick<BounceCascades, 'levels' | '
 /** The sizes of a pool (`poolShapeOf`). */
 export type PoolShape = ReturnType<typeof poolShapeOf>
 
+const COUNTERS = 22
+
 /**
  * The words of the pool's work buffer (`work`, atomic): the counters, the histogram and the stack of free slots.
  * What lasts from one image to the next: `free` (the slots on the stack), `refused` (the marks the pool had no probe left for, in all),
  * `high` (one past the highest slot ever given, which the slots' kernels are dispatched over, `POOL_ARGS.slots`), `changed` (the frame of
- * the last change of the lights: a probe traced before it is short of a trace) and the stack. The rest is cleared at the start of each pass: `queued`, the probes the image traces (its entries' count);
- * `spent`, the cost the probes first traced take, begun at the cheapest every one of them could cost, and `taken`, what the probes of the
- * bucket the budget stops in have taken of its room; the cut of the selection (`cut`: the bucket the budget stops in, `room`: what is left
- * of it for that bucket); `marked`, the cells the image marked; the tally the CPU reads (`live`, `unfilled`, `refreshing`: the probes not traced since the last change);
- * then the histogram of the probes by priority, each in its cost.
+ * the last change of the lights: a probe traced before it owes a trace), `moved` (the frame of the last pass whose view or inputs moved:
+ * a probe traced before it owes a trace, one of that pass reads what moved), `last` (the frame of the last pass), `second` (the frame of the last pass before a
+ * second round began: a probe traced at it or before is traced once more, `judgeMoves`), `owed` (the probes the last pass left owing
+ * their first trace since the last change or move), `round` (one while a change or a move owes its second round), `turned` (the frame of the
+ * last pass whose view turned about its eye), `spare` (the free slots the last pass left once its cells were served), `given` (the slots given
+ * to cells, in all)
+ * and the stack. The rest is cleared at the start of each pass: `queued`, the probes
+ * the image traces (its entries' count); `spent`, the cost the probes first traced take, begun at the cheapest every one of them could
+ * cost, and `taken`, what the probes of the bucket the budget stops in have taken of its room; the cut of the selection (`cut`: the
+ * bucket the budget stops in, `room`: what is left of it for that bucket); `marked`, the cells the image marked; the tally the CPU reads
+ * (`live`, `unfilled`, `refreshing`: the probes that still refine, `refines`; `behind`: how old the oldest
+ * trace among those is, as the complement of its frame, zero where none is); then the histogram of the probes by priority, each in its
+ * cost.
  * `stats` words from the first are what the CPU reads back.
  */
-const COUNTERS = 13
 export const POOL_WORK = {
   free: 0,
   refused: 1,
@@ -70,6 +79,15 @@ export const POOL_WORK = {
   refreshing: 10,
   high: 11,
   changed: 12,
+  moved: 13,
+  last: 14,
+  second: 15,
+  owed: 16,
+  round: 17,
+  turned: 18,
+  spare: 19,
+  given: 20,
+  behind: 21,
   priority: COUNTERS,
   stack: COUNTERS + POOL_PRIORITY_BUCKETS,
   /** The counters the CPU reads back. */
@@ -82,7 +100,7 @@ export const poolWorkWords = (slots: number) => POOL_WORK.stack + slots
 /** The slots on the stack at the start: all of them, the first slot on top. */
 export function freshWork(slots: number) {
   const words = new Uint32Array(poolWorkWords(slots))
-  words[POOL_WORK.free] = slots
+  words[POOL_WORK.free] = words[POOL_WORK.spare] = slots
   for (let at = 0; at < slots; at++) words[POOL_WORK.stack + at] = slots - 1 - at
   return words
 }
@@ -94,7 +112,9 @@ export function freshWork(slots: number) {
  * given back at the start of the pass (a full update); `distances`,
  * the squares of the distances, in metres, from the eye past which a probe is traced at half its side and within which it is traced at
  * twice it; `markDownsample`, the factors the image is downsampled by to mark the cells it reads where it cast no view probe: the mark's,
- * on top of the interpolation's, then the interpolation's.
+ * on top of the interpolation's, then the interpolation's; `inputsMoved`, whether what the probes' traces read moved since the last pass
+ * with no restart said (`BouncePool.inputsMoved`): every probe traced till now is traced again, twice (`judgeMoves`);
+ * `viewTurned`, whether the view turned about its eye since the last pass (`BouncePool.viewDrawn`).
  */
 export const POOL_PARAMS = fieldLayout('PoolParams', [
   ['room', 'u32'],
@@ -104,6 +124,8 @@ export const POOL_PARAMS = fieldLayout('PoolParams', [
   ['distances', 'vec2f'],
   ['markDownsample', 'vec2u'],
   ['adaptive', 'u32'],
+  ['inputsMoved', 'u32'],
+  ['viewTurned', 'u32'],
 ] as const)
 /** Bytes of the pool's parameters. */
 export const POOL_PARAMS_BYTES = POOL_PARAMS.words * 4
@@ -153,10 +175,16 @@ const UNLIMITED = 0xffffffff
 /**
  * What a frame's pass is limited by (`POOL_PARAMS`): `room`, the budget in cost; `cap`, the probes it may queue, which the block of its
  * queue holds (`probeQueueShapeOf`); `fullUpdate`, whether every probe is given back. A full update has no budget, queues the whole pool
- * and gives every probe back.
+ * and gives every probe back; one held to the budget (`giveBack`) gives them back too, and traces those the image reads as any image does its new ones:
+ * all, at half their side once the budget is spent.
  */
-export const poolLimits = (probesPerFrame: number, full: boolean, cap: number) => ({
+export const poolLimits = (
+  probesPerFrame: number,
+  full: boolean,
+  cap: number,
+  giveBack = full,
+) => ({
   room: full ? UNLIMITED : probesPerFrame * POOL_COST.normal,
   cap,
-  fullUpdate: full ? 1 : 0,
+  fullUpdate: giveBack ? 1 : 0,
 })

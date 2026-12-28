@@ -96,7 +96,7 @@ function makeForward(
       label: `${HAIR_STRANDS_PASS_PREFIX}forward`,
     },
     (allocator) => allocateForward(allocator, layout, capacity, size),
-    extendForward(layout, capacity),
+    extendForward(layout),
   )
 }
 
@@ -104,8 +104,8 @@ function makeForward(
  *  numbers alone, the image's own once it wrote them. */
 const imageLayout = frameRecord(blankForwardLayout())
 
-/** The forward raster's resources for this image, kept or made, with its layout and parameters of the image; none (said once) where the device refuses them. */
-function ensureForwardResources(
+/** @internal The forward raster's resources for this image, kept or made, with its layout and parameters of the image; none (said once) where the device refuses them. */
+export function ensureForwardResources(
   device: GPUDevice,
   gpu: HairViewGpu,
   record: HairViewRecord,
@@ -134,7 +134,7 @@ function ensureForwardResources(
     return undefined
   }
   made.resources.layout = layout
-  sendForwardParams(device, made.resources, inputs.size, inputs.fullCoverage)
+  sendForwardParams(device, made.resources, inputs.size, inputs.fullCoverage, record.needed)
   return made.resources
 }
 

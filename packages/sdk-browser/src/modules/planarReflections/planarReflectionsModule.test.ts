@@ -4,7 +4,7 @@
 // planar reflection draws, the scene's planar reflections kept declared; the stop gives back every
 // mirrored view and what it holds, through the retire list, and the start draws them again. A turn
 // of the word is told to the world (`turned`, which a world binds to its open session's release and
-// image, `slotTurned`), and a session opened while the module is off is told so, as a stop is, and
+// image, `worldSlotLivesOf`), and a session opened while the module is off is told so, as a stop is, and
 // draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'

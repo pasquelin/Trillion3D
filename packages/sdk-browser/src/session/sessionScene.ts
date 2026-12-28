@@ -1,5 +1,6 @@
 import type { ExplorerSession } from './session.ts'
 import type { ViewCamera } from '../camera/world.ts'
+import { byteMeter } from '../geometry/cluster/byteMeter.ts'
 import type { PageQueue } from '../geometry/streaming/types.ts'
 import type { PartitionCells } from '../geometry/partition/cells.ts'
 import { openingKeeps, sceneThrough, type ExplorerPageSources } from './pageSources.ts'
@@ -27,9 +28,12 @@ export async function sessionScene(
     1,
     `Chargement de ${metadata.selectedTriangles.toLocaleString()} triangles (${scope})`,
   )
+  // Heard from the first byte: the load itself plans no file (`byteMeter.ts`, `settle`).
+  const meter = byteMeter(inputs.moved)
+  meter.settle()
   const loadedScene = await sceneThrough(streamer, inputs.scene, () =>
     loadPreparedScene(
-      { ...options, queue: streamer },
+      { ...options, queue: streamer, meter },
       metadata,
       base,
       scope,

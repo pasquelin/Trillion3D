@@ -23,6 +23,7 @@ import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { OpeningHeard } from '../openWatch.ts'
+import type { WorldLoading } from './loading/state.ts'
 
 /** What a world shows of itself and its page sets: its camera, curve, exposure, sharpening and
  *  vignette, and whether it is gone. */
@@ -66,6 +67,8 @@ type RuntimeNeeds = {
   partition: PartitionFeed
   /** Hears each step its sessions' openings note: its loading (`world.loading`). */
   noted: OpeningHeard
+  /** Where its loading stands now (`world.loading`). */
+  loadingNow: () => WorldLoading
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
@@ -235,6 +238,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     modules,
     diagnostic,
     noted: parts.noted,
+    loadingNow: parts.loadingNow,
     headless: parts.headless,
   })
   return runtime

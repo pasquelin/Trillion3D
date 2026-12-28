@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { drawBlendRuns, type BlendRuns } from '../../../../blend/draw.ts'
 import { blendItemsGroup } from '../../../../blend/itemsGroup.ts'
-import { waterWanted } from '../../../water/engine.ts'
+import { waterShown } from '../../../water/engine.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
 import { resourceEntry } from '../../../../gpu/bind/liveEntries.ts'
@@ -142,7 +142,7 @@ export function encodeLayerMarks(
   let state = kept.get(marking)
   if (!state) kept.set(marking, (state = keep(marking.params)))
   state.view = frame.view
-  RUNS.water = waterWanted(rt) ? 'with' : undefined
+  RUNS.water = waterShown(rt) ? 'with' : undefined
   RUNS.group = blendItemsGroup(rt, device)
   const pass = steps.apart().beginRenderPass(PASS)
   pass.setViewport(...layerMarksViewport(gpu.targetSize, stride), 0, 1)

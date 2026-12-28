@@ -17,11 +17,14 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { HairStrandsReader } from '../../modules/hair/file/engine.ts'
 import type { LightProfileReader } from '../../modules/lightProfiles/file/engine.ts'
+import type { MeshFiles } from '../../lighting/meshFiles.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
 import type { BakedLightVolumeData } from '../../../../sdk-core/src/lighting/bakedLightVolumeFile.ts'
 import type { ReadLightmap, BakedLightVolumeReader } from '../../modules/bakedLight/file/engine.ts'
+import type { Waited } from '../openWatch.ts'
+import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
 import type { SceneDecalStore } from '../../../../sdk-core/src/scene/decal/store.ts'
@@ -43,6 +46,7 @@ import type { WorldModuleGates } from '../moduleGates.ts'
 import type { FilledModule } from '../world/slotModules.ts'
 import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { GuideSet } from '../../modules/guides/engine.ts'
+import type { MirrorSight } from '../../modules/planarReflections/engine.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineProbes } from './probes.ts'
 import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/engine.ts'
@@ -87,6 +91,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Restarts them as the view's first image finds them, on a fixed time step alone
    *  (`world.diagnostic.restartSequences`, `restartImageSequences`). */
   restartSequences(): void
+  /** Starts the programs an image with `light` binds and the session has not: whether one still
+   *  compiles, `ended` then called once it landed or was refused, no frame waiting
+   *  (`../../frame/prepare/lightPrograms.ts`). */
+  lightProgramsLand(light: SceneLight, ended: () => void): boolean
   /** The contract light store has changed: the next frame will reread it. */
   refreshSceneLights(): void
   /** The simple lights of the store have changed (`SceneLightStore.setSimpleLights`): the next frame is drawn again with them, and nothing of the
@@ -106,6 +114,12 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  with their shadow maps; `undefined` when the module is off, which releases what an earlier word
    *  made. Takes effect at the next frame. */
   applySky(sky: ResolvedSky | undefined): void
+  /** What the scene's planar reflection number `at` shows of it from the main view `main`: null for
+   *  one that view does not see, undefined past the last one. Valid until the next read. */
+  mirrorSight(at: number, main: EngineCamera): MirrorSight | null | undefined
+  /** The slot the lights' store holds the light `id` at, the order the shadowed suns are read in; −1 for
+   *  none. */
+  lightSlot(id: string): number
   /** The particles module stopped: what the session holds of the world's particles on the GPU —
    *  their pools' states, the arenas, the pipelines, the sort and the counts — given back at once,
    *  made again by the first frame with a pool once it starts. Whether it held any: an image drawn
@@ -261,6 +275,9 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  the session, none once that image is shown — what a world's loading says
    *  (`../world/loading/state.ts`). It walks the roots: read at a person's pace, never each frame. */
   firstImageFields(): { built: number; waited: number }
+  /** What is on its way to the session's images from its engine, empty with nothing: read by a
+   *  load's report, never by a frame (`engineOnItsWay`). */
+  onItsWay(): Waited[]
   /** A partition's load blocks on slow streaming (`blocked`), or blocks no more
    *  (`../../geometry/partition/slowStreaming.ts`): meanwhile no image is presented
    *  (`../../frame/loop/firstImage.ts`). Told only as it moves. */
@@ -455,6 +472,8 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   distanceFields?: readonly MeshField[]
   /** The imprints the meshes keep (`meshImprints.bin`), none for a cache whose meshes kept none. */
   meshImprints?: readonly MeshImprints[]
+  /** The caches those two come from, one joined or let go while the session runs among them. */
+  meshFiles?: MeshFiles
   /** The reader of the strands of the cache's curves (`hairStrands.bin`), none for a cache whose scene
    *  carries none; called only while the strands are on (`hairStrands`). */
   hairStrandsFile?: HairStrandsReader
@@ -509,6 +528,10 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
    *  fixed time step (`MeasuredWorldOptions.fixedTimeStep`, set by tests), which lives the step each frame whatever the wall clock, and in
    *  reference mode (`MeasuredWorldOptions.reference`), where it stands while a capture draws; else the wall clock. */
   worldImageClock?: boolean
+  /** Whether the session is in reference mode (`MeasuredWorldOptions.reference`): what fades in on the image's own clock is drawn whole at
+   *  once, since that clock stands while a capture draws and the fade would stay at its start in every sample; and no
+   *  loading mist stands, a capture's samples being the main view's own frames. */
+  reference?: boolean
   stageProfile?: boolean // Off by default; the bench and harness time the frame steps.
   feedbackTargetAB?: boolean
   /** A still view's temporal pass drawn every frame once its history is whole, never held on the
@@ -516,6 +539,9 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   drawConverged?: boolean
   /** DIAGNOSTIC variant kept by the host, checked (`../../diagnostic/experiments/gpuVariant.ts`); absent in production. */
   diagnosticGpuVariant?: import('../../diagnostic/experiments/gpuVariant.ts').DiagnosticGpuVariant
+  /** The clusters a cut keeps slots for at least (`../../frame/prepare/worldSeats.ts`), set by tests
+   *  (`MeasuredWorldOptions.slotFloor`); absent, the engine's own. */
+  slotFloor?: number
   readPage?: (url: string) => Promise<Uint32Array> // Validated reader of a page not yet in memory.
   /** Catalogues the pages of a primitive added to the manifest after the open, before they are
    *  read (`PageQueue.admit`). */

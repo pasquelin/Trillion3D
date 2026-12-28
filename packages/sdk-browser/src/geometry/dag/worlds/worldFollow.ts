@@ -93,7 +93,7 @@ function send(cold: RangeTarget, moved: Follow['movedStates'], words: RangeSourc
 
 /** The queries on the cells and files: what is visible, what draws, which file is shown where. */
 function cellQueries(s: Follow) {
-  const { cells, states, roots } = s.world
+  const { cells, states, actorAt } = s.world
   const { instances, visible } = s
   return {
     /** Whether cell `cell` of instance `instance` was visible at the last cut. */
@@ -110,9 +110,9 @@ function cellQueries(s: Follow) {
     fileSlot: s.files.slotIn,
     /** Each placement of a file held back under an actor, as it stands (`worldHeld.ts`). */
     heldPlacements: (visit: (w: number) => void) => heldPlacements(s, visit),
-    /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
-     *  `pageBase(instance) + r`. */
-    pageBase: (instance: number) => s.packed.cutLinks[roots[instance]].pageBase,
+    /** The first packed page of the actor of cell slot `at` — cell `h` of instance `k` at
+     *  `k · cells + h` —: its rank `r` is packed page `actorBase(at) + r`; -1 for none packed. */
+    actorBase: (at: number) => (actorAt[at] < 0 ? -1 : s.packed.cutLinks[actorAt[at]].pageBase),
     /** Each cell of instance `instance` whose visibility moved since the last call for it. */
     moved: s.moves.moved,
     /** Each page whose drawing a switch moved since the last call, told to `visit` by its placement
@@ -130,7 +130,11 @@ function followerInputs(s: Follow) {
     /** The rows' flags `next` reach the cut, changed at `changes` (every page without): the
      *  readiness follows (`worldPlacements.ts`). */
     residency: placed.residency,
-    /** Placement `w` lies in HLOD 0 cell `cell` and cell file `file` of the world DAG's instance
+    /** Actor `w` took its slots, or left them: one whose records come with its cell counts its roots
+     *  meanwhile (`worldPlacements.ts`). */
+    actorSeated: placed.actorSeated,
+    actorLeft: placed.actorLeft,
+    /** Placement `w` lies in HLOD 0 cell `cell` and cell file `file` of the chain's instance
      *  `instance` now — or is a row of `cell`'s actor (`actor`) —, or in none (`-1`), its file's
      *  main cell wished (`main`) or not: what it counted moves with it (`worldPlacements.ts`). */
     placeInCell: placed.place,
@@ -195,7 +199,7 @@ function followerSwitches(s: Follow) {
   }
 }
 
-/** The follower of the world's cells in `packed`'s cold words; none without a world DAG. A member
+/** The follower of the world's cells in `packed`'s cold words; none without a world HLOD. A member
  *  of the run (`../runtime/runtime.ts`): `placeInCell` moves a link, `waitRow` a row without its
  *  root, `show` what a cell is told, every residency the cut receives moves the readiness
  *  (`residency`), and every cut takes the moves up first (`sync`). */

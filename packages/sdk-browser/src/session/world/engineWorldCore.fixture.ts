@@ -16,10 +16,12 @@ import type { ExplorerSource } from '../prepare.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { Seat } from './batches.ts'
 import { createWorldRuntime } from './runtime.ts'
+import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 import { pause } from '../../geometry/cluster/checked.ts'
 import { stepUntil } from '../../../../../tests/kit/turns.ts'
+import './sessionCode.fixture.ts'
 
 /** A canvas of `width` × `height` pixels shown at `css`, whose WebGPU context presents into a mock texture of `device`, in a document of no
  *  window that hears listeners as a page's does — a controller of the character or an avatar listens
@@ -52,7 +54,8 @@ export function canvasOf(device: GPUDevice, [width, height] = [64, 64], css = [w
  * world on a fixed time step, its milliseconds in its slot `[0]` (`WorldRuntimeInputs.clock`), else
  * the wall clock; `given`, options the session opens with beside the page's own; `camera`, the
  * page's camera, a perspective one at the origin where none is given; `ended`, told as each frame
- * ends whether it drew an image. `said` keeps every content the session left out
+ * ends whether it drew an image; `display`, what its display shows beside its plain exposure and
+ * curve (its fog, its air), read live. `said` keeps every content the session left out
  * (`content-refused`) and every failure; the world's notices close at the test's end, as a world's
  * do when it stops: none it says past it is heard by a world opened after. `seatOf` is the row a
  * mesh is drawn from, and `draws` whether it draws now: its row live, with every page of it
@@ -68,12 +71,14 @@ export function engineWorld(
     given = {},
     camera = new Camera('perspective'),
     ended,
+    display = {},
   }: {
     heard?: (diagnostic: EngineDiagnostic) => void
     clock?: Float64Array
     given?: Partial<MeasuredWorldOptions>
     camera?: Camera
     ended?: (imaged: boolean) => void
+    display?: Partial<ReturnType<WorldRuntimeInputs['display']>>
   } = {},
 ) {
   t.mock.method(console, 'error', () => {})
@@ -117,7 +122,7 @@ export function engineWorld(
     ownEngine: given.engine !== undefined,
     drawing: () => given.drawing !== false,
     ...{ opened() {}, frame, drawn: () => false },
-    display: () => ({ exposure: 1, toneMapping: 'filmic' }),
+    display: () => ({ exposure: 1, toneMapping: 'filmic', ...display }),
     modules: createWorldModules({ canvas, changed: () => {} }),
     diagnostic: {
       notices,

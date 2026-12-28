@@ -69,7 +69,7 @@ export function ragdollPage(
   const bodies = createPhysicsBodies(writer, full, host, scene, state, {
     fixedStep: PHYSICS_STEP,
   })
-  follow = createNodeFollower(bodies, writer, { moved() {} }, () => {}, failed)
+  follow = createNodeFollower(bodies, writer, { moved() {} }, () => {}, failed, scene)
   const joints = createPhysicsJoints(writer, bodies, () => {})
   const vehicles = createPhysicsVehicles(writer, bodies, () => {})
   // The page's waking messages sent (`SessionState.wakes`): each frame's commands one.

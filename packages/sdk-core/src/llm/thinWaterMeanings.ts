@@ -1,4 +1,5 @@
-import type { ThinWaterField } from '../contracts/thinWaterOptions.ts'
+import { THIN_WATER_PRESET_LEVELS, type ThinWaterField } from '../contracts/thinWaterOptions.ts'
+import { presetSentence } from './schemaParts.ts'
 
 /** What each setting of the thin water means (`../contracts/thinWaterOptions.ts`): the
  *  surfaces whose material graph wires a water output (`scatteringCoefficients`,
@@ -26,17 +27,17 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterDepthPrepass:
     "Whether the water's depth is drawn first, ahead of its shading; true by default. The tiles and the refraction mask are made from it.",
   thinWaterUnderwaterFogWhenCameraIsAboveWater:
-    'Whether the height fog is also laid on the scene seen through the water, at the depth of what lies behind it, when the camera is above the water; false by default. It avoids artifacts when entering and leaving the water in a strong fog, and causes some when the water is looked at from afar.',
+    'Whether the height fog is also laid on the scene seen through the water, at the depth of what lies behind it, when the camera is above the water; false by default. The sky seen through the water where no surface lies behind it takes its fog without this. It avoids artifacts when entering and leaving the water in a strong fog, and causes some when the water is looked at from afar.',
   thinWaterUnderwaterTest:
     'Whether the camera is tested against the water bodies each image (a body: the volume under the footprint of a water surface, down to mesh.waterBody.depth, or to the geometry of the scene under the surface at the camera when unset; only bodies with mesh.waterBody.underwaterPostProcess are weighed, and not those a WaterExclusionVolume (object.waterExclusion()) excludes where the camera stands in it); true by default. A camera possibly in the water has the clouds composed into the scene seen through the water too, a camera under water has the sky, the fog and the clouds composed before the water. Off, no camera is ever in the water.',
   thinWaterUnderwaterTraceDistance:
     'Metres of the sphere swept from the camera up by the same distance to find the water bodies near it; 1 by default. It is inflated to account for waves, which the sweep does not hit.',
   thinWaterUnderwaterPreciseTraceDistance:
     "Metres of the sphere at the camera that verifies the camera overlaps a body once it is under the body's surface; 0.1 by default.",
-  thinWaterOptimizedClear:
-    'No effect: the scene depth the water starts from is always copied whole, as WebGPU requires; true by default.',
   thinWaterVelocityOutputPass:
-    "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone.",
+    "When the water writes its velocity, the vector the temporal pass and the motion blur read of a pixel: 'depthPrepass' (the default) right after the water's depth is drawn (without the depth pass, with the shading), 'basePass' with the shading, 'none' never, the pixel then moving as the surface behind it. A water pixel moves with the camera alone, or, where `thinWaterSteadyBed` is on, the image is drawn smaller than its display and shows the bed more than the reflection, as the bed seen through the ripples does.",
+  thinWaterSteadyBed:
+    "Whether the edges of what lies under the water stay steady and unbroken in an image drawn smaller than its display; false by default. The water then tells the temporal pass where it read its bed, and how the bed moves as the surface bends it. It costs GPU time in such an image that shows water, and nothing in one drawn at its display's size.",
   thinWaterShadersSupportFieldShadow:
     "Whether the water programs keep the sun apart from the rest of the water's light, for the sun's field shadow; true by default. Decided when the world opens: a write after it is refused by name, the value left as it was.",
   thinWaterFieldShadow:
@@ -48,6 +49,8 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
   thinWaterCloudShadow: 'Whether the clouds shade the sun on the water; false by default.',
   thinWaterRefractionDownsample:
     'Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by default.',
+  thinWaterRefractionReads: `The most places of the image the ray the water bends is looked for at, on its way to what it meets under the surface, from 1 to 64; 12 by default. More find an object standing in deep water more surely and cost more; over an open bed the depth pyramid spares most of them. ${presetSentence(THIN_WATER_PRESET_LEVELS, 'thinWaterRefractionReads')}`,
+  thinWaterRefractionStride: `Pixels between two of those places, counted in a view 1080 pixels high, from 1 to 120; 6 by default. Fewer find thinner objects and cost more, up to thinWaterRefractionReads of them. ${presetSentence(THIN_WATER_PRESET_LEVELS, 'thinWaterRefractionStride')}`,
   thinWaterRefractionCulling:
     'Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth cullings below); false by default.',
   thinWaterRefractionDistanceCulling:
@@ -62,4 +65,16 @@ export const THIN_WATER_MEANINGS: Readonly<Record<ThinWaterField, string>> = {
     'Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth culling.',
   thinWaterRefractionDepthCullingFadeRange:
     'Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by default.',
+  thinWaterCaustics:
+    "Whether the waves of the water gather and spread the sun's light on what lies under it, a pattern that moves with them and leaves the mean light as it is; false by default. It needs a sun that casts a shadow and a mesh whose waves have an amplitude, or the fine ripples (`thinWaterRipples`).",
+  thinWaterCausticsDepth:
+    'Metres of water past which the light pattern of the waves has faded out, from 0; 12 by default, 0 draws none.',
+  thinWaterRipples:
+    'Whether fine ripples slide over the thin water, on the waves of a mesh whose `waves` is set, flat on one without: they turn its surface, for its reflection and its refraction, and the light pattern of `thinWaterCaustics` follows them; false by default.',
+  thinWaterRipplesStrength:
+    'How steep the fine ripples are: the root mean square of their slope, from 0 (flat) to 1; 0.1 by default.',
+  thinWaterRipplesScale:
+    'Metres across the tile of the fine ripples, from 0.1 to 1000; 5 by default. Its longest ripple is a sixth of it; a second layer lies 2.6 times wider.',
+  thinWaterRipplesSpeed:
+    "Metres a second of the water's time the fine ripples slide at, from 0; 0.25 by default, 0 holds them still.",
 }

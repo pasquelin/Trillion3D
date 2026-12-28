@@ -14,6 +14,7 @@ import {
   hold,
   holdEnded,
   holdEnds,
+  holdsSurface,
   holdLanded,
   isHeld,
   recordWaits,
@@ -105,6 +106,11 @@ class Table {
    *  none where none is: what a source joining wearing them waits on before its classes are read
    *  (`../../placement/append/classGate.ts`). */
   holdEnds = (surfaces: Iterable<object>) => holdEnds(this.#p, surfaces)
+  /** Whether what follows the writes since the last `follow` is left to `followReleased`
+   *  (`deferWrites`). */
+  deferWrites = (layers: MaterialLayers) => deferWrites(this.#p, layers)
+  /** Whether the record of `surface` is held (`holdsSurface`). */
+  holds = (surface: object) => holdsSurface(this.#p, surface)
   /** Whether a record is held from a write in place (`materialHold.ts`): its wearers' rows carry
    *  the programs they wore, which a set of graph outputs made meanwhile keeps
    *  (`../../frame/prepare/lateGraphs.ts`). */
@@ -288,7 +294,16 @@ function refresh(
   seen.version = mat.version
   seen.epoch = entry.epoch = p.epoch
   if (entry.source?.deref() !== mat) entry.source = new WeakRef(mat)
+  if (p.deferred.delete(entry)) releaseWearers(p, entry)
   repin(p, entry)
+}
+
+/** The wearers of `entry`'s record handed to `followReleased`. */
+function releaseWearers(p: MaterialRecords, entry: MaterialEntry) {
+  for (const worn of entry.wornBy) {
+    const mat = worn.deref()
+    if (mat) p.released.add(mat)
+  }
 }
 
 /** What `mat` brings to its rows, read ahead (`ahead`, the last read made), taken into `seen`
@@ -361,6 +376,23 @@ function followLifted(p: MaterialRecords, layers: MaterialLayers) {
       if (!p.classes?.refused({ surfaces: [mat] })) rereadWearers(p, entry, layers)
       break
     }
+}
+
+/** Whether every surface written since the last `follow` would have its record held: its rows would
+ *  move into a class that compiles still, and the image show none of the writes. What follows them —
+ *  the scene's revision, the shadows — is then left to `followReleased`, once the record is written:
+ *  at the hold's end, or at the next `follow` where the class landed before it. */
+function deferWrites(p: MaterialRecords, layers: MaterialLayers) {
+  if (!p.classes || !p.journal?.size) return false
+  for (const mat of p.journal) {
+    const entry = p.entries.get(variantPlain(mat)),
+      seen = p.seen.get(mat)
+    if (!entry || !seen) return false
+    const ahead = readAhead(p.ahead, mat, layers, entry.keepsProgram)
+    if (!writeMayHold(p, entry, seen, ahead, false) || !recordWaits(p, entry, layers)) return false
+  }
+  for (const mat of p.journal) p.deferred.add(p.entries.get(variantPlain(mat))!)
+  return true
 }
 
 /** The written surfaces' records, every one's after a census; whether a summary moved since. Those
@@ -446,6 +478,7 @@ function rereadWearers(p: MaterialRecords, entry: MaterialEntry, layers: Materia
 function release(p: MaterialRecords, entry: MaterialEntry) {
   p.compiling.delete(entry)
   p.accepted.delete(entry)
+  p.deferred.delete(entry)
   unpin(p, entry.pins)
   entry.pins = []
   p.freed.push(entry.rank)

@@ -39,7 +39,7 @@ import {
 } from './own-names-terms.ts'
 import { ALLOWED, allow } from './own-names-allowed.ts'
 import { knownNames } from './cited-symbols.ts'
-import { foreignSymbolHits, placed, type Found, type Hit } from './own-names-hits.ts'
+import { foreignSymbolHits, placed, undigested, type Found, type Hit } from './own-names-hits.ts'
 import { countsOf, ratchet, type Counts } from './own-names-ratchet.ts'
 
 /** A word of an identifier or of prose: an acronym, or a small-letter run after at most one
@@ -232,8 +232,11 @@ const SELF = new Set([
 ])
 const CONTENT_ROOT = /^(?:packages|scripts|tests|bench|docs)\//
 const CONTENT_TYPE = /\.(?:[cm]?ts|wgsl|rs|cpp|cc|hpp|h|md|json)$/
-/** Third-party sources, kept as their authors published them. */
-const VENDORED = /^packages\/asset-compiler-rust\/vendor\//
+/** Third-party sources, kept as published, and a test's recorded hashes, whose random letters spell any initials. */
+const UNREAD = /^packages\/asset-compiler-rust\/vendor\/|\.golden\.json$/
+/** Whether the gate reads the words of `file`. */
+export const readsContent = (file: string) =>
+  CONTENT_ROOT.test(file) && CONTENT_TYPE.test(file) && !UNREAD.test(file) && !SELF.has(file)
 
 /** Every forbidden term of the repository: its paths, its contents, its public names. */
 async function repositoryHits(): Promise<Hit[]> {
@@ -242,10 +245,9 @@ async function repositoryHits(): Promise<Hit[]> {
   const hits = pathHits(files)
   const texts = new Map<string, string>()
   for (const file of files) {
-    if (!CONTENT_ROOT.test(file) || !CONTENT_TYPE.test(file)) continue
-    if (VENDORED.test(file) || SELF.has(file)) continue
+    if (!readsContent(file)) continue
     const text = readFileSync(join(REPOSITORY_ROOT, file), 'utf8')
-    if (!text.includes('\0')) texts.set(file, text)
+    if (!text.includes('\0')) texts.set(file, undigested(file, text))
   }
   const known = knownNames(REPOSITORY_ROOT, files, texts, LIBRARY_NAMES)
   for (const [file, text] of texts) {

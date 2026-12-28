@@ -1,3 +1,4 @@
+import { landMeshLight } from '../../lighting/meshLight.ts'
 import { arrivalShown } from './arrivalDither.ts'
 import { blueNoiseLanded } from '../../gpu/noise/blueNoiseTextures.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
@@ -16,13 +17,14 @@ import { requestFrameTargets } from '../prepare/targetGrant.ts'
 import { refreshBlendScene } from '../../blend/sceneRefresh.ts'
 import { copyFadesOf } from './placementTables.ts'
 import { followBlendScene, followsItemLayout, mountBlendResources } from '../../blend/resources.ts'
+import { followDrawnItems } from '../../blend/itemRanks.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { followLiveTextures } from '../io/memory.ts'
 import { followFeedback } from '../prepare/feedbackVariant.ts'
 import { followBlendGraphs, followBlendWorld } from '../../blend/growth.ts'
 import { enterGraphFrame, leaveGraphFrame } from '../../materials/graph/graphCompiler.ts'
 import { followModelSwitches } from '../prepare/lobesTarget.ts'
-import { followContactShadows } from '../../lighting/contactShadow/frame.ts'
+import { followContactShadows } from '../prepare/lightPrograms.ts'
 import { followLamps, followSimpleLights } from './encodeLights.ts'
 import { followClosureLimit } from '../prepare/closures.ts'
 import { lightingPhase } from '../../lighting/surfaceAtlas/lighting/phase.ts'
@@ -39,6 +41,7 @@ import { imageEntered } from '../../lighting/deferred/compileLedger.ts'
 /** Renders one image in the context of the camera it is drawn from (`enterCameraContext`): the
  *  session's own, or its camera's post-process over it, for that image alone. */
 export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect?: number) {
+  landMeshLight(rt)
   const base = rt.context,
     context = enterCameraContext(rt, camera)
   // A pass that asks the material graph's compiler in this image asks it for this runtime, none
@@ -239,6 +242,7 @@ function drawFrameInputs(
   // A blended row turned to draw as its HLOD 0 actor or back writes its items' flags too, and a
   // copy's random number or fade its words (`writeItemCopy`).
   const fades = copyFadesOf(rt)
+  if (gpuDevice) followDrawnItems(rt, gpuDevice)
   // The records laid out again for the programs in place where those read the other layout: a graph
   // that reads what a copy carries joined, or left (`blendItemWords`).
   if (gpuDevice && followsItemLayout(rt)) {

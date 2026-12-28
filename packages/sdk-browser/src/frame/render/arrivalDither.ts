@@ -11,17 +11,22 @@ import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 const readLoading = contextReader(LOADING_RULES)
 
-/** Whether this image of `rt` dithers the rows that arrive (the graph frame's `arrive`): the switch
- *  on, the page's own view, no capture. */
+/** Whether the session dithers the rows that arrive: the switch on, and never in reference mode,
+ *  whose image clock stands while a capture draws — a dither running then would stay where it is. */
+const dithers = (rt: Pick<WebgpuPagesCore, 'context'>) =>
+  !rt.context.reference && readLoading(rt, 'loadingDither')
+
+/** Whether this image of `rt` dithers the rows that arrive (the graph frame's `arrive`): the session
+ *  dithers them (`dithers`), the page's own view, no capture. */
 export const arrivalShown = (rt: WebgpuPagesRuntime) =>
-  !rt.capture.capturing && rt.views.active === rt.views.main && readLoading(rt, 'loadingDither')
+  !rt.capture.capturing && rt.views.active === rt.views.main && dithers(rt)
 
 /**
  * Whether page record `rec`, resident from now on, is stamped as it arrives: once an image was put
  * on the canvas (`ImageDelay.put`) — after the first image, or during an unveiled load
  * (`loadingVeil` off), whose images are shown as they are drawn (`../loop/firstImage.ts`); a row
- * that arrives during the first shown image's work is no stamp, that image drawn whole —, the switch
- * on, an opaque or cutout record (`transparent` ones draw in the blend pass) of a root cluster — no
+ * that arrives during the first shown image's work is no stamp, that image drawn whole —, the session
+ * dithering (`dithers`), an opaque or cutout record (`transparent` ones draw in the blend pass) of a root cluster — no
  * coarser level of its mesh stood for it, a flat cut's page too —, of no HLOD world page (each
  * takes over from actors or from another level), and of no mesh that takes over from its stand-in
  * (`handsOver`). A row that replaces another appears at once: the dither would open a hole where
@@ -35,4 +40,4 @@ export const stampsArrival = (rt: WebgpuPagesCore, rec: PageRec) =>
   rec.parentError == null &&
   rec.hlodLayer === undefined &&
   !handsOver(rec.url) &&
-  readLoading(rt, 'loadingDither')
+  dithers(rt)

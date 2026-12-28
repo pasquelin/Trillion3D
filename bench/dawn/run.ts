@@ -28,6 +28,9 @@
 // engine (`page/sitePage.ts`). `--scenario chase` plays a game's Play, skips its film and drives its
 // car (`runs/chaseScenario.ts`); `--cpu-profile` adds each engine area's CPU per image. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
+// `BENCH_LATE_PROGRAMS=400` hands the engine each program compiled aside 400 ms late, the frames
+// playing on meanwhile (`machine/deviceAnswers.ts`): what a slow compiler shows. The loading waits
+// for those it asked (`capture/programWait.ts`); those a segment asks come late in its frames.
 // `--ab <setting>` flips one setting of the world inside one play, A B B A (`runs/abPlay.ts`).
 // `--engine` (and each side of `--ab`): an existing directory is a checkout, read as it is on disk;
 // anything else a commit of this repository, its engine and the bench's kit exported out of git
@@ -55,7 +58,13 @@ import { slowSegments } from './report/slowPlays.ts'
 import { reportText } from './report/reportText.ts'
 import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
-import { ghostBlock, ghostFails, judgedSegments, thresholdsFile } from './report/ghostRun.ts'
+import {
+  ghostBlock,
+  ghostFails,
+  judgedSegments,
+  refuseNothingJudged,
+  thresholdsFile,
+} from './report/ghostRun.ts'
 import { judgeThreads } from './ghost/judgePool.ts'
 import { REFRESH_MS } from './capture/frames.ts'
 import { anchorFile, holdRunToAnchor, rewriteAnchor, seenOf } from './report/ghostAnchor.ts'
@@ -94,24 +103,25 @@ if (options.abSwitch) {
 }
 
 if (options.dissect) {
-  const { stem, text } = await dissect(options, options.dissect, options.dissectSegment)
+  const { stem, text, errors } = await dissect(options, options.dissect, options.dissectSegment)
   console.log(text)
   console.log(`report: ${stem}.md`)
-  process.exit(0)
+  process.exit(errors.length ? 1 : 0)
 }
 
 if (options.ab && options.abImages) {
-  const { dir, text } = await abImages(options, options.ab)
+  const { dir, text, errors } = await abImages(options, options.ab)
   console.log(text)
   console.log(`images: ${dir}`)
-  process.exit(0)
+  process.exit(errors.length ? 1 : 0)
 }
 
 if (options.ab) {
-  const { stem, text } = await abTest(options, options.ab, options.rounds, options.least, truths)
+  const { ab, rounds, least } = options
+  const { stem, text, errors } = await abTest(options, ab, rounds, least, truths)
   console.log(text)
   console.log(`report: ${stem}.md`)
-  process.exit(0)
+  process.exit(errors.length ? 1 : 0)
 }
 
 const out = measureOutput('bench-gpu')
@@ -208,12 +218,7 @@ const merged = truths && options.truthFrom ? withTruth(mergedPlays, truths) : me
 // (`BENCH_GHOST_ANCHOR`).
 const firstPlay = () =>
   judgedSegments(merged).flatMap(({ captures }) =>
-    (captures[0] ?? []).map(({ shot, path, census, refusals }) => ({
-      shot,
-      image: path,
-      census,
-      refusals,
-    })),
+    seenOf((captures[0] ?? []).map(({ path, ...capture }) => ({ ...capture, image: path }))),
   )
 const anchorLine = anchorRun
   ? holdRunToAnchor(anchorRun, truths ? seenOf(truths.values()) : firstPlay(), `${stem}-anchor`)
@@ -273,4 +278,5 @@ if (options.view)
   refuseNewRefusals(`the view ${options.view}`, null, [
     ...new Set(merged.segments.flatMap(({ refusals }) => refusals ?? [])),
   ])
+refuseNothingJudged(ghost)
 process.exit(merged.errors.length || ghostFails(ghost) ? 1 : 0)

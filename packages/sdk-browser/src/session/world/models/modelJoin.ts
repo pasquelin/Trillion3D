@@ -1,5 +1,7 @@
+import { followFiles } from './modelJoinFiles.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { EngineSceneUpdates, PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
+import type { MeshFile } from '../../../lighting/meshFiles.ts'
 import type { PartitionCells } from '../../../geometry/partition/cells.ts'
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { modelPartitions, type LoadedModel, type ModelRecord } from './loadedModel.ts'
@@ -7,7 +9,7 @@ import { createModelFates } from './modelFates.ts'
 import type { WorldModels } from './models.ts'
 import type { createWorldPoses } from '../poses/poses.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
-import { settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
+import { createJoinFlights, type JoinFlights } from '../joinFlights.ts'
 import { families } from '../../host/families.ts'
 import type { Arrival } from '../leaving.ts'
 import type { Walks } from './modelArrivalCode.ts'
@@ -59,8 +61,14 @@ export type JoinContext = {
   /** The records whose cells the session primed, its join refused after or not: its engine reads
    *  their rows. Held weakly: a record no model holds any more is let go. */
   primed: WeakSet<ModelRecord>
+  /** The caches whose meshes' fields and imprints the session follows, by the record they are of
+   *  (`PlacementGrowth.followMeshFiles`); none before the session is told a first time. */
+  files?: Map<ModelRecord, MeshFile>
   /** How many sessions opened: what a join knows the session it primed for by. */
   openings: number
+  /** The models whose rows were written whole so far, as they join, come back or are parked, or took
+   *  their model's cell rows. */
+  written: number
   models: WorldModels
   refused: Inputs['refused']
   /** The model's rows written from the model as it stands. */
@@ -78,9 +86,9 @@ export type JoinContext = {
 }
 
 /** Parks `model`, which the scene lost — rows down, cells given back —, or draws it again, the
- *  scene took it back. */
+ *  scene took it back: its rows count as taken or freed here, not at each write its join makes. */
 function setParked(
-  write: (model: LoadedModel) => void,
+  ctx: JoinContext,
   model: LoadedModel,
   entry: Held,
   session: ModelSession,
@@ -88,7 +96,9 @@ function setParked(
 ) {
   const partitions = modelPartitions(model)
   entry.state = parked ? 'parked' : 'shown'
-  write(model)
+  ctx.written++
+  ctx.write(model)
+  if (parked) ctx.models.leave(model)
   if (!partitions.length) return
   if (parked) session.leavePartitions?.(partitions)
   else session.followPartitions?.(partitions)
@@ -113,7 +123,7 @@ export function createModelJoins(inputs: Inputs) {
   const { poses } = inputs
   const ctx = joinContext(inputs)
   /** The joins in flight. */
-  const flights = new Set<Promise<void>>()
+  const flights = createJoinFlights()
   const { held, records, fates } = ctx
   return {
     /** A session opens on `members`: every one of them is in it, a model destroyed meanwhile
@@ -125,6 +135,7 @@ export function createModelJoins(inputs: Inputs) {
       held.clear()
       records.clear()
       ctx.primed = new WeakSet()
+      ctx.files = undefined
       ctx.openings++
       for (const model of members) {
         held.set(model, { state: 'shown' })
@@ -140,7 +151,15 @@ export function createModelJoins(inputs: Inputs) {
     },
     /** Settles once the joins in flight have; none, nothing. */
     get flying() {
-      return settledAll(flights)
+      return flights.flying
+    },
+    /** The models that took, changed or parked rows so far (`SceneLink.seatEpoch`). */
+    get written() {
+      return ctx.written
+    },
+    /** The joins ended so far. */
+    get ended() {
+      return flights.ended
     },
     /** The models the scene holds now against those the session holds: a new one joins, one that
      *  left is parked — unless it `stays` drawn, what replaces it not drawn yet (`park`) —, one
@@ -171,6 +190,8 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
       for (const cells of modelPartitions(model)) cells.show(false)
       fates.told(model)
     },
+    /** Whether `model`'s join ended, whatever it ended on. */
+    settled: (model: LoadedModel) => (held.get(model)?.state ?? 'joining') !== 'joining',
     /** Whether the session draws `model` (`Held`, `shown`). */
     shown: (model: LoadedModel) => held.get(model)?.state === 'shown',
     /** How far `model`, which a change set brought, draws (`Arrival`): coming while it joins or
@@ -182,13 +203,15 @@ function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
       const code = families.modelArrival.get()
       const state = held.get(model)?.state
       if (state !== 'shown') return state === 'refused' ? 'whole' : 'coming'
-      return code?.drawnWhole(models.drawsOf(model), model, walks, session) ? 'whole' : 'drawn'
+      return code?.drawnWhole(models.drawsOf(model), model, walks, session, models.dressed(model))
+        ? 'whole'
+        : 'drawn'
     },
     /** `model`, which the scene lost while it drew, is parked now, in the write before the frame
      *  that draws what replaces it. */
     park(model: LoadedModel, session: ModelSession) {
       const entry = held.get(model)
-      if (entry?.state === 'shown') setParked(ctx.write, model, entry, session, true)
+      if (entry?.state === 'shown') setParked(ctx, model, entry, session, true)
     },
   }
 }
@@ -207,6 +230,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
     records,
     primed: new WeakSet(),
     openings: 0,
+    written: 0,
     models,
     refused,
     write,
@@ -217,7 +241,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
     ),
     settle: (model, entry, session, members) => {
       if (model._alive && held.get(model) === entry)
-        setParked(write, model, entry, session, !members.has(model))
+        setParked(ctx, model, entry, session, !members.has(model))
     },
   }
   return ctx
@@ -228,7 +252,7 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
  *  `stays` keeps drawn. */
 function reconcileJoins(
   ctx: JoinContext,
-  flights: Set<Promise<void>>,
+  flights: JoinFlights,
   members: ReadonlySet<LoadedModel>,
   session?: ModelSession,
   stays?: (model: LoadedModel) => boolean,
@@ -236,23 +260,24 @@ function reconcileJoins(
   const { held, write, fates } = ctx
   fates.forget(session)
   if (!session) return
+  followFiles(ctx, members, session)
   // Copies placed while their model's one cell was still to read take its rows once it is,
   // grown in place, as a placement joining takes its own — written unless they stay as they were,
   // the scene lost them or destroyed them, never read again (`stays`).
   ctx.models.joinCells(session, (model, why) => {
-    if (why) ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
-    else if (held.get(model)?.state !== 'refused' && !stays?.(model)) write(model)
+    if (why) return void ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
+    ctx.written++
+    if (held.get(model)?.state !== 'refused' && !stays?.(model)) write(model)
   })
   for (const model of members) {
     const entry = held.get(model)
     if (!entry) {
       const joining: Held = { state: 'joining' }
       held.set(model, joining)
-      const done = join(ctx, model, joining, session, members).finally(() => flights.delete(done))
-      flights.add(done)
-    } else if (entry.state === 'parked') setParked(write, model, entry, session, false)
+      flights.fly(join(ctx, model, joining, session, members))
+    } else if (entry.state === 'parked') setParked(ctx, model, entry, session, false)
   }
   for (const [model, entry] of held)
     if (!members.has(model) && entry.state === 'shown' && !stays?.(model))
-      setParked(write, model, entry, session, true)
+      setParked(ctx, model, entry, session, true)
 }

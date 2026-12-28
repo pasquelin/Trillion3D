@@ -9,6 +9,7 @@ import {
 } from '../../../../lighting/deferred/compileLedger.ts'
 import { PAGED_SHADOW_DEFAULT_SHADOWS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
 import { ready, session } from './layerMarksSession.fixture.ts'
+import { sheet } from '../../../water/kit.fixture.ts'
 import { WATER_BASE } from '../../../../blend/plan/planCull.ts'
 import { radianceMarkBlendLayout } from '../../../../blend/radianceMarkStage.ts'
 import { checkStageLimits } from '../../../../../../../tests/kit/fakeDevice/limitRules.ts'
@@ -56,10 +57,19 @@ test('every layer of the image is drawn once, over a cell a stride of the markin
   }
 })
 
-test('the thin water is drawn with the layers where the water runs, and not where it does not', async () => {
-  const blend = { waterItems: [{}], slotPipelines: [0, WATER_BASE] }
-  assert.equal((await ready({ blend })).draw(), 2)
-  assert.equal((await ready({ blend, context: { thinWater: false } })).draw(), 1, 'the pane alone')
+test('the thin water is drawn with the layers where the water runs and is in view, and not elsewhere', async () => {
+  const water = (x: number) => ({
+    waterItems: [sheet([x, 0, 0, x + 0.5, 0.5, 0.5], null)],
+    slotPipelines: [0, WATER_BASE],
+  })
+  assert.equal((await ready({ blend: water(0) })).draw(), 2)
+  assert.equal(
+    (await ready({ blend: water(3) })).draw(),
+    1,
+    'the pane alone, the water out of view',
+  )
+  const context = { thinWater: false }
+  assert.equal((await ready({ blend: water(0), context })).draw(), 1, 'the pane alone')
 })
 
 test('over throttled maps the layers are marked by the stage that reads the bias of each map', async () => {

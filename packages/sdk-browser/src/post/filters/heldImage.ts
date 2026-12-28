@@ -54,7 +54,8 @@ export function heldImageTexture<Image extends { width: number; height: number }
 /**
  * Draws the mip levels 1 to `levels − 1` of `texture`, of `format`, in `encoder`, each the mean of
  * four texels of the one above (the downsample's `halve`), the passes named `label`. Whether they
- * are drawn: none is while the program compiles, so the caller draws them again.
+ * are drawn: none is while the program compiles, so the caller, which had it swapped in ahead
+ * (`filterPrograms`, `swapped`), draws them again.
  */
 export function drawImageLevels(
   device: GPUDevice,
@@ -66,8 +67,9 @@ export function drawImageLevels(
 ) {
   const filters = filterPrograms(device)
   const draw = fullscreenDraw(label)
-  const pipeline = filters.pipeline('halve', format).get()
-  if (!pipeline) return false
+  const halve = filters.pipeline('halve', format)
+  if (!halve.ready) return false
+  const pipeline = halve.get()!
   const sizeAt = (level: number) => [mipSize(texture.width, level), mipSize(texture.height, level)]
   for (let level = 1; level < levels; level++) {
     const uniform = downsampleUniform(device, label, sizeAt(level), sizeAt(level - 1))

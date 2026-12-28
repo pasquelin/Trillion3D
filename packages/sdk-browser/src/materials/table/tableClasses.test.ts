@@ -10,6 +10,8 @@ import { sessionClasses, type TableRasters } from './tableClasses.ts'
 import { createMaterialTable } from './materialTable.ts'
 import { NO_RASTERS } from '../graph/graphRasters.ts'
 import type { MaterialSurface } from './materialRecord.ts'
+import { swapsSettled } from '../../lighting/deferred/compileLedger.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDeviceCore.ts'
 import { landWhenTold, layers, settledNow } from './materialTable.fixture.ts'
 import { programId } from './materialHeld.fixture.ts'
 import { noiseGraph } from '../graph/tinted.fixture.ts'
@@ -64,7 +66,7 @@ function wornOn(
     imprints: (): unknown => shadeClasses,
   }
   const vis = { shadeClasses, shadeCensus: census, rasters: NO_RASTERS }
-  const rt = { vis, context } as unknown as WebgpuPagesRuntime
+  const rt = { vis, context, gpu: {}, run: {} } as unknown as WebgpuPagesRuntime
   // The rasters hold every program unless the test says (`rasters`).
   return { classes: sessionClasses(rt, rasters), started }
 }
@@ -134,13 +136,25 @@ test('a surface whose rows move in place waits on the classes they take on each 
       const { surface, worn, ahead } = move(l)
       const block = blockWith(attributes)
       const { classes, started } = wornOn(surface, block, l)
-      const waits = { keys: [] as number[], displaced: [] as number[], surfaces: [] }
+      const waits = {
+        keys: [] as number[],
+        displaced: [] as number[],
+        lit: 0,
+        layer: false,
+        surfaces: [],
+      }
       classes.added(surface, worn, ahead, waits)
       const key = rowFlags(ahead, block, undefined).classKey,
         named = `${what} on ${JSON.stringify(attributes)}`
       assert.deepEqual(
         waits,
-        { keys: moves ? [key] : [], displaced: displaced ? [key] : [], surfaces: [] },
+        {
+          keys: moves ? [key] : [],
+          displaced: displaced ? [key] : [],
+          lit: 0,
+          layer: false,
+          surfaces: [],
+        },
         named,
       )
       assert.equal(classes.landed(waits), !moves && !displaced, `${named}: landed`)
@@ -157,7 +171,7 @@ test('a class the rows draw under already is not waited on, nor one waited on al
   const l = layers()
   const { surface, worn, ahead } = MOVES[0].move(l)
   const { classes } = wornOn(surface, blockWith({ hasColor: true }), l)
-  const waits = { keys: [] as number[], displaced: [] as number[] }
+  const waits = { keys: [] as number[], displaced: [] as number[], lit: 0, layer: false }
   classes.added(surface, worn, worn, waits)
   assert.deepEqual(waits.keys, [], 'rows that keep their class wait on none')
   classes.added(surface, worn, ahead, waits)
@@ -170,7 +184,13 @@ test('the displacement module off, a displaced class is waited on and started by
   const { surface, worn, ahead } = MOVES.find(({ what }) => what === 'a displacement')!.move(l)
   const context = { displacementGate: { drawn: false } }
   const { classes, started } = wornOn(surface, blockWith({}), l, context)
-  const waits = { keys: [] as number[], displaced: [] as number[], surfaces: [] }
+  const waits = {
+    keys: [] as number[],
+    displaced: [] as number[],
+    lit: 0,
+    layer: false,
+    surfaces: [],
+  }
   classes.added(surface, worn, ahead, waits)
   assert.equal(waits.displaced.length, 1, 'the class the rows ahead take, noted')
   assert.equal(classes.landed(waits), true, 'off: no displaced pipeline waited on')
@@ -192,6 +212,8 @@ test('a surface whose graph’s program the rasters lack waits for them, no clas
   const waits = {
     keys: [] as number[],
     displaced: [] as number[],
+    lit: 0,
+    layer: false,
     surfaces: [surface as unknown as MaterialSurface],
   }
   classes.added(surface, worn, ahead, waits)
@@ -228,4 +250,28 @@ test('a hold waiting on a program the device refused ends on the values its reco
   const asked = told.landedAsked
   table.follow(l)
   assert.equal(told.landedAsked, asked, 'never asked again')
+})
+
+test('a write held on its classes has each followed on the ledger, the imprints’ twin too: a page’s read waits for them', async () => {
+  const { device } = fakeDevice()
+  const land: (() => void)[] = []
+  const program = () => {
+    const compile = new Promise<void>((done) => land.push(done))
+    return { start() {}, ready: false, pending: true, prepare: () => compile }
+  }
+  const image = program(),
+    imprint = program()
+  const shadeClasses = { of: () => image, imprints: () => ({ of: () => imprint }) }
+  const run = { gate: { resourcesChanged() {} } }
+  const rt = { vis: { shadeClasses }, context: {}, gpu: { device }, surfaceAtlas: {}, run }
+  const { landed } = sessionClasses(rt as unknown as WebgpuPagesRuntime, HELD)
+  assert.equal(landed({ keys: [1], displaced: [], lit: 0, layer: false, surfaces: [] }), false)
+  let read = false
+  void swapsSettled(device)!.then(() => (read = true))
+  land[0]()
+  await new Promise((done) => setImmediate(done))
+  assert.equal(read, false, 'the imprints’ class still compiles')
+  land[1]()
+  await swapsSettled(device)
+  assert.equal(read, true)
 })

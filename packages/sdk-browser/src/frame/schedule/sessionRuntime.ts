@@ -3,6 +3,7 @@ import { createSessionState, type SessionState } from './sessionState.ts'
 import { createSessionFrame } from './sessionFrame.ts'
 import { engineReads } from './sessionReads.ts'
 import { createExplorerLifecycle } from '../../session/lifecycle.ts'
+import { sessionOnItsWay } from './onItsWay.ts'
 import { frameWaits } from '../../session/familyUse.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { ExplorerResources, PreparedExplorer } from '../../session/prepare.ts'
@@ -72,6 +73,8 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
      *  nothing is: a frame that waits is neither drawn nor stepped (`familyUse.ts`), a page's
      *  `render()` meanwhile drawn once it can, never refused. */
     frameWaits: () => frameWaits(options, barrier) ?? engine.captureDrawing(),
+    /** What is on its way to its images, for a load's report (`onItsWay.ts`). */
+    onItsWay: () => sessionOnItsWay(engine, pageSources.streamer, options, barrier),
     pendingFrame: pendingFrameOf(options, state, engine, frame),
     ...engineReads(engine, check, camera),
     setDiagnostic: (mode: SessionState['diagnostic']) => {

@@ -63,7 +63,8 @@ type Fit = {
   tree: Tree
   refit: ReturnType<typeof createTreeRefit>
   leaves: TreeLeaves | undefined
-  nodes: GPUTextureView
+  /** The node table, whose view a growth makes again (`../slotGrowth.ts`). */
+  nodes: { view: GPUTextureView }
   frames: GPUTextureView
   dirty: ReturnType<typeof createChangedRuns>
   groups: Set<number>
@@ -111,7 +112,7 @@ function fitMoved(f: Fit) {
     encoder,
     {
       members: f.refit.members,
-      nodes: f.nodes,
+      nodes: f.nodes.view,
       frames: f.frames,
       parented: f.refit.parented,
       copies: f.copies,
@@ -209,7 +210,7 @@ export function createTreeFollower(
     tree,
     refit,
     leaves,
-    nodes: resources.cutTables.nodes.view,
+    nodes: resources.cutTables.nodes,
     frames,
     seats: createTreeSeats(packed, tree),
     table: treeTable,

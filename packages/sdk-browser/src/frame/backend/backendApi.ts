@@ -65,6 +65,7 @@ import {
   pendingWebgpuFrame,
   skipsWebgpuFrame,
 } from '../loop/interactiveFrame.ts'
+import { engineOnItsWay } from '../loop/deviceAnswer.ts'
 import { dropOwed } from '../loop/slot.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { setMainRenderScale } from './state/renderScale.ts'
@@ -95,7 +96,7 @@ function wakingWorld(world: WorldCells, wake: () => void) {
       get slotRevision() {
         return world.slotRevision
       },
-      pageBase: world.pageBase,
+      actorBase: world.actorBase,
       moved: world.moved,
       warmWith: world.warmWith,
       firstImageShown: world.firstImageShown,
@@ -153,6 +154,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     releasePlacements: (source) => releaseWebgpuPlacements(rt, source),
     foreseeManifest: (metadata) => foreseeWebgpuManifest(rt, metadata),
     addTextureCaches: (caches) => rt.context.textureCaches.add(caches),
+    followMeshFiles: (files) => rt.context.meshFiles?.follow(files),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
     sourcePages: (rows, row) => webgpuSourcePages(rt, rows, row),
@@ -293,6 +295,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     drawsApart: () => drawsApartWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
     firstImageFields: () => firstImageFieldWaits(rt),
+    onItsWay: () => engineOnItsWay(rt),
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
     flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),
     captureSurfaceView(camera, options) {

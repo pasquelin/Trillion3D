@@ -11,6 +11,8 @@ import type { PagedShadowMarkingFrame } from '../markingPass.ts'
 import { encodeLayerMarks } from './layerMarksPass.ts'
 import { startLayerMarks } from './layerMarksStage.ts'
 
+const FLAT_VIEW = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+
 /** A session of a lit view with two blended layers drawn by the main view, `more` laid over its lights, its blend state and its context. */
 export function session({ lights = {}, blend = {}, context = {}, frame = {}, quality = 0 } = {}) {
   const { device, res, marking, fake } = recordingMarking()
@@ -25,7 +27,12 @@ export function session({ lights = {}, blend = {}, context = {}, frame = {}, qua
     context,
     setup: { translucentShadow: { quality, localShadows: false } },
     gpu: { device, targetSize: [64, 32], allocatedSize: [72, 40], viewKey },
-    run: { frame: 5, gpuDrawCalls: 0, gate: { resourcesChanged: () => void landed.push(1) } },
+    run: {
+      frame: 5,
+      gpuDrawCalls: 0,
+      // A flat view one unit wide each side of the origin.
+      gate: { resourcesChanged: () => void landed.push(1), cam: { viewProjection: FLAT_VIEW } },
+    },
     views: { mainImages: 1, active: { overrides: { lighting: true } } },
     lights: {
       store: { unlit: false, shadowedSuns: 1, shadowedLocals: 0 },

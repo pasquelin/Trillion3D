@@ -56,7 +56,8 @@ export function createCutTables(
   shape: FlagShape,
   make?: TextureMaker,
 ) {
-  const read = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+  // Copied into a wider one beside it as the packing takes more slots (`../slotGrowth.ts`).
+  const read = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC
   const table = (layout: RecordLayout, field: string, source: Float32Array, words: number) => {
     const records = source.length / words,
       made = createRecordTexture(device, layout, records, read, make)

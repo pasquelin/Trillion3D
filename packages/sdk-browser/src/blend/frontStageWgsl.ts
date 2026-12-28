@@ -29,7 +29,7 @@ import {
 import { fragmentMembers, fragmentZeros, type FragmentField } from '../gpu/core/fragmentOutputs.ts'
 import type { VisMaterial } from '../visibility/materialType.ts'
 import { NO_VERTEX_WORDS, type CloudVertexText } from './cloudVertexText.ts'
-import { WATER_EXCLUSION_WGSL, withWaterBody } from '../modules/water/engine.ts'
+import { RIPPLE_FRONT_WGSL, WATER_EXCLUSION_WGSL, withWaterBody } from '../modules/water/engine.ts'
 import { blendVertexWgsl, cutBlendByPixel } from './vertexWgsl.ts'
 import { withCopies } from './copyLane.ts'
 import { clipDirective, type Clipping } from '../gpu/core/clipDistances.ts'
@@ -124,6 +124,9 @@ fn frontLit(flags:u32,own:bool)->bool{return blendLit(flags)&&(own||!translucenc
  *  base target holds, in one pass or in the second of two (`frontBaseText`). */
 const FRONT_BASE = 'vec4f(s.rgb,s.metal)'
 
+/** The water's normal as its fine ripples turn it (`rippledSurface`), the one its own stage shows: what the reflection is traced from. */
+const FRONT_RIPPLED = `\n if((g.graph.flags&${GRAPH_FLAG.water}u)!=0u){s.N=rippledSurface(frontRipples,s.N,s.rough,in.view,g.q0,g.q1).xyz;}`
+
 /** The end of the front stage's fragment, after its depth: with `outputs` zero the depth alone; past it, a fragment that does not
  *  reflect its depth and zeros, one that reflects the surface its lighting would reflect from — the physical model's flag, its normal
  *  and roughness (a water's none), with `outputs` two its lobes texel, with three its own model's flag, its base colour where its
@@ -136,6 +139,7 @@ const frontWritesText = (
   graphs: readonly SurfaceProgram[],
   written: (typeof FRONT_OUTPUTS)[number],
   shaded = false,
+  ripples = false,
 ) => {
   if (outputs === 0) return ' return FrontOut(depth,0u);'
   const lobes = outputs >= 2,
@@ -159,7 +163,7 @@ const frontWritesText = (
     : ''
   return ` if(!${widened ? `(reflects||blendLit(${flags}))` : 'reflects'}){return FrontOut(depth,${fragmentZeros(written.slice(1))});}
  blendPhysicalBegin(in,g);
-${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} let s=blendSurface(in,front,g,base);${marked}${unreflecting}${
+${lobes && graphs.length ? ' blendGraphLobes(g.graph);\n' : ''} ${ripples ? 'var' : 'let'} s=blendSurface(in,front,g,base);${ripples ? FRONT_RIPPLED : ''}${marked}${unreflecting}${
     lights
       ? `\n textureStore(frontTileMask,vec2u(in.position.xy)/${FRONT_TILE_SIZE}u,vec4u(1u,0u,0u,0u));\n let model=modelFlag(${flags})|pixelModelFlag(pixelModelOf(${flags}));`
       : ''
@@ -235,13 +239,16 @@ const frontStageWgsl = (
   cut: CloudVertexText | undefined,
   split: boolean,
   shaded: boolean,
+  rippled: boolean,
 ) => {
+  // The depth alone turns no normal, and only a water's is turned.
+  const ripples = rippled && outputs > 0 && waterOf(graphs)
   const lobes = outputs >= 2,
     // With the base colour (outputs 3) the surface is written wherever the sampled lighting lights the layer, whatever the model.
     lights = outputs === 3,
     written = split ? FRONT_SPLIT_OUTPUTS[0] : FRONT_OUTPUTS[outputs]
   return wgslBlock(
-    `frontStageWgsl(${outputs}${graphs.length ? ', graphs' : ''}${cut ? ', exclusion volumes' : ''}${split ? ', split' : ''}${shaded ? ', shaded' : ''})`,
+    `frontStageWgsl(${outputs}${graphs.length ? ', graphs' : ''}${cut ? ', exclusion volumes' : ''}${split ? ', split' : ''}${shaded ? ', shaded' : ''}${ripples ? ', ripples' : ''})`,
     [
       stageSurface(lobes, graphs),
       materialTableWgsl(BLEND_BINDINGS.material),
@@ -255,11 +262,12 @@ const frontStageWgsl = (
       REFLECTION_CONSTANTS_WGSL,
       ...(lobes ? [BLEND_PHYSICAL_RECORD_WGSL] : [BLEND_LOBELESS_WGSL]),
       ...(cut ? [WATER_EXCLUSION_WGSL, ...cut.declared] : []),
+      ...(ripples ? [RIPPLE_FRONT_WGSL] : []),
     ],
     `${cut ? WATER_CUT_TEXT : ''}${frontTestsText(written, lights)}
 ${frontKeptText('fsFront', 'FrontOut', written, outputs, graphs, !!cut)}
  let depth=vec4f(select(0.0,in.position.z*FRONT_BEHIND,covers),0.0,0.0,0.0);
-${frontWritesText(outputs, graphs, written, shaded)}
+${frontWritesText(outputs, graphs, written, shaded, ripples)}
 }${split ? frontBaseText(graphs, !!cut) : ''}`,
   )
 }
@@ -293,6 +301,7 @@ function frontShader(
   cut: boolean,
   split: boolean,
   shaded = false,
+  ripples = false,
 ) {
   // The variant that cuts the water's surface takes the body's lane in its vertex stage (`withWaterBody`).
   const words = cut
@@ -301,7 +310,7 @@ function frontShader(
   const code = wgslModule(
     blendVertexWgsl(outputs >= 2, clipping, withCopies(words, graphs), offsets, graphs.length > 0),
     BLEND_MAPS_WGSL,
-    frontStageWgsl(outputs, graphs, cut ? words : undefined, split, shaded),
+    frontStageWgsl(outputs, graphs, cut ? words : undefined, split, shaded, ripples),
     ...clipDirective(clipping),
   )
   return cutBlendByPixel(split ? invariantPosition(code) : code, clipping)
@@ -310,7 +319,7 @@ function frontShader(
 /** The front stage's module (`fsFront`) of `outputs`: the blend's vertex stage, its maps, and the stage;
  *  with `graphs`, the programs of the graphs its items wear, `offsets` those that move their vertices; with `cut`, the variant for the water's items that
  *  cuts the surface inside a volume that excludes it; with `shaded`, the variant whose lit fragments that do not reflect write their normal too
- *  (`frontWritesText`). */
+ *  (`frontWritesText`); with `ripples`, the variant that turns the water's normal by its fine ripples. */
 export const blendFrontShader = (
   outputs: FrontOutputs,
   clipping?: Clipping,
@@ -318,7 +327,8 @@ export const blendFrontShader = (
   offsets: WpoSet = NO_WPO,
   cut = false,
   shaded = false,
-) => frontShader(outputs, clipping, graphs, offsets, cut, false, shaded)
+  ripples = false,
+) => frontShader(outputs, clipping, graphs, offsets, cut, false, shaded, ripples)
 
 /** The module of the lit layer (`FrontOutputs` 3) a device that holds fewer colour bytes a sample than its five targets take draws
  *  in two passes (`FRONT_SPLIT_OUTPUTS`): the first's stage (`fsFront`: the covering depth, the surface, its lobes, the lit tiles) and
@@ -330,4 +340,5 @@ export const blendFrontSplitShader = (
   offsets: WpoSet = NO_WPO,
   cut = false,
   shaded = false,
-) => frontShader(3, clipping, graphs, offsets, cut, true, shaded)
+  ripples = false,
+) => frontShader(3, clipping, graphs, offsets, cut, true, shaded, ripples)

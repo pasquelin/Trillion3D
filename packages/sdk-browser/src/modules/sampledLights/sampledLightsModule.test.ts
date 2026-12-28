@@ -4,7 +4,7 @@
 // pass leaves its local lights to it; switched off, the session gives back all it held of it — no
 // resource of it left alive once the image that may name them is submitted — and the lights are
 // walked again; an editor's word holds over the page's. Its life is a slot module's
-// (`createSlotLife`), its turns told as a world tells its open session (`slotTurned`).
+// (`createSlotLife`), its turns told as a world tells its open session (`worldSlotLivesOf`).
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { SAMPLED_LIGHTS_MODULE } from '../../../../sdk-core/src/modules/sampledLights/descriptor.ts'
@@ -30,7 +30,7 @@ function sampledWorld(t: TestContext) {
   const gate = createSampledLightsGate()
   const session = litSession({ sampledLightsDirectional: true, sampledLightsGate: gate })
   const released: boolean[] = []
-  // As the world tells its open session a turn (`slotTurned`): on, its views drawn again; off,
+  // As the world tells its open session a turn (`worldSlotLivesOf`): on, its views drawn again; off,
   // what the session holds given back.
   const life = createSlotLife(gate, (on) => {
     if (on) session.backend.passSlotStarted()

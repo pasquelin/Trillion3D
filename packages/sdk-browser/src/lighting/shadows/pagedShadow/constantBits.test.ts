@@ -69,9 +69,9 @@ test('the projection flags are distinct bits of the record’s 32-bit word', () 
 test('the extended page marks clear the page mark bits and fit in sixteen', () => {
   const mask = shader.PAGED_SHADOW_PAGE_MARK_MASK
   assert.equal(mask, 0xf)
-  // Eleven: the cleared, drawn and stale pairs, the view uncached, the unseen, the forced cache, the
-  // deferred invalidation and the pyramid built this frame.
-  assert.equal(extended().length, 11)
+  // Twelve: the cleared, drawn and stale pairs, the view uncached, the unseen, the forced cache, the
+  // wait for a finer level, that level come in and the pyramid built this frame.
+  assert.equal(extended().length, 12)
   assertExtendedBits(extended(), mask, 16)
 })
 

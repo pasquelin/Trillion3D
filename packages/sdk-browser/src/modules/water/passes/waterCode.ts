@@ -14,16 +14,44 @@ import { encodeWater } from './waterPass.ts'
 import { startWaterWaved } from './waterFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
 import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
-import { releaseWater } from './waterRelease.ts'
+import { followWater, releaseWater } from './waterRelease.ts'
+import {
+  readyRipples,
+  ripplesFrontGroup,
+  ripplesMoving,
+  settleRipples,
+} from '../ripples/ripples.ts'
+import { lendWaterRipples } from '../ripples/ripplesLent.ts'
+import { lendWaterCaustics } from '../caustics/causticsLent.ts'
+import {
+  encodeCaustics,
+  imageCaustics,
+  planImageCaustics,
+  settleCaustics,
+} from '../caustics/causticsPass.ts'
+
+lendWaterCaustics(planImageCaustics)
+lendWaterRipples(ripplesFrontGroup)
 
 export const passSlot: PassSlotCode = {
-  encode(rt, _point, frame) {
+  encode(rt, point, frame) {
     const { device, encoder } = frame
+    if (point === 'litPass') return encodeCaustics(rt, encoder)
     // The lights' key the transparents are lit with, as the frame resolved it bound for the layers (`bindBlend`).
     const key = heldDirectLightResources()
     const drawn = encodeWater(rt, device, encoder, key)
     countBlendDraws(rt, drawn)
     if (drawn) frame.water = waterTargetsOf(rt, device).views.specular
+  },
+  drawsAgain: ripplesMoving,
+  // Read each image, water in the plan or not: what a setting turned off left held goes here, and all of it once no water is
+  // left (`followWater`).
+  resources(rt, into, lit) {
+    if (followWater(rt)) {
+      settleCaustics(rt)
+      settleRipples(rt)
+    }
+    into.waterCaustics = lit ? imageCaustics(rt) : undefined
   },
   // Where the scene may draw water with the programs that cut it, the water's programs made as one
   // set: asked at the preparation, as the blend program prepared them before they left it — its first
@@ -38,9 +66,10 @@ export const passSlot: PassSlotCode = {
     if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
     const water = litBlendPipelines(rt, device, pickKeyOf(rt)).water
     if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
+    readyRipples(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
-  // (`releaseWater`). A view keeps no share of its own but the field shadow's mask, which the
-  // cascade gives back with the view.
+  // (`releaseWater`). What a view keeps of its own goes with it: the field shadow's mask by the
+  // cascade, the caustics by their own state (`viewState`).
   release: releaseWater,
 }

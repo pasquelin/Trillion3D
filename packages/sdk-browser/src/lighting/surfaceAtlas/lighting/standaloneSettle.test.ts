@@ -11,7 +11,12 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { SUN } from '../../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { createSurfaceLighting, settleImages, lightPatternsUploaded } from './surfaceLighting.ts'
+import {
+  createSurfaceLighting,
+  settleImages,
+  lightPatternsUploaded,
+  settleRuns,
+} from './surfaceLighting.ts'
 import type { ReadyLight } from './standaloneMask.ts'
 
 /** Settings whose light settles over four images. */
@@ -60,7 +65,8 @@ test('a lamp apart whose function became ready settles the cache’s light again
   assert.equal(state.settle, settled, 'the lamp leaving settles it again')
 })
 
-test('a slot of the atlas the cache reads drawn with new content settles the cache’s light again, once', () => {
+/** A lamp whose pattern the atlas holds, read by the bounce, and the cache's lighting, never lit yet. */
+function patterned() {
   const { device } = fakeDevice()
   const atlas = { view: {}, drawnAnew: 0 }
   const rt = {
@@ -69,6 +75,11 @@ test('a slot of the atlas the cache reads drawn with new content settles the cac
   } as unknown as WebgpuPagesRuntime
   const state = createSurfaceLighting()
   const settled = settleImages(SETTINGS)
+  return { device, atlas, rt, state, settled }
+}
+
+test('a slot of the atlas the cache reads drawn with new content settles the cache’s light again, once', () => {
+  const { device, atlas, rt, state, settled } = patterned()
   lightPatternsUploaded(state, rt, device, SETTINGS, [])
   assert.equal(state.settle, settled, 'the atlas read from this image on: settled from it')
   state.settle = 0
@@ -82,4 +93,24 @@ test('a slot of the atlas the cache reads drawn with new content settles the cac
   state.settle = 0
   lightPatternsUploaded(state, rt, device, SETTINGS, [])
   assert.equal(state.settle, 0, 'once')
+})
+
+// The probes close their series once each traced again, before the pages took the new light: its end opens them again
+// (`restartOnLightChange`), the only word they have of a pattern the atlas does not hold (#1679).
+test('a light pattern that arrives late, then a lamp that changes, each end the pages’ light once; one that changes at every image ends none before it stops', () => {
+  const { device, atlas, rt, state, settled } = patterned()
+  const images = (count: number, changes: boolean) => {
+    for (let at = 0; at < count; at++) {
+      if (changes) atlas.drawnAnew++
+      lightPatternsUploaded(state, rt, device, SETTINGS, [])
+      settleRuns(state, 1)
+    }
+    return state.lightSettled
+  }
+  images(2 * settled, false)
+  const before = state.lightSettled
+  assert.equal(images(1, true), before, 'still settling')
+  assert.equal(images(2 * settled, false), before + 1, 'its end, once')
+  assert.equal(images(5 * settled, true), before + 1, 'never at its end while it changes')
+  assert.equal(images(5 * settled, false), before + 2, 'one end more, then none')
 })

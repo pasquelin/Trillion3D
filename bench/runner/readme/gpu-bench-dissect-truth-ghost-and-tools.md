@@ -163,22 +163,29 @@ failing the run by name where passed; `--ghost-tighten` lowers them to a better 
 The tools beside it, each a command of its own under the same lock:
 
     node bench/dawn/laws/sweep.ts <law>[,<law>…] [--repeat 1] [--only <x,…>] [-- <run options>]
-    node bench/dawn/laws/cook.ts world <count> | object
+    node bench/dawn/laws/cook.ts world <count> | world-hlod <count> | object
     node bench/dawn/laws/table.ts <law> <report.json>…
     node bench/dawn/model/run.ts <report.json> --machine <machine.json> [--segment <name>]
     node bench/dawn/costs/anisotropyCost.ts [--anisotropy 1,16] [--images 240] [--width 1920] [--height 1080]
     node bench/dawn/costs/waterCost.ts [--runs 4] [--frames 120] [--compare-engine-root <checkout>]
+    node bench/dawn/costs/thinWaterCost.ts [--width 1920] [--height 1080] [--series 2] [--rounds 4] [--warmup 20] [--images 40]
 
 - **The scale laws** (`laws/`): how the frame grows with the world's objects, the runtime, the pixels,
   the lights and the distance. `sweep.ts` runs each point of a law (`laws/points.ts`) as a bench run of
   one generated scene family (`laws/world.html`) and prints the law's table, per point the frame, the
   passes and the counters, per column the exponent it grows with. `cook.ts` makes the scenes first with
   this checkout's native compiler (`.mesure/out/law-scenes/`, deleted once the numbers are reported);
-  `table.ts` prints a table again from its points' merged reports.
+  `table.ts` prints a table again from its points' merged reports. The `world-hlod` law runs the same
+  worlds compiled with HLOD layers sized to them (`laws/layers.ts`), scenes of its own beside the
+  `world` law's: its table adds the bytes of the world graph its actors stand for and those read
+  (`worldGraphBytes`, `worldGraphReadBytes`) and, read off the cache (`laws/graphWeight.ts`), its
+  cells, its clusters, its heaviest cell and, apart, the scene-table bytes its actors wear.
 - **The cost model** (`model/`): `run.ts` sets a measured frame (a bench report) against the floor of
   each pass on this machine's measured rates and ranks the passes by the milliseconds above their
   floor. The shares no counter holds (covered pixels, shadowed lights, rough reflection, placements)
   are given as flags, and a share too large only lowers a floor.
 - **Single costs**: `anisotropyCost.ts` draws a floor with detail at every texel at a grazing angle per
   anisotropy and prints the p50 GPU time of its images; `waterCost.ts` reads the water's cost with and
-  without it (`tests/gpu/water/waterCostPage.ts`), raw evidence, never a verdict.
+  without it (`tests/gpu/water/waterCostPage.ts`), raw evidence, never a verdict; `thinWaterCost.ts`
+  times every pass of an image of thin water on 1/16, 1/4 and all of the view, out of view and with no
+  water (`tests/gpu/water/thinWaterCostPage.ts`), each time the tenth percentile of its images.

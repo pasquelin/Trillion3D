@@ -51,15 +51,25 @@ fn declaredLighting(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,pixel:
  * The same lights split into their diffuse and specular shares (`declaredLightingSplit`), one walk
  * and one shadow read a light, so a forward-lit translucent surface can weigh them apart: a thin
  * translucent layer lays its diffuse under its coverage, its specular over it. Listed beside
- * the module's `declaredLightingWgsl` of the same `key`, whose base it reads.
+ * the module's `declaredLightingWgsl` of the same `key`, whose base it reads. With `apart` (`declaredLightingApart`), the
+ * forward sun is left out of the shares where the caller asks it, in `sunApart`: the thin water's, whose sun a filter shadows
+ * afterwards.
  */
-export const declaredLightingSplitWgsl = (key: Partial<ContractKey> = LOBELESS_KEY) =>
-  wgslBlock(
-    `declaredLightingSplitWgsl(${variantLabel(key)})`,
-    [declaredLightWgsl(key, { term: 'split', rays: 'asked' }), sliceLightingWgsl('split')],
+export const declaredLightingSplitWgsl = (
+  key: Partial<ContractKey> = LOBELESS_KEY,
+  apart = false,
+) => {
+  const name = apart ? 'Apart' : 'Split'
+  return wgslBlock(
+    `declaredLighting${name}Wgsl(${variantLabel(key)})`,
+    [
+      declaredLightWgsl(key, { term: 'split', rays: 'asked' }),
+      sliceLightingWgsl(apart ? 'apart' : 'split'),
+    ],
     `
-fn declaredLightingSplit(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,pixel:vec2f,z:f32)->LightSplit{
+fn declaredLighting${name}(rgb:vec3f,metal:f32,rough:f32,N:vec3f,V:vec3f,P:vec3f,pixel:vec2f,z:f32${apart ? ',apart:bool' : ''})->LightSplit{
  pagedShadowTraceAt(pixel,z);
- return sliceLightingSplit(rgb,metal,rough,N,V,P,cellSlice(gridCell(pixel,z,vec2u(uni.lightTiles))));
+ return sliceLighting${name}(rgb,metal,rough,N,V,P,cellSlice(gridCell(pixel,z,vec2u(uni.lightTiles)))${apart ? ',apart' : ''});
 }`,
   )
+}

@@ -1,11 +1,11 @@
 // Page of the blended receiver's edge test proof (`blend-edge.gpu.ts`): the real WebGPU engine on the generated penumbra
-// scene (`penumbraScene.ts`), its receiver blended and traced (`shadowTranslucentQuality` 1) under the sun's filtered read,
-// read back held. Each shot draws on a device of its own, whose blends' programs take one switch of the edge test
+// scene (`penumbraScene.ts`), its receiver blended, behind a thin pane that takes the front layer's place, and traced
+// (`shadowTranslucentQuality` 1) under the sun's filtered read, read back held. Each shot draws on a device of its own, whose blends' programs take one switch of the edge test
 // (`edgeProof.fixture.ts`) — the engine's test twice, the taps alone, the answers swapped —, the opaque projection's
 // programs as they ship: a device compiles a program once, under the switch of its shot.
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { engine, release } from '../../kit/device/sharedSceneProof.ts'
-import { untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { WIDE_SUN, penumbraCamera, penumbraScene } from './penumbraScene.ts'
@@ -38,7 +38,7 @@ async function shot(device: GPUDevice, events: unknown[], mode: EdgeProof): Prom
       code: blends ? edgeProofText(descriptor.code, mode) : descriptor.code,
     })
   }
-  const prepared = penumbraScene('blend', { open: false })
+  const prepared = penumbraScene('blend', { pane: true })
   const sceneLights = createSceneLightStore()
   sceneLights.add(WIDE_SUN)
   const { backend, canvas } = engine(prepared, device, (e) => events.push(e), {
@@ -51,9 +51,9 @@ async function shot(device: GPUDevice, events: unknown[], mode: EdgeProof): Prom
   })
   try {
     await backend.prepare()
-    const { settled: held, rendered } = await untilHeld(backend, penumbraCamera())
+    const { settled, held } = await untilHeld(backend, penumbraCamera(), undefined, HELD_WITHIN)
     const granted = holdsShadowEdges(blendLayoutsFor(device, false, false).full)
-    return { held: held !== null, pixels: held ?? rendered ?? [], granted }
+    return { held, pixels: settled, granted }
   } finally {
     release(backend, canvas, prepared)
     GPUDevice.prototype.createShaderModule = made

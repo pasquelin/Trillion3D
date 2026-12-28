@@ -37,7 +37,9 @@ test("the module running at shadowQuality 0, the plan lets go of the translucent
   // No light takes a shadow (`shadowsOn`): nothing reads the casters while the quality stays at 0.
   castingScene(s, true, { shadowQuality: 0 })
   const store = createSceneLightStore()
-  Object.assign(s.rt as object, { lights: { store, changes: { settled() {} } } })
+  Object.assign(s.rt as object, {
+    lights: { store, changes: { settled() {} }, finer: { owed: false } },
+  })
   const rt = s.rt as unknown as WebgpuPagesRuntime
   const { node } = translucentCastersOf(rt, false)[0]!
   planPagedShadowFrame(rt, s.device, undefined as never)

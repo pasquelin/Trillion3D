@@ -5,7 +5,7 @@
  */
 
 export { BACKDROP_RULES } from './backdrop.ts'
-export { CLOUD_MATERIAL_RULES } from './cloudMaterial.ts'
+export { CLOUD_MATERIAL_RULES, cloudMaterialReadsTime } from './cloudMaterial.ts'
 export { CLOUD_RULES } from './clouds.ts'
 export type { CloudPart } from './clouds.ts'
 export { CLOUD_SHADOW_LIGHT_RULES, resolveCloudShadowLight } from './cloudShadow.ts'

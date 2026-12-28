@@ -2,7 +2,7 @@
  * THE ONE NUMBER THAT MOVES WHEN A ROOT MAY READ OTHERWISE, AND WHAT EACH MOVE NAMED, for a reader
  * that would walk every root each frame to find nothing changed, or one thing
  * (`../../lighting/distanceField/objectTracker.ts`): a world's version, a parked or hidden flag, a
- * mark, whether a placement moves. Each of those has one home that writes it, and that home calls
+ * mark, a reach, whether a placement moves. Each of those has one home that writes it, and that home calls
  * `rootWritten` beside its write, with the rank it wrote at where it wrote one root:
  * `rootsRevision.test.ts` lists them and scans the sources for a write of those names anywhere else,
  * which an alias would escape, so a root is written through its home.

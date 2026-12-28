@@ -5,7 +5,7 @@ import { CAUSE } from '../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { readHizSetting } from '../../../sdk-core/src/contracts/hizOptions.ts'
 import { blendItemsGroup } from './itemsGroup.ts'
-import { waterFrontOf } from '../modules/water/engine.ts'
+import { waterFrontOf, frontRipplesGroup } from '../modules/water/engine.ts'
 import { encodeFrontRuns } from './frontRuns.ts'
 import { shadowsCode } from '../modules/shadows/engine.ts'
 import { lightsFrontLayer } from '../modules/sampledLights/engine.ts'
@@ -13,7 +13,10 @@ import {
   projectsFrontSuns,
   tracesTranslucent,
 } from '../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
-import { tracedTranslucencyTraced } from '../lighting/reflections/wanted.ts'
+import {
+  reflectionFrontMeshesTraced,
+  tracedTranslucencyTraced,
+} from '../lighting/reflections/wanted.ts'
 import { frontStageOf } from './frontStage.ts'
 import { drawnBlendItems } from './drawnItems.ts'
 import { blendFrontLit } from './frontStageWgsl.ts'
@@ -267,6 +270,7 @@ export function encodeFrontPass(
     normalsOnly,
     // The band of the suns' shadow on the layer, which the shadow projection writes after this pass (`projectsFrontSuns`).
     shaded,
+    traced && reflectionFrontMeshesTraced(rt, device),
   )
   // The surface written only for the sampled lighting is not one the reflections trace.
   if (!traced) front.reflected = 0
@@ -276,6 +280,12 @@ export function encodeFrontPass(
   const tiles = outputs === 3 ? front.tiles : undefined
   if (tiles) beginFrontTiles(encoder, tiles)
   const group = blendItemsGroup(rt, device)
-  encodeFrontRuns(rt, device, encoder, front, descriptor, { set, cutSet, tiles, group })
+  encodeFrontRuns(rt, device, encoder, front, descriptor, {
+    set,
+    cutSet,
+    tiles,
+    group,
+    ripples: vis.blendPipelines.world.ripples ? frontRipplesGroup(rt, device) : undefined,
+  })
   if (outputs === 3) front.surfaceFrom(encoder)
 }

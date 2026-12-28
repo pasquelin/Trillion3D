@@ -1,13 +1,17 @@
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { grantPending } from '../../gpu/core/errorScope.ts'
-import { pipelinesCompiling, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import {
+  compilingNow,
+  pipelinesCompiling,
+  pipelinesSettled,
+} from '../../lighting/deferred/compileLedger.ts'
 import { litProgramPending } from '../prepare/contractLight.ts'
 import { askFramePipelines, askFramePipelinesMoved } from './framePipelines.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { heldTargetGrant } from '../backend/state/gpu.ts'
 import { sortedTranslucencyCode } from '../../modules/sortedTranslucency/engine.ts'
 import { objectShadowTableAwaited } from '../../blend/objectShadow/objectShadowSelf.ts'
-import { DEVICE_ANSWER } from '../../diagnostic/why/names.ts'
+import { DEVICE_ANSWER, DEVICE_ANSWERS } from '../../diagnostic/why/names.ts'
 
 /** One answer the device may still owe the frame: its index in `DEVICE_ANSWERS` (`at`), whether it
  *  is pending, read without allocating (the held frame asks it every frame), and the promise it
@@ -75,6 +79,24 @@ export function deviceAnswering(rt: WebgpuPagesRuntime) {
     if (ANSWERS[i].pending(rt)) held = ANSWERS[i].at
   rt.run.heldOn = held
   return held >= 0
+}
+
+/** What is on its way to the session's images from its engine, for a load's report
+ *  (`../../session/openWatch.ts`), empty with nothing: its programs, its targets and tables, its
+ *  page queue, its texture tiles, a capture drawing. A pure read: the lit program is named by the
+ *  ledger, never by `litProgramPending`, which resolves one, and a capture is read in place, its
+ *  slot never marked wanted (`captureDrawing`). */
+export function engineOnItsWay(rt: WebgpuPagesRuntime) {
+  const waits = compilingNow(rt.gpu.device),
+    { residency } = rt.services,
+    tiles = rt.vis.textures?.counters
+  for (const { at, pending } of ANSWERS)
+    if (at !== DEVICE_ANSWER['lit program'] && at !== DEVICE_ANSWER.pipelines && pending(rt))
+      waits.push({ what: DEVICE_ANSWERS[at], done: 0 })
+  if (residency.busy) waits.push({ what: 'pages entering the pool', done: residency.arrivals })
+  if (tiles?.pending) waits.push({ what: 'texture tiles loading', done: tiles.served })
+  if (rt.capture.drawing) waits.push({ what: 'a capture drawing', done: 0 })
+  return waits
 }
 
 /** The answer a frame held on targets the device has not granted waits for

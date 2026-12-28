@@ -20,7 +20,8 @@ import {
  * of the sun and of the ambient light, colored absorption of what lies behind), what lies behind is read
  * where the refraction moved the pixel (and the pixel's depth where the water is shallow), and the
  * reflections of the surface are traced as the transparents' front layer is. Run-time settings, as
- * `./settingRules.ts` says; the quality levels write none of them.
+ * `./settingRules.ts` says; the quality levels write the two that follow the bent ray
+ * (`THIN_WATER_PRESET_LEVELS`).
  *
  * THE SWITCH. `thinWater` turns the whole system off: no water is drawn.
  *
@@ -35,7 +36,9 @@ import {
  * `thinWaterReflectionTemporal`.
  *
  * THE REFRACTION. What lies behind the water is read on a copy of the scene at
- * `thinWaterRefractionDownsample` times fewer pixels a side (1 or 2). With
+ * `thinWaterRefractionDownsample` times fewer pixels a side (1 or 2). The ray the water bends is followed
+ * under the surface to the first thing it meets, at `thinWaterRefractionReads` places at most, `thinWaterRefractionStride` pixels
+ * apart (counted in a view 1080 pixels high) where that many allow it, and a few more reads close to an object's edge; the depth pyramid spares the reads of the way nothing stands near. With
  * `thinWaterRefractionCulling`, the pixels where the refraction would show nothing worth the cost are
  * skipped: those farther than `thinWaterRefractionDistanceCulling` metres from the camera, whose Fresnel
  * reflection is above `thinWaterRefractionFresnelCulling`, or where the water is deeper than
@@ -54,10 +57,11 @@ import {
  *
  * THE PASSES. `thinWaterDepthPrepass` draws the water's depth first, `thinWaterTiledComposite`
  * and `thinWaterTiledSceneColorCopy` restrict the reflection composite and the scene copy to the
- * 8 by 8 tiles that hold water, `thinWaterWaveOps` lists those tiles with subgroup operations where the
- * device grants them, and `thinWaterOptimizedClear` changes nothing: WebGPU copies a depth texture whole.
+ * 8 by 8 tiles that hold water, and `thinWaterWaveOps` lists those tiles with subgroup operations where the
+ * device grants them.
+ * `thinWaterSteadyBed` keeps the edges of the bed steady in an image drawn smaller than its display, for GPU time.
  * `thinWaterUnderwaterFogWhenCameraIsAboveWater` lays the height fog on the scene copy behind the water, at the depths of the copy,
- * even when the camera is above the water.
+ * even when the camera is above the water. The sky seen through the water where no surface lies behind it takes its fog without this.
  *
  * THE CAMERA AND THE WATER. Each image the camera is tested against the water bodies (the surfaces whose material is thin water, a
  * body being the volume under the footprint of the surface, down to its depth (`mesh.waterBody.depth`), up to the surface at rest and its crest, the highest of its waves, `mesh.waves`; only a body with an underwater material, `mesh.waterBody.underwaterPostProcess`, is weighed, ranked by `mesh.waterBody.overlapPriority`, and a body is skipped where the camera stands inside a `WaterExclusionVolume` (`object.waterExclusion()`) that excludes it):
@@ -74,6 +78,54 @@ const WATER_REFLECTIONS = ['enabled', 'disabled', 'captures', 'screenSpace'] as 
 
 /** The passes of `thinWaterVelocityOutputPass`, the default first. */
 const WATER_VELOCITY_PASSES = ['depthPrepass', 'none', 'basePass'] as const
+
+/** The settings of what the water shows through it: the copy it reads, how the bent ray is followed, where the refraction is skipped. */
+const REFRACTION_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by
+     *  default. Takes a whole number from 1 to 2. @defaultValue 1 */
+    thinWaterRefractionDownsample: integer('thinWaterRefractionDownsample', 1, [1, 2]),
+    /** The most places of the image the ray the water bends is looked for at, on its way to what it
+     *  meets under the surface, from 1 to 64; 12 by default. Takes a whole number from 1 to 64.
+     *  @defaultValue 12 */
+    thinWaterRefractionReads: integer('thinWaterRefractionReads', 12, [1, 64]),
+    /** Pixels between two of those places, counted in a view 1080 pixels high, from 1 to 120; 6 by
+     *  default. Takes a number from 1 to 120. @defaultValue 6 */
+    thinWaterRefractionStride: number('thinWaterRefractionStride', 6, [1, 120]),
+    /** Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth
+     *  cullings below); false by default. @defaultValue false */
+    thinWaterRefractionCulling: flag('thinWaterRefractionCulling', false),
+    /** Metres from the camera past which the refraction is skipped, from 0; 0 by default, no
+     *  distance culling. Takes a finite number of at least 0. @defaultValue 0 */
+    thinWaterRefractionDistanceCulling: nonNegative('thinWaterRefractionDistanceCulling', 0),
+    /** Metres over which the refraction fades out before the distance culling, from 0; 4 by
+     *  default. Takes a finite number of at least 0. @defaultValue 4 */
+    thinWaterRefractionDistanceCullingFadeRange: nonNegative(
+      'thinWaterRefractionDistanceCullingFadeRange',
+      4,
+    ),
+    /** Fresnel reflectance, from 0 to 1, above which the refraction is skipped; 0 by default, no
+     *  Fresnel culling. Takes a number from 0 to 1. @defaultValue 0 */
+    thinWaterRefractionFresnelCulling: number('thinWaterRefractionFresnelCulling', 0, [0, 1]),
+    /** Fresnel range over which the refraction fades out before the Fresnel culling, from 0; 0.2 by
+     *  default. Takes a finite number of at least 0. @defaultValue 0.2 */
+    thinWaterRefractionFresnelCullingFadeRange: nonNegative(
+      'thinWaterRefractionFresnelCullingFadeRange',
+      0.2,
+    ),
+    /** Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth
+     *  culling. Takes a finite number of at least 0. @defaultValue 0 */
+    thinWaterRefractionDepthCulling: nonNegative('thinWaterRefractionDepthCulling', 0),
+    /** Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by
+     *  default. Takes a finite number of at least 0. @defaultValue 1 */
+    thinWaterRefractionDepthCullingFadeRange: nonNegative(
+      'thinWaterRefractionDepthCullingFadeRange',
+      1,
+    ),
+    /** Whether the edges of what lies under the water stay steady and unbroken in an image drawn
+     *  smaller than its display; false by default. @defaultValue false */
+    thinWaterSteadyBed: flag('thinWaterSteadyBed', false),
+  }))()
 
 /** The water's run-time settings by field, each with its default. */
 export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
@@ -114,9 +166,6 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Whether the water's depth is drawn first, ahead of its shading; true by default.
      *  @defaultValue true */
     thinWaterDepthPrepass: flag('thinWaterDepthPrepass', true),
-    /** No effect: the scene depth the water starts from is always copied whole, as WebGPU requires;
-     *  true by default. @defaultValue true */
-    thinWaterOptimizedClear: flag('thinWaterOptimizedClear', true),
     /** Whether the height fog is also laid on the scene seen through the water, at the depth of
      *  what lies behind it, when the camera is above the water; false by default. @defaultValue
      *  false */
@@ -168,40 +217,38 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     thinWaterPagedShadowFiltering: flag('thinWaterPagedShadowFiltering', false),
     /** Whether the clouds shade the sun on the water; false by default. @defaultValue false */
     thinWaterCloudShadow: flag('thinWaterCloudShadow', false),
-    /** Times fewer pixels a side (1 or 2) the copy of the scene the water refracts is made at; 1 by
-     *  default. Takes a whole number from 1 to 2. @defaultValue 1 */
-    thinWaterRefractionDownsample: integer('thinWaterRefractionDownsample', 1, [1, 2]),
-    /** Whether the refraction is skipped where it shows little (see the distance, Fresnel and depth
-     *  cullings below); false by default. @defaultValue false */
-    thinWaterRefractionCulling: flag('thinWaterRefractionCulling', false),
-    /** Metres from the camera past which the refraction is skipped, from 0; 0 by default, no
-     *  distance culling. Takes a finite number of at least 0. @defaultValue 0 */
-    thinWaterRefractionDistanceCulling: nonNegative('thinWaterRefractionDistanceCulling', 0),
-    /** Metres over which the refraction fades out before the distance culling, from 0; 4 by
-     *  default. Takes a finite number of at least 0. @defaultValue 4 */
-    thinWaterRefractionDistanceCullingFadeRange: nonNegative(
-      'thinWaterRefractionDistanceCullingFadeRange',
-      4,
-    ),
-    /** Fresnel reflectance, from 0 to 1, above which the refraction is skipped; 0 by default, no
-     *  Fresnel culling. Takes a number from 0 to 1. @defaultValue 0 */
-    thinWaterRefractionFresnelCulling: number('thinWaterRefractionFresnelCulling', 0, [0, 1]),
-    /** Fresnel range over which the refraction fades out before the Fresnel culling, from 0; 0.2 by
-     *  default. Takes a finite number of at least 0. @defaultValue 0.2 */
-    thinWaterRefractionFresnelCullingFadeRange: nonNegative(
-      'thinWaterRefractionFresnelCullingFadeRange',
-      0.2,
-    ),
-    /** Metres of water depth below which the refraction is skipped, from 0; 0 by default, no depth
-     *  culling. Takes a finite number of at least 0. @defaultValue 0 */
-    thinWaterRefractionDepthCulling: nonNegative('thinWaterRefractionDepthCulling', 0),
-    /** Metres of depth over which the refraction fades out before the depth culling, from 0; 1 by
-     *  default. Takes a finite number of at least 0. @defaultValue 1 */
-    thinWaterRefractionDepthCullingFadeRange: nonNegative(
-      'thinWaterRefractionDepthCullingFadeRange',
-      1,
-    ),
+    ...REFRACTION_RULES,
+    /** Whether the waves of the water gather and spread the sun's light on what lies under it, a
+     *  pattern that moves with them and leaves the mean light as it is; false by default.
+     *  @defaultValue false */
+    thinWaterCaustics: flag('thinWaterCaustics', false),
+    /** Metres of water past which the light pattern of the waves has faded out, from 0; 12 by
+     *  default, 0 draws none. Takes a finite number of at least 0. @defaultValue 12 */
+    thinWaterCausticsDepth: nonNegative('thinWaterCausticsDepth', 12),
+    /** Whether fine ripples slide over the thin water, on the waves of a mesh whose `waves` is set,
+     *  flat on one without: they turn its surface, for its reflection and its refraction, and the
+     *  light pattern of `thinWaterCaustics` follows them; false by default. @defaultValue false */
+    thinWaterRipples: flag('thinWaterRipples', false),
+    /** How steep the fine ripples are: the root mean square of their slope, from 0 (flat) to 1; 0.1
+     *  by default. Takes a number from 0 to 1. @defaultValue 0.1 */
+    thinWaterRipplesStrength: number('thinWaterRipplesStrength', 0.1, [0, 1]),
+    /** Metres across the tile of the fine ripples, from 0.1 to 1000; 5 by default. Takes a number
+     *  from 0.1 to 1000. @defaultValue 5 */
+    thinWaterRipplesScale: number('thinWaterRipplesScale', 5, [0.1, 1000]),
+    /** Metres a second of the water's time the fine ripples slide at, from 0; 0.25 by default, 0
+     *  holds them still. Takes a finite number of at least 0. @defaultValue 0.25 */
+    thinWaterRipplesSpeed: nonNegative('thinWaterRipplesSpeed', 0.25),
   }))()
+/** What the quality levels write of the water's settings: how closely the ray the water bends is followed. `max` writes nothing, the
+ *  defaults (`runtime/qualityLevels.ts`). */
+export const THIN_WATER_PRESET_LEVELS = {
+  smooth: { thinWaterRefractionReads: 4, thinWaterRefractionStride: 24 },
+  balanced: { thinWaterRefractionReads: 6, thinWaterRefractionStride: 16 },
+  fine: { thinWaterRefractionReads: 8, thinWaterRefractionStride: 10 },
+  max: {},
+  cinematic: { thinWaterRefractionReads: 24, thinWaterRefractionStride: 3 },
+} as const satisfies Readonly<Record<string, Partial<ThinWaterValues>>>
+
 /** The field of one setting of the water. */
 export type ThinWaterField = keyof typeof THIN_WATER_RULES
 /** The water's settings as a host writes them, by their fields: each its value, or nothing for its

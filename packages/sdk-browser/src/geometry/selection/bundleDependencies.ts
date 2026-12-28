@@ -5,10 +5,14 @@ import { hasPage } from '../rows/page/pageSlots.ts'
  *  its cook lists them. */
 type Listed = { readonly dependencies: readonly number[] }
 
+/** What a bundle installed after none lists. */
+const NONE: readonly PageRec[] = []
+
 /** One record of each bundle `listed` names, in its order, from `fetched` — each bundle's first
  *  record with a page —; `BUNDLE_DEPENDENCY_UNRECORDED` for a bundle none lies in. `bundle` is the
  *  bundle that lists them. */
 function recordsOf(listed: readonly number[], fetched: readonly PageRec[], bundle: number) {
+  if (!listed.length) return NONE
   return listed.map((dependency) => {
     const rec = fetched[dependency]
     if (!rec)

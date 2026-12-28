@@ -41,10 +41,12 @@ type BenchmarkMethod = {
 /** A graphics test, drawn as pixels (`'pixel'`, a 512² rectangle per unit) or as vertices. */
 type GpuBenchmarkMethod = BenchmarkMethod & { readonly kind: 'pixel' | 'vertex' }
 
-/** The processor tests, in run order: seconds a run on the index machine. */
+/** The processor tests, in run order: seconds a run on the index machine at its fastest piece's speed
+ *  (`fastestRun`). The times were a mean run's, 0.02561 and 0.0286: on a machine left alone a run at
+ *  its fastest piece's speed takes 1 / 2.08 and 1 / 1.08 of it, so such a machine keeps its index. */
 export const CPU_METHODS: readonly BenchmarkMethod[] = [
-  { name: 'rayTriangle', indexTime: 0.02561, weight: 1 },
-  { name: 'fractal', indexTime: 0.0286, weight: 1.5 },
+  { name: 'rayTriangle', indexTime: 0.0123, weight: 1 },
+  { name: 'fractal', indexTime: 0.0264, weight: 1.5 },
 ]
 
 /** The graphics tests, in draw order: seconds per billion pixels, or per billion vertices. The
@@ -69,6 +71,34 @@ export const GPU_BENCHMARK_ITERATIONS = 70
 
 /** What a test measured: seconds in all, and seconds per unit of work; -1 both before a measure. */
 export type BenchmarkMeasure = { total: number; normalized: number }
+
+/** The longest step, in seconds, of a clock the processor tests are read on. A longer one — a browser
+ *  that rounds its clocks far — sees no piece, only spans so long that other work always falls in
+ *  them: a busy machine would read as a slow one, so none is read. */
+export const CPU_CLOCK_STEP = 0.005
+
+/**
+ * A processor test's measure from its `runs`, each the seconds of its pieces, all of equal work, on
+ * a clock of `step` seconds: a run at the speed of its fastest pieces. Other work on the processor
+ * only ever makes a piece longer, so the fastest is the machine's own speed, where the mean read a
+ * busy machine as a slow one (#1720). Any pieces in a row took less than their reading and a step:
+ * the least such bound of a piece is kept, a single piece's on a fine clock, more in a row where a
+ * step weighs on one.
+ */
+export function fastestRun(runs: readonly (readonly number[])[], step: number): BenchmarkMeasure {
+  let least = Infinity
+  for (const run of runs)
+    for (let from = 0; from < run.length; from++) {
+      let read = step
+      for (let to = from; to < run.length; to++) {
+        read += run[to]
+        least = Math.min(least, read / (to - from + 1))
+      }
+    }
+  const seconds = least * runs[0].length
+  return { total: seconds, normalized: seconds }
+}
+
 /** A test not measured. */
 const UNMEASURED: BenchmarkMeasure = { total: -1, normalized: -1 }
 

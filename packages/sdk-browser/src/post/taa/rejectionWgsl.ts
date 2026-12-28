@@ -306,6 +306,13 @@ const MOTION_SHOWN_FULL = 16
  *  move on screen (`nearerMoves`): a still image's vectors are none. */
 const NEARER_MOVES_PX = 1 / 64
 
+/** How far, render pixels an image, a texel's motion and the least and the most of its 3×3 may stand
+ *  out of balance before an object is taken to move there apart from what lies beside it
+ *  (`movesApart`): a view that turns or walks, whose motion changes evenly, balances them. */
+const MOVES_APART_PX = 1 / 16
+/** The share of a motion four roundings of 16 bits put out of balance at the most. */
+const MOVES_ROUNDED = 1 / 512
+
 /** The thin geometry detection's relaxation weight of a texel (`relaxationOf`), and what holds a
  *  quad's history where it moves or stands: a depth edge whose nearer surface moves
  *  (`nearerMoves`), a quad that shows what the last image showed there (`standsStill`) under
@@ -448,17 +455,23 @@ const entryHeadText = (
   rows: LaneRows,
   { F }: RejectionTypes,
   wave: Wave | undefined,
+  seeks: boolean,
 ) => `${tileEntryText(rows, 'rejectShading', wave)}
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
  var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
- var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;var nearMoves:array<bool,${rows}>;
+ var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;var astray:array<${F},${rows}>;var nearMoves:array<bool,${rows}>;${seeks ? 'var moves:PxW2;' : ''}
  var relax:array<${F},${rows}>;var phased:array<bool,${rows}>;var settled:array<bool,${rows}>;`
 
 /** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
  *  translucency at the quad's centre, by one bilinear tap, or through the size it was drawn at
  *  (`layersAt`). */
-const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes) => {
+const loadText = (
+  rows: LaneRows,
+  reduced: boolean,
+  { F, V2, cast }: RejectionTypes,
+  seeks: boolean,
+) => {
   const tile = REJECT_SHADING_TILE
   const overscan = REJECT_SHADING_OVERSCAN
   return ` for(var r=0;r<${rows};r++){
@@ -478,7 +491,7 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
   // whose layers' motion is followed, a branch the uniform holds; none else.
   let followed=followedVector(closest[r]);
   back[r]=historyPlace(c,followed.vector);
-  nearMoves[r]=nearerMoves(word[r],followed.vector);
+  nearMoves[r]=nearerMoves(word[r],followed.vector);${seeks ? `\n  moves[r]=${cast(V2, 'pixelVelocity(followed.vector)')};` : ''}
   if(view.layers.x!=0.0&&followed.astray&&!isAnimated(word[r])){astray[r]=${cast(F, 'translucencyRatio(composed[r],lay)')};}
   phased[r]=standsStill(word[r],followed,c,lay);
   // A still quad that holds still thin geometry seen within the jitter's last cycle
@@ -488,6 +501,27 @@ const loadText = (rows: LaneRows, reduced: boolean, { F, cast }: RejectionTypes)
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
+
+/** Whether an object moves apart from what lies beside it: a texel's motion `own` and the least and the
+ *  most of its 3×3, render pixels an image, out of balance by more than `MOVES_APART_PX`
+ *  and than their rounding (`MOVES_ROUNDED`). */
+const MOVES_APART_TEXT = `fn movesApart(own:vec2f,least:vec2f,most:vec2f)->bool{
+ let apart=(most-own)-(own-least);
+ return dot(apart,apart)>max(${wgslF32(MOVES_APART_PX * MOVES_APART_PX)},dot(own,own)*${wgslF32(MOVES_ROUNDED * MOVES_ROUNDED)});
+}`
+
+/** The edges of the objects that move, told from the motion around each texel. */
+const movingEdgesText = (
+  rows: LaneRows,
+) => ` // Where an object moves apart from what lies beside it (\`movesApart\`), its edge moves: the history
+ // there is held to its box as beside a depth edge that moves (\`keptEdge\`). The mark of a depth edge
+ // tells only the texel that took a nearer texel's motion, and under water, whose depth is its
+ // surface's, none is marked: the bed a stone left kept the stone's colour past its box, a trail
+ // (#1774).
+ let around=minMax3x3W2(moves);
+ for(var r=0;r<${rows};r++){
+  nearMoves[r]=nearMoves[r]||movesApart(vec2f(moves[r]),vec2f(around.lo[r]),vec2f(around.hi[r]));
+ }`
 
 /** The thin geometry's relaxation, where the detection runs and some texel has one. */
 const relaxationText = (
@@ -717,10 +751,17 @@ const outputsText = (
  }
 }`
 
-const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, reduced: boolean) =>
+const entryText = (
+  rows: LaneRows,
+  t: RejectionTypes,
+  wave: Wave | undefined,
+  reduced: boolean,
+  seeks: boolean,
+) =>
   [
-    entryHeadText(rows, t, wave),
-    loadText(rows, reduced, t),
+    entryHeadText(rows, t, wave, seeks),
+    loadText(rows, reduced, t, seeks),
+    ...(seeks ? [movingEdgesText(rows)] : []),
     relaxationText(rows, t),
     flickerReadText(rows),
     historiesText(rows, t),
@@ -806,6 +847,9 @@ const entryText = (rows: LaneRows, t: RejectionTypes, wave: Wave | undefined, re
  * `reduced`: the translucency was drawn smaller than the image, read bilinear through the size it was drawn at
  * (`layersRead`) by every read of it, the vector the history follows's included (`layersShareAt`); else
  * the program compiles no bilinear read of it.
+ *
+ * `seeks`: the edges of what moves by itself are sought in the motion (`movingEdgesText`), for an image whose water says where it read
+ * its bed (`TaaInputs.seeks`); else the program holds nothing of it.
  */
 export const rejectShadingShader = (
   guideFormat: GPUTextureFormat,
@@ -813,6 +857,7 @@ export const rejectShadingShader = (
   runAs?: Wave,
   reduced = false,
   rows: LaneRows = LANE_ROWS_GUARANTEED,
+  seeks = false,
 ) => {
   const p = half ? HALF_PRECISION : FULL_PRECISION
   const wave = rejectionWaveOf(runAs)
@@ -821,7 +866,8 @@ export const rejectShadingShader = (
       rejectionBindingsText(guideFormat),
       rejectionHelpersText(),
       layeredText(rejectionTypes(p)),
-      entryText(rows, rejectionTypes(p), wave, reduced),
+      ...(seeks ? [MOVES_APART_TEXT] : []),
+      entryText(rows, rejectionTypes(p), wave, reduced, seeks),
     ].join('\n'),
     [
       ...p.enable,

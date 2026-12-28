@@ -12,6 +12,7 @@ import {
   makeAnchor,
   readAnchor,
   rewriteAnchor,
+  seenOf,
   writeAnchor,
 } from './ghostAnchor.ts'
 import { readAnchorAsk } from '../runs/ghostOptions.ts'
@@ -167,4 +168,27 @@ test('a change of look is anchored again only when asked, the moves said', (t) =
       () => readAnchorAsk(text, mode),
       /^Error: BENCH_GHOST_ANCHOR: --ghost-anchor write, with --ghost-from/,
     )
+})
+
+test('a void reference makes no anchor: none is written with the thresholds, and one asked again keeps the one there (#1710)', (t) => {
+  const file = join(dir(t), 'walk.anchor.json')
+  const incomplete = 'programs compiling 1 (resolve water)'
+  const voids = (from: number) =>
+    seenOf(seen('ref').map((one, at) => (at >= from ? { ...one, incomplete } : one)))
+  for (const from of [0, 3]) {
+    const line = holdRunToAnchor(run(file, true), voids(from), 'pictures', decode)
+    assert.match(line, /^anchor: not written, \d of 4 references void: p-f\d: void: programs/)
+    assert.equal(existsSync(file), false)
+  }
+  assert.match(holdRunToAnchor(run(file, true), [], 'pictures', decode), /^anchor: not written, no/)
+  writeAnchor(file, makeAnchor(run(file), seen('ref'), decode))
+  const kept = readAnchor(file)
+  assert.throws(
+    () => rewriteAnchor(run(file), voids(3), dir(t), decode),
+    /^Error: BENCH_GHOST_ANCHOR: .* not written: 1 of 4 references void/,
+  )
+  assert.deepEqual(readAnchor(file), kept)
+  // A void image is held to nothing: what it misses is no change of look.
+  const half = seen('half').map((one) => ({ ...one, incomplete }))
+  assert.match(holdRunToAnchor(run(file), half, dir(t), decode), /held to nothing$/)
 })

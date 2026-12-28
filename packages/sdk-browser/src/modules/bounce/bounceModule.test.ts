@@ -6,7 +6,7 @@
 // called by none; the stop gives back what `bounce: false` keeps — the probes and their caches, the
 // view probes —, through the retire list, destroyed at once outside a frame. A turn of the word is
 // told to the world (`turned`, which a world binds to its open session's release and image,
-// `slotTurned`), and a session opened while the module is off is told so, as a stop is, fetches no
+// `worldSlotLivesOf`), and a session opened while the module is off is told so, as a stop is, fetches no
 // code and bounces nothing. Turned on after the first image, the images are drawn as the module off's
 // until the code rigged the probes again — never an image bouncing with no probe, no frame held —,
 // then bounce, told once.

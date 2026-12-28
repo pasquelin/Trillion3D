@@ -1,7 +1,9 @@
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { listSwapped } from '../lighting/deferred/fullscreen.ts'
+import { programSwapped } from '../lighting/deferred/compileLedger.ts'
 import { clearedAttachment, loadedColourTarget } from '../gpu/core/passTargets.ts'
 import { drawBlendRuns } from './draw.ts'
+import { noModulationView } from './translucencyLayers.ts'
 import { DISTORTION_APPLY_PASS, DISTORTION_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { DISTORTION_GROUP, type TransmitPipelines } from './stagePipelines.ts'
 import { drawsDistortion } from './distortionDrawn.ts'
@@ -56,7 +58,11 @@ export function encodeDistortion(
   // The accumulation, the scene copy and the application are one chain: none runs while a program
   // of it compiles, swapped in, no frame held (`listSwapped`).
   if (!listSwapped(device, transmission.distortionChain(), rt.run.gate)) return 0
-  const applying = transmission.apply.get()!
+  // The water shaded under these layers says where it read its bed (`TaaInputs.place`): taken once the application that does is compiled.
+  const water = gpu.temporal?.inputs,
+    told = water?.placeVaries && water.place,
+    placed = told && programSwapped(device, transmission.applyPlaced(), rt.run.gate)
+  const applying = (placed ? transmission.applyPlaced() : transmission.apply).get()!
   const pass = encoder.beginRenderPass(DISTORTION)
   pass.setViewport(0, 0, width, height, 0, 1)
   pass.setBindGroup(DISTORTION_GROUP, transmission.distortionGroup(view, gpu.depthView!))
@@ -73,7 +79,12 @@ export function encodeDistortion(
   apply.setBindGroup(0, transmission.applyEmpty)
   apply.setBindGroup(
     DISTORTION_GROUP,
-    transmission.applyGroup(view, backdrop.distortionView, backdrop.colorView),
+    transmission.applyGroup(
+      view,
+      backdrop.distortionView,
+      backdrop.colorView,
+      told || noModulationView(device),
+    ),
   )
   apply.draw(3)
   apply.end()
