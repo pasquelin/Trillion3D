@@ -38,7 +38,12 @@ import {
   type SceneTrace,
   type SceneTraceWords,
 } from '../../rays/sceneTrace/sceneTraceResources.ts'
-import { imageSceneTrace, maskHoldReport } from '../../rays/sceneTrace/sceneTraceImage.ts'
+import {
+  cullTracedPlacements,
+  imagePoseRoom,
+  imageSceneTrace,
+  maskHoldReport,
+} from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import type { SurfaceTables } from '../tables.ts'
@@ -622,7 +627,7 @@ function tracedNeeds(
       : { why: 'the scene has no acceleration structures' }
   const selection = rt.run.gpuSelection
   const placements = rt.layout.selectionRoots.length
-  const scene = sceneTraceWords(file, placements, selection)
+  const scene = sceneTraceWords(file, placements, selection, imagePoseRoom(rt))
   const wantedTiles = shadows ? shape.directTiles * shape.maxLights : 0
   const shadowsFit = shadows && tracedRaysFit(device.limits, wantedTiles, scene, format)
   if (!shadowsFit && !tracedAloneFits(device.limits, radiosity || probes, scene, format))
@@ -980,14 +985,7 @@ function lightStep(step: LightingStep) {
   state.rays = rays
   // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
   const placed = traced || scene || rays
-  if (placed)
-    placed.sceneTrace.cullPlacements(
-      encoder,
-      placed.views,
-      rt.run.gpuSelection?.previous,
-      rt.run.gate,
-      rt.vis.fadesCopies,
-    )
+  if (placed) cullTracedPlacements(rt, encoder, placed.sceneTrace, placed.views)
   const field = fieldShadowsOf(step, !!traced)
   if (field === 'waiting' || field === 'none') return field
   const stochastic = stochasticOf(state, device, shape, settings, format, !!traced, rt.run.gate)

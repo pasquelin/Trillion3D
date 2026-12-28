@@ -1,11 +1,11 @@
 // The WGSL vector and matrix constructors `shaderRun` (`shaderRun.fixture.ts`) runs a shader with,
 // and the scalar conversions they make their components with, in JavaScript double precision.
 import { halfRound } from '../../../../math/src/float/half.ts'
-import { Mat, Mat2Rows, Mat3, columnsOf, type Parts } from './shaderRunMatrix.fixture.ts'
+import { Mat, Mat2Rows, Mat3, Mat4Rows, columnsOf, type Parts } from './shaderRunMatrix.fixture.ts'
 
 /** A vector: its components. A boolean vector holds booleans. */
 export type Vec = Array<number | boolean>
-export type Value = number | boolean | Vec | Mat | Mat3 | Mat2Rows
+export type Value = number | boolean | Vec | Mat | Mat3 | Mat2Rows | Mat4Rows
 export type Scalar = number | boolean
 
 /** A vector constructor: its arguments flattened, one scalar splat to `size`, none the zero. */
@@ -21,7 +21,7 @@ export const vector =
 export const float = (x: Scalar) => Number(x)
 /** A value converted to `f16`: the nearest half, ties to even. */
 export const half = (x: Scalar) => halfRound(Number(x))
-type Make = (...values: Parts) => Mat | Mat3 | Mat2Rows
+type Make = (...values: Parts) => Mat | Mat3 | Mat2Rows | Mat4Rows
 /** Each matrix constructor by its shape: a matrix of its scalars or its columns, the zero matrix of
  *  none (`columnsOf`). */
 const MATRIX = {
@@ -29,6 +29,7 @@ const MATRIX = {
   mat3x2: (...values) => Mat2Rows.of(values, 3),
   mat3x3: (...values) => Mat3.of(values, 3),
   mat2x3: (...values) => Mat3.of(values, 2),
+  mat3x4: (...values) => Mat4Rows.of(values, 3),
   mat4x4: (...values) => new Mat(columnsOf(values, 4, 4).flat()),
 } satisfies Record<string, Make>
 /** A matrix constructor of halves: `make`'s, each scalar it is given the nearest half (`half`). */

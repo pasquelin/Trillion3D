@@ -120,6 +120,18 @@ function holdTrack({ words, moving, dirty }: Records, i: number, at: number, col
   return 0
 }
 
+/** Writes the waves of placement `i`'s record at `at` this frame, where it draws some; returns how far they alone move a vertex, 0
+ *  without: the scene trace's poses read it (`tracedPoses.ts`), the one measure of it. */
+function writeRecordWaves(r: Records, i: number, entry: Deformed, at: number, cold: boolean) {
+  const layout = r.layouts[i]!
+  const reach =
+    entry.shape.waves && entry.mesh.waves
+      ? writeWaves(r.block, entry, at + layout.world, at + layout.wave, cold, r.waveHeld[i]!)
+      : 0
+  r.waveReach[i] = reach
+  return reach
+}
+
 /** Writes placement `i`'s record for this frame; returns how far it moves a vertex. */
 function writeRecord(r: Records, i: number, entry: Deformed) {
   const { block, words, owners } = r
@@ -150,10 +162,8 @@ function writeRecord(r: Records, i: number, entry: Deformed) {
     most += morphed * (kinds & KIND_SKIN ? r.skins.stretchOf(i, palette, shape.joints) : 1)
     kinds |= KIND_MORPH
   }
-  if (shape.waves && mesh.waves) {
-    most += writeWaves(block, entry, at + layout.world, at + layout.wave, cold, r.waveHeld[i]!)
-    kinds |= KIND_WAVE
-  }
+  most += writeRecordWaves(r, i, entry, at, cold)
+  if (shape.waves && mesh.waves) kinds |= KIND_WAVE
   if (shape.soft && mesh.softSource) {
     const { rest, positions, normals } = mesh.softSource
     if (Math.max(rest.length, positions.length, normals.length) > shape.soft * 3) r.skins.overrun()
@@ -320,6 +330,10 @@ function recordReads(r: Records) {
     },
     get reach() {
       return r.reach
+    },
+    /** How far each placement's waves alone move a vertex this frame (`reach`'s share of them), 0 for none. */
+    get waveReach() {
+      return r.waveReach
     },
     get moving() {
       return r.moving

@@ -59,12 +59,10 @@ fn stHitSurface(hit:StHit)->StHitSurface{
  out.colour=vec4f(1.0);
  let flags=stTable[hit.record*ST_RECORD_WORDS+ST_RECORD_FLAGS];
  out.attributed=(flags&${RAY_TRACING_FLAG_ATTRIBUTES}u)!=0u;
- let at=hit.triangle*ST_TRIANGLE_VECS;
- let v0=stGeometry[stParams.triangleBase+at];
- let v1=stGeometry[stParams.triangleBase+at+1u];
- let v2=stGeometry[stParams.triangleBase+at+2u];
- let a=bitcast<vec3f>(v0.xyz);
- let edges=worldsLinear(hit.placement)*mat2x3f(bitcast<vec3f>(vec3u(v0.w,v1.x,v1.y))-a,bitcast<vec3f>(vec3u(v1.z,v1.w,v2.x))-a);
+ // The triangle where the placement's pose puts it, as the trace met it (stTrianglePoints).
+ let first=stTable[hit.record*ST_RECORD_WORDS+ST_RECORD_FIRST_TRIANGLE];
+ let corners=stTrianglePoints(hit.triangle,first,stDeformOf(hit.placement,hit.record));
+ let edges=worldsLinear(hit.placement)*mat2x3f(corners.b-corners.a,corners.c-corners.a);
  out.edge1=edges[0];
  out.edge2=edges[1];
  if(!out.attributed){return out;}

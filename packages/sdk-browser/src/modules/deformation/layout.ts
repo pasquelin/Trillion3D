@@ -13,8 +13,7 @@
  * are read through; then current and previous blocks of floats per wave (`WAVE_FLOATS`).
  */
 import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.ts'
-import { WAVE_FIELDS } from '../../../../sdk-core/src/fluids/waves.ts'
-import { alignUp } from '../../../../math/src/scalar/integers.ts'
+import { WAVE_FLOATS } from '../../../../sdk-core/src/fluids/waves.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 
 export const KIND_SKIN = 1,
@@ -42,8 +41,9 @@ export const WORLD_BLOCK = {
 } as const
 /** Floats of a soft source's node: its point this frame, the last one, at rest, its normal. */
 const SOFT_FLOATS = 4 * 3
-/** Floats of one wave: its `WAVE_FIELDS`, padded to a multiple of four. */
-export const WAVE_FLOATS = alignUp(WAVE_FIELDS.length, 4)
+/** Floats of one wave: its `WAVE_FIELDS` padded to a multiple of four, as every GPU record of waves lays one (`sdk-core`'s
+ *  `WAVE_FLOATS`, which the scene trace's poses read too). */
+export { WAVE_FLOATS }
 
 /** Counts a record is laid out for. */
 export type RecordShape = { joints: number; targets: number; waves: number; soft?: number }

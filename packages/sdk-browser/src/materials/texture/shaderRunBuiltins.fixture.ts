@@ -4,7 +4,7 @@ import { f32Bits, fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
-import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
+import { Mat, Mat2Rows, Mat3, Mat4Rows, matrixProduct } from './shaderRunMatrix.fixture.ts'
 import {
   constructors,
   float,
@@ -78,7 +78,10 @@ const n = (value: Scalar) => Number(value)
 
 /** Whether `value` is a matrix (`shaderRunMatrix.fixture.ts`). */
 const isMatrix = (value: Value) =>
-  value instanceof Mat || value instanceof Mat3 || value instanceof Mat2Rows
+  value instanceof Mat ||
+  value instanceof Mat3 ||
+  value instanceof Mat2Rows ||
+  value instanceof Mat4Rows
 
 /** `v` rounded by `round`, a number or each of a vector's; a whole number a double holds exactly as
  *  it is where `whole` keeps it. */
@@ -112,7 +115,8 @@ function operate(op: string, a: Value, b: Value): Value {
     // by a vector and a vector by a matrix —: anything else on one is refused, not run.
     const vector = left || right
     const product =
-      op[0] === '*' && (vector || (a instanceof Mat && b instanceof Mat))
+      op[0] === '*' &&
+      (vector || (a instanceof Mat && b instanceof Mat) || (a instanceof Mat3 && b instanceof Mat3))
         ? matrixProduct(a, b)
         : undefined
     if (product) return product

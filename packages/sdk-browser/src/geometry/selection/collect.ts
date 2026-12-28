@@ -1,3 +1,4 @@
+import { fieldTreeOf } from '../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import type { ClusterManifest, Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { sourceSurface, type PageSurface } from '../pages/surface.ts'
 import { spriteMark } from '../../visibility/shader/spriteWgsl.ts'
@@ -146,7 +147,9 @@ export function createCollector(
     const distanceField = carriesField(
       draw,
       !!options.distanceFieldMeshes?.()?.has(primitive.mesh) ||
-        (!!options.runtimeDistanceFields && !!primitive.runtime && !!primitive.rayTracing),
+        (!!options.runtimeDistanceFields &&
+          !!primitive.runtime &&
+          !!fieldTreeOf(primitive.rayTracing)),
     )
     const pages = createPageRecords(
       primitive,

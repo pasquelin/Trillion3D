@@ -1,4 +1,5 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
+import { fieldTreeOf } from '../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { AtlasState } from './atlasState.ts'
 import {
@@ -79,7 +80,11 @@ function wantedOf(
   else if (root.runtime) {
     const built = runtime?.(root)
     if (built) place(rank, built)
-    else if (runtime && root.rayTracing) awaiting?.(rank, root, root.rayTracing)
+    else if (runtime) {
+      // A field may come only for a tree that does not deform (`fieldTreeOf`).
+      const tree = fieldTreeOf(root.rayTracing)
+      if (tree) awaiting?.(rank, root, tree)
+    }
   } else {
     const tiles = root.mesh === undefined ? undefined : fields.get(root.mesh)
     if (tiles) for (let tile = 0; tile < tiles.length; tile++) place(rank, tiles[tile])

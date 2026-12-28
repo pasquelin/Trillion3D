@@ -47,8 +47,10 @@ sessions with the life that turns it (`world/gate.ts`), read through `world/engi
 source a simulation writes back (`soft/softSource.ts`) is the deformation's — the shape its record
 copies — and the physics' soft bodies and the placed rows read it through `soft/engine.ts`. Tests
 and GPU proofs read the rest through `kit.fixture.ts`. The waves a placement carries its vertices by
-(`wavePages.ts`, `waveFrame.ts`, `waveTermsWgsl.ts`) are the deformation's: the fluids' model
-(`sdk-core/src/fluids/waves.ts`) is the data they read.
+(`wavePages.ts`, `waveFrame.ts`) are the deformation's: the fluids' model
+(`sdk-core/src/fluids/waves.ts`) is the data they read, and the one formula of a wave in WGSL, which
+the stage and the scene trace both print (`geometry/cluster/waveTermsWgsl.ts`), lives beside the
+palette's blend (`geometry/cluster/skinBlendWgsl.ts`).
 
 What other features read of a deformed vertex lives with them: a root's reach — the mark word a
 root sends the GPU cut and its one writer, `holdReach` and `holdOffsetReach` — in the placement
@@ -59,3 +61,17 @@ every page program reads, beside the page geometry's shader
 (`lighting/rays/deformIndexWgsl.ts`); the skin and morph streams a runtime cut packs
 (`geometry/runtime/runtime{Cut,Pack,Primitive}.ts`); and the clocks of the animation banks, the
 animation's (`sdk-core/src/world/animation/bankClock.ts`).
+
+A mesh cut at run time that deforms (a skin, morph targets) is met by the rays where its pose
+puts it, as the rasters draw it. Its ray tree is built over its rest pose, each corner carrying
+its joints, weights and morph displacements (`sdk-core/src/lighting/rayTracingDeformation.ts`);
+the scene trace's table holds that deformation, a word per record locating its part, and each
+image the pose of every deformed placement: this frame's palette and morph weights of the record
+its rows read and how far it moves a vertex (`modules/deformation/tracedPoses.ts`,
+`lighting/rays/sceneTrace/sceneTracePoses.ts`). A placement that plays a track of an animation
+bank has its palette copied on the GPU from the float pool, where the bank pass posed it, before
+any ray is cast. The trace moves each triangle it tests — the targets first, then the joints,
+the palette's blend shared with the stage (`geometry/cluster/skinBlendWgsl.ts`) — and grows the tree's
+boxes by the pose's reach (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); its hit's normal is
+the deformed triangle's. Such a mesh has no distance field (`fieldTreeOf`): a field built over
+its rest pose would stand where it no longer is.

@@ -25,9 +25,9 @@ function waveField(node: ts.Expression) {
   return { field, index: node.argumentExpression.getText() }
 }
 
-/** `waveTerms`, the statements of one wave's terms inside `deformWaves` (`deformWgsl.ts`): the
- *  wave's numbers are its floats in `positions` from `b`, in `WAVE_FIELDS` order, the point `p`,
- *  the sums `d` and `n`. */
+/** `waveTerms`, the statements of one wave's terms inside `deformWaves` (`deformWgsl.ts`) and the
+ *  scene trace's (`sceneTraceDeformWgsl.ts`): the wave's numbers are its floats from `b`, in
+ *  `WAVE_FIELDS` order, each read by the storage's `float`, the point `p`, the sums `d` and `n`. */
 export function waveTermsWgsl() {
   const { body: source, doc } = functionOf(WAVES, waveTerms.name)
   const terms: string[] = []
@@ -41,7 +41,7 @@ export function waveTermsWgsl() {
         const wave = waveField(node)
         if (!wave) return undefined
         if (wave.index !== 'i') throw new Error(`${WAVES}: waveTerms reads wave 'i' alone`)
-        return wave.field ? `positions[b+${wave.field}u]` : 'positions[b]'
+        return `\${float('b${wave.field ? `+${wave.field}u` : ''}')}`
       },
       write: (index, value) => void (terms[index] = value),
     },
@@ -52,16 +52,25 @@ export function waveTermsWgsl() {
   if (terms.length !== slots.length || slots.some((slot) => terms[slot] === undefined))
     throw new Error(`${WAVES}: waveTerms writes each of its TERM_SLOTS`)
   const sum = (group: readonly number[]) => group.map((slot) => terms[slot]).join(',')
-  lines.push(`d+=vec3f(${sum(offset)});n-=vec3f(${sum(normal)});`)
+  const displacement = `d+=vec3f(${sum(offset)});`
+  const normalTerms = `n-=vec3f(${sum(normal)});`
   return `${header([`${WAVES} (\`waveTerms\`)`], '//')}
 
 /**
 ${comment(doc, ' * ')}
  *
- * In WGSL: statements over wave \`i\`'s floats in \`positions\` from \`b\`, in \`WAVE_FIELDS\` order,
- * at the point \`p\`, adding the displacement to \`d\` and taking the normal's terms from \`n\`.
+ * In WGSL: statements over wave \`i\`'s floats from \`b\`, each read by \`float\` (its storage's
+ * expression of the float at a word), in \`WAVE_FIELDS\` order, at the point \`p\`, adding the
+ * displacement to \`d\` and taking the normal's terms from \`n\`.
  */
-export const WAVE_TERMS = \`${lines.join('')}\`
+const waveTermsOf = (float: (at: string) => string) => \`\${waveOffsetOf(float)}${normalTerms}\`
+
+/** \`waveTermsOf\`'s displacement alone, for a reader that wants no normal (the scene trace's, \`sceneTraceDeformWgsl.ts\`): no \`n\`
+ *  is read or written. */
+export const waveOffsetOf = (float: (at: string) => string) => \`${lines.join('')}${displacement}\`
+
+/** \`waveTermsOf\` over the deformation stage's float pool, \`positions\`. */
+export const WAVE_TERMS = waveTermsOf((at) => \`positions[\${at}]\`)
 `
 }
 
