@@ -1,5 +1,6 @@
 import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { WornSurfaces, type TracedMaskReader, type WornRoot } from './wornSurfaces.ts'
+import { ANY_RANK, rootsRevision, writtenRank } from '../../../geometry/selection/rootsRevision.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 
@@ -32,6 +33,50 @@ function entriesSender(
   }
 }
 
+/** The ranks of a list of the cut's roots whose words may be others than those last written: every one of another list or of ranks
+ *  that name other roots (`index`, the layout's `ranksEpoch`), else those the root writes name (`rootsRevision.ts`) and those
+ *  that joined behind. */
+function createLooked() {
+  let list: readonly unknown[] | undefined,
+    count = 0,
+    index: number | undefined,
+    revision = 0
+  /** Whether the writes since `revision` each name a rank and are fewer than the roots read. */
+  const named = (to: number) => {
+    if (to - revision > count) return false
+    for (let write = revision; write < to; write++)
+      if (writtenRank(write) === ANY_RANK) return false
+    return true
+  }
+  return (
+    roots: readonly unknown[],
+    placed: number,
+    at: number | undefined,
+    whole: boolean,
+    look: (rank: number) => void,
+  ) => {
+    const to = rootsRevision()
+    let from = 0
+    if (
+      !whole &&
+      at !== undefined &&
+      list === roots &&
+      index === at &&
+      placed >= count &&
+      named(to)
+    ) {
+      from = count
+      for (let write = revision; write < to; write++)
+        if (writtenRank(write) < from) look(writtenRank(write))
+    }
+    for (let rank = from; rank < placed; rank++) look(rank)
+    list = roots
+    count = placed
+    index = at
+    revision = to
+  }
+}
+
 /**
  * The writer of material words into `table` from the word `word`: made from the surfaces `roots` wear (a surface may change under the same roots) over `count` materials
  * (the words past `roots` are zero: no surface, no cutout). An entry is written where its root wears another surface than it was last written of, or where that surface's words
@@ -60,6 +105,7 @@ export function materialsWriter(
     surfaces.shed(before)
     changed.mark(at)
   }
+  const looked = createLooked()
   /** The entries that hold no root's words, up to `count`, are zero; those past it are held no more. */
   const clear = (placed: number, count: number) => {
     for (let at = placed; at < Math.max(held, count); at++)
@@ -67,20 +113,23 @@ export function materialsWriter(
       else if (at >= held) changed.mark(at)
   }
   return {
+    /** Writes the words of `roots`, of which `index` — given where they are the cut's — tells those to look at (`createLooked`): every one
+     *  otherwise. */
     write<Root extends WornRoot>(
       roots: readonly Root[],
       count: number,
       maskOf?: TracedMaskReader<Root>,
+      index?: number,
     ) {
       const placed = Math.min(roots.length, count)
       wears = resized(wears, count, NONE)
       if (surfaces.refresh(maskOf)) cut = true
-      for (let at = 0; at < placed; at++) {
+      looked(roots, placed, index, surfaces.anyMoved(), (at) => {
         const slot = wears[at]
         if (slot !== NONE && surfaces.surfaceAt(slot) === roots[at].worn?.surface) {
           if (surfaces.moved(slot)) changed.mark(at)
         } else hold(at, slot, surfaces.wear(roots[at], maskOf))
-      }
+      })
       clear(placed, count)
       held = count
       if (changed.count) send(changed, count)

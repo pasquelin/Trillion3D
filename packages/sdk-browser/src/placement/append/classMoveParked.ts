@@ -156,6 +156,7 @@ function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'ro
     // the next cut made beside packs the roots without it, counted till then (`rootsLeft`).
     root.worn = undefined
     root.localBox = undefined
+    rootWritten(rank)
     if (!root.left) rt.layout.rootsLeft++
     root.left = true
     // Its records are its primitive's, let go once: thousands of placements of thousands of pages
