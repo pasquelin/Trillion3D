@@ -2,6 +2,7 @@ import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { DEG2RAD, FLOAT32_MAX, NO_INDEX } from '../../../../../math/src/constants.ts'
+import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { instanceOf, isWorldRoot } from '../../../geometry/dag/worlds/worldLinks.ts'
 import {
@@ -16,13 +17,9 @@ import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
-import {
-  TRACED_MATERIAL_AT,
-  TRACED_MATERIAL_WORDS,
-  tracedMaterialsOf,
-  type TracedMask,
-  type TracedSurface,
-} from './materialWords.ts'
+import { TRACED_MATERIAL_WORDS, type TracedSurface } from './materialWords.ts'
+import { materialsWriter } from './materialsWriter.ts'
+import type { TracedMaskReader } from './wornSurfaces.ts'
 import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
@@ -298,132 +295,39 @@ function markStandIns(
 /** The last revision of any scene trace's cutouts: a revision is never taken twice, whichever trace (one made again when its capacity grew) holds it. */
 let cutoutEpoch = 0
 
-/** The cutout words of a material (`TRACED_MATERIAL_AT`): the threshold, the base map's slot or graph record, and the bits. */
-const CUTOUT_AT = [TRACED_MATERIAL_AT.cut, TRACED_MATERIAL_AT.map, TRACED_MATERIAL_AT.mask]
+const NONE_CARRIED = new Uint32Array(0)
 
-/** The cutout of a root's surface, with the `stamp` of what the cutouts depend on besides the surface itself (its version): while the surfaces and the stamp stand, the words made from them stand. A reader without a stamp is asked every time. */
-export type TracedMaskReader<Root> = ((root: Root) => TracedMask | undefined) & {
-  readonly stamp?: readonly unknown[]
-}
-
-const NO_STAMP: readonly unknown[] = []
-
-/** The surface a root wears and the version it was made at, when it has one: what tells a surface changed (a surface without a version is never taken as unchanged). */
-const surfaceOf = (root: TracedRoot) =>
-  root.worn?.surface as (TracedSurface & { version?: number }) | undefined
-
-/**
- * The writer of material words into `table` from the word `word`: made from the surfaces `roots` wear (a surface may change under the same roots) over `count` materials
- * (the words past `roots` are zero: no surface, no cutout), and written when they differ from the words last written. `cutoutChanged` is called when the cutouts alone changed
- * (a word of the entries written before, or an entry that cuts), what an accumulation over the traced image restarts at; a colour that moved, or entries that grew without a cutout, do not.
- * Where the surfaces the roots wear are the ones last written, each at its version, and the cutouts' stamp stands, the words are not made again nor compared.
- */
-function materialsWriter(
-  device: GPUDevice,
-  table: GPUBuffer,
-  word: number,
-  cutoutChanged: () => void,
-) {
-  let materials = new Float32Array(0),
-    written = new Float32Array(0),
-    cutouts = new Uint32Array(0),
-    seen:
-      | {
-          readonly surfaces: readonly unknown[]
-          readonly versions: readonly (number | undefined)[]
-          readonly count: number
-          readonly stamp: readonly unknown[]
-        }
-      | undefined
-  /** Whether the words last written were made from these surfaces at these versions, for this count and stamp. */
-  const unchanged = (
-    roots: readonly TracedRoot[],
-    count: number,
-    stamp: readonly unknown[],
-  ): boolean =>
-    !!seen &&
-    seen.count === count &&
-    seen.surfaces.length === roots.length &&
-    seen.stamp.length === stamp.length &&
-    stamp.every((part, n) => Object.is(part, seen!.stamp[n])) &&
-    roots.every((root, rank) => {
-      const surface = surfaceOf(root)
-      return (
-        surface === seen!.surfaces[rank] &&
-        (surface === undefined ||
-          (surface.version !== undefined && surface.version === seen!.versions[rank]))
-      )
-    })
-  return {
-    write<Root extends TracedRoot>(
-      roots: readonly Root[],
-      count: number,
-      maskOf?: TracedMaskReader<Root>,
-    ) {
-      // A reader that names no stamp cannot be told unchanged.
-      const stamp = maskOf ? maskOf.stamp : NO_STAMP
-      if (stamp && unchanged(roots, count, stamp)) return
-      seen = stamp && {
-        surfaces: roots.map((root) => surfaceOf(root)),
-        versions: roots.map((root) => surfaceOf(root)?.version),
-        count,
-        stamp: [...stamp],
-      }
-      if (materials.length !== count * TRACED_MATERIAL_WORDS)
-        materials = new Float32Array(count * TRACED_MATERIAL_WORDS)
-      else materials.fill(0)
-      tracedMaterialsOf(roots.length > count ? roots.slice(0, count) : roots, materials, maskOf)
-      if (
-        written.length === materials.length &&
-        written.every((w, at) => Object.is(w, materials[at]))
-      )
-        return
-      written = materials.slice()
-      const bits = new Uint32Array(materials.buffer)
-      const next = new Uint32Array(count * CUTOUT_AT.length)
-      for (let k = 0; k < count; k++)
-        CUTOUT_AT.forEach(
-          (at, n) => (next[k * CUTOUT_AT.length + n] = bits[k * TRACED_MATERIAL_WORDS + at]!),
-        )
-      // A word past the end of a list is zero, the cutout of an opaque entry.
-      const span = Math.max(cutouts.length, next.length)
-      for (let at = 0; at < span; at++)
-        if ((cutouts[at] ?? 0) !== (next[at] ?? 0)) {
-          cutoutChanged()
-          break
-        }
-      cutouts = next
-      device.queue.writeBuffer(table, word * 4, materials)
-    },
-  }
-}
-
-/** The record of each of `roots` in `file`, written into `record` (left `NO_INDEX` for one the file holds none of, and for an HLOD
+/** The record of each of `roots` from the rank `from` on in `file`, written into `record` from its start (left `NO_INDEX` for one the file holds none of, and for an HLOD
  *  actor, met through the world's directory). Returns, instance by instance, the rank of the first actor placed in it, which carries
  *  the directory at its pose — `NO_INDEX` for an instance without any —, an instance the table has no room for in its cells' words
- *  left out. */
+ *  left out; `held` is what the ranks before `from` returned: the records
+ *  before the new roots of a list that grew stand. */
 function placementRecords(
   file: RayTracing,
   shape: TableShape,
   roots: readonly TracedRoot[],
   record: Uint32Array,
+  from: number,
+  held: Uint32Array,
 ) {
   const carriers = new Uint32Array(shape.instances).fill(NO_INDEX)
-  let instances = 0
-  roots.forEach((root, rank) => {
+  carriers.set(held)
+  let instances = held.length
+  for (let rank = from; rank < roots.length; rank++) {
+    const root = roots[rank]
     if (isWorldRoot(root)) {
       const instance = instanceOf(root)
-      if (file.world === undefined || instance >= shape.instances) return
+      if (file.world === undefined || instance >= shape.instances) continue
       if (carriers[instance] === NO_INDEX) carriers[instance] = rank
       instances = Math.max(instances, instance + 1)
-      return
+      continue
     }
-    const held =
+    const placed =
       root.mesh === undefined || root.primitive === undefined
         ? undefined
         : file.byPrimitive.get(root.mesh)?.get(root.primitive)
-    if (held !== undefined) record[rank] = held
-  })
+    if (placed !== undefined) record[rank - from] = placed
+  }
   return carriers.subarray(0, instances)
 }
 
@@ -541,14 +445,15 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       if (roots === lastRoots && roots.length === synced && index === rootsAt)
         return writeCarriers(carriers, world?.seats)
       if (lastRoots && index !== rootsAt) cutouts.moved()
+      const from = roots === lastRoots && index === rootsAt && roots.length > synced ? synced : 0
       rootsAt = index
       refusePast(shape.placements, roots.length)
       lastRoots = roots
       synced = roots.length
-      if (scratch.length < synced) scratch = new Uint32Array(synced)
-      const record = scratch.subarray(0, synced).fill(NO_INDEX)
-      carriers = placementRecords(file, shape, roots, record)
-      device.queue.writeBuffer(table, placementWord * 4, record)
+      scratch = resized(scratch, synced - from)
+      const record = scratch.subarray(0, synced - from).fill(NO_INDEX)
+      carriers = placementRecords(file, shape, roots, record, from, from ? carriers : NONE_CARRIED)
+      device.queue.writeBuffer(table, (placementWord + from) * 4, record)
       writeCarriers(carriers, world?.seats)
     },
   }
