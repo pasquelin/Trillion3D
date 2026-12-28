@@ -23,7 +23,9 @@ export const meanOf = async () => {
 export function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, level = 'off') {
   const asked: unknown[] = [],
     jumps: unknown[] = [],
-    broken: number[] = []
+    broken: number[] = [],
+    cuts: number[] = [],
+    restarts: string[] = []
   const control = {
     bounds,
     asked: scale,
@@ -48,12 +50,16 @@ export function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknow
         hold: createFrameHold(1, 0),
         temporalRevision: 7,
         resourcesChanged() {},
+        // The view cut, told at the noise clock's anchor then.
+        cutView: () => void cuts.push(rt.run.gate.hold.noise.anchor),
         breakView: (cause: number) => void broken.push(cause),
       },
     },
     capabilities: { unsupported: [] },
     capture: { capturing: false },
-    context: {},
+    context: { worldImageClock: true },
+    bounce: { anew: false },
+    distanceFields: { scene: { field: { restart: () => void restarts.push('field') } } },
     gpu: {
       temporalLevel: level,
       targetSize: [8, 4],
@@ -61,5 +67,5 @@ export function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknow
     },
     timing: { forced: createCadence() },
   }
-  return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps, broken }
+  return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps, broken, cuts, restarts }
 }

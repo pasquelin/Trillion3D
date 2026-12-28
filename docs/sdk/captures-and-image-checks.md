@@ -93,8 +93,10 @@ atlas's requests, the probes', the cut's and the distance field's — before the
 their answers reach the same frames however loaded the machine is; another world on the same
 device is never waited for, and a play never waits. Readbacks still in flight at the hold's
 `holdSeconds` refuse the capture as `REFERENCE_NOT_HELD`, at the samples' `samplesSeconds` as
-`REFERENCE_SAMPLE_NOT_DRAWN`. Two worlds that took
-different frames to hold one view may still differ by a display step on some pixels, and so may
-their references; the bench's `--truth-from` prints the spread between its plays, the A/A spread a
+`REFERENCE_SAMPLE_NOT_DRAWN`. The hold begins the view's light again — its histories, the surface
+atlas, the probes and the world's distance field —, so a reference does not keep what the images before it
+left, and ends once two frames running hold the view. A world opened in reference mode seats its meshes
+in the order they were added and gives the pages of its light in one order, never in the order the
+device runs its threads: this costs a reference some time, and a play nothing. The bench's `--truth-from` prints the spread between its plays, the A/A spread a
 difference must pass, and `bench/dawn/truth/repeat.ts` draws one truth again at an idle and a busy
 machine and holds each drawing to the first, to the bit.

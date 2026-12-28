@@ -11,6 +11,8 @@ import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
 import { mainWrites } from '../backend/state/mainWrites.ts'
+import { restartImageSequences } from '../render/imageSequences.ts'
+import { restartSurfaceAtlas } from '../../lighting/surfaceAtlas/frame.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -151,10 +153,20 @@ function withoutLent(
   return { ...rest, ...(back && { jitter: back }), ...(mean !== lent.mean && mean && { mean }) }
 }
 
+/** The light the images before the stand left begun again, as a session's first image finds it: the surface atlas and the probes' pool
+ *  emptied, the world field composited whole. Which image a mesh's field, a page or a cut landed at gave their pages other places, and
+ *  two drawings another rounding of each read (#1573). */
+function restartLight(rt: WebgpuPagesRuntime) {
+  rt.distanceFields?.scene.field.restart()
+  restartSurfaceAtlas(rt)
+  rt.bounce.anew = true
+}
+
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page
  * has not asked 1 itself (`asksScaleOne`), so a view the page asked at 1 keeps its hold — with no
- * temporal antialiasing, the hold asking its standing terms (`ReferenceStand`). Refused by name,
+ * temporal antialiasing, the hold asking its standing terms (`ReferenceStand`), its histories dropped, its noise's
+ * clock new (`restartImageSequences`) and its light begun again (`restartLight`), whatever images it drew before (#1573). Refused by name,
  * before anything is stood, while a planar mirror is in view, and so are the samples where one
  * came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), drawn
  * as the stand does not (`REFERENCE_SETTINGS_CHANGED`), or drawn below 1 though 1 is asked, its
@@ -178,6 +190,8 @@ export function standReference(
   hold.asks = STANDING_ASKS
   const releaseRings = watchRingGrowth(rt.gpu.device)
   const releaseForced = rt.timing.forced.ask(1)
+  restartImageSequences(rt)
+  restartLight(rt)
   let mean: Awaited<ReturnType<typeof meanOf>> | undefined
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
