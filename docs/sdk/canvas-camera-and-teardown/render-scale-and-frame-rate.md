@@ -127,7 +127,7 @@ second, each image three on: the script read high, 8.7 ms, begins the frame afte
 120 a second, two on).
 
 Images a second by GPU cost behind a CPU lead of 0 and of 6 ms, the delay in brackets; the whole
-pace of 81d82375cd showed 60, 30, 30, 30, 30, 20, 20, 20, 15 at 60 Hz and 60, 40, 40, 30, 30, 24,
+pace of 9730f9e8b8 showed 60, 30, 30, 30, 30, 20, 20, 20, 15 at 60 Hz and 60, 40, 40, 30, 30, 24,
 24, 20, 17.1 at 120 Hz.
 
 | cost  | 60 Hz, lead 0 | 60 Hz, lead 6 | 120 Hz, lead 0 | 120 Hz, lead 6 |

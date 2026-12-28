@@ -244,10 +244,10 @@ test('the noise’s Voronoi is the same bit for bit: a minimum takes its cells i
         for (const word of words) hash = Math.imul(hash ^ word, 0x01000193) >>> 0
       }
   // The digest of every function at each quality, the same whatever order the search takes its cells
-  // in (a minimum). Retaken when the runner came to divide integers as WGSL does (5023cfe17a: `k/3u`,
+  // in (a minimum). Retaken when the runner came to divide integers as WGSL does (12b9f3048e: `k/3u`,
   // the lattice edge's axis in `noiseWgsl.ts`, truncated where it was a double's quotient) and to round
-  // a half to the even (4299fcc600), and again when it came to wrap a `u32` sum to 32 bits (09ed8177c7):
+  // a half to the even (8482e98669), and again when it came to wrap a `u32` sum to 32 bits (09ed8177c7):
   // the draw's `mul*s+add` had run past 2³², and its next product in inexact doubles, 18637 of the
-  // 20480 draws off the stream the draws are held to above. `noiseWgsl.ts` unchanged since 7fafcc1fa1.
+  // 20480 draws off the stream the draws are held to above. `noiseWgsl.ts` unchanged since ca8992af0f.
   assert.equal(hash.toString(16), 'e1efe1ea')
 })

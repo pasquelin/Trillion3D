@@ -22,7 +22,7 @@ goldens are written by the cook itself under `TRILLION3D_WRITE_GOLDEN=1`.
   every triangle is one Jolt drops. Positions are the model's, in metres, unchanged. Layout,
   little-endian: `u32` vertex count, then `f32` x, y, z per vertex, then `u32` indices, three per
   triangle.
-- `soft-writeback-develop.bin`: the soft words a reference physics module (`cc7d590615`) wrote at
+- `soft-writeback-develop.bin`: the soft words a reference physics module (`24865ea3f2`) wrote at
   the kept steps of `writebackScene` (`packages/sdk-browser/src/physics/soft/softWriteback.fixture.ts`);
   `softWriteback.test.ts` holds the module to them within its bound and says how to record them
   again. Its scene keeps every body 20 m above the floor and every teleport under 3 m, past which a

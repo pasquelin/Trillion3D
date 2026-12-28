@@ -5,7 +5,7 @@
 // thin transmission under it. The share of the sun a pixel keeps under the slats — its image under them over its
 // image without them — is the opaque receiver's, its mean within two hundredths; and the band its fragments read that share from
 // is made (the traced radiance three bands tall). Red too where no band is made: the fragments trace their own share. Red where the projection read the layer's thin
-// mark over the opaque surface's target, which lets the whole light through: the slats leave no shadow (before 2674a4e417).
+// mark over the opaque surface's target, which lets the whole light through: the slats leave no shadow (before a5e755cfe8).
 //
 //   node bench/dawn/proofs.ts tests/gpu/paged-shadow/lit-layer-shadow.gpu.ts
 import test from 'node:test'
