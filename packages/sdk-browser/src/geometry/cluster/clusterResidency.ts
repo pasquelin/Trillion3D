@@ -367,7 +367,8 @@ const noteArrived = (r: Records, target: InfoTarget) => {
     if (!rec || clusters.residentFlag(page) === 1 || !arrives(rec)) continue
     if (!isResident(target, page, rec, clusters.offsetOf(page))) continue
     const rank = rootOfPacked(target.placement, page)
-    if (rank < 0) continue
+    // A copy of a mesh drawn already is told by its root's own record, before any walk of them all.
+    if (rank < 0 || r.slotOf.get(infoOf(target, page)) !== 0) continue
     const base = baseOf(target, rank)
     if (!arrived.has(base) && !isWritten(r, target, rank)) arrived.set(base, r.clock?.() ?? 0)
   }
