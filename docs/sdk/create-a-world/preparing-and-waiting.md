@@ -140,7 +140,7 @@ nothing waits for nothing: its share is one. The shown percent is cut down, neve
 | `image`                 | 2 %   | the first image presented                                                           |
 
 The first image waits for the view ahead to load: every cell and mesh ahead within the veil's
-reach in, or under a stand-in close enough to pass for it. A mesh of 8 192 triangles or more made by
+reach in, or under a stand-in close enough to pass for it. A mesh of 4 096 triangles or more made by
 code never holds it back: a quick cut of it, its detail picked under the same pixel error, draws it
 while its own is prepared, for seconds, off the page's thread. `loadingVeil: false` shows each image as
 it is drawn instead, the world filling in on screen at the display's pace, and no image is held

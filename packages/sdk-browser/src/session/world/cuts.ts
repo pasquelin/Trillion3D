@@ -36,8 +36,9 @@ import {
 } from '../../diagnostic/world/worldNotices.ts'
 
 /** Triangles past which a static surface wears a stand-in first: below, its own cut lands in about
- *  as little time. At 65 536, a mesh of 48 000 held a dense world's first image 3 s (#1606). */
-const STAND_IN_TRIANGLES = 8192
+ *  as little time. At 65 536, a mesh of 48 000 held a dense world's first image 3 s; at 8 192,
+ *  one of 7 344 still held it 0.4 s (#1606). */
+const STAND_IN_TRIANGLES = 4096
 
 /**
  * A geometry resource: triangles cut into pages once, whatever number of geometry objects carry
