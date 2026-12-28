@@ -14,7 +14,7 @@ import {
 import type { DenoiseHolder } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import { PAGED_SHADOW_SUN_DISKS_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { encodePenumbraTiles, penumbraStages, type DenoiseView } from '../denoise/denoisePass.ts'
-import { pipelinesFor, sunDisksPass, tablesGroup } from './projectionPipelines.ts'
+import { firstPersonSuns, pipelinesFor, sunDisksPass, tablesGroup } from './projectionPipelines.ts'
 import { pagedShadowProjectionReserve, pagedShadowSunDisksGroup } from './projectionStore.ts'
 import {
   groupExtras,
@@ -42,7 +42,10 @@ export function encodeSunDisks(
 ) {
   const { device } = frame
   const p = pipelinesFor(device, res.layout)
-  const { groupLayout, pipeline } = sunDisksPass(p, front ? 'front' : 'opaque')
+  const { groupLayout, pipeline } = sunDisksPass(
+    p,
+    front ? 'front' : firstPersonSuns(frame.lights) ? 'opaqueFirstPerson' : 'opaque',
+  )
   // All asked, whatever the first answers (`stageSwapped`).
   const swapped = stageSwapped(device, pipeline, frame.gate)
   if (!(listSwapped(device, penumbraStages(device), frame.gate) && swapped)) return false
