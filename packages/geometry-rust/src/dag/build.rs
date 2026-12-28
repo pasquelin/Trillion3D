@@ -4,7 +4,7 @@
 mod source;
 
 use super::clusters::first_uses;
-use super::levels::{Climb, Climber};
+use super::levels::{thinner, Climb, Climber};
 use super::*;
 pub use source::laid_source;
 use source::read_source;
@@ -41,6 +41,8 @@ pub struct DagBuild {
     pub tallies: Vec<GroupTally>,
     pub stalls: Vec<DagStall>,
     pub grown: Option<Grown>,
+    /// The level the lone root was first thinned at (`DagSettings::thin_root`), none when it was not.
+    pub thinned_from: Option<usize>,
     pub indices: Vec<u32>,
     pub triangle_source: Vec<u32>,
 }
@@ -154,13 +156,16 @@ pub(crate) fn begin_levels(
     let grown = input::finished(built, &indices, (positions, attributes));
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let (dag, identities) = leaves(level0, drawn, &first_use);
-    if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
+    let lone = |root: &DagCluster| settings.thin_root && thinner(root.triangles()).is_some();
+    let climbs = dag.len() > 1 || dag.iter().any(lone);
+    if settings.strategy == DagStrategy::ExactClusters || !climbs {
         return Ok(Begun::Built(Box::new(DagBuild {
             clusters: dag,
             groups: Vec::new(),
             tallies: Vec::new(),
             stalls: Vec::new(),
             grown,
+            thinned_from: None,
             indices,
             triangle_source,
         })));
@@ -168,12 +173,7 @@ pub(crate) fn begin_levels(
     let read = (&indices[..], &triangle_source[..]);
     let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
     let climb = Climb::above(dag.len());
-    let climber = Climber::new(
-        (welds, grown),
-        (dag, identities, outer),
-        climb,
-        settings.rules,
-    );
+    let climber = Climber::new((welds, grown), (dag, identities, outer), climb, &settings);
     Ok(Begun::Climbing(Box::new(Climbing {
         climber,
         indices,

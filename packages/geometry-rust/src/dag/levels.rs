@@ -13,15 +13,18 @@
 //! level made, to be grouped again at the next level or stand as roots, so no surface is ever left
 //! drawn by nothing; a level whose every group stalls ends the DAG with its clusters as roots, as
 //! does a level of one group whose border a cut made fills as many clusters as it holds
-//! (`border::cut_clusters`): that border is never thinned.
+//! (`border::cut_clusters`): that border is never thinned. A build that asks for it goes on past the
+//! one cluster left, thinning it (`thin.rs`).
 mod kept;
 mod plan;
+mod thin;
 pub(super) mod written;
 
 use super::border::cut_clusters;
 use super::*;
 use kept::{keep, lay};
-use plan::{plan_level, Planned};
+use plan::{plan_level, reduce_groups, Planned};
+pub(super) use thin::thinner;
 
 /// Where a climb starts: the clusters `current` the first level above reads, the groups already
 /// kept and that level's rank, one past the highest of the levels the clusters lie at.
@@ -57,7 +60,7 @@ pub(super) fn coarsen_from(
     settings: DagSettings<'_>,
     checkpoint: &(dyn Fn() -> Result<()> + Sync),
 ) -> Result<DagBuild> {
-    let mut climber = Climber::new(state, level0, climb, settings.rules);
+    let mut climber = Climber::new(state, level0, climb, &settings);
     climber.climb((positions, attributes), checkpoint)?;
     Ok(climber.built(indices, triangle_source))
 }
@@ -81,17 +84,19 @@ pub(crate) struct Climber {
     reached: ([f32; 3], [f32; 3]),
     level: usize,
     rules: SolveRules,
+    thin_root: bool,
+    thinned_from: Option<usize>,
     planned: Option<Planned>,
     ended: bool,
 }
 
 impl Climber {
-    /// The climb over `level0` from where `climb` starts, its reductions under `rules`.
+    /// The climb over `level0` from where `climb` starts, its reductions under the `settings`.
     pub(super) fn new(
         (welds, grown): (welds::Welds, Option<Grown>),
         (dag, identities, outer): (Vec<DagCluster>, Vec<u64>, Vec<Vec<u8>>),
         climb: Climb,
-        rules: SolveRules,
+        settings: &DagSettings<'_>,
     ) -> Self {
         Self {
             welds,
@@ -105,7 +110,9 @@ impl Climber {
             stalls: Vec::new(),
             reached: ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]),
             level: climb.first_level,
-            rules,
+            rules: settings.rules,
+            thin_root: settings.thin_root,
+            thinned_from: None,
             planned: None,
             ended: false,
         }
@@ -125,14 +132,16 @@ impl Climber {
     }
 
     /// Plans the next level over `source`: its groups made, their count returned; none once the
-    /// climb ended — fewer than two clusters left, a level of one group whose border a cut made
+    /// climb ended — one cluster left that no thinner one stands for (`thin.rs`), a level of one group whose border a cut made
     /// fills its clusters (`reduce_level`), or a level whose every group stalled (`take`).
     pub(crate) fn plan_next(&mut self, source: (&[f32], DagAttributes)) -> Option<usize> {
         if self.ended {
             return None;
         }
         let planned = if self.current.len() < 2 {
-            None
+            let vertices = Grown::level(&self.grown, source.0, source.1).0.len() / 3;
+            let thinner = || thin::plan_thinner(&self.dag, &self.current, vertices);
+            self.thin_root.then(thinner).flatten()
         } else {
             let of = (&self.dag[..], &self.current[..]);
             let reads = (&mut self.outer[..], &self.welds);
@@ -158,7 +167,10 @@ impl Climber {
             .ok_or_else(|| invalid("no level is planned"))?;
         let (positions, carried) = Grown::level(&self.grown, source.0, source.1);
         let weighted = DagAttributes { carried: &carried }.weighted();
-        let input = self.welds.input(positions, &carried, &weighted, self.rules);
+        let input = GroupReductionInput {
+            thin_to: planned.thin_to,
+            ..(self.welds).input(positions, &carried, &weighted, self.rules)
+        };
         let groups: Vec<&[usize]> = slots.iter().map(|&g| &planned.groups[g][..]).collect();
         let of = (&self.dag[..], &self.identities[..], &self.current[..]);
         reduce_groups(&input, of, (&groups, &self.outer), checkpoint)
@@ -175,6 +187,7 @@ impl Climber {
             groups,
             base,
             one_group,
+            thin_to,
         }) = self.planned.take()
         else {
             return;
@@ -192,6 +205,9 @@ impl Climber {
         if made.is_empty() {
             self.ended = true;
             return;
+        }
+        if thin_to.is_some() {
+            self.thinned_from.get_or_insert(self.level);
         }
         (self.current, self.outer) = lay(
             (made, passed, one_group),
@@ -262,30 +278,9 @@ impl Climber {
             tallies: self.tallies,
             stalls: self.stalls,
             grown: self.grown,
+            thinned_from: self.thinned_from,
             indices,
             triangle_source,
         }
     }
-}
-
-/// The reductions of `groups` of a level on the pool, each over `input`: per group, the slots of
-/// its clusters among those `current` names in `dag`, with their `identities` and their external
-/// edges `outer`.
-fn reduce_groups(
-    input: &GroupReductionInput,
-    (dag, identities, current): (&[DagCluster], &[u64], &[usize]),
-    (groups, outer): (&[&[usize]], &[Vec<u8>]),
-    checkpoint: &(dyn Fn() -> Result<()> + Sync),
-) -> Result<Vec<GroupReduction>> {
-    groups
-        .par_iter()
-        .map(|group| -> Result<GroupReduction> {
-            checkpoint()?;
-            let children: Vec<&DagCluster> =
-                group.iter().map(|&slot| &dag[current[slot]]).collect();
-            let edges: Vec<&[u8]> = group.iter().map(|&slot| &outer[slot][..]).collect();
-            let identity = identity::of_group(group.iter().map(|&slot| identities[current[slot]]));
-            reduce_group(input, &children, &edges, identity)
-        })
-        .collect()
 }

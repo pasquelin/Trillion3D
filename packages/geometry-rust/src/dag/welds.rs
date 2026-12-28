@@ -25,6 +25,8 @@ pub(super) struct GroupReductionInput<'a> {
     pub weld_seam: &'a [u32],
     /// What every solve keeps beside its target (`SolveRules`).
     pub rules: simplify::SolveRules,
+    /// The triangles a lone root is thinned to (`levels/thin.rs`), none for a group that halves.
+    pub thin_to: Option<usize>,
     /// The positions of the border a cut made of the mesh, locked in every group
     /// (`border::cut_border`).
     pub cut: &'a WordSet<[u32; 3]>,
@@ -103,6 +105,7 @@ impl Welds {
             exact: &c.exact,
             weld_seam: &c.weld_seam,
             rules,
+            thin_to: None,
             cut: &self.cut,
         }
     }
