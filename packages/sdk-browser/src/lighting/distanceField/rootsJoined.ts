@@ -43,6 +43,9 @@ export interface RootsRead {
   readonly maxRadius: number
 }
 
+/** The roots whose field just did land: every one, or those of a set. */
+export type Landed = true | ReadonlySet<TrackedRoot> | undefined
+
 /** `rank`, whose root `root` places nothing now, unless it is let go for good. */
 export function idleRank(idle: Set<number>, rank: number, root: TrackedRoot | undefined) {
   if (root && !root.left) idle.add(rank)
@@ -62,13 +65,16 @@ export function addListed(
   { table, index }: Placing,
   listed: number,
   { roots, moving, maxRadius }: RootsRead,
-  landed: boolean,
+  landed: Landed,
 ) {
   const rank = firstRank(index, listed),
     others = otherRanks(index, listed),
     field = index.placed[listed]!,
     box = measure(roots[rank], field, maxRadius)
-  if (box) return addObject(table, rank, roots[rank], field, box, moving(rank), landed, others)
+  if (box) {
+    const just = landed === true || !!landed?.has(roots[rank])
+    return addObject(table, rank, roots[rank], field, box, moving(rank), just, others)
+  }
   idleRank(table.idle, rank, roots[rank])
   others?.forEach((other) => idleRank(table.idle, other, roots[other]))
 }
@@ -95,23 +101,34 @@ export function handOver(table: ObjectTable, entry: TrackedObject, at: number, r
   return true
 }
 
-/** The placements held that stand where one `index` lists does keep it: its roots are theirs too. */
-function claimStanding({ table, index }: Placing) {
+/** The placement `index` lists where `entry` stands, if any, is that one's: its roots are its roots too. */
+function claim({ index }: Placing, entry: TrackedObject) {
+  const same = placedAt(index, entry.field, entry.root, entry.world)
+  if (same < 0 || index.placed[same] !== entry.field) return
+  index.claimed[same] = 1
+  const ranks = [firstRank(index, same), ...(otherRanks(index, same) ?? [])]
+  const known = entry.others ?? []
+  entry.others = [...known, ...ranks.filter((r) => r !== entry.rank && !known.includes(r))]
+}
+
+/** The placements held claim those `index` lists where they stand. */
+function claimStanding(placing: Placing) {
+  const { table, index } = placing
   const seen = new Set<MeshField>()
   for (let listed = 0; listed < index.count; listed++) {
     const field = index.placed[listed]!
     if (seen.has(field)) continue
     seen.add(field)
     const asset = table.atlas.assetOf(field)
-    for (const entry of (asset !== undefined && table.ofAsset.get(asset)) || []) {
-      const same = placedAt(index, field, entry.root, entry.world)
-      if (same < 0 || index.placed[same] !== entry.field) continue
-      index.claimed[same] = 1
-      const ranks = [firstRank(index, same), ...(otherRanks(index, same) ?? [])]
-      const known = entry.others ?? []
-      entry.others = [...known, ...ranks.filter((r) => r !== entry.rank && !known.includes(r))]
-    }
+    for (const entry of (asset !== undefined && table.ofAsset.get(asset)) || [])
+      if (entry.field === field) claim(placing, entry)
   }
+}
+
+/** `claimStanding` of the roots that came alone: the only placements held that can stand where one whose field landed since does. */
+export function claimCame(placing: Placing) {
+  const { came, ofAsset } = placing.table
+  for (const entry of came) if (ofAsset.get(entry.asset)?.has(entry)) claim(placing, entry)
 }
 
 /** The ranks of the idle roots that may place something now, and of those from `grownFrom` on,
@@ -154,15 +171,17 @@ export function placeRoots(
   ranks: readonly number[],
   poll: () => boolean,
 ) {
-  const { index, listRoot } = placing
+  const { index, listRoot, table } = placing
   if (!ranks.length) return poll()
   beginRead(index, read.roots)
   try {
     for (const rank of ranks) listRoot(read.roots[rank], rank)
     claimStanding(placing)
     if (!poll()) return false
+    const held = table.objects.length
     for (let listed = 0; listed < index.count; listed++)
-      if (!index.claimed[listed]) addListed(placing, listed, read, false)
+      if (!index.claimed[listed]) addListed(placing, listed, read, undefined)
+    for (let at = held; at < table.objects.length; at++) table.came.push(table.objects[at])
     return true
   } finally {
     endRead(index)

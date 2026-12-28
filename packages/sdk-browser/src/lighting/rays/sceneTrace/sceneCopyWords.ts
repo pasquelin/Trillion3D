@@ -4,7 +4,7 @@ import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
 
 /** Whether the stamp `next` a reader names is `held`, part by part: what its words were made from
  *  stands. Read at every traced image: no closure made. */
-function sameStamp(next: readonly unknown[], held: readonly unknown[]) {
+export function sameStamp(next: readonly unknown[], held: readonly unknown[]) {
   if (next.length !== held.length) return false
   for (let k = 0; k < next.length; k++) if (!Object.is(next[k], held[k])) return false
   return true
