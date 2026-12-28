@@ -16,14 +16,15 @@ import { holdBox, MAX_PARTIAL_REGIONS, reaches, type Placed } from './regionBoun
  * larger than its smallest mesh (`minMeshRadius`): the others mark nothing in it.
  */
 
-/** The copies a frame composites again, about, each counted in every cell it marked, in all the clipmaps: the pass's time
- *  follows them. */
-export const MOST_COPIES = 32_768
+/** The copies a frame composites again, about, in all the clipmaps, each counted in every cell it marked: a whole one in the finest
+ *  clipmap, a quarter in the next and so on, where it reaches fewer pages. As measured, the pass's time follows them: 1 ms for 64
+ *  cells of scattered rocks, 3 to 4 for a third of them in thick grass. */
+export const MOST_COPIES = 3072
 
 /** What a cell counts for, at least: its pages are composited whatever they hold. */
 const LEAST_COPIES = MOST_COPIES / 64
 
-/** The marked cells of a clipmap, each with the marks it took. */
+/** The marked cells of a clipmap, each with the copies it counts for (`MOST_COPIES`). */
 export type MarkedCells = Map<number, number>
 
 /** A cell is held by the low bits of its place along each axis, more cells than a clipmap reaches: it reaches one of that place. */
@@ -32,9 +33,15 @@ const WRAP = (1 << BITS) - 1
 
 const cellOf = ({ pageSize }: Placed) => CELL_PAGES * pageSize
 
-/** What marks in `cells` the cells of the clipmap at `where` that a copy whose mesh took a mip reaches, where the clipmap holds the
+/** What marks in `cells` the cells of the clipmap `index` at `where` that a copy whose mesh took a mip reaches, where the clipmap holds the
  *  copy. A clipmap that takes the copy later composites it from the mips held then. */
-export function cellMarker(cells: MarkedCells, settings: WorldFieldSettings, where: Placed) {
+export function cellMarker(
+  cells: MarkedCells,
+  settings: WorldFieldSettings,
+  where: Placed,
+  index: number,
+) {
+  const share = 4 ** -index
   const { min, max, influence, extent } = where
   const box = [...min, ...max]
   const voxel = (2 * extent) / clipmapResolution(settings)
@@ -53,7 +60,7 @@ export function cellMarker(cells: MarkedCells, settings: WorldFieldSettings, whe
       for (let y = first(copy, 1); y <= last(copy, 1); y++)
         for (let x = first(copy, 0); x <= last(copy, 0); x++) {
           const cell = ((((z & WRAP) << BITS) | (y & WRAP)) << BITS) | (x & WRAP)
-          cells.set(cell, (cells.get(cell) ?? 0) + 1)
+          cells.set(cell, (cells.get(cell) ?? 0) + share)
         }
   }
 }
