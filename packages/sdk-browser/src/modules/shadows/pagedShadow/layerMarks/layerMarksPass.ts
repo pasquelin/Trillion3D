@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { drawBlendRuns, type BlendRuns } from '../../../../blend/draw.ts'
 import { blendItemsGroup } from '../../../../blend/itemsGroup.ts'
-import type { EnginePagedShadow } from '../../engine.ts'
+import type { EnginePagedShadow } from '../frame/enginePagedShadow.ts'
 import { waterShown } from '../../../water/engine.ts'
 import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'

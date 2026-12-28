@@ -37,6 +37,7 @@ import {
   pagedShadowSelectPyramidWgsl,
   pagedShadowSunsProjectionWgsl,
   frontShadowPackWgsl,
+  pagedShadowHeldPagesWgsl,
   pagedShadowVisualizeLocalsWgsl,
   pagedShadowVisualizePerLightWgsl,
   pagedShadowVisualizeSunsWgsl,
@@ -58,7 +59,6 @@ import {
   pagedShadowTessDiceWgsl,
   pagedShadowWindowFillSource,
 } from '../../modules/displacement/kit.fixture.ts'
-import { pagedShadowHeldPagesWgsl } from '../../modules/shadows/pagedShadow/layerMarks/heldPagesWgsl.ts'
 import { pagedShadowPruneLightGridWgsl } from '../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import { layerMarkVariants } from './engineShaders.layerMarks.fixture.ts'

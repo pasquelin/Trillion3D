@@ -63,6 +63,7 @@ export {
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
 } from './pagedShadow/invalidation/castInvalidationWgsl.ts'
+export { pagedShadowHeldPagesWgsl } from './pagedShadow/layerMarks/heldPagesWgsl.ts'
 export { layerMarksShader } from './pagedShadow/layerMarks/layerMarksWgsl.ts'
 export { PAGED_SHADOW_INVALIDATION_SPECS } from './pagedShadow/invalidationWgsl.ts'
 export { keepOcclusionTables } from './pagedShadow/occlusion/occlusionPass.ts'
