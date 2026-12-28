@@ -1,7 +1,9 @@
 import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { drawBlendRuns, type BlendRuns } from '../../../../blend/draw.ts'
 import { blendItemsGroup } from '../../../../blend/itemsGroup.ts'
+import type { EnginePagedShadow } from '../../engine.ts'
 import { waterShown } from '../../../water/engine.ts'
+import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
 import { resourceEntry } from '../../../../gpu/bind/liveEntries.ts'
@@ -39,6 +41,14 @@ function keep(params: GPUBuffer) {
     lights: undefined as GPUBindGroup | undefined,
     bound: createWebgpuBindIdentity(),
     tables: pagedShadowFrameSetHeld<GPUBindGroup>(),
+    /** The last image that asked the layers' pages, the last that drew their marks, and what the first was drawn for. */
+    asked: -1,
+    drawn: -1,
+    source: undefined as unknown,
+    viewKey: undefined as unknown,
+    cut: 0,
+    runs: 0,
+    bias: 0,
   }
   state.bound.entries[0] = [
     resourceEntry(LAYER_MARKS_DEPTH_BINDING, () => state.view?.depth),
@@ -105,6 +115,53 @@ export const layerMarksCells = (
   return [Math.ceil(x + width), Math.ceil(y + height)]
 }
 
+/** The images of one drawing of the layers' marks: it, then those that hold the pages it asked. */
+const LAYER_MARKS_IMAGES = 8
+
+/** The shadow settings of an image whose layers ask pages: a layer prepared this image, a page they read marked (`marksTranslucentPages`)
+ *  and maps marked from the view (`marksFromView`); none otherwise. */
+function layersAsk(rt: WebgpuPagesRuntime, frame: PagedShadowMarkingFrame) {
+  const { blendState, run } = rt
+  if (!rt.vis.blendPipelines?.layerMarks || !frame.view) return undefined
+  if (blendState.preparedFrame !== run.frame) return undefined
+  if (!blendState.runCount || !blendState.argsBuffer) return undefined
+  const settings = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
+  return marksFromView(settings) && marksTranslucentPages(rt) ? settings : undefined
+}
+
+/**
+ * Whether the image holds the pages its layers asked rather than draw their marks: the marks of one image in `LAYER_MARKS_IMAGES` are drawn,
+ * and their pages asked again by a dispatch over the pool in the others (`heldPagesWgsl.ts`). They are drawn at once where the pages held
+ * would not be those: the first image, another view or a cut of it, a layer more or less, a light new or moved, whose maps begin with no page
+ * (`PagedShadowCacheManager.mapsDropped`), and a resolution bias that moved.
+ */
+export function holdsLayerPages(
+  rt: WebgpuPagesRuntime,
+  { marking, res, state: { cache } }: Pick<EnginePagedShadow, 'marking' | 'res' | 'state'>,
+  frame: PagedShadowMarkingFrame,
+) {
+  const state = kept.get(marking)
+  if (!state || !layersAsk(rt, frame)) return false
+  const { asked, source, viewKey, cut, runs, bias } = state
+  const image = (state.asked = rt.run.viewFrames)
+  state.source = rt.vis.blendPipelines!.layerMarks
+  state.viewKey = rt.gpu.viewKey
+  state.cut = rt.run.gate.temporalRevision
+  state.runs = rt.blendState.runCount
+  state.bias = cache.pressureBias
+  const moved =
+    !followsLast(asked, image) ||
+    source !== state.source ||
+    viewKey !== state.viewKey ||
+    cut !== state.cut ||
+    runs !== state.runs ||
+    bias !== state.bias ||
+    cache.mapsDropped ||
+    !res.prevFrameKept ||
+    !!frame.throttled
+  return !moved && image - state.drawn < LAYER_MARKS_IMAGES && marking.holdsPages()
+}
+
 /**
  * THE LAYERS' MARK OF THE SHADOW PAGES: every blended surface and the thin water of the image drawn once more, into no colour and no depth, a fragment a cell of the marking's stride, each the opaque
  * surfaces do not hide marking the pages its own lighting reads (`layerMarksWgsl.ts`). Encoded into the marking's run `steps`, after the marks
@@ -123,12 +180,10 @@ export function encodeLayerMarks(
   marking: PagedShadowMarking,
   frame: PagedShadowMarkingFrame,
 ) {
-  const { blendState, run, gpu } = rt,
-    source = rt.vis.blendPipelines?.layerMarks
-  if (!source || !frame.view || blendState.preparedFrame !== run.frame) return 0
-  if (!blendState.runCount || !blendState.argsBuffer) return 0
-  const settings = frame.settings ?? PAGED_SHADOW_DEFAULT_SHADOWS
-  if (!marksFromView(settings) || !marksTranslucentPages(rt)) return 0
+  const { run, gpu } = rt,
+    source = rt.vis.blendPipelines?.layerMarks,
+    settings = layersAsk(rt, frame)
+  if (!source || !settings || frame.holdsLayers) return 0
   const stage = layerMarksStage(device, source, res.layout, !!frame.throttled)
   if (!programSwapped(device, stage, run.gate)) return 0
   const stride: [number, number] = [
@@ -154,5 +209,6 @@ export function encodeLayerMarks(
   const encoded = drawBlendRuns(rt, device, pass, stage, RUNS)
   pass.end()
   run.gpuDrawCalls += encoded
+  state.drawn = run.viewFrames
   return encoded
 }
