@@ -6,7 +6,11 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { sessionBounce, settledRt } from './hold.fixture.ts'
 import { imagesToForget } from '../../lighting/bounce/screen/historyReady.ts'
 import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts'
-import { createPagedShadowViewSettles } from '../backend/state/pagedShadowSettle.ts'
+import {
+  createPagedShadowViewSettles,
+  notePagedShadowFrame,
+} from '../backend/state/pagedShadowSettle.ts'
+import type { PagedShadowFramePlan } from '../../modules/shadows/engine.ts'
 import { servedFamily } from '../slots/passSlot.fixture.ts'
 import { bounceSlotCode as passSlot } from '../../modules/bounce/kit.fixture.ts'
 import { MOBILITY_CACHE_STATIC } from '../../lighting/shadows/mobilityBits.ts'
@@ -164,6 +168,20 @@ test('a caster that moved keeps the frame drawn until the frames without a move 
   mobility.settle(100)
   mobility.settle(100)
   assert.equal(unsettledMask(rt), 0, 'static again: the view may hold')
+})
+
+test('pages of see-through surfaces owed since something moved keep the frame drawn, a caster settling by none of them', () => {
+  const { rt } = casterRt()
+  const { settle } = rt.lights.pagedShadow!
+  const plan = { projectionCount: 1, layersOwed: true } as PagedShadowFramePlan
+  notePagedShadowFrame(settle, 0, plan, 0, settle.lodBias, true)
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['casterSettling'])
+  assert.equal(castersSettling(rt), false, 'the bounce traces nothing again')
+  ;(rt.lights.store as { count: number }).count = 0
+  assert.equal(unsettledMask(rt), 0, 'the last lamp gone')
+  ;(rt.lights.store as { count: number }).count = 1
+  settle.layersOwed = false
+  assert.equal(unsettledMask(rt), 0, 'asked: the view may hold')
 })
 
 test('a caster that moved keeps only an image that ages it: no lamp left or a view of no light plans no shadow, and would never end', () => {

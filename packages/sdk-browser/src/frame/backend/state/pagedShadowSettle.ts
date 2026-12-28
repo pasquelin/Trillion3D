@@ -45,6 +45,8 @@ export interface PagedShadowSettle {
   readonly stamps: Map<GPUBuffer, number>
   /** The frame of the last `finishPagedShadowFrame`. */
   frame: number
+  /** Whether the last frame owed the pages of its see-through surfaces (`PagedShadowFramePlan.layersOwed`): no cause, the maps settle meanwhile. */
+  layersOwed: boolean
 }
 
 const createPagedShadowSettle = (): PagedShadowSettle => ({
@@ -56,6 +58,7 @@ const createPagedShadowSettle = (): PagedShadowSettle => ({
   lodBias: Number.NaN,
   stamps: new Map(),
   frame: 0,
+  layersOwed: false,
 })
 
 /**
@@ -74,6 +77,7 @@ export function notePagedShadowFrame(
   rendered: boolean,
 ) {
   settle.frame = frame
+  settle.layersOwed = plan.layersOwed
   const arrival = !rendered || lodBias !== settle.lodBias || plan.uncachedDrawn
   settle.lodBias = lodBias
   if (arrival) settle.arrivalFrame = frame
@@ -101,6 +105,7 @@ function notePagedShadowIdleFrame(settle: PagedShadowSettle, frame: number) {
 /** A frame with no map draws nothing and reads no count: it is its own answer. A copy of an older
  *  frame still in flight lands with an older stamp, which `landPagedShadowStats` ignores. */
 function noteNoMapFrame(settle: PagedShadowSettle, frame: number) {
+  settle.layersOwed = false
   settle.landedFrame = frame
   settle.landedRendered = 0
 }

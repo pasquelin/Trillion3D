@@ -5,7 +5,7 @@ graph wires a water output is a blend item of rank class `WATER_BASE` (`waterRan
 skip it except two (`drawBlendRuns`, `water: 'only' | 'with'`); the front pass draws it
 (`GRAPH_FLAG.water`); `encodeWater` draws it at the head of `encodeBlend` (`passes/waterPass.ts`),
 the `water` family's code behind its row of the pass slots (`engine.ts`, `WATER_SLOT`, at the
-`inTransparents` point, its depth ahead of the marking at `markedLayers`), fetched by the first image
+`inTransparents` point), fetched by the first image
 that may draw water (`waterWanted`) and drawn without meanwhile, as an image whose water's programs
 still compile; its own programs (the copies, the mask, the tiles' kernels, the sun's shadow draw) are
 asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipelines staying in it:

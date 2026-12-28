@@ -39,6 +39,7 @@ import {
   PAGED_SHADOW_PREFILTERED_WGSL,
   prefilteredDeps,
 } from '../../../lighting/shadows/pagedShadow/prefilteredWgsl.ts'
+import { PAGED_SHADOW_LAYER_PAGE_WGSL } from '../../../lighting/shadows/pagedShadow/layerPageWgsl.ts'
 import {
   type PagedShadowBindingSpec,
   pagedShadowBindingsWgsl,
@@ -311,7 +312,8 @@ fn pmKeepRequested(poolIndex:u32,prevMeta:u32,requestWord:u32,at:vec2u,projectio
  nextMarks|=requestFine;
  let viewBits=select(0u,PAGED_SHADOW_META_VIEW_UNCACHED,projection.uncached);
  // The cleared bits carry over.
- var nextMeta=nextMarks|viewBits|(prevMeta&PAGED_SHADOW_META_ANY_CLEARED);
+ // A page the layers asked is told so, for the images that hold it (layerMarks/heldPagesWgsl.ts).
+ var nextMeta=nextMarks|viewBits|(prevMeta&PAGED_SHADOW_META_ANY_CLEARED)|(requestWord&PAGED_SHADOW_PAGE_LAYER);
  // A page whose static layer is not drawn now still holds the coarser level it waits to replace.
  nextMeta|=select(prevMeta&(PAGED_SHADOW_META_DEFERRED|PAGED_SHADOW_META_FINER),0u,(nextMarks&PAGED_SHADOW_PAGE_STATIC_STALE)!=0u);
  let drawsNow=(nextMarks&PAGED_SHADOW_PAGE_ANY_STALE)!=0u;
@@ -338,7 +340,7 @@ fn pmKeepUnseen(prevMeta:u32,at:vec2u)->u32{
  // caster that moves while nobody asks the page is not missed when it is asked again at the
  // same detail and served from the cache; the raster does not draw it.
  pagedShadowPageMarksStore(pagedShadowPageMarkIndex(at,0u),PAGED_SHADOW_PAGE_WANTED|(prevMeta&PAGED_SHADOW_PAGE_FINE));
- return prevMeta|PAGED_SHADOW_META_UNSEEN;
+ return (prevMeta&~PAGED_SHADOW_PAGE_LAYER)|PAGED_SHADOW_META_UNSEEN;
 }
 /** The words page \`poolIndex\` is left with, and whether this frame asked it (1): no word when it is
  *  empty or unwanted past its age. */
@@ -414,6 +416,7 @@ function keepPages(layout: PagedShadowLayout, o: PagedShadowPmKernelOptions): Pa
   const body = wgslBlock(
     'keepPages',
     [
+      PAGED_SHADOW_LAYER_PAGE_WGSL,
       STAT_WGSL,
       PAGED_SHADOW_FREE_PAGES_WGSL,
       ...prefilteredDeps(layout.prefilteredDistant),
@@ -485,7 +488,7 @@ const grantPageText = (
  let projection=pagedShadowProjectionOf(handle);
  let viewBits=select(0u,PAGED_SHADOW_META_VIEW_UNCACHED,projection.uncached);
  // A reused page keeps none of its cleared bits.
- pagedShadowPoolPageInfo[poolSlot].flags=flags|viewBits;
+ pagedShadowPoolPageInfo[poolSlot].flags=flags|viewBits|(requestWord&PAGED_SHADOW_PAGE_LAYER);
  pagedShadowPoolPageInfo[poolSlot].lastWantedStamp=pagedShadow.frameStamp;
  pagedShadowPoolPageInfo[poolSlot].mapId=handle.id;
  pagedShadowPoolPageInfo[poolSlot].mipLevel=mipLevel;
@@ -530,6 +533,7 @@ function grantPages(layout: PagedShadowLayout, o: PagedShadowPmKernelOptions): P
   const body = wgslBlock(
     'grantPages',
     [
+      PAGED_SHADOW_LAYER_PAGE_WGSL,
       STAT_WGSL,
       ...prefilteredDeps(layout.prefilteredDistant),
       PAGED_SHADOW_FREE_PAGES_WGSL,
