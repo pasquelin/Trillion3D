@@ -1,7 +1,10 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { adoptAppended, createSessionCut } from '../../frame/prepare/cut.ts'
-import { dagRootCounts, placementRoom } from '../../geometry/dag/pack/packCapacity.ts'
+import {
+  dagRootCounts,
+  placementRoom,
+  type DagCapacity,
+} from '../../geometry/dag/pack/packCapacity.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
@@ -138,24 +141,37 @@ function takenBeside(rt: WebgpuPagesRuntime, growth: GrowthInFlight) {
   return true
 }
 
-/** The capacity a cut over `roots` is packed at: twice the pages and placements of the session's
- *  roots it keeps, `kept`, at least (`grownLength`) — a root let go for good holds no room —, nodes
- *  in the pages' proportion, and room for the primitives and sources later growths bring (`ahead`);
- *  the placements kept, which the tree's rule reads (`DagCapacity.held`). `ahead`, the placements
- *  of an open's room at least (`placementRoom`): each join after it takes groups of its own, so a
- *  room of twice a few placements would hold one. */
+/** The rooms a cut made beside is asked at, one after the other while the device refuses it: `times`
+ *  the pages and placements of the roots it keeps. The room kept for the primitives, sources and
+ *  joins to come (`ahead`) is an advance, not a need, and so is the double: a world of 48 000
+ *  copies fits at its own size where its double does not (#1606). */
+const ROOMS = [
+  { times: 2, ahead: true },
+  { times: 2, ahead: false },
+  { times: 1.25, ahead: false },
+  { times: 1, ahead: false },
+]
+
+/** The capacity a cut over `roots` is packed at in the room `times`, `ahead` (`ROOMS`): so many
+ *  times the pages and placements of the session's roots it keeps, `kept`, and those of `roots` at
+ *  least — a root let go for good holds no room —, nodes in the pages' proportion, and room for the
+ *  primitives and sources later growths bring (`ahead`); the placements kept, which the tree's rule
+ *  reads (`DagCapacity.held`). `ahead`, the placements of an open's room at least
+ *  (`placementRoom`): each join after it takes groups of its own, so a room of twice a few
+ *  placements would hold one. */
 function grownCutCapacity(
   kept: readonly ClusterRoot<PageRec>[],
   roots: readonly ClusterRoot<PageRec>[],
-  ahead: boolean,
+  { times, ahead }: (typeof ROOMS)[number],
 ) {
   const needed = dagRootCounts(roots),
-    pages = grownLength(
+    held = kept.length,
+    room = (count: number, least: number) => Math.max(least, Math.ceil(count * times)),
+    pages = room(
       kept.reduce((count, root) => count + root.pages.length, 0),
       needed.pages,
     ),
-    held = kept.length,
-    worlds = grownLength(held, needed.worlds)
+    worlds = room(held, needed.worlds)
   return {
     pages,
     nodes: ceilDiv(needed.nodes * pages, Math.max(1, needed.pages)),
@@ -189,15 +205,19 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   // A cut made for other roots, landed but never adopted, is no cut this one can wait for: its
   // tables are released before this one's are asked.
   dropLanded(rt, growth, { held: kept.length, roots: roots.length })
-  const make = (ahead: boolean) =>
-    createSessionCut(rt, rt.gpu.device!, roots, grownCutCapacity(kept, roots, ahead))
+  const make = (capacity: DagCapacity) =>
+    createSessionCut(rt, rt.gpu.device!, roots, capacity)
       .then((result) => ({ ...result, error: undefined as unknown }))
       .catch((failure: unknown) => ({ cut: undefined, refused: 'creation failed', error: failure }))
-  let attempt = await make(true)
-  // The room kept for the primitives, sources and joins to come is an advance, not a need: a device
-  // that cannot hold the cut with it is asked for the cut over the roots at the grown pages and
-  // placements alone.
-  if (!attempt.cut && !stopped(rt)) attempt = await make(false)
+  let attempt: Partial<Awaited<ReturnType<typeof make>>> = {}
+  for (const [k, room] of ROOMS.entries()) {
+    const capacity = grownCutCapacity(kept, roots, room)
+    // A room the device refused is not asked again; the last, the roots' own, always is.
+    if (k < ROOMS.length - 1 && capacity.pages >= (growth.refusedPages ?? Infinity)) continue
+    attempt = await make(capacity)
+    if (attempt.cut || stopped(rt)) break
+    if (!room.ahead) growth.refusedPages = capacity.pages
+  }
   const { cut, refused, error } = attempt
   // The loaded cells' actors take its slots before it takes its place, between the images the running
   // one draws: its adoption seats those of the cells that moved since alone (`adoptCut`).
