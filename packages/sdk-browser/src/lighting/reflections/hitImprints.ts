@@ -4,10 +4,11 @@ import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
 import { atlasFormats } from '../surfaceAtlas/layout.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
-import { createInstanceWords, instanceWordCount } from './hitInstances.ts'
+import { createInstanceWords, instanceWordCount, NO_PLACEMENT } from './hitInstances.ts'
+import { InstancePatch } from './hitPatch.ts'
 import type { SurfaceHitResources } from '../surfaceAtlas/hitWgsl.ts'
 import { cacheRootsOf } from '../surfaceAtlas/placements.ts'
-import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
+import { sameRange } from '../../../../math/src/matrix/matrixElements.ts'
 
 /**
  * WHAT THE RAYS' HITS READ OF THE SURFACE ATLAS (`../surfaceAtlas/hitWgsl.ts`), as the resources a pass binds
@@ -85,7 +86,7 @@ function createStandIns(device: GPUDevice) {
 /** What the placements' table keeps between images. */
 interface InstanceTable {
   buffer: GPUBuffer
-  /** The words held on the GPU. */
+  /** The words held on the GPU, the first `instanceWordCount` of them. */
   uploaded: Uint32Array<ArrayBuffer>
 }
 
@@ -106,13 +107,23 @@ function createRootRanks() {
    *  which a compaction of the ranks moves). */
   const ranked = (roots: readonly TrackedRoot[], index: number) =>
     roots === rankedRoots?.deref() && roots.length === rankedCount && index === rankedIndex
+  /** Whether `roots` is the list last ranked, grown: its first roots stand at the ranks they had. */
+  const grown = (roots: readonly TrackedRoot[], index: number) =>
+    roots === rankedRoots?.deref() && roots.length > rankedCount && index === rankedIndex
   return {
     ranked,
+    grown,
     rankOf: (root: TrackedRoot) => ranks.get(root),
     /** The instance of each root of `roots`, read again only when the list changed; with no placement to tell (`placed` false,
      *  the same at each call of a table), none is kept. */
     rank(roots: readonly TrackedRoot[], index: number, placed: boolean) {
       if (ranked(roots, index)) return
+      if (placed && grown(roots, index)) {
+        for (let at = rankedCount; at < roots.length; at++)
+          if (!ranks.has(roots[at])) ranks.set(roots[at], at)
+        rankedCount = roots.length
+        return
+      }
       rankedRoots = new WeakRef(roots)
       rankedCount = roots.length
       rankedIndex = index
@@ -123,69 +134,151 @@ function createRootRanks() {
 }
 
 /** The placements of a session whose cache holds none a hit can read: the table then says the stand-ins' poses alone. */
-const NO_PLACEMENTS = { version: 0, rootsOf: (): readonly TrackedRoot[] => [] }
+const NO_PLACEMENTS = { version: 0, renamed: undefined, rootsOf: (): readonly TrackedRoot[] => [] }
 
-/** The table from the grid's objects to the cache's placements (`hitInstances.ts`) on `device`: of a cache at each image, or of
+/** `words` of the table uploaded whole, in the buffer of `held` where it has the room, else in one made for them, twice as large. */
+function uploadWhole(
+  device: GPUDevice,
+  held: InstanceTable | undefined,
+  words: Uint32Array<ArrayBuffer>,
+): InstanceTable {
+  const count = instanceWordCount(words)
+  const buffer = sizedBuffer(
+    device,
+    held?.buffer,
+    Math.max(16, count * WORD),
+    GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    'Trillion3D reflection hit instances',
+  )
+  device.queue.writeBuffer(buffer, 0, words, 0, count)
+  return { buffer, uploaded: words }
+}
+
+/** What the table was last written of: the placements, their version then and the writes of `renamed` read. */
+interface TableRead {
+  placements: object
+  version: number
+  renamed: number
+}
+
+/** The table from the grid's objects to the cache's placements (`hitInstances.ts`) on a device: of a cache at each image, or of
  *  none at each. */
-function createInstanceTable(device: GPUDevice) {
-  let table: InstanceTable | undefined
-  /** The placements the table was last written of, and their version then. */
-  let read: { placements: object; version: number } | undefined
-  const ranks = createRootRanks()
+class HitTable {
+  readonly #device: GPUDevice
+  readonly #ranks = createRootRanks()
   /** What the table's words are made in, freed with the table's maker. */
-  const made = createInstanceWords()
+  readonly #made = createInstanceWords()
+  readonly #patch = new InstancePatch()
+  #table: InstanceTable | undefined
+  #read: TableRead | undefined
+  constructor(device: GPUDevice) {
+    this.#device = device
+  }
 
-  return {
-    /** The buffer of the table of the placements of `rt`'s cache `state` — none where no hit can read it: a hit on an HLOD
-     *  cell's stand-in still moves by its root's poses (`scHitPose`), which need no atlas —, written where it changed. */
-    update(rt: WebgpuPagesRuntime, state: WebgpuPagesRuntime['surfaceAtlas']) {
-      const roots = cacheRootsOf(rt),
-        index = rt.layout.ranksEpoch,
-        placements = state?.placements ?? NO_PLACEMENTS
-      // Each frame asks; the words change only with the placements held and the roots they stand for.
-      const same = ranks.ranked(roots, index)
-      if (table && same && read?.placements === placements && read.version === placements.version)
-        return table.buffer
-      read = { placements, version: placements.version }
-      ranks.rank(roots, index, !!state)
-      const words = made(
-        state?.cache.placements.keys() ?? [],
-        placements.rootsOf,
-        ranks.rankOf,
-        roots,
-      )
-      const count = instanceWordCount(words)
-      if (table && sameValues(table.uploaded, words.subarray(0, count))) return table.buffer
-      const held = table
-      const buffer = sizedBuffer(
-        device,
-        held?.buffer,
-        Math.max(16, count * WORD),
-        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-        'Trillion3D reflection hit instances',
-      )
-      // A buffer made anew holds nothing yet: the table is written whole.
-      const next: InstanceTable =
-        held && buffer === held.buffer ? held : { buffer, uploaded: new Uint32Array(0) }
-      next.uploaded = words.slice(0, count)
-      device.queue.writeBuffer(buffer, 0, next.uploaded)
-      table = next
-      return buffer
-    },
-    dispose() {
-      table?.buffer.destroy()
-      table = undefined
-    },
+  /** The buffer of the table of the placements of `rt`'s cache `state` — none where no hit can read it: a hit on an HLOD
+   *  cell's stand-in still moves by its root's poses (`scHitPose`), which need no atlas —, written where it changed. */
+  update(rt: WebgpuPagesRuntime, state: WebgpuPagesRuntime['surfaceAtlas']) {
+    const roots = cacheRootsOf(rt),
+      index = rt.layout.ranksEpoch,
+      placements = state?.placements ?? NO_PLACEMENTS,
+      read = this.#read
+    // Each frame asks; the words change only with the placements held and the roots they stand for.
+    const same = this.#ranks.ranked(roots, index)
+    if (
+      this.#table &&
+      same &&
+      read?.placements === placements &&
+      read.version === placements.version
+    )
+      return this.#table.buffer
+    const stands = same || this.#ranks.grown(roots, index)
+    this.#ranks.rank(roots, index, !!state)
+    const table =
+      (stands && state && this.#patched(state, roots)) || this.#whole(state, placements, roots)
+    this.#read = {
+      placements,
+      version: placements.version,
+      renamed: placements.renamed?.revision() ?? 0,
+    }
+    this.#table = table
+    return table.buffer
+  }
+
+  /** The table, the placements that changed since it was last written alone written again (`hitPatch.ts`); none where it must be made
+   *  whole. Its `roots` are the list ranked, or that list grown by roots of the cut. */
+  #patched(
+    { cache, placements }: NonNullable<WebgpuPagesRuntime['surfaceAtlas']>,
+    roots: readonly TrackedRoot[],
+  ) {
+    const table = this.#table,
+      read = this.#read
+    if (!table || read?.placements !== placements || this.#made.several()) return undefined
+    const standInsLast = roots.at(-1)?.standIn !== undefined
+    if (!placements.renamed || standInsLast !== table.uploaded[1] > 0) return undefined
+    const words = this.#patch.patch(
+      table.uploaded,
+      placements.renamed,
+      read.renamed,
+      cache.placements.size,
+      {
+        has: (id) => cache.placements.has(id),
+        rootsOf: placements.rootsOf,
+        rankOf: this.#ranks.rankOf,
+      },
+    )
+    // Where it stopped half way, some of the words held are written and the buffer's are not: none of them stands.
+    if (words) return this.#send(table, words)
+    table.uploaded = Uint32Array.of(NO_PLACEMENT, 0)
+    return undefined
+  }
+
+  /** `table` with the words the patch wrote in `words` on the device. */
+  #send(table: InstanceTable, words: Uint32Array<ArrayBuffer>) {
+    const { changed } = this.#patch
+    const fits = instanceWordCount(words) * WORD <= table.buffer.size
+    if (fits) {
+      const { count, pairs } = changed.runs()
+      for (let run = 0; run < count; run++) {
+        const from = pairs[2 * run],
+          length = pairs[2 * run + 1] + 1 - from
+        this.#device.queue.writeBuffer(table.buffer, from * WORD, words, from, length)
+      }
+    }
+    changed.clear()
+    return fits
+      ? { buffer: table.buffer, uploaded: words }
+      : uploadWhole(this.#device, table, words)
+  }
+
+  /** The table made whole, sent where its words are not those held. */
+  #whole(
+    state: WebgpuPagesRuntime['surfaceAtlas'],
+    { rootsOf }: { rootsOf(placement: number): Iterable<TrackedRoot> },
+    roots: readonly TrackedRoot[],
+  ) {
+    const ids = state?.cache.placements.keys() ?? []
+    const words = this.#made(ids, rootsOf, this.#ranks.rankOf, roots)
+    this.#patch.forget()
+    const count = instanceWordCount(words),
+      table = this.#table
+    if (table && words[0] === table.uploaded[0] && sameRange(table.uploaded, words, count))
+      return table
+    return uploadWhole(this.#device, table, words.slice(0, count))
+  }
+
+  dispose() {
+    this.#table?.buffer.destroy()
+    this.#table = undefined
   }
 }
 
 /** The reads of the surface atlas the rays' hits make, made once a device. */
 export function createHitImprints(device: GPUDevice) {
   let stand: ReturnType<typeof createStandIns> | undefined
-  const instances = createInstanceTable(device)
+  const instances = new HitTable(device)
   /** The stand-ins' table, made by the first image that asks it: apart from the cache's, which another caller of the same image,
    *  of another format of the light, may read. */
-  let standInstances: ReturnType<typeof createInstanceTable> | undefined
+  let standInstances: HitTable | undefined
   /** What the image binds where the cache is made: written in place each image. */
   const current = {} as HitRecord
   return {
@@ -196,7 +289,7 @@ export function createHitImprints(device: GPUDevice) {
       if (!state || state.atlases!.light !== light)
         return stand.resources(
           light,
-          (standInstances ??= createInstanceTable(device)).update(rt, undefined),
+          (standInstances ??= new HitTable(device)).update(rt, undefined),
         )
       const { physical } = state.atlases!
       // Only the main view writes the cache's feedback (`feedbackBuffer.ts`).

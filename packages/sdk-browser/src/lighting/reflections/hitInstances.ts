@@ -22,7 +22,7 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
  */
 
 /** The word of an instance with no placement of the cache. */
-const NO_PLACEMENT = 0xffffffff
+export const NO_PLACEMENT = 0xffffffff
 
 /** The word of an instance that several placements answer to, while the table is made: none in the end. */
 const SEVERAL = 0xfffffffe
@@ -40,6 +40,8 @@ export const instanceWordCount = (words: Uint32Array) =>
 class Section {
   private told = new Uint32Array(16).fill(NO_PLACEMENT)
   end = 0
+  /** Whether a number of the last table is one that several words answer to. */
+  several = false
   /** Number `at` is `word`'s: told once, or one that several words answer to. */
   tell(at: number, word: number) {
     this.told = resized(this.told, at + 1, NO_PLACEMENT)
@@ -51,7 +53,12 @@ class Section {
    *  empty. */
   take(words: Uint32Array, at: number, length: number) {
     const told = (this.told = resized(this.told, length, NO_PLACEMENT))
-    for (let k = 0; k < length; k++) words[at + k] = told[k] === SEVERAL ? NO_PLACEMENT : told[k]!
+    this.several = false
+    for (let k = 0; k < length; k++) {
+      const several = told[k] === SEVERAL
+      this.several ||= several
+      words[at + k] = several ? NO_PLACEMENT : told[k]!
+    }
     told.fill(NO_PLACEMENT, 0, length)
     this.end = 0
   }
@@ -70,7 +77,7 @@ export function createInstanceWords() {
     standIns = new Section(),
     poses = new Section()
   let words = new Uint32Array(16)
-  return (
+  const make = (
     ids: Iterable<number>,
     rootsOf: (placement: number) => Iterable<TrackedRoot>,
     rankOf: (root: TrackedRoot) => number | undefined,
@@ -101,4 +108,8 @@ export function createInstanceWords() {
     words.fill(NO_PLACEMENT, count)
     return words
   }
+  return Object.assign(make, {
+    /** Whether several placements answered to a number of the last table: it says none, not which. */
+    several: () => ranks.several || standIns.several,
+  })
 }
