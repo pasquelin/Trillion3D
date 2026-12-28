@@ -7,6 +7,7 @@ export const root = {
   formatVersion: FORMAT_VERSION,
   status: 'ready',
   scope: 'full',
+  errorModel: DAG_ERROR_MODEL,
   primitives: [],
   selectedNodes: 0,
   selectedTriangles: 0,
@@ -30,7 +31,7 @@ export const refuses = (
   let message = ''
   assert.throws(work, (error) => {
     assert.ok(error instanceof EngineError)
-    assert.equal(error.name, 'EngineError')
+    assert.equal(error.name, `EngineError ${code}`)
     assert.equal(error.code, code)
     assert.ok(error.message.trim().length > 0)
     for (const fact of facts) assert.ok(error.message.includes(fact), `${error.message}: ${fact}`)

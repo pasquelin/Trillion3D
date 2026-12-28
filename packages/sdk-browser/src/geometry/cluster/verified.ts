@@ -10,7 +10,8 @@ import { verifyPageBytes } from '../work/host.ts'
 /** What a cache object announced: its size and fingerprint. */
 type Announced = { bytes: number; sha256: string }
 
-/** A cache object that is not what its manifest announced: its code and facts, whichever it is. */
+/** A cache object that is not what its manifest announced: its code, its address in words and its
+ *  facts, whichever it is. */
 export const corruptObject = (
   url: string,
   announced: Announced,
@@ -20,8 +21,8 @@ export const corruptObject = (
   new EngineError(
     'INVALID_CACHE',
     sha256 !== undefined
-      ? `Corrupt cache object: SHA-256 ${sha256}, ${announced.sha256} announced`
-      : `Corrupt cache object: ${bytes} bytes received, ${announced.bytes} announced`,
+      ? `Corrupt cache object: SHA-256 ${sha256}, ${announced.sha256} announced, at ${url}`
+      : `Corrupt cache object: ${bytes} bytes received, ${announced.bytes} announced, at ${url}`,
     {
       url,
       bytes,
