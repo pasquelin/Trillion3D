@@ -4,7 +4,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { EngineError } from '../../../packages/sdk-core/src/contracts/cache.ts'
-import { QUICK_TRIES } from '../../../packages/sdk-browser/src/geometry/cluster/readBackoff.ts'
 import { watchCaches, type PageLoads } from './cacheWatch.ts'
 
 /** A page heard by `watchCaches`, and the reasons it stopped the play for, in order. */
@@ -31,30 +30,46 @@ test('a cache file the server refuses stops the play; any other answer does not'
   assert.deepEqual(stops, [`SITE_PLAY_CACHE: ${CACHE}/manifest.json answered 404`])
 })
 
-// Behaviour: the engine asks again a read the network failed, and the page goes on: a cut that
-// passes, over many files, many ranges of one or many loads, stops nothing; one read failed each
-// time does.
-test('a cache file the network keeps failing stops the play; a cut that passes does not', () => {
+// Behaviour: the engine asks again what the network failed, and the page goes on: a cut that passes
+// stops nothing, however many reads it fails; one that lasts does, the engine's probes counted.
+test('a network that goes on failing the cache stops the play; a cut that passes does not', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] })
   const { page, stops } = heard()
-  const failed = (errorText: string, file = 'full/key/clusters.json', range?: string) => ({
-    url: () => `${NATIVE}/${file}`,
-    headers: () => (range ? { range } : {}),
-    failure: () => ({ errorText }),
-  })
-  for (let k = 0; k < 2 * QUICK_TRIES; k++) {
-    page.emit('requestfailed', failed('net::ERR_ABORTED'))
-    page.emit('requestfailed', failed('net::ERR_NETWORK_CHANGED', 'objects/ab.bin', `bytes=${k}-`))
-    page.emit('requestfailed', failed('net::ERR_CONNECTION_RESET', 'textures/v13/ab/base-3.bc7'))
+  const fail = (file: string, errorText = 'net::ERR_CONNECTION_REFUSED') =>
+    page.emit('requestfailed', { url: () => `${NATIVE}/${file}`, failure: () => ({ errorText }) })
+  for (let cut = 0; cut < 3; cut++) {
+    for (let k = 0; k < 20; k++) fail(`objects/${k}.bin`, 'net::ERR_NETWORK_CHANGED')
+    t.mock.timers.tick(3_000)
+    fail('full/manifest.json')
+    page.emit('response', { url: () => `${NATIVE}/full/manifest.json`, status: () => 200 })
+    t.mock.timers.tick(60_000)
   }
-  for (let load = 0; load < 2; load++) {
-    if (load > 0) page.emit('requestfinished', failed(''))
-    for (let k = 1; k < QUICK_TRIES; k++)
-      page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
+  for (let k = 0; k < 9; k++) {
+    fail('objects/ab.bin', 'net::ERR_ABORTED')
+    fail('textures/v13/ab/base-3.bc7')
+    t.mock.timers.tick(1_000)
   }
   assert.deepEqual(stops, [])
-  page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
+  fail('objects/ab.bin')
+  t.mock.timers.tick(5_000)
+  fail('objects/ab.bin?t3d-probe=1')
   assert.deepEqual(stops, [
-    `SITE_PLAY_CACHE: ${CACHE}/key/clusters.json could not be read: net::ERR_CONNECTION_REFUSED`,
+    `SITE_PLAY_CACHE: ${NATIVE}/objects/ab.bin?t3d-probe=1 could not be read: net::ERR_CONNECTION_REFUSED`,
+  ])
+})
+
+// Behaviour: a server that goes on answering 503 is asked again until the engine's tries are spent:
+// its session did not open, over the cache file its error names.
+test('a session that did not open over a cache file stops the play', () => {
+  const { page, stops } = heard()
+  const said = (url: string) =>
+    `World session failed EngineError RESOURCE_HTTP_ERROR: ${url}: HTTP 503`
+  page.emit('console', line('error', said('http://127.0.0.1:4300/assets/sky.hdr')))
+  page.emit('console', line('error', `[trillion3d] offline ${CACHE}/manifest.json`))
+  assert.deepEqual(stops, [])
+  page.emit('console', line('error', said(`${CACHE}/manifest.json`)))
+  assert.deepEqual(stops, [
+    `SITE_PLAY_CACHE: the engine refused a cache: ${said(`${CACHE}/manifest.json`)}`,
   ])
 })
 
@@ -76,6 +91,7 @@ test('the refusal of an engine that prints no code stops the play by its words',
     'Cache error model absent cannot be used; recompile with dag-group-qem-v4',
     'Cache texture levels are version 12, this runtime reads 13; recompile the cache (…)',
     'Expected cache format 12, 13, received 9',
+    'A cluster root without its culling hierarchy: recompile',
   ]) {
     const { page, stops } = heard()
     page.emit('console', line('error', `World session failed EngineError: ${words}\n    at x`))
