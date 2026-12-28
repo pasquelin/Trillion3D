@@ -3,6 +3,7 @@ import { flagsOf } from './objectCasting.ts'
 import {
   noteRefined,
   takeModified,
+  takeRefined,
   takeUpload,
   type ObjectTable,
   type TrackedObject,
@@ -65,6 +66,9 @@ function fillSource(source: Source, entry: TrackedObject, drawScale: number, ins
   return source
 }
 
+/** Hands the copies whose mesh took a mip to `name`, which says whether the field holds each. */
+export type RefinedCopies = (name: (copy: TrackedObject) => boolean) => void
+
 /** What a frame takes of `table`: the records to write, the regions changed. */
 export function frameTakes(table: ObjectTable) {
   const { objects } = table
@@ -74,6 +78,7 @@ export function frameTakes(table: ObjectTable) {
   // instance's culled it.
   let scaleWritten = 1,
     instancesWritten = true
+  const refined: RefinedCopies = (name) => takeRefined(table, name)
   return {
     /** The view distance's scale the draw distances are taken at from now on (`viewDistanceFactor`),
      *  and whether an instance's cull it (`cutDrawDistanceCulling`): another of either writes the
@@ -96,7 +101,9 @@ export function frameTakes(table: ObjectTable) {
     },
     /** The regions changed since the last call, per cache. */
     takeModified: () => takeModified(table),
-    /** The regions of the placements whose mesh took a mip (`noteRefined`). */
+    /** The copies of the meshes that took a mip, a bounded part of them a frame (`takeRefined`); none once all were looked at. */
+    refined: () => (table.refining.size ? refined : undefined),
+    /** The meshes that took a mip, their copies to look at (`noteRefined`). */
     noteRefined: (refined: ReadonlySet<number>) => noteRefined(table, refined),
     /** The source of object `index`'s records: the tracker's own, written over by the next call
      *  (`createObjectBuffers` reads each before it asks the next), so read and never kept. */

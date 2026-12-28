@@ -90,6 +90,11 @@ export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
  *  of a forest names a bounded list, whatever the runs its copies were written in. */
 const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 
+/** The copies of the refined meshes a frame looks at, and those it composites again, at most
+ *  (`takeRefined`): the arrival of a mip costs an image that much, however many copies its mesh has. */
+const MOST_LOOKED = 16_384
+const MOST_REFINED = 128
+
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
@@ -136,6 +141,8 @@ export interface ObjectTable {
   readonly modified: [number[], number[]]
   /** The objects of each asset, whatever their index: a mesh's placements are found without a walk of the table. */
   readonly ofAsset: Map<number, Set<TrackedObject>>
+  /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
+  readonly refining: Map<number, Iterator<TrackedObject, undefined>>
 }
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
@@ -152,11 +159,13 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   upload: createMarkedList(),
   modified: [noBoxes(), noBoxes()],
   ofAsset: new Map(),
+  refining: new Map(),
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
   holdBox(table.modified[cache], MOST_NAMED, box, 0)
-const cacheOf = (moving: boolean) => (moving ? CACHE_FULL : CACHE_STATIC)
+/** The cache that holds a placement, by whether it is `moving`. */
+export const cacheOf = (moving: boolean) => (moving ? CACHE_FULL : CACHE_STATIC)
 
 // A placement's new box, filled and read within one call, which calls nothing back: a frame takes one
 // for each placement that moved.
@@ -307,12 +316,31 @@ function ascending(indices: number[]) {
   return at >= length ? indices.reverse() : indices.sort((a, b) => a - b)
 }
 
-/** The regions of the placements of the meshes `refined` names (`AtlasStep.refined`): the field is composited from every mip
- *  a mesh holds, so each shown placement of a mesh that took one names its box, as a change of its shape. */
-export function noteRefined(table: ObjectTable, refined: ReadonlySet<number>) {
-  for (const asset of refined)
-    for (const entry of table.ofAsset.get(asset) ?? [])
-      if (entry.visible) note(table, cacheOf(entry.moving), entry.box)
+/** The meshes `refined` names took a mip (`AtlasStep.refined`): their copies are looked at from the first, those a mip before
+ *  left to look at with them, each once. */
+export function noteRefined({ ofAsset, refining }: ObjectTable, refined: ReadonlySet<number>) {
+  for (const asset of refined) {
+    const placed = ofAsset.get(asset)
+    if (placed) refining.set(asset, placed.values())
+  }
+}
+
+/** Hands `name` the next shown copies of the meshes that took a mip, which the field composites from every mip a mesh holds:
+ *  true from it where the field holds the copy, whose region it then composites again. A frame looks at `MOST_LOOKED` and names
+ *  `MOST_REFINED`, the rest left to the next ones. */
+export function takeRefined({ refining }: ObjectTable, name: (copy: TrackedObject) => boolean) {
+  let looked = 0,
+    named = 0
+  for (const [asset, copies] of refining)
+    for (;;) {
+      if (looked++ === MOST_LOOKED || named === MOST_REFINED) return
+      const copy = copies.next().value
+      if (!copy) {
+        refining.delete(asset)
+        break
+      }
+      if (copy.visible && name(copy)) named++
+    }
 }
 
 /** The record indices to write, ascending; the list is emptied. A still frame takes none and makes nothing. */

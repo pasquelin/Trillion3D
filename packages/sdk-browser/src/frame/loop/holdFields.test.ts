@@ -38,3 +38,16 @@ test('before the first image no view is drawn for a build: it waits for no image
   pace.loading = () => false
   assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['fieldsBuilding'], 'shown')
 })
+
+test('a quiet main view is drawn while copies of a refined mesh wait, a view aside is not', () => {
+  const rt = quietRt()
+  const meshes = { refining: true }
+  Object.assign(rt, { distanceFields: { scene: { meshes } } })
+  assert.deepEqual(unsettledReasons(unsettledMask(rt)), ['fieldsBuilding'])
+  const { active } = rt.views
+  rt.views.active = { ...active }
+  assert.equal(unsettledMask(rt), 0, 'the field follows the main view')
+  rt.views.active = active
+  meshes.refining = false
+  assert.equal(unsettledMask(rt), 0, 'all composited')
+})
