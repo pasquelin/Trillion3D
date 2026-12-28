@@ -227,6 +227,8 @@ export class PagedShadowLightCache {
   useCover = false
   seenThisFrame = false
   lastSeenFrame = 0
+  /** Whether no light referenced it in the last frame planned: its pages kept, none asked. */
+  unreferenced = false
   readonly mapCaches: PagedShadowMapCache[]
   /** Whether the light was distant when it was last set up, none before: the part of a local light's
    *  key that is its entry's alone (its pose is the light's, `pagedShadowLightPose`). */

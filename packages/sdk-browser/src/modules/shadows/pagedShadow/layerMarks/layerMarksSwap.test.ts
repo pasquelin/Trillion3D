@@ -149,6 +149,18 @@ test('a mark over throttled maps the device refused stops no throttle', async ()
   assert.equal(layerMarksThrottled(rt, device, LAYOUT, THROTTLED), true)
 })
 
+test('a mark the device refused for a reason that may pass holds no layer back: none waits for its retry', async () => {
+  const { rt, device } = await heldMarks()
+  device.createRenderPipelineAsync = async () => {
+    throw new GPUPipelineError('NO', { reason: 'internal' })
+  }
+  const asked = () => layerMarksCompiles(rt, device, LAYOUT, PAGED_SHADOW_DEFAULT_SHADOWS)
+  await Promise.all(asked())
+  const { layerMarks } = rt.vis.blendPipelines!
+  assert.equal(layerMarksStage(device, layerMarks, LAYOUT, false).ready, false)
+  assert.deepEqual(asked(), [])
+})
+
 test('the throttled mark is made ahead where the settings throttle, and where they count the clusters', async () => {
   const { rt, device } = await heldMarks()
   const asked = (shadows: object) =>

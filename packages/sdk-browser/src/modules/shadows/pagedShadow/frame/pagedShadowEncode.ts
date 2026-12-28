@@ -58,7 +58,7 @@ import {
 import { waterProjectionAsked } from '../../../water/engine.ts'
 import type { OnePassVariant } from './pagedShadowAskProjection.ts'
 import type { ProjectionLightRecord } from './pagedShadowPlan.ts'
-import { encodeLayerMarks, holdsLayerPages } from '../layerMarks/layerMarksPass.ts'
+import { encodeLayerMarks, holdsLayerPages, layerMarksOwed } from '../layerMarks/layerMarksPass.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { FLAGS_VIEW, viewOf } from '../../../../materials/surface/surfaceOutputs.ts'
 
@@ -568,6 +568,7 @@ function encodePagedShadowMarking(
   markingFrame.afterRects = throttleAfterRects(frame)
   // The pages the blended surfaces and the water asked are held between the images that draw their marks.
   markingFrame.holdsLayers = holdsLayerPages(rt, pagedShadow, markingFrame, frame.cam)
+  frame.plan.layersOwed = layerMarksOwed(rt, pagedShadow.marking)
   encodePagedShadowPageCarry(marking, res, pmFrame)
   pagedShadow.marking.encode(marking, markingFrame)
   throttleRun.frame = undefined

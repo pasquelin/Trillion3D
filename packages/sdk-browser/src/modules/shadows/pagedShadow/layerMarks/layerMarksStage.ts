@@ -121,7 +121,7 @@ export const sourceInPlace = ({ blendState, vis }: WebgpuPagesRuntime) =>
 
 /** The compiles of the layers' mark of `source`, and of the hold of its pages (`heldPagesPipe`), over `layout` under `shadows` not compiled yet, beside the maps' own: at the preparation, and
  *  for a set about to replace the one held. None for maps not marked from the view. Whatever light casts: the first whose shadow the layers
- *  read finds the stage made. A refusal leaves the layers unmarked. */
+ *  read finds the stage made. A refusal leaves the layers unmarked, and its retry is waited for by none. */
 export function layerMarksCompiles(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -134,7 +134,10 @@ export function layerMarksCompiles(
     layerMarksStage(device, source, layout, throttled),
   )
   return [...stages, heldPagesPipe(device, layout).prepared]
-    .filter((stage) => !stage.ready)
+    .filter((stage) => {
+      stage.start()
+      return stage.pending
+    })
     .map((stage) =>
       stage.prepare().then(
         () => undefined,
@@ -160,7 +163,7 @@ export async function layerMarksReady(
   }
 }
 
-/** By each frame entry (`startProgramsAhead`): the layers' mark over the set of maps held started, no frame waiting for it, so that the
+/** By each frame entry (`startProgramsAhead`): the layers' mark over the set of maps held and the hold of its pages started, no frame waiting for it, so that the
  *  image a light comes to cast in finds it made. */
 export function startLayerMarks(rt: WebgpuPagesRuntime) {
   const { device } = rt.gpu,
@@ -172,6 +175,7 @@ export function startLayerMarks(rt: WebgpuPagesRuntime) {
   const { shadows } = planMapSettings(rt)
   if (!marksFromView(shadows)) return
   layerMarksStage(device, source, layout, false).start()
+  heldPagesPipe(device, layout).prepared.start()
   if (mayThrottle(rt, shadows)) layerMarksStage(device, source, layout, true).start()
 }
 

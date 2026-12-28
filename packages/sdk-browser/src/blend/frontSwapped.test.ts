@@ -120,6 +120,27 @@ test('while the stage of a sun that comes to project compiles, the front pass dr
   assert.equal(drawn, 1, 'the pass goes on with the plain set')
 })
 
+test('a layer whose shadow is traced while no sun casts draws no front pass: nothing reads its depth alone', () => {
+  const { device } = fakeDevice()
+  noteFirstImage(device)
+  const plain = { ...compilingSet().set, ready: true }
+  let drawn = 0
+  const passes = (shadowedSuns: number) => {
+    const rt = frontRt(plain, NO_GATE)
+    Object.assign(rt, {
+      setup: { translucentShadow: { quality: 1 } },
+      lights: { store: { unlit: false, shadowedSuns }, pagedShadow: {}, buffer: {} },
+      views: { active: { overrides: { lighting: true } } },
+    })
+    Object.assign(rt.gpu.reflection!, { settings: () => ({ frontLayer: false }) })
+    Object.assign(rt.vis, { gpuHiz: { front: () => void drawn++ } })
+    encodeFrontPass(rt, device, unusedEncoder())
+    return drawn
+  }
+  assert.equal(passes(0), 0)
+  assert.equal(passes(1), 1, 'a sun projects onto it')
+})
+
 test('the front layer takes the whole depth of the scene, whatever part of it the view covers', () => {
   const { device } = fakeDevice()
   const front = createFrontLayer(device, 64, 48, true)

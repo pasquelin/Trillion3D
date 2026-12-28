@@ -242,7 +242,8 @@ export class PagedShadowCacheManager {
     }
   }
 
-  /** Whether a map of the frame's lights begins with no page of the last frame's: a light new, moved or invalidated. */
+  /** Whether a map of the frame's lights begins with no page the last frame asked: a light new, moved or invalidated, or one no light
+   *  referenced then, whose pages were kept unasked. */
   mapsDropped = false
 
   /** The frame's plan is kept: the entries that claimed no id aged out and go, every other moves to the
@@ -266,7 +267,9 @@ export class PagedShadowCacheManager {
           map.update(entry)
           map.projectionData.flags = (map.projectionData.flags | PAGED_SHADOW_MAP_UNSEEN) >>> 0
         }
-      else if (entry.typeTag === 0 && !entry.keepsPages()) this.mapsDropped = true
+      else if (entry.typeTag === 0 && (entry.unreferenced || !entry.keepsPages()))
+        this.mapsDropped = true
+      entry.unreferenced = unreferenced
       const prevId = entry.prevMapId
       if (prevId < 0) continue
       for (let index = 0; index < entry.mapCaches.length; index++) {
