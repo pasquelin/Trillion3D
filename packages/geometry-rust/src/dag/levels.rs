@@ -132,7 +132,7 @@ impl Climber {
     }
 
     /// Plans the next level over `source`: its groups made, their count returned; none once the
-    /// climb ended — one cluster left that no thinner one stands for (`thin.rs`), a level of one group whose border a cut made
+    /// climb ended — a lone cluster that stays whole (`thin.rs`), one group whose border a cut made
     /// fills its clusters (`reduce_level`), or a level whose every group stalled (`take`).
     pub(crate) fn plan_next(&mut self, source: (&[f32], DagAttributes)) -> Option<usize> {
         if self.ended {
