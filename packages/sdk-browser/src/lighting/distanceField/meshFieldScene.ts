@@ -60,6 +60,8 @@ export interface MeshFieldFrame {
   /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
    *  switch; on where none. */
   readonly instanceDrawDistances?: boolean
+  /** Whether the image is a barrier's (`textureConverging`): every copy that waits is composited again, none left to the next. */
+  readonly barrier?: boolean
 }
 
 /** What a frame leaves for the global field. */
@@ -150,7 +152,7 @@ function updateScene(
     objects: count,
     placements: tracker.objects,
     modified: tracker.takeModified(),
-    refined: tracker.refined(),
+    refined: tracker.refined(frame.barrier),
     remade,
   }
 }

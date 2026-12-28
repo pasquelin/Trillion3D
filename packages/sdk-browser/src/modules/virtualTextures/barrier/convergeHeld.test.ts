@@ -230,3 +230,19 @@ test('a barrier whose device is lost while it settles asks no image more and is 
   await assert.rejects(view.settleBy(redraw), /WEBGPU_LOST/)
   assert.equal(asked, 1, 'no image asked of the lost device')
 })
+
+test('a barrier draws the one image that composites the copies of a refined field the images before left waiting', async () => {
+  const view = streamedView()
+  await convergedHeld(view)
+  const scene = { refining: true }
+  Object.assign(view.rt, { distanceFields: { scene } })
+  let images = 0
+  const draw = () => {
+    if (!view.rt.run.textureConverging) return
+    images++
+    scene.refining = false
+  }
+  await view.settleBy(draw)
+  await view.settleBy(draw)
+  assert.equal(images, 1)
+})

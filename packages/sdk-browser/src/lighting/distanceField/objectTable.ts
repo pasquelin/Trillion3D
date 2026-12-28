@@ -194,7 +194,11 @@ export function removeObject(table: ObjectTable, at: number) {
   table.atlas.release(gone.asset)
   const placed = table.ofAsset.get(gone.asset)!
   placed.delete(gone)
-  if (!placed.size) table.ofAsset.delete(gone.asset)
+  if (!placed.size) {
+    table.ofAsset.delete(gone.asset)
+    // Those that come back stand in another set, that a walk of this one would not meet.
+    table.refining.delete(gone.asset)
+  }
   const last = objects.pop()!
   if (last !== gone) {
     objects[at] = last
@@ -331,12 +335,16 @@ export function noteRefined({ ofAsset, refining }: ObjectTable, refined: Readonl
 }
 
 /** Hands `mark` the next shown copies of the meshes that took a mip: the field is composited from every mip a mesh holds. A frame
- *  looks at `MOST_LOOKED`, the rest left to the next ones. */
-export function takeRefined({ refining }: ObjectTable, mark: (copy: TrackedObject) => void) {
+ *  looks at `most`, the rest left to the next ones. */
+export function takeRefined(
+  { refining }: ObjectTable,
+  mark: (copy: TrackedObject) => void,
+  most = MOST_LOOKED,
+) {
   let looked = 0
   for (const [asset, copies] of refining)
     for (;;) {
-      if (looked++ === MOST_LOOKED) return
+      if (looked++ === most) return
       const copy = copies.next().value
       if (!copy) {
         refining.delete(asset)

@@ -129,6 +129,8 @@ export interface RegionInputs {
   readonly modified: ModifiedBoxes
   /** The camera's world matrix. */
   readonly view: ArrayLike<number>
+  /** Whether every marked cell is composited again at once, as a barrier asks (`MeshFieldFrame.barrier`). */
+  readonly barrier?: boolean
   /** The copies whose mesh took a mip, its first among them where its field just landed; none where none did. */
   readonly refined?: RefinedCopies
   /** A token that changes when the scene's meshes or their fields were remade. */
@@ -308,7 +310,8 @@ function holdRegions(
 
 /** Marks in each clipmap, where it stands, the copies whose mesh took a mip, and holds the regions of the cells the frame
  *  composites again (`refinedCells.ts`), with the static ones where those are kept apart: the movable clipmap inherits them. */
-function refineRegions(state: RegionState, { settings, clipmaps, refined, view }: RegionInputs) {
+function refineRegions(state: RegionState, input: RegionInputs) {
+  const { settings, clipmaps, refined, view } = input
   if (!refined && !state.refining) return
   const cache = settings.worldFieldCacheMostlyStaticSeparately ? CACHE_STATIC : CACHE_FULL
   const held = state.clipmaps.slice(0, clipmaps)
@@ -317,7 +320,7 @@ function refineRegions(state: RegionState, { settings, clipmaps, refined, view }
     cellMarker(refined, settings, places[index], index),
   )
   refined?.((copy) => marks.forEach((mark) => mark(copy)))
-  let left = MOST_COPIES
+  let left = input.barrier ? Infinity : MOST_COPIES
   for (const ahead of [true, false])
     held.forEach(({ refined, modified }, index) => {
       left = takeCells(refined, places[index], modified[cache], left, view, ahead)

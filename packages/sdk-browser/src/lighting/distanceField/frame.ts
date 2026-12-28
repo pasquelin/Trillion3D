@@ -12,6 +12,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { imageTimeMs } from '../../materials/graph/clocks.ts'
 import { occlusionDistances, sizeForTraces } from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { SkyLightPart } from '../../../../sdk-core/src/modules/sky/engine.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { waterFrontOf } from '../../modules/water/engine.ts'
 import { createSkyOcclusionState, releaseSkyOcclusion, type SkyOcclusionState } from './ao/state.ts'
 import {
@@ -134,6 +135,21 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return (rt.distanceFields = state)
 }
 
+/** Whether the view's reflections march through the field: read from their one reader of their settings, as the view's trace
+ *  reads it, asked once the session holds the trace's code and kernels. */
+const reflectionsMarch = (rt: WebgpuPagesRuntime) =>
+  !!rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt)).marchesField
+
+/** How far the world field answers an occlusion cone of the sky light `part`, if the frame holds one. */
+const occlusionReach = (settings: WorldFieldSettings, part: SkyLightPart | undefined) =>
+  occlusionDistances(
+    settings,
+    part && part.light.mobility !== 'static'
+      ? part.light.occlusionMaxDistance
+      : DEFAULT_OCCLUSION_DISTANCE,
+    distances,
+  ).global
+
 /** Encodes the distance fields' update for this image on `encoder`; `part` is the sky light the frame holds, if any.
  *  Returns whether the global field was composited whole, a fill the image's cut ends its part
  *  after (`../../frame/render/imageCut.ts`). */
@@ -157,21 +173,13 @@ export function encodeDistanceFields(
   // the surface atlas asks for the object grid beside it (`demandSurfaceAtlas`, set by the last image, reset by the
   // cache's own encode that follows this one).
   const demanded = !!rt.surfaceAtlas?.demanded
-  // The march read from the view's reflection's one reader of its settings, as the view's trace reads it: asked once the
-  // session holds the trace's code and kernels.
-  const traced =
-    !!rt.gpu.reflection?.settings(rt.context, waterFrontOf(rt)).marchesField || demanded
+  const traced = reflectionsMarch(rt) || demanded
   if (traced) sizeForTraces(state.settings)
   state.skyLight = part
-  state.scene.occlusionDistance = occlusionDistances(
-    state.settings,
-    part && part.light.mobility !== 'static'
-      ? part.light.occlusionMaxDistance
-      : DEFAULT_OCCLUSION_DISTANCE,
-    distances,
-  ).global
+  state.scene.occlusionDistance = occlusionReach(state.settings, part)
   for (let k = 0; k < 3; k++) origin[k] = cam.eye[k] * DISTANCE_FIELD_UNITS_PER_METRE
-  return state.scene.update(
+  const waited = state.scene.refining
+  const whole = state.scene.update(
     encoder,
     {
       roots: rt.layout.selectionRoots,
@@ -189,6 +197,7 @@ export function encodeDistanceFields(
       // The objects' draw distances at the view's scale, an instance's while their cull is on: the cut's.
       drawScale: viewDistanceFactor(rt),
       instanceDrawDistances: readCutSetting(rt, 'cutDrawDistanceCulling'),
+      barrier: rt.run.textureConverging,
       frame: rt.run.frame,
       delta,
       traced,
@@ -196,6 +205,9 @@ export function encodeDistanceFields(
     },
     state.settings,
   )
+  // The last of the copies that waited are composited: what the images before gathered of the field is of another, on every view.
+  if (waited && !state.scene.refining) rt.run.gate.resourcesChanged(CAUSE.distanceFieldBuilt)
+  return whole
 }
 
 /** After the image's encoder was submitted: the readbacks the update started map, and a runtime
