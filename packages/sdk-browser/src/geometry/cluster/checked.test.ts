@@ -106,7 +106,7 @@ test('a refusal names the address as its caller wrote it: resolved for its reque
   t.after(pageLocation({ protocol: 'http:', origin: 'http://page', href: 'http://page/app/' }))
   const { asked } = server(t, [404], 0)
   const error = await checked('x.bin').catch((error: unknown) => error)
-  assert.match(String(error), /^EngineError [A-Z_]+: x\.bin: HTTP 404/)
+  assert.match(String(error), /^EngineError: x\.bin: HTTP 404/)
   assert.equal((error as { details: { url: string } }).details.url, 'x.bin')
   assert.equal(asked[0]?.url, 'http://page/app/x.bin', 'asked at its resolved address')
 })

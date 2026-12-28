@@ -121,7 +121,7 @@ test('the graph the file carried is left out of a saved scene, its subtree with 
 })
 
 test('a loaded model and a scene root refuse to be cloned, by name', () => {
-  const refused = { name: 'EngineError UNSUPPORTED_SCENE_UPDATE', code: 'UNSUPPORTED_SCENE_UPDATE' }
+  const refused = { name: 'EngineError', code: 'UNSUPPORTED_SCENE_UPDATE' }
   assert.throws(() => compiledModel().model.clone(), refused)
   assert.throws(() => new Scene(() => Promise.reject(new Error('no load'))).clone(), refused)
 })

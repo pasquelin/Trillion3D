@@ -115,5 +115,5 @@ test('a particles track is refused by name without an effect, with a backwards s
     { endBehavior: 'stop' as 'none' },
     { ageUpdate: 'seek' as 'tick' },
   ])
-    assert.throws(() => sequenceOf(4, [track(e, bad)]), /^EngineError [A-Z_]+: Sequence: track 0/)
+    assert.throws(() => sequenceOf(4, [track(e, bad)]), /^EngineError: Sequence: track 0/)
 })
