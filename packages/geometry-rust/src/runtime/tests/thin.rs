@@ -69,10 +69,16 @@ fn a_cut_keeps_its_last_cluster_whole_for_an_assembly() {
     );
 }
 
-// A sheet whose open border stands on its box — a tile cut out of a ground — keeps that border, so
-// its neighbour's still meets it: its last cluster is its root.
+// A sheet whose open border stands on its box — a tile cut out of a ground — keeps every point of
+// that border, so its neighbour's still meets it: it is thinned within, no further than that border
+// leaves room for.
 #[test]
-fn a_tile_whose_neighbours_border_holds_it_is_not_thinned() {
-    let cut = grid_cut(16, true, false);
-    assert!(cut.groups.iter().all(|group| group.children.len() > 1));
+fn a_tile_thins_within_the_border_its_neighbour_meets() {
+    let n = 16;
+    let cut = grid_cut(n, true, false);
+    let whole = cut.cover.as_ref().expect("roots").indices.len() / 3;
+    let roots = triangles(cut.pages.iter().filter(|p| p.cluster.is_root()));
+    // A sheet with no point inside has two triangles fewer than its border has points.
+    assert!(roots >= 4 * n - 2, "{roots} triangles lose the border");
+    assert!(roots < whole, "{roots} of {whole}");
 }

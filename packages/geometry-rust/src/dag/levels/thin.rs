@@ -5,8 +5,8 @@
 //! cut draws it by the same error, on the same terms. A version has half the triangles of the one
 //! below it, as any level: a quarter in one step errs twice as much for the same triangles, so the
 //! cut would take it twice as far away. The chain holds fewer triangles than the cluster it starts
-//! from. It ends where no solve takes a quarter of the triangles away — a border a cut made of the
-//! mesh holds it.
+//! from. It ends where no solve takes a quarter of the triangles away, or where the border a cut made
+//! of the mesh, held as at every level, leaves no room.
 use super::*;
 
 /// The fewest triangles a thinned root is asked to keep: a closed shape's volume at its least,
