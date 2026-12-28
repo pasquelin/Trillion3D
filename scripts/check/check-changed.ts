@@ -69,7 +69,7 @@ async function main(): Promise<void> {
       // The tests read these untracked files: without a compiler the gate stops here, with its
       // message, as `pnpm test` does (`unit.ts`), rather than run tests that fail on the caches.
       case 'compile:caches':
-        compileCaches()
+        await compileCaches()
         break
       case 'check:lines':
         run('node', ['scripts/check/check-file-lines.ts', '--changed'])
