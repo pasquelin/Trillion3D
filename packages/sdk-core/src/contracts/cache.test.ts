@@ -1,6 +1,7 @@
 // The refusals of `cache.ts` by value: each names its code, the facts a host acts on in `details`,
 // and words for a person that carry the values refused.
 import assert from 'node:assert/strict'
+import { Session } from 'node:inspector'
 import test from 'node:test'
 import {
   assertCachePointer,
@@ -101,12 +102,24 @@ test('ready cache counts must be finite numbers and nodes must be safe integers'
   )
 })
 
-// Behaviour: an engine's error nothing caught says its code where a console or a host shows it —
-// its text and the head of its stack —, its name and words left as a page tests them (#1850).
+// Behaviour: an engine's error says its code where a person reads it: its text, the head of its
+// stack, and a browser's console, which writes an error itself from its name and message (#1850).
 test("an engine's error shows its code wherever it is printed", () => {
   const error = new EngineError('STALE_CACHE', 'Cache error model absent cannot be used')
-  assert.equal(String(error), 'EngineError STALE_CACHE: Cache error model absent cannot be used')
-  assert.equal(error.stack?.split('\n')[0], String(error))
-  assert.equal(error.name, 'EngineError')
+  const shown = 'EngineError STALE_CACHE: Cache error model absent cannot be used'
+  assert.equal(String(error), shown)
+  assert.equal(error.stack?.split('\n')[0], shown)
   assert.equal(error.message, 'Cache error model absent cannot be used')
+  // The inspector's own words for it: those a console and an uncaught error's report are given.
+  const inspector = new Session()
+  inspector.connect()
+  const held = globalThis as { shownError?: EngineError }
+  held.shownError = error
+  let described: string | undefined
+  inspector.post('Runtime.evaluate', { expression: 'globalThis.shownError' }, (_, answer) => {
+    described = answer.result.description
+  })
+  delete held.shownError
+  inspector.disconnect()
+  assert.equal(described?.split('\n')[0], shown)
 })
