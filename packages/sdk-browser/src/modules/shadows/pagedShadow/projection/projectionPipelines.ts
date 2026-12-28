@@ -446,18 +446,17 @@ export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
     'pagedShadow.projection.pagedShadow',
   )
 
-/** The passes of the suns' disks for `layout`: over the opaque surfaces, with `front` over the nearest translucent layer, and with
- *  `firstPerson` over the opaque surfaces where a sun holds a first-person clipmap. */
+/** The passes of the suns' disks for `layout`: over the opaque surfaces, without a first-person clipmap and with one — both, for a disk
+ *  has no other pass to be read by: made at the first image that holds a clipmap, it would leave every penumbra to the filtered read
+ *  until it is compiled —, and with `front` over the nearest translucent layer. */
 export const pagedShadowSunDisksStages = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   front = false,
-  firstPerson = false,
 ) => {
   const p = pipelinesFor(device, layout)
-  const cuts: SunDisksCut[] = ['opaque']
+  const cuts: SunDisksCut[] = ['opaque', 'opaqueFirstPerson']
   if (front) cuts.push('front')
-  if (firstPerson) cuts.push('opaqueFirstPerson')
   return cuts.map((cut) => sunDisksPass(p, cut).pipeline)
 }
 

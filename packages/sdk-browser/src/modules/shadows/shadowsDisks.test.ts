@@ -136,40 +136,26 @@ function standIns({ rt }: Session, stands: boolean) {
 const PLAIN = { disks: 'plain', firstPerson: false }
 const WHOLE = { disks: 'whole', firstPerson: true }
 
-test('a first-person object that enters in play: no penumbra goes out, its clipmap taken once the disks beside it are compiled', async (t) => {
-  const { session, held, hold, land } = await levelThree(t)
+test('a first-person object that enters in play is read at once beside the suns’ disks, with nothing to compile; one that leaves, no more', async (t) => {
+  const { session, hold } = await levelThree(t)
   assert.deepEqual(await disksRead(session, 0), PLAIN)
   hold()
-  standIns(session, true)
-  for (let at = 1; at < 4; at++) assert.deepEqual(await disksRead(session, at), PLAIN, `${at}`)
-  land()
-  await turn()
-  assert.deepEqual(await disksRead(session, 4), WHOLE, 'landed')
-  // Gone, then back: both programs are kept.
-  standIns(session, false)
-  assert.deepEqual(await disksRead(session, 5), PLAIN, 'gone')
-  standIns(session, true)
-  assert.deepEqual(await disksRead(session, 6), WHOLE, 'back')
-  assert.equal(session.rt.lights.pagedShadow, held)
+  for (let at = 1; at < 5; at++) {
+    const stands = at % 2 === 1
+    standIns(session, stands)
+    assert.deepEqual(await disksRead(session, at), stands ? WHOLE : PLAIN, `image ${at}`)
+  }
 })
 
-test('a first-person object whose disks the device refuses keeps its shadow', async (t) => {
-  const { session } = await levelThree(t)
-  const asked = disksRefused(session)
-  standIns(session, true)
-  await disksRead(session, 0)
-  await turn()
-  assert.deepEqual(await disksRead(session, 1), { disks: 'none', firstPerson: true })
-  assert.ok(asked.some(ofDisks), 'the disks asked')
-})
-
-test('a set made again while a first-person object stands waits for the disks it reads: no image without them', async (t) => {
-  const { session, held } = await levelThree(t, { shadowPrefilteredDistant: false })
-  standIns(session, true)
-  await disksRead(session, 0)
-  await turn()
-  assert.deepEqual(await disksRead(session, 1), WHOLE)
+test('a first-person object that enters while the set is made again: no image without the disks', async (t) => {
+  const { session, held, hold, land } = await levelThree(t, { shadowPrefilteredDistant: false })
+  hold()
   Object.assign(session.rt.context, { shadowPrefilteredDistant: true })
+  assert.deepEqual(await disksRead(session, 0), PLAIN)
+  standIns(session, true)
+  assert.deepEqual(await disksRead(session, 1), WHOLE)
+  assert.equal(session.rt.lights.pagedShadow, held, 'the set held meanwhile')
+  land()
   for (let at = 2; at < 12; at++) assert.deepEqual(await disksRead(session, at), WHOLE, `${at}`)
   assert.notEqual(session.rt.lights.pagedShadow, held, 'the set made again')
 })
