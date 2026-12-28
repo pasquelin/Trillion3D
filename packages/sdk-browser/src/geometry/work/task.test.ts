@@ -172,8 +172,8 @@ test('a distance field is built in two worker tasks with the device between them
 
 // A cut of geometry rewritten as it is drawn (`dynamic.ts`) is kept by no store: neither asked
 // nor written, its source not hashed.
-test('a transient cut neither reads nor writes the store; any other is kept', async () => {
-  const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+test('a transient cut neither reads nor writes the store; any other is kept, a small one aside', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 48, 24), 'triangles')!
   const store = memoryCutStore()
   await withCutStore(store, async () => {
     const cut = (transient?: boolean) =>
@@ -184,6 +184,10 @@ test('a transient cut neither reads nor writes the store; any other is kept', as
     assert.equal(store.size, 1, 'kept')
     await cut(true)
     assert.deepEqual([store.size, store.gets], [1, 0], 'what is kept is not asked either')
+    // A worker's first ask opens the store: seconds a cut of a few milliseconds waited (#1606).
+    const small = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+    await runPageTask(requete({ op: 'cut', source: packDrawn(small, false, false) }))
+    assert.equal(store.size, 1, 'a small cut kept nowhere')
   })
 })
 

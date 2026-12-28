@@ -50,7 +50,7 @@ test('a wait for the world’s image waits for a mesh still being cut with its l
   await withCutStore(store, async () => {
     try {
       const world = engineWorld(t)
-      const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+      const mesh = object.mesh(geometry.sphere(1, 48, 24), material.meshStandard())
       world.scene.add(mesh)
       let ended = false
       void world.runtime.drawable().then(() => (ended = true))
@@ -82,7 +82,7 @@ test('world.awaitPages ends with the mesh drawn from its levels, no frame led', 
   await withCutStore(store, async () => {
     try {
       const world = engineWorld(t)
-      const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+      const mesh = object.mesh(geometry.sphere(1, 48, 24), material.meshStandard())
       world.scene.add(mesh)
       await asked
       const waited = awaitViewPages(world.runtime, () => world.runtime.explorer)

@@ -163,8 +163,13 @@ function cutTransfer({ pages, roots, parents, rayTracing, flatFaces }: PageCutPa
   return [...buffers] as ArrayBuffer[]
 }
 
+/** Triangles from which a cut asks the store: fewer are cut in milliseconds, while a worker's first
+ *  ask opens the store, seconds on a loaded machine, each worker then held as a dense world opened
+ *  (#1606). */
+const STORED_TRIANGLES = 2048
+
 /** The cut (`cut`) or the assembly (`assemble`) `request` carries, or the one the store kept for
- *  the same source (`cutStore.ts`); a transient one asks no store. */
+ *  the same source (`cutStore.ts`); a transient one asks no store, nor a small one. */
 async function runCut(request: PageTaskRequest, started: number) {
   const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
   const { op, source, transient, share = [], standIn } = request
@@ -175,7 +180,10 @@ async function runCut(request: PageTaskRequest, started: number) {
         ? standInCutOf(source)
         : cutOf(source, transient, share)
   try {
-    const cut = await keptOrMade(op, source, made, transient || standIn ? null : cutStores.thread())
+    const { packedTriangles } = await import('../runtime/runtimePack.ts')
+    const kept =
+      !transient && !standIn && (op !== 'cut' || packedTriangles(source) >= STORED_TRIANGLES)
+    const cut = await keptOrMade(op, source, made, kept ? cutStores.thread() : null)
     return done(request, started, { cut }, cutTransfer(cut))
   } finally {
     // A cut the store kept, or one that failed, dismisses the helpers it was given all the same.
