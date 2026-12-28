@@ -65,8 +65,6 @@ export function createRowsAnimate() {
   }
 }
 
-export type RowsAnimate = ReturnType<typeof createRowsAnimate>
-
 /** The vertices of a page, its results' length. */
 const pageVertices = (page: PageRec) =>
   page.geometryPage?.vertexCount ?? page.attributes.position?.count ?? 0
@@ -76,15 +74,24 @@ const pageVertices = (page: PageRec) =>
  *  (`../../scene/host/prepared/placed.ts`). Its root takes neither a record nor results. */
 export const unsourced = (rows: PlacementRows | undefined) => !!rows?.sources && !rows.sourceModels
 
-/** Whether a root's pages get results of their own (`assignDeformationOutputs`): one with
- *  vertices deforms by itself, or the meshes owning the root's rows animate. */
-export const rootHasOutputs = (root: ClusterRoot<PageRec>, rowsAnimate: RowsAnimate) => {
-  const rows = root.placement?.rows,
-    animate = rowsAnimate(rows)
-  return (
-    !unsourced(rows) &&
-    root.pages.some((page) => (animate || pageDeforms(page)) && pageVertices(page) > 0)
-  )
+/** Whether a root's pages get results of their own (`assignDeformationOutputs`), asked root after
+ *  root: one with vertices deforms by itself, or the meshes owning the root's rows animate. The pages
+ *  are read once a primitive, whose placements share one array: read a placement, thousands of
+ *  placements of a mesh of thousands of pages held the page's thread for a second a join (#1606). */
+export function createRootHasOutputs() {
+  const rowsAnimate = createRowsAnimate(),
+    /** By array of pages: whether one deforms by itself, and whether one has vertices to animate. */
+    known = new WeakMap<readonly PageRec[], { alone: boolean; animated: boolean }>()
+  return (root: ClusterRoot<PageRec>) => {
+    const rows = root.placement?.rows
+    if (unsourced(rows)) return false
+    let own = known.get(root.pages)
+    if (!own) {
+      const drawn = root.pages.filter((page) => pageVertices(page) > 0)
+      known.set(root.pages, (own = { alone: drawn.some(pageDeforms), animated: drawn.length > 0 }))
+    }
+    return own.alone || (own.animated && rowsAnimate(rows))
+  }
 }
 
 /** The blocks the roots playing each of `tracks` share for the page list of `root`, kept in
@@ -131,7 +138,7 @@ export function assignDeformationOutputs(
   trackOutputs?: SharedOutputs,
 ) {
   const blocks: DeformationOutput[] = []
-  const wanting = new WeakMap<readonly PageRec[], boolean[]>()
+  const wanting = new WeakMap<readonly PageRec[], { pages: boolean[]; any: boolean }>()
   const rowsAnimate = createRowsAnimate(),
     playable = createRootTracks()
   for (const root of roots) {
@@ -143,15 +150,23 @@ export function assignDeformationOutputs(
       continue
     }
     let want = wanting.get(root.pages)
-    if (!want) wanting.set(root.pages, (want = root.pages.map(pageDeforms)))
+    if (!want) {
+      const pages = root.pages.map(pageDeforms)
+      wanting.set(root.pages, (want = { pages, any: pages.includes(true) }))
+    }
     // A root playing a bank's tracks deforms by itself only through its rows' sources.
     const animate = rowsAnimate(rows),
       alone = !tracks.length
+    // At rest, whatever its pages: none is read again a placement.
+    if (!animate && !(alone && want.any)) {
+      root.deformationOutputs = undefined
+      continue
+    }
     // Made on the first float page that deforms: a still root allocates nothing.
     let shared: Map<Geometry['attributes'], DeformationOutput> | undefined
     let outputs: (DeformationOutput | undefined)[] | undefined
     root.pages.forEach((page, k) => {
-      const count = animate || (alone && want[k]) ? pageVertices(page) : 0
+      const count = animate || (alone && want.pages[k]) ? pageVertices(page) : 0
       if (!count) return
       let output: DeformationOutput | undefined
       if (page.geometryPage) blocks.push((output = { from: 0, count }))
