@@ -12,11 +12,8 @@
  *   its centre asks (the depth of field's bias added) — the face of a point or rectangle light its centre
  *   lies in —, the pages the box overlaps there. A distant light (a map of one page) is left to the coarse
  *   marking.
- * It culls no pixel that faces away from a light, takes no page dilation, and marks no page for the
- * translucent front layer: it replaces the pixel marks of the deferred buffers whole. The froxels of the thin water's surface (the pixels the water drew over,
- *   `froxelBuildWgsl.ts`) are marked by the same kernel over a grid of their own, after the scene's, in
- *   the suns' clipmaps alone (`PagedShadowFroxelGrid.markLocalLights` off): the water takes no shadow from
- *   a local light.
+ * It culls no pixel that faces away from a light and takes no page dilation: it replaces the pixel marks of the deferred buffers
+ * whole. The blended surfaces and the water mark their own pages, pixel by pixel, as under the pixel marks (`../layerMarks/`).
  *
  * Group 0: the paged shadow map tables, as the pixel pass's (`PAGED_SHADOW_PIXELS_SPECS`). Group 1: 0 the grid (uniform), 1
  * the list of froxels (its held count at word 1), 3 the deferred `View`, 4 the lights, 5 the light grid,
@@ -38,8 +35,10 @@ import {
 import { pagedShadowBindingsWgsl } from '../../../../lighting/shadows/pagedShadow/resources.ts'
 import {
   markedPageFlagsText,
+  PAGED_SHADOW_MARKING_BINDING,
   PAGED_SHADOW_PIXELS_SPECS,
   PAGED_SHADOW_MARKING_PARAMS_WGSL,
+  pagedShadowSunIdsWgsl,
   pagedShadowPageMarkingBlock,
 } from '../../../../lighting/shadows/pagedShadow/markingWgsl.ts'
 import { NO_MIN_LEVEL } from '../../../../lighting/shadows/pagedShadow/markingWgsl.ts'
@@ -61,7 +60,6 @@ const froxelMarkDeclarationsText = /* wgsl */ `@group(1) @binding(0) var<uniform
 // The light grid the marking pruned (\`pagedShadowPruneLightGrid\`), read as the engine's.
 @group(1) @binding(5) var<storage,read> tileLights:array<u32>;
 @group(1) @binding(6) var<storage,read> pagedShadowLightIds:array<i32>;
-@group(1) @binding(7) var<storage,read> pagedShadowDirectionalLightIds:array<u32>;
 @group(1) @binding(8) var<uniform> pagedShadowMarking:PagedShadowMarkingParams;
 /** The cells of a 4 x 4 sub-mask from \`lo\` to \`hi\` (inclusive), one bit each, row after row. */
 fn pagedShadowMakeMask4x4(lo:vec2u,hi:vec2u)->u32{
@@ -137,10 +135,9 @@ fn ${FROXEL_MARK_ENTRY}(@builtin(workgroup_id) wid:vec3u,@builtin(num_workgroups
  let extraBias=pagedShadowDofResolutionBias(centre.z);
  // Directional lights.
  for(var index=0u;index<pagedShadowMarking.sunMapCount;index++){
-  pagedShadowMarkClipmapFroxel(pagedShadowHandleFromId(pagedShadowDirectionalLightIds[index]),centreShifted,box,extraBias);
+  pagedShadowMarkClipmapFroxel(pagedShadowHandleFromId(pagedShadowSunId(index)),centreShifted,box,extraBias);
  }
- // Local lights, but for the water's froxels, over the cell of the light grid the froxel lies in: that of the tile's middle pixel at its depth.
- if(froxelGrid.markLocalLights==0u){return;}
+ // Local lights, over the cell of the light grid the froxel lies in: that of the tile's middle pixel at its depth.
  let middle=vec2f(pagedShadowFroxelTile(froxel)*${8}u+vec2u(${4}u));
  let slice=cellSlice(pixelCell(middle,pagedShadowFroxelDeviceZ(centre.z)));
  for(var k=0u;k<slice.y;k++){
@@ -184,6 +181,7 @@ ${froxelMarkDeclarationsText}${froxelMarkBoxText(layout.prefilteredDistant)}${fr
       SHADOW_SLICE_WGSL,
       PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
       pagedShadowPageMarkingBlock(throttled, layout.prefilteredDistant),
+      pagedShadowSunIdsWgsl(1, PAGED_SHADOW_MARKING_BINDING.sunIds),
       PAGED_SHADOW_BOX_VIEW_WGSL,
       FLAT_INDEX_WGSL,
       ceilDivWgsl,
