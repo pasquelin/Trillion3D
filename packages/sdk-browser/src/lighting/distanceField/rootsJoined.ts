@@ -144,7 +144,7 @@ export function rootsToPlace(
 ) {
   const ranks: number[] = []
   const wake = (rank: number) => {
-    if (!roots[rank]) idle.delete(rank)
+    if (!roots[rank] || roots[rank].left) idle.delete(rank)
     else if (!roots[rank].retired && idle.delete(rank)) ranks.push(rank)
   }
   if (idle.size && to !== from) {
