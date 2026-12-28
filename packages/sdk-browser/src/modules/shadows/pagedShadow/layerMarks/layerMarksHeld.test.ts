@@ -1,0 +1,174 @@
+// The pages the blended layers and the water asked, held between the images that draw their marks (`heldPagesWgsl.ts`): the kernels that hold a
+// page, run over a made-up pool, and the lights whose maps begin with none.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { SceneLight } from '../../../../../../sdk-core/src/scene/light/contracts.ts'
+import { PAGED_SHADOW_DEFAULT_MAPS } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
+import { PAGED_SHADOW_PAGE_LAYER } from '../../../../lighting/shadows/pagedShadow/layerPageWgsl.ts'
+import { SUNS_LAYOUT } from '../../../../lighting/shadows/pagedShadow/layout.fixture.ts'
+import {
+  commitPagedShadowMaps,
+  finishPagedShadowMaps,
+  markPagedShadowMapsRendered,
+  planPagedShadowMaps,
+} from '../frameSetup.ts'
+import { SPOT, SUN, sunSet } from '../sunSet.fixture.ts'
+import { pagedShadowPoolPageKernels } from '../poolPagesWgsl.ts'
+import { HELD_PAGES_ENTRY, pagedShadowHeldPagesWgsl } from './heldPagesWgsl.ts'
+
+test('a map of a light new or moved is told as dropped, a still one’s is not', () => {
+  const { state, camera } = sunSet()
+  const maps = { ...PAGED_SHADOW_DEFAULT_MAPS, frame: 0, sceneFrame: 0 }
+  state.maps = maps
+  const image = (...lights: SceneLight[]) => {
+    maps.frame++
+    maps.sceneFrame++
+    const records = lights.map((light) => ({ light }))
+    const plan = planPagedShadowMaps(state, records, camera, { width: 800, height: 600 })
+    commitPagedShadowMaps(state, plan)
+    markPagedShadowMapsRendered(plan, plan.lights)
+    finishPagedShadowMaps(state, plan)
+    return state.cache.mapsDropped
+  }
+  // New maps take a few images to settle: drawn uncached, then cached.
+  const still = (...lights: SceneLight[]) => {
+    for (let k = 0; k < 4; k++) image(...lights)
+    return !image(...lights)
+  }
+  assert.equal(image(SUN), true, 'the first image')
+  assert.ok(still(SUN))
+  assert.equal(image(SUN, SPOT), true, 'a spot comes')
+  assert.ok(still(SUN, SPOT))
+  assert.equal(image(SUN, { ...SPOT, position: [0.5, 3, -4] }), true, 'it moves')
+  assert.ok(still(SUN))
+  assert.equal(image(SUN, SPOT), true, 'it is lit again, its pages kept but asked by none since')
+  assert.ok(still(SUN, SPOT))
+})
+
+const LAYER = PAGED_SHADOW_PAGE_LAYER
+
+test('a held page is asked again where the carry put it, as the layers asked it, over its whole cover; a page the layers did not ask, or of an unseen light, is not', () => {
+  const code = pagedShadowHeldPagesWgsl(SUNS_LAYOUT)
+  const { PAGED_SHADOW_PAGE_WANTED: WANTED, PAGED_SHADOW_PAGE_FINE: FINE } = wgslConstants(code)
+  const page = (flags: number, mapId: number) => ({
+    ...{ flags, mapId, mipLevel: 2, pageAddress: [mapId, 7] },
+  })
+  const pool = [page(LAYER | 1, 0), page(1, 1), page(LAYER | 1, 2), page(LAYER | 1, 3)]
+  const asked: unknown[] = [],
+    covered: unknown[] = []
+  const run = shaderRun<Record<string, (index: { x: number }) => void>>(code, [HELD_PAGES_ENTRY], {
+    pagedShadow: { poolPages: pool.length },
+    pagedShadowPoolPageInfo: pool,
+    pagedShadowHandleFromId: (id: number) => ({ id }),
+    pagedShadowProjectionOf: ({ id }: { id: number }) => ({
+      lightUnseen: id === 2,
+      useCover: id === 3,
+    }),
+    pagedShadowTableEntryOf: ({ id }: { id: number }, mip: number, at: number[]) => [
+      id,
+      mip,
+      ...at,
+    ],
+    pagedShadowRequestPage: (at: unknown, flags: number) => void asked.push([at, flags]),
+    pagedShadowFillCover: (at: unknown) => void covered.push(at),
+  })
+  for (let x = 0; x < 5; x++) run[HELD_PAGES_ENTRY]!({ x })
+  assert.deepEqual(asked, [
+    [[0, 2, 0, 7], WANTED! | FINE! | LAYER],
+    [[3, 2, 3, 7], WANTED! | FINE! | LAYER],
+  ])
+  assert.deepEqual(covered, [[3, 2, 3, 7]])
+})
+
+/** A pool of one page under the maps' two rules, `LAYERS_KEEP` images its age at most: an image that draws the layers' marks (`asks`, whether
+ *  they ask the page; `opaque`, whether the opaque surfaces do) or that holds their pages (`null`). Tells what the page is after it. */
+const LAYERS_KEEP = 3
+function onePagePool() {
+  const { code } = pagedShadowPoolPageKernels(SUNS_LAYOUT, { stats: false }).keepPages
+  const hold = pagedShadowHeldPagesWgsl(SUNS_LAYOUT)
+  const K = wgslConstants(code)
+  const ASKED = K.PAGED_SHADOW_PAGE_WANTED! | K.PAGED_SHADOW_PAGE_FINE!
+  const pool = [{ flags: ASKED, mapId: 1, pageAddress: [0, 0], mipLevel: 0, lastWantedStamp: 99 }]
+  let frameStamp = 99
+  return (asks: boolean | null, opaque = false) => {
+    let request = opaque ? ASKED : 0
+    const shared = {
+      pagedShadow: {
+        poolPages: 1,
+        frameStamp: ++frameStamp,
+        pageKeepFrames: LAYERS_KEEP,
+        deferredBudget: 0,
+      },
+      pagedShadowPoolPageInfo: pool,
+      pagedShadowHandleFromId: () => ({ id: 1 }),
+      pagedShadowTableEntryOf: () => ({ tableXY: [0, 0] }),
+      pagedShadowProjectionOf: () => ({ lightUnseen: false, useCover: false }),
+    }
+    if (asks) request |= ASKED | LAYER
+    if (asks === null)
+      shaderRun<Record<string, (index: { x: number }) => void>>(hold, [HELD_PAGES_ENTRY], {
+        ...shared,
+        pagedShadowRequestPage: (_at: unknown, flags: number) => void (request |= flags),
+        pagedShadowFillCover: () => {},
+      })[HELD_PAGES_ENTRY]!({ x: 0 })
+    const previous = new Array<number>(8).fill(0)
+    previous[K.PM_LIST_REQUESTED! * 2 + 1] = 1
+    const lists = new Array<number>(8).fill(0)
+    shaderRun<{ pagedShadowKeepPages: (index: { x: number }) => void }>(
+      code,
+      ['pagedShadowKeepPages'],
+      {
+        ...shared,
+        pagedShadowPm: { hasPrevFrame: 1, lruAllocation: 1, skipDynamicInvalidation: 0 },
+        pagedShadowFreePages: lists,
+        pagedShadowPrevFreePages: previous,
+        pagedShadowTableIndex: () => 0,
+        pagedShadowPageMarkIndex: () => 0,
+        pagedShadowPageRequestsLoad: () => request,
+        pagedShadowPageMarksStore: () => {},
+        pagedShadowPageTableStore: () => {},
+        pagedShadowPackTableEntry: () => 0,
+        pagedShadowPoolPageOf: () => 0,
+        pagedShadowCount: () => {},
+      },
+    ).pagedShadowKeepPages({ x: 0 })
+    return { layers: (pool[0]!.flags & LAYER) !== 0, freed: lists[K.PM_LIST_EMPTY! * 2 + 1] === 1 }
+  }
+}
+
+test('a page the layers alone ask outlives the seven images that draw no marks, whatever the age the pool keeps pages', () => {
+  const image = onePagePool()
+  assert.deepEqual(image(true), { layers: true, freed: false })
+  for (let k = 0; k < 7; k++)
+    assert.deepEqual(image(null), { layers: true, freed: false }, `held ${k}`)
+  assert.deepEqual(image(true), { layers: true, freed: false }, 'asked again')
+})
+
+test('a page the layers no longer ask leaves their pages at the next marks and the pool at its age: the hold asks it no more', () => {
+  const image = onePagePool()
+  image(true)
+  image(null)
+  assert.deepEqual(image(false), { layers: false, freed: false }, 'the marks ask it no more')
+  const freed = Array.from({ length: LAYERS_KEEP + 1 }, () => image(null).freed)
+  assert.ok(freed.includes(true), 'held images do not keep it')
+})
+
+test('a page the opaque surfaces go on asking is told as theirs alone once the layers leave it', () => {
+  const image = onePagePool()
+  assert.equal(image(true, true).layers, true)
+  assert.equal(image(null, true).layers, true, 'both ask it')
+  assert.equal(image(false, true).layers, false)
+  assert.deepEqual(image(null, true), { layers: false, freed: false })
+})
+
+test('the bit of the layers’ pages is none of the page marks, the pool page info’s or the prefiltered requests’', () => {
+  const constants = wgslConstants(
+    pagedShadowPoolPageKernels(SUNS_LAYOUT, { stats: false }).keepPages.code,
+  )
+  assert.equal(LAYER, 1 << 18)
+  for (const [name, value] of Object.entries(constants))
+    if (/^PAGED_SHADOW_(META|PAGE_(WANTED|FINE|ANY|MARK|TEST|DYNAMIC|STATIC))/.test(name))
+      assert.equal(value! & LAYER, 0, name)
+})

@@ -102,6 +102,8 @@ export interface PagedShadowFramePlan {
    *  where the schedule gives turns: a cause for the maps not to be settled yet, its turn still to
    *  draw it again. */
   distantOwed: boolean
+  /** Whether the frame held the pages of its see-through surfaces over marks something moved since (`layerMarksOwed`), set as it is encoded. */
+  layersOwed: boolean
   /** Map ids exceed the resources' capacity: nothing was uploaded; recreate the resources
    *  larger. */
   overflow: boolean
@@ -159,6 +161,7 @@ const planScratch: PagedShadowFramePlan = frameRecord({
   exhausted: false,
   uncachedDrawn: false,
   distantOwed: false,
+  layersOwed: false,
   overflow: false,
   tiers: undefined as unknown as CompiledTiers,
   throttleReady: false,
@@ -320,6 +323,7 @@ export function planPagedShadowMaps(
   plan.exhausted = ids.exhausted
   plan.uncachedDrawn = false
   plan.distantOwed = distantOwed
+  plan.layersOwed = false
   plan.overflow =
     blocks > layout.fullMapCapacity ||
     ids.mapCount > layout.mapSlots ||

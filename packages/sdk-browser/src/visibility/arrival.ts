@@ -9,6 +9,9 @@ import { graphFrameWgsl } from './shader/graphFrameWgsl.ts'
  * pixels kept where the image's blue noise lies under the share of the time gone — instead of at
  * once, the temporal pass smoothing the noise into a fade.
  *
+ * A finer cluster that lands with its root, or while the root's dither runs, takes the root's stamp:
+ * a near mesh draws it in the root's place, at the same share of the time.
+ *
  * The host stamps the cluster's record as its page becomes resident (`ClusterInfo.arrival`,
  * `../geometry/cluster/clusterResidency.ts`, `arrivalWord`) and clears the stamp once the time is
  * gone (`ARRIVAL_HELD_SECONDS`). The decode turns a stamped row into a cutout one (`FLAG_MASK`) and

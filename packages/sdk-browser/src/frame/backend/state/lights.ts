@@ -172,9 +172,12 @@ export function shadowsArrived(lights: WebgpuLightState) {
 /** True while a barrier still waits for the shadows: until they settle at a capture's
  *  (`pictured`), which reads the image; until they arrive at a wait for pages alone. A caster that
  *  moves — a clip playing — stales its pages on every image and never lets the maps settle: a page
- *  wait waiting for that would draw its bound of images on every flush. */
+ *  wait waiting for that would draw its bound of images on every flush. A capture waits for the pages of the see-through surfaces too
+ *  (`PagedShadowSettle.layersOwed`): seven images at most, whatever moves. */
 export const shadowsAwaited = (lights: WebgpuLightState, pictured: boolean) =>
-  pictured ? shadowsUnsettled(lights) : !shadowsArrived(lights)
+  pictured
+    ? shadowsUnsettled(lights) || !!mapsWaitedFor(lights)?.settle.layersOwed
+    : !shadowsArrived(lights)
 
 /** The rank of the directional light the image's lights shine with — the one the forward readers
  *  take (`SceneLightStore.forwardDirectionalSlot`) —, −1 while they are off (`lampsOn`): the light

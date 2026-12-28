@@ -94,6 +94,9 @@ interface Records {
   /** The records stamped, by their rank: the page stamped (plus one) and the time, cleared once
    *  `ARRIVAL_HELD_SECONDS` are gone (`expireArrivals`). */
   stamped: Map<number, { page: number; at: number }>
+  /** The primitives whose root arrived stamped, by their first record: when, forgotten with the
+   *  stamp. A finer page that arrives meanwhile is stamped at that time (`arrivalOf`). */
+  arrived: Map<number, number>
 }
 
 /** The cluster record of packed page `page`, its share's (`infoOfPacked`): -1 for a page no
@@ -160,7 +163,7 @@ const ensure = (
   page: number,
   rec: PageRec,
   offset: number,
-  arriving = false,
+  arrival?: number,
 ) => {
   const { clusters } = r
   const held = r.slotOf.get(n) - 1
@@ -171,7 +174,7 @@ const ensure = (
   // at its first time: written without it, it would show whole at once.
   const kept = r.stamped.get(n)
   r.stamped.delete(n)
-  if (arriving) stamp(r, n, page, written.words, r.clock?.() ?? 0)
+  if (arrival !== undefined) stamp(r, n, page, written.words, arrival)
   else if (kept) stamp(r, n, page, written.words, kept.at)
   r.stage!.put(n, written.words)
   if (drawsIntoImprints(rec)) noteWorn(r.imprintClasses, r.imprintClassOf, n, written.classKey)
@@ -208,8 +211,9 @@ const NO_ARRIVAL = new Uint32Array(1)
 /** The stamps whose dither ran its time cleared in `target`'s buffer, word by word, while the record
  *  still holds the page stamped; the record let go or written again keeps none already. */
 const expireArrivals = (r: Records, target: InfoTarget) => {
-  if (!r.stamped.size) return
+  if (!r.stamped.size && !r.arrived.size) return
   const now = r.clock?.() ?? Infinity
+  for (const [base, at] of r.arrived) if (now - at >= ARRIVAL_HELD_SECONDS) r.arrived.delete(base)
   for (const [n, { page, at }] of r.stamped) {
     if (now - at < ARRIVAL_HELD_SECONDS) continue
     r.stamped.delete(n)
@@ -308,6 +312,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
   }
   for (const map of [r.pageOf, r.slotOf, r.epochOf, r.clocksOf]) map.clear()
   r.stamped.clear()
+  r.arrived.clear()
   clusters.surfaces.clear()
   const { pages, count } = clusters.flaggedPages()
   for (let i = 0; i < count; i++) {
@@ -338,31 +343,77 @@ const rewriteAll = (r: Records) => {
   }
 }
 
+/** Whether page `page`, record `rec`, is read resident in the slot `offset`. */
+const isResident = (target: InfoTarget, page: number, rec: PageRec, offset: number) =>
+  offset >= 0 && !awaitsPageBytes(rec) && !rec.left && seatedAt(target, page)
+
+/** Whether a record of the primitive root `rank` places is written: a placement may show it. */
+const isWritten = (r: Records, target: InfoTarget, rank: number) => {
+  const base = baseOf(target, rank),
+    { length } = r.roots[rank].pages
+  for (let i = 0; i < length; i++) if (r.slotOf.get((base + i) >>> 0) !== 0) return true
+  return false
+}
+
+/** The primitives whose root enters residency stamped (`Records.arrives`), noted before any page is
+ *  written: the journal may name a finer page ahead of its root. One that holds a record is none:
+ *  another placement, or another root, shows it whole, and a dither would open holes there. No
+ *  record is written meanwhile, so each primitive's are walked once, however many of its pages land. */
+const noteArrived = (r: Records, target: InfoTarget) => {
+  const { arrives, arrived, clusters } = r
+  if (!arrives || !clusters.touched.count) return
+  const walked = new Set<number>()
+  for (let i = 0; i < clusters.touched.count; i++) {
+    const page = clusters.touched.pages[i],
+      rec = r.recordOf(page)
+    if (!rec || clusters.residentFlag(page) === 1 || !arrives(rec)) continue
+    if (!isResident(target, page, rec, clusters.offsetOf(page))) continue
+    const rank = rootOfPacked(target.placement, page)
+    // A copy of a mesh drawn already is told by its root's own record, before any walk of them all.
+    if (rank < 0 || r.slotOf.get(infoOf(target, page)) !== 0) continue
+    const base = baseOf(target, rank)
+    if (arrived.has(base) || walked.has(base)) continue
+    walked.add(base)
+    if (!isWritten(r, target, rank)) arrived.set(base, r.clock?.() ?? 0)
+  }
+}
+
+/** When page `page`, entering residency, is stamped as arrived: now for a root the session stamps;
+ *  for a finer page while its root's dither runs, the root's time, so the mesh goes on appearing
+ *  where the root stood; never otherwise — it replaces a row shown whole. */
+const arrivalOf = (r: Records, target: InfoTarget, page: number, rec: PageRec) => {
+  if (r.arrives?.(rec)) return r.clock?.() ?? 0
+  if (!r.arrived.size || rec.transparent) return undefined
+  const rank = rootOfPacked(target.placement, page)
+  return rank < 0 ? undefined : r.arrived.get(baseOf(target, rank))
+}
+
 /** The pages the cache named, in the order of the journal (`touched`), and those a source let go
  *  for good named with them (`PageRec.left`): resident no more, their records let go whatever
  *  their slot holds — another source's pages may share it. */
 const followTouched = (r: Records, target: InfoTarget) => {
   const { clusters } = r
   const { touched } = clusters
+  noteArrived(r, target)
   for (let i = 0; i < touched.count; i++) {
     const page = touched.pages[i],
       rec = r.recordOf(page)
     if (!rec) continue
     const offset = clusters.offsetOf(page),
-      seated = seatedAt(target, page),
-      resident = offset >= 0 && !awaitsPageBytes(rec) && !rec.left && seated
+      resident = isResident(target, page, rec, offset)
     // A page that draws from no cluster record of its own, or that no placement holds, keeps none.
     const n = drawsFromRecord(rec) ? infoOf(target, page) : -1
     const wasResident = clusters.residentFlag(page) === 1
     if (n >= 0) {
       // A page entering residency is stamped as it arrives where the session asks it.
-      if (resident) ensure(r, n, page, rec, offset, !wasResident && !!r.arrives?.(rec))
+      const arrival = resident && !wasResident ? arrivalOf(r, target, page, rec) : undefined
+      if (resident) ensure(r, n, page, rec, offset, arrival)
       else release(r, n)
     }
     setResident(r, page, rec, resident)
     // A page that keeps its flag but moved in its slot is still announced: the image reads it.
     if (resident && wasResident) r.onResidenceChange(rec, page)
-    followRefusal(r, page, rec, seated)
+    followRefusal(r, page, rec, seatedAt(target, page))
   }
 }
 
@@ -503,6 +554,7 @@ export function createClusterResidency(options: ClusterResidencyOptions) {
     epochHeld: 0,
     stage: undefined,
     stamped: new Map(),
+    arrived: new Map(),
   }
   return joined({
     sync: () => syncRecords(r),
