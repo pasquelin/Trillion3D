@@ -112,7 +112,7 @@ test('the camera’s deformation binds its own clusters, and a steady image make
   assert.equal(camera.buffer, rt.vis.gpuBins!.workBuffer)
   assert.equal(boundAt(camera.group, DEFORMATION_BINDING.pages), rt.vis.pageTable)
   // The image tag the three dispatches read, sent once: the image number plus one, so a zeroed
-  // result block never reads as written (`tagOf`, 257c226d3c).
+  // result block never reads as written (`tagOf`, 5d5ad82f4f).
   const sent = gpu.writes.slice(writes).filter(({ buffer }) => buffer.label.includes('deformation'))
   assert.deepEqual(
     sent.map(({ data }) => Array.from(data as ArrayLike<number>)),

@@ -2,7 +2,7 @@
 // copied arrays or swaps between its meshes, at any stage of the opening, the session is handed no
 // page that is gone, opens, and draws every mesh — and so does the next one. Where a mesh read again
 // could wear a resource let go while its read awaited it — another mesh of the burst leaving it, or,
-// before 257c226d3c, the first resource taking with it the refinement the mesh moved to —: the
+// before 5d5ad82f4f, the first resource taking with it the refinement the mesh moved to —: the
 // opening read a page gone (`HELD_PAGE_RELEASED`), failed, and every opening after it failed on the
 // same page; the world stayed dead (#1286).
 import test, { mock } from 'node:test'
