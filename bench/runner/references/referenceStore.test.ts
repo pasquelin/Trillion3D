@@ -9,9 +9,14 @@ import {
   REFERENCES_DIR,
   REFERENCE_IMAGES_DIR,
   REFERENCE_SCENES,
+  imageSettings,
   referenceRun,
+  settingsMismatch,
   uncommittedChanges,
+  type ReferenceRecord,
 } from './referenceStore.ts'
+import { readOptions } from '../harness/options.ts'
+import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 
 test('a record rewritten by the same run leaves the tree clean, any other change does not', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'reference-tree-'))
@@ -64,4 +69,13 @@ test('--references and --scene without a value are refused by name, the flag aft
     assert.throws(() => referenceRun([`--${name}`, '--visible']), refused, 'a flag after it')
   }
   assert.deepEqual(referenceRun(['--references=/tmp/refs', '--visible']).rest, ['--visible'])
+})
+
+test('a record drawn before a switch existed is comparable with the switch off, never on', () => {
+  const settings = readOptions(['--translucent-shadows', 'off'], REPOSITORY_ROOT).settings
+  const { translucentShadows: _, ...older } = imageSettings(settings)
+  const record = { settings: older } as unknown as ReferenceRecord
+  assert.deepEqual(settingsMismatch(record, settings), [])
+  const traced = readOptions(['--translucent-shadows', 'on'], REPOSITORY_ROOT).settings
+  assert.deepEqual(settingsMismatch(record, traced), ['translucentShadows'])
 })
