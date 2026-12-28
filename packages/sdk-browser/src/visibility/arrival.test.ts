@@ -25,6 +25,7 @@ import { FLAG_MASK } from './types.ts'
 import type { PageRec } from '../geometry/selection/types.ts'
 import { createClusterState } from '../geometry/cluster/clusterState.ts'
 import { residencyOf } from '../geometry/cluster/clusterResidency.fixture.ts'
+import { infoTarget, page } from './arrival.fixture.ts'
 import { stampsArrival } from '../frame/render/arrivalDither.ts'
 import { handOver } from '../geometry/streaming/handOver.ts'
 import type { WebgpuPagesCore } from '../frame/backend/runtime.ts'
@@ -53,22 +54,6 @@ test('the share shown grows from none to whole over the dither’s time, through
     assert.equal(arrivalShare(word, at - 0.02), 0)
   }
 })
-
-/** The words a fake device's info buffer holds, as the sync writes them. */
-function infoTarget(records: number) {
-  const words = new Uint32Array(records * CLUSTER_INFO_WORDS)
-  const device = {
-    queue: {
-      writeBuffer(_: GPUBuffer, offset: number, data: Uint32Array, from = 0, size?: number) {
-        words.set(data.subarray(from, from + (size ?? data.length - from)), offset / 4)
-      },
-    },
-  } as unknown as GPUDevice
-  return { words, device }
-}
-
-const page = (url: string, more: Partial<PageRec>) =>
-  ({ url, geometryPage: { url }, attributes: {}, material: {}, ...more }) as unknown as PageRec
 
 test('a root entering residency is stamped where the session asks it, its stamp cleared once its dither ran', () => {
   const pages = [page('root', { parentError: null }), page('leaf', { parentError: 0.1 })]
@@ -111,7 +96,7 @@ test('a root entering residency is stamped where the session asks it, its stamp 
   slot = 0
   sync()
   assert.equal(arrival(0), arrivalWord(10, false), 'the root stamped, opaque')
-  assert.equal(arrival(1), 0, 'a finer level is never stamped')
+  assert.equal(arrival(1), arrivalWord(10, true), 'a finer level that lands with its root too')
   assert.equal(residency.arriving, true)
   // Named again in its slot: not arriving, its stamp kept.
   sync()
