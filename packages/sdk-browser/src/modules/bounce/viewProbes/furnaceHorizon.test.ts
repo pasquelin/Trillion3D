@@ -12,7 +12,7 @@
 // Read at the texels' centres, a flat probe along the octahedron's axis read 0.937 under either law: sixteen texels straddle its
 // horizon corner to corner, their centres on it, and the light of their halves above was read at z = 0 (none of the cosine's) and at
 // 3z² − 1 = −1; the landing spread the light of the grazing directions into them and under them. The law with every direction asked
-// (502e82bcd7's) traces a fifth of a flat probe's rays below its plane (the lobes' spill over the 0.005 minimum): what lies below then
+// (86a8416e18's) traces a fifth of a flat probe's rays below its plane (the lobes' spill over the 0.005 minimum): what lies below then
 // leaks into the texels the horizon cuts.
 import test from 'node:test'
 import assert from 'node:assert/strict'

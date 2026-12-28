@@ -16,12 +16,12 @@ import {
 /** What the scene below drew, frame by frame — two active ragdolls, one held at half, both hit,
  *  the second let go limp —, every reflex at 0: their controller never runs (`jolt_reflex_visits`),
  *  the drive is the plain active ragdoll's. Equal on Jolt v5.6.0 to develop's module before the
- *  reflexes (d9ad1546c9, e16e71b3); recorded again on Jolt 6a985659, whose contacts' friction
- *  moved every step; again on the modules built at a65f3143cc, whose parts cast along their
- *  motion (59d697adcf) — it read 'e72b2104' on those of c2ac1abd04, after the physics built since
- *  its recording at c8aab756d4 —; and again on those built at 50e47036e1, whose parts run at the
- *  masses the page holds within twice their parent's (2c5a5267b9), their inertia conditioned to
- *  their arms (50e47036e1); and again on the world's 5 mm penetration slop, which its parts land
+ *  reflexes (6b3d3b5921, e16e71b3); recorded again on Jolt 6a985659, whose contacts' friction
+ *  moved every step; again on the modules built at 53a52dda3b, whose parts cast along their
+ *  motion (2499917363) — it read 'e72b2104' on those of 95807813cc, after the physics built since
+ *  its recording at 1943686ba0 —; and again on those built at fafcacbd3c, whose parts run at the
+ *  masses the page holds within twice their parent's (1a3323b921), their inertia conditioned to
+ *  their arms (fafcacbd3c); and again on the world's 5 mm penetration slop, which its parts land
  *  and rest at ('d484e9ec' at 2 cm before). That the drive is the plain one is the visits' count,
  *  unmoved. */
 const PLAIN_ACTIVE = 'a03986ad'
