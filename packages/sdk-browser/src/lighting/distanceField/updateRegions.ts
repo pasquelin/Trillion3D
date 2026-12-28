@@ -7,7 +7,9 @@ import {
   WORLD_FIELD_MAX_CLIPMAPS,
 } from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import type { RefinedCopies } from './objectTakes.ts'
 import { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes } from './objectTracker.ts'
+import { cellMarker, MOST_COPIES, takeCells, type MarkedCells } from './refinedCells.ts'
 import {
   holdBox,
   keepReaching,
@@ -31,8 +33,8 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *
  * A clipmap is a cube centred on the camera, snapped to a whole page; as the camera moves it
  * scrolls — its contents are not moved, only addressed with an offset, and the slab the camera
- * uncovered is composited — and a placement that changed names the region it changed, its mesh's
- * shape among the changes (a finer mip it wanted, `noteRefined`). A clipmap is composited whole
+ * uncovered is composited — and a placement that changed names the region it changed. A mesh that
+ * took a mip changes the shape of its copies, composited again a few cells a frame (`refinedCells.ts`). A clipmap is composited whole
  * when it has never been, when the settings or the scene changed under it, on request, and when
  * too many regions changed; the page tables and the free list begin again only on a frame that
  * composites every clipmap whole (`forcedFrame`), never under one composited whole at its turn,
@@ -77,6 +79,8 @@ interface ClipmapMemory {
   token: unknown
   /** The regions changed since this clipmap last updated, per cache. */
   modified: [number[], number[]]
+  /** The cells that hold a copy whose mesh took a mip, not composited since (`refinedCells.ts`). */
+  refined: MarkedCells
   /** Whether this frame composites it whole whatever its turn. */
   forced: boolean
   /** The mip factor its coarse mip was last propagated at; 0 before. */
@@ -93,6 +97,8 @@ export function createRegionState() {
     pendingReset: false,
     forcedOnce: false,
     updatedThisFrame: false,
+    /** Whether a clipmap holds cells to composite again (`ClipmapMemory.refined`). */
+    refining: false,
     cameraOffset: [0, 0, 0] as Vec3,
     previousOrigin: undefined as Vec3 | undefined,
     clipmaps: Array.from({ length: WORLD_FIELD_MAX_CLIPMAPS }, (): ClipmapMemory => ({
@@ -102,6 +108,7 @@ export function createRegionState() {
       separately: true,
       token: undefined,
       modified: [[], []],
+      refined: new Map(),
       forced: false,
       mipFactor: 0,
     })),
@@ -120,6 +127,12 @@ export interface RegionInputs {
   readonly delta: number
   /** The regions changed since the last frame, per cache. */
   readonly modified: ModifiedBoxes
+  /** The camera's world matrix. */
+  readonly view: ArrayLike<number>
+  /** Whether every marked cell is composited again at once, as a barrier asks (`MeshFieldFrame.barrier`). */
+  readonly barrier?: boolean
+  /** The copies whose mesh took a mip, its first among them where its field just landed; none where none did. */
+  readonly refined?: RefinedCopies
   /** A token that changes when the scene's meshes or their fields were remade. */
   readonly token: unknown
   /** Whether a buffer the field shares was made anew: every clipmap is composited whole. */
@@ -295,6 +308,26 @@ function holdRegions(
   }
 }
 
+/** Marks in each clipmap, where it stands, the copies whose mesh took a mip, and holds the regions of the cells the frame
+ *  composites again (`refinedCells.ts`), with the static ones where those are kept apart: the movable clipmap inherits them. */
+function refineRegions(state: RegionState, input: RegionInputs) {
+  const { settings, clipmaps, refined, view } = input
+  if (!refined && !state.refining) return
+  const cache = settings.worldFieldCacheMostlyStaticSeparately ? CACHE_STATIC : CACHE_FULL
+  const held = state.clipmaps.slice(0, clipmaps)
+  const places = held.map(({ lastOrigin }, index) => placedAt(settings, index, lastOrigin))
+  const marks = held.map(({ refined }, index) =>
+    cellMarker(refined, settings, places[index], index),
+  )
+  refined?.((copy) => marks.forEach((mark) => mark(copy)))
+  let left = input.barrier ? Infinity : MOST_COPIES
+  for (const ahead of [true, false])
+    held.forEach(({ refined, modified }, index) => {
+      left = takeCells(refined, places[index], modified[cache], left, view, ahead)
+    })
+  state.refining = held.some(({ refined }) => refined.size)
+}
+
 const samePages = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
 
 /** Plans clipmap `index` at its turn, or on a frame that composites it whole whatever its turn: where
@@ -312,6 +345,7 @@ function planTurn(state: RegionState, input: RegionInputs, index: number, own: C
     state.initialized = true
     state.pendingReset = true
     memory.token = input.token
+    memory.refined.clear()
   }
   for (let cache = separately ? CACHE_STATIC : CACHE_FULL; cache <= CACHE_FULL; cache++)
     planCache(input, memory, {
@@ -403,6 +437,7 @@ export function planRegions(state: RegionState, input: RegionInputs): RegionPlan
   }
   const plans: [ClipmapPlan[], ClipmapPlan[]] = [[], []]
   const forced = forcedFrame(state, input)
+  refineRegions(state, input)
   for (let index = 0; index < input.clipmaps; index++)
     planClipmap(state, input, index, plans, forced)
   state.forcedOnce = false

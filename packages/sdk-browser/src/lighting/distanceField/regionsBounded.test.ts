@@ -3,6 +3,7 @@
 // few regions is planned as each was named.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import { numClipmaps } from '../../../../sdk-core/src/lighting/worldField.ts'
@@ -61,6 +62,7 @@ function planned(frames: number, named: (frame: number) => number[], eye = (_: n
         settings,
         clipmaps,
         origin: eye(frame),
+        view: IDENTITY_MATRIX4,
         frame,
         delta: 1 / 60,
         modified,
