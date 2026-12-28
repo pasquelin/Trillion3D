@@ -23,6 +23,7 @@ export function createHeldSlots<E extends Slotted>(
   rankOfRoot: (root: TrackedRoot, roots: readonly TrackedRoot[]) => number,
 ) {
   const written = createWrittenItems(),
+    { listed } = written,
     owed = new Set<E>()
   let entries: (E | undefined)[] = [],
     roots: readonly TrackedRoot[] = []
@@ -32,9 +33,8 @@ export function createHeldSlots<E extends Slotted>(
   }
   /** Lists the slots the writes `from` to `to`, less one, name; false where they name too many or no root. */
   const listWritten = (from: number, to: number) => {
-    if (from !== to) return written.take(entries.length, owners, from, to, writtenRank)
-    written.listed.clear()
-    return true
+    listed.clear()
+    return from === to || written.take(entries.length, owners, from, to, writtenRank)
   }
   /** `entry` was read again: it takes its ranks, and is owed a poll. */
   const read = (entry: E) => {
@@ -43,6 +43,8 @@ export function createHeldSlots<E extends Slotted>(
     owed.add(entry)
   }
   return {
+    /** The placements owed a poll, emptied once they had it. */
+    owed,
     at: (slot: number) => entries[slot],
     relisted(list: readonly TrackedRoot[], all: (E | undefined)[]) {
       roots = list
@@ -52,8 +54,8 @@ export function createHeldSlots<E extends Slotted>(
     },
     named(from: number, to: number) {
       if (!listWritten(from, to)) return undefined
-      const { list, count } = written.listed
-      return Array.from({ length: count }, (_, k) => entries[list[k]]).filter((entry) => !!entry)
+      const slots = Array.from(listed.list.subarray(0, listed.count))
+      return slots.flatMap((slot) => entries[slot] ?? [])
     },
     /** The placements of `among` were read again, and `fresh` with them for the first time, from `list`. */
     patched(list: readonly TrackedRoot[], among: readonly E[], fresh: readonly E[]) {
@@ -70,13 +72,9 @@ export function createHeldSlots<E extends Slotted>(
      *  all is due. */
     due(from: number, to: number) {
       if (!listWritten(from, to)) return undefined
-      const { listed } = written
       for (const { slot } of owed) listed.add(slot)
       if (owed.size) listed.list.subarray(0, listed.count).sort()
       return listed
     },
-    owing: () => owed.size > 0,
-    /** Every placement due was polled. */
-    polled: () => owed.clear(),
   }
 }
