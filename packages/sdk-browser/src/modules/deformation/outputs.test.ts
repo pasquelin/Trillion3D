@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  createRootHasOutputs,
   assignDeformationOutputs,
   deformCountWord,
   deformOutputWord,
@@ -84,6 +85,25 @@ test('the roots of one batch ask its meshes whether they animate once, not once 
 })
 
 // The words a page's record (the placements' outputs) and a span put to name an output.
+test('the pages of a primitive are read once, whatever its placements: a join of thousands reads no more', () => {
+  let read = 0
+  const pages = Array.from({ length: 50 }, (_, i) =>
+    Object.defineProperty(page(`p${i}`, 3, false), 'geometryPage', {
+      get: () => (read++, { vertexCount: 3 }),
+    }),
+  )
+  const reads = (placements: number) => {
+    const roots = Array.from({ length: placements }, () => rootOf(pages)),
+      hasOutputs = createRootHasOutputs()
+    read = 0
+    assert.ok(!roots.some(hasOutputs))
+    assert.deepEqual(assignDeformationOutputs(roots), [])
+    assert.ok(roots.every((root) => root.deformationOutputs === undefined))
+    return read
+  }
+  assert.equal(reads(200), reads(1))
+})
+
 test('a page and a span name an output by its words', () => {
   const own: DeformationOutput = { from: 34, count: 3 },
     pool = { from: 100, count: 7, pool: {} } as DeformationOutput,
