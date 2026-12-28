@@ -229,7 +229,8 @@ function resizePlacements(
   s.leadMoving.fill(0)
   s.leadCasts.fill(UNWEIGHED)
   s.moving = new Uint8Array(room)
-  rootWritten()
+  // Grown, whether a placement moves reads as it did for every rank (`appendPlacements`).
+  if (!s.count || placements < s.count) rootWritten()
   s.poses = new Float64Array(room * 16)
   s.lastMoved = new Uint32Array(room)
   s.left = new Uint8Array(room)
