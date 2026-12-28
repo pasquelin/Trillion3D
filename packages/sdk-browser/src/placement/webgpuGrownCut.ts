@@ -97,7 +97,7 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
     firstRank = selectionRoots.length
   // A class move's generation among them replaces the one its rows draw, read before they join.
   const landed = landedClassMoves(rt, added)
-  joinAdded(rt, added, first, firstRank, ready.cut.worldCapacity)
+  joinAdded(rt, added, first, firstRank, ready.cut)
   // Taken in place, the running cut already holds them; else the cut made over them replaces it,
   // the poses it keeps of the running one each at its new rank.
   const followed = !!rt.run.gpuSelection?.world
@@ -124,19 +124,22 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
 
 /** `added` join every list the session reads by rank, behind rank `firstRank` and packed page
  *  `first`: the roots, the packed catalogue and its cluster arrays, the deformation's records, the
- *  transparent pass, the placements' records, the worlds — laid out for every placement the cut's
- *  tables hold, `worlds` —, and the shadow mobility. */
+ *  transparent pass, the placements' records, the worlds — laid out for every placement the tables of
+ *  `cut`, which holds them, do —, and the shadow mobility. */
 function joinAdded(
   rt: WebgpuPagesRuntime,
   added: readonly ClusterRoot<PageRec>[],
   first: number,
   firstRank: number,
-  worlds: number,
+  cut: GpuSelection,
 ) {
   const { layout } = rt
   joinRoots(rt, added)
   layout.blendedPageCount += blendedPageCountOf(added)
-  layout.clusters.addPages(first)
+  layout.clusters.addPages(first, added, {
+    seated: (i) => cut.seats?.seated(firstRank + i) ?? true,
+    refused: rt.services.residency.refused,
+  })
   // Their records join the deformation's, before the blended items name them; the pool lays its
   // tail out for them once these exist, and the placements' records are made for them.
   const copies = takeGrownCopies(rt)
@@ -150,7 +153,7 @@ function joinAdded(
   layout.clusters.placementInfo.layOut(layout.selectionRoots.length)
   // The worlds the cut takes, laid out for every placement its tables hold: a growth into its room
   // keeps them, one past it lays them out once more.
-  layOutWorlds(layout, Math.max(1, layout.selectionRoots.length, worlds))
+  layOutWorlds(layout, Math.max(1, layout.selectionRoots.length, cut.worldCapacity))
   followPlacementMobility(rt)
 }
 

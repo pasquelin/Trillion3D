@@ -150,8 +150,10 @@ test('a row whose geometry changes, an actor that leaves and one that arrives wh
   try {
     rt.context.slotFloor = 4096
     load(0, 10)
-    // The world's actors join as the rows a scene gains.
-    appendAll(growing(rt).roots, roots.slice(selectionRoots.length))
+    // The world's actors join as the rows a scene gains, their pages filed first (`growCatalogue`).
+    const actors = roots.slice(selectionRoots.length)
+    for (const { pages } of actors) rt.setup.tracking.append([...pages])
+    appendAll(growing(rt).roots, actors)
     const [opened] = rt.context.draws,
       rows = selectionRoots.slice(0, 2)
     askNodeRoom(rt)
