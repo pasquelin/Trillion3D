@@ -78,10 +78,10 @@ impl DagStrategy {
 /// the mesh; `pieces`: the end of each one's triangles among the source's, in order — each object a
 /// merged mesh places —; none, the whole mesh one piece), and the cell whose faces it is read on
 /// too (`cell`: a merged actor's, its cell's box on its grid, where its neighbour's mesh meets it;
-/// none for a primitive), and whether the one cluster a mesh coarsens to is thinned further, down to
-/// a few triangles, for a mesh smaller on screen than its last cluster has triangles (`thin_root`,
-/// `levels/thin.rs`; what a page makes at run time asks for it, a cook does not: its caches keep
-/// their bytes); the defaults for a strategy alone.
+/// none for a primitive), and whether the one cluster a mesh coarsens to is thinned further, for a
+/// mesh smaller on screen than its last cluster has triangles (`thin_root`, `levels/thin.rs`): what
+/// a page makes at run time asks for it, a cook does not, so its caches keep their bytes. The
+/// defaults are for a strategy alone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DagSettings<'a> {
     pub strategy: DagStrategy,
