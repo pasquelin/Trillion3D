@@ -6,4 +6,4 @@ import { compileCache, sourceOf, TEST_SCENES } from '../../native/scene-caches.t
 const scene = TEST_SCENES['hair-strands']
 nativeCompiler()
 await writeHairStrands(sourceOf(scene), hairStrandsExample())
-compileCache(scene)
+await compileCache(scene)
