@@ -13,7 +13,7 @@ const THINNEST: usize = 8;
 
 /// The triangles a lone root of `triangles` is thinned to; none once a solve that few would not
 /// halve it.
-pub(super) fn thinner(triangles: usize) -> Option<usize> {
+pub(in crate::dag) fn thinner(triangles: usize) -> Option<usize> {
     (triangles > 2 * THINNEST).then(|| (triangles / 4).max(THINNEST))
 }
 
