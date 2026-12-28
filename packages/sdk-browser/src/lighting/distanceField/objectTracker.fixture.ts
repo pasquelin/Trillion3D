@@ -10,10 +10,7 @@ export const field = {
   max: [1, 1, 1],
   mostlyTwoSided: false,
 } as unknown as MeshField
-export const atlas = {
-  reference: () => 0,
-  release: () => undefined,
-} as unknown as AtlasState
+export const atlas = { reference: () => 0, release: () => undefined } as unknown as AtlasState
 
 export type Root = { -readonly [K in keyof TrackedRoot]: TrackedRoot[K] }
 
