@@ -16,8 +16,15 @@ import { holdBox, MAX_PARTIAL_REGIONS, reaches, type Placed } from './regionBoun
  * larger than its smallest mesh (`minMeshRadius`): the others mark nothing in it.
  */
 
-/** The cells a frame composites again, at most, in all the clipmaps. */
-export const MOST_CELLS = 8
+/** The copies a frame composites again, about, each counted in every cell it marked, in all the clipmaps: the pass's time
+ *  follows them. */
+export const MOST_COPIES = 32_768
+
+/** What a cell counts for, at least: its pages are composited whatever they hold. */
+const LEAST_COPIES = MOST_COPIES / 64
+
+/** The marked cells of a clipmap, each with the marks it took. */
+export type MarkedCells = Map<number, number>
 
 /** A cell is held by the low bits of its place along each axis, more cells than a clipmap reaches: it reaches one of that place. */
 const BITS = 6
@@ -27,7 +34,7 @@ const cellOf = ({ pageSize }: Placed) => CELL_PAGES * pageSize
 
 /** What marks in `cells` the cells of the clipmap at `where` that a copy whose mesh took a mip reaches, where the clipmap holds the
  *  copy. A clipmap that takes the copy later composites it from the mips held then. */
-export function cellMarker(cells: Set<number>, settings: WorldFieldSettings, where: Placed) {
+export function cellMarker(cells: MarkedCells, settings: WorldFieldSettings, where: Placed) {
   const { min, max, influence, extent } = where
   const box = [...min, ...max]
   const voxel = (2 * extent) / clipmapResolution(settings)
@@ -44,31 +51,43 @@ export function cellMarker(cells: Set<number>, settings: WorldFieldSettings, whe
     if (placedRadius(copy, root.placement) <= smallest || !reaches(copy, 0, box, influence)) return
     for (let z = first(copy, 2); z <= last(copy, 2); z++)
       for (let y = first(copy, 1); y <= last(copy, 1); y++)
-        for (let x = first(copy, 0); x <= last(copy, 0); x++)
-          cells.add(((((z & WRAP) << BITS) | (y & WRAP)) << BITS) | (x & WRAP))
+        for (let x = first(copy, 0); x <= last(copy, 0); x++) {
+          const cell = ((((z & WRAP) << BITS) | (y & WRAP)) << BITS) | (x & WRAP)
+          cells.set(cell, (cells.get(cell) ?? 0) + 1)
+        }
   }
 }
 
-/** Takes at most `most` of the marked `cells` of the clipmap at `where`, the nearest to its centre first: the light by the camera
- *  waits for none of the others. Their regions are added to `held`; how many are left to take of `most`. */
-export function takeCells(cells: Set<number>, where: Placed, held: number[], most: number) {
-  if (!most || !cells.size) return most
+/** Takes marked `cells` of the clipmap at `where` until they hold `most` copies: those `ahead` of the camera whose world matrix is
+ *  `view`, or those behind it, the nearest to the clipmap's centre first. Their regions are added to `held`; how many copies are left
+ *  to take. */
+export function takeCells(
+  cells: MarkedCells,
+  where: Placed,
+  held: number[],
+  most: number,
+  view: ArrayLike<number>,
+  ahead: boolean,
+) {
+  if (most <= 0 || !cells.size) return most
   const size = cellOf(where)
   // The influence range grows a region: drawn in by more than it, the cell's names its own pages alone.
   const inset = (where.influence * 5) / 4
-  const placed = Array.from(cells, (cell) => {
+  const placed = Array.from(cells, ([cell, copies]) => {
     const low = where.min.map((min, k) => {
       const first = Math.floor(min / size)
       return (first + (((cell >> (k * BITS)) - first) & WRAP)) * size
     })
     const [x, y, z] = low.map((at, k) => at + size / 2 - where.snapped[k])
-    return { cell, low, apart: length3(x, y, z) }
-  })
-  const taken = placed.sort((a, b) => a.apart - b.apart).slice(0, most)
-  for (const { cell, low } of taken) {
+    const seen = x * view[8] + y * view[9] + z * view[10] < size
+    return { cell, copies, low, apart: length3(x, y, z), seen }
+  }).filter(({ seen }) => seen === ahead)
+  for (const { cell, copies, low } of placed.sort((a, b) => a.apart - b.apart)) {
+    if (most <= 0) break
+    most -= Math.max(copies, LEAST_COPIES)
     cells.delete(cell)
     const box = [...low.map((at) => at + inset), ...low.map((at) => at + size - inset)]
     holdBox(held, MAX_PARTIAL_REGIONS, box, 0)
   }
-  return most - taken.length
+  return most
 }
