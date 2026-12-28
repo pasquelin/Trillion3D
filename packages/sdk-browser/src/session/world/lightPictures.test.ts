@@ -59,6 +59,7 @@ test('the world’s lights name the pictures their shown rectangles hold', () =>
   const api = {
     addLight: (light: SceneLight) => void added.push(light),
     setLight: () => {},
+    replaceLight: () => {},
     removeLight: () => {},
   }
   scene.updateMatrixWorld(true)

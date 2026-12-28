@@ -8,8 +8,13 @@ import { SUBSURFACE_FLAG } from '../../../materials/surface/subsurface.ts'
 import { unpackLight } from '../../../gpu/core/smallFloatWgsl.ts'
 import { DEFERRED_BINDINGS } from '../../deferred/bindings.ts'
 import { VIEW_WGSL } from '../../deferred/worldAtWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 import { SP_BENT_WGSL } from './historyWgsl.ts'
-import { SCREEN_CLOSURES_GATHERED, VIEW_PROBE_FORMATS as F } from './viewProbeLayout.ts'
+import {
+  SCREEN_CLOSURES_GATHERED,
+  SCREEN_RAYS_OPENNESS,
+  VIEW_PROBE_FORMATS as F,
+} from './viewProbeLayout.ts'
 
 /** The occlusion an albedo makes of an occlusion `ao` (`bouncedOcclusion`): a surface lit by the light that bounced off the occluders. */
 export const BOUNCED_OCCLUSION = wgslBlock(
@@ -36,12 +41,45 @@ export const screenFoliageStatement = (cut: { thin: boolean; models: boolean }) 
     ].join('||') || 'false'
   };`
 
+const APPLIED_IN_INTEGRATION = `/** Whether the probes' integration applied the near occlusion to their light and their rough specular (\`viewProbes.w\` bit 2): the lighting applies none. */
+fn screenAppliedInIntegration()->bool{return (u32(view.viewProbes.w)&4u)!=0u;}
+`
+/** The specular occlusion of the probes' rough specular, as the function `signature` opens, `word` naming the pixel's words where it does not take them. */
+const specularOcclusionText = (
+  signature: string,
+  word = '',
+) => `/** The share of the cone of angle \`arc0\` that the cone of angle \`arc1\` covers, their axes \`between\` apart (an approximation, smooth). */
+fn screenConeIntersection(arc0:f32,arc1:f32,between:f32)->f32{
+ let difference=abs(arc0-arc1);
+ return smoothstep(0.0,1.0,1.0-saturate((between-difference)/max(arc0+arc1-difference,1e-6)));
+}
+/** The share of a pixel's specular reflection the open sky leaves it: the cone of the reflection of the view \`V\` about the normal \`N\`
+ *  (the width of a lobe of roughness \`rough\` — a tenth at least — times pi) against the cone of the open sky the occlusion found (its
+ *  amount times pi, along the bent normal, the angle between their axes taken by \`fastAcos\`), none where the sky is almost shut (the amount under a tenth of a turn, faded in over a fifth). */
+fn ${signature},N:vec3f,V:vec3f,rough:f32)->f32{
+${word} if(word.w==0u||screenAppliedInIntegration()){return 1.0;}
+ let sky=spBentUnpack(word.w);
+ let reflection=reflect(-V,N);
+ let between=fastAcos(dot(sky.xyz,reflection));
+ let unoccluded=sky.w*PI;
+ let covered=screenConeIntersection(max(rough,0.1)*PI,unoccluded,between);
+ return mix(0.0,covered,saturate((unoccluded-0.1)/0.2));
+}
+`
+/** The lighting's own, from the words a pass read itself: the one that says what a mirrored view reflects. */
+export const SCREEN_SPECULAR_OCCLUSION_WGSL = wgslBlock(
+  'SCREEN_SPECULAR_OCCLUSION_WGSL',
+  [SP_BENT_WGSL, VIEW_WGSL, PI, fastAcos],
+  `${APPLIED_IN_INTEGRATION}${specularOcclusionText('screenSpecularOcclusionOf(word:vec4u')}`,
+)
+
 const SCREEN_INDIRECT_DEPS = [
   lambertDiffuse,
   clampToExtent,
   unpackLight,
   SP_BENT_WGSL,
   VIEW_WGSL,
+  VIEW_PRE_EXPOSED_WGSL,
   PI,
   BOUNCED_OCCLUSION,
   fastAcos,
@@ -74,14 +112,14 @@ const screenNearBounceReads = (closures: boolean) =>
   closures
     ? `fn screenNearBounceAt(coord:vec2i)->vec3f{
  if(screenClosure==0u||!screenClosuresGathered()){
-  return textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb;
+  return unPreExposed(textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb);
  }
- return textureLoad(screenNearBounceClosures,clampToExtent(coord,vec2i(textureDimensions(screenNearBounceClosures).xy)),screenClosure,0).rgb;
+ return unPreExposed(textureLoad(screenNearBounceClosures,clampToExtent(coord,vec2i(textureDimensions(screenNearBounceClosures).xy)),screenClosure,0).rgb);
 }
 @group(0) @binding(${DEFERRED_BINDINGS.screenNearBounceClosures}) var screenNearBounceClosures:texture_2d_array<f32>;
 `
     : `fn screenNearBounceAt(coord:vec2i)->vec3f{
- return textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb;
+ return unPreExposed(textureLoad(screenNearBounce,clampToExtent(coord,vec2i(textureDimensions(screenNearBounce)))).rgb);
 }
 `
 
@@ -92,34 +130,22 @@ const screenIndirectText = (
 ${screenNearBounceReads(closures)}fn screenOcclusionOf(word:vec4u)->f32{return select(0.0,max(spBentUnpack(word.w).w,1.0/255.0),word.w!=0u);}
 fn screenIndirectAt(coord:vec2i)->vec4f{
  let word=screenWordsAt(coord);
- return vec4f(unpackLight(word.x),screenOcclusionOf(word));
+ return vec4f(unPreExposed(unpackLight(word.x)),screenOcclusionOf(word));
 }
-fn screenRoughAt(coord:vec2i)->vec3f{return unpackLight(screenWordsAt(coord).y);}
-fn screenBackAt(coord:vec2i)->vec3f{return unpackLight(screenWordsAt(coord).z);}
-/** The share of the cone of angle \`arc0\` that the cone of angle \`arc1\` covers, their axes \`between\` apart (an approximation, smooth). */
-fn screenConeIntersection(arc0:f32,arc1:f32,between:f32)->f32{
- let difference=abs(arc0-arc1);
- return smoothstep(0.0,1.0,1.0-saturate((between-difference)/max(arc0+arc1-difference,1e-6)));
-}
-/** The share of a pixel's specular reflection the open sky leaves it: the cone of the reflection of the view \`V\` about the normal \`N\`
- *  (the width of a lobe of roughness \`rough\` — a tenth at least — times pi) against the cone of the open sky the occlusion found (its
- *  amount times pi, along the bent normal, the angle between their axes taken by \`fastAcos\`), none where the sky is almost shut (the amount under a tenth of a turn, faded in over a fifth). */
-fn screenSpecularOcclusion(coord:vec2i,N:vec3f,V:vec3f,rough:f32)->f32{
- let word=screenWordsAt(coord);
- if(word.w==0u||screenAppliedInIntegration()){return 1.0;}
- let sky=spBentUnpack(word.w);
- let reflection=reflect(-V,N);
- let between=fastAcos(dot(sky.xyz,reflection));
- let unoccluded=sky.w*PI;
- let covered=screenConeIntersection(max(rough,0.1)*PI,unoccluded,between);
- return mix(0.0,covered,saturate((unoccluded-0.1)/0.2));
-}
-/** Whether the view's mode is the probes' occlusion alone (\`viewProbes.w\` bit 0). */
+fn screenRoughAt(coord:vec2i)->vec3f{return unPreExposed(unpackLight(screenWordsAt(coord).y));}
+fn screenBackAt(coord:vec2i)->vec3f{return unPreExposed(unpackLight(screenWordsAt(coord).z));}
+${specularOcclusionText('screenSpecularOcclusion(coord:vec2i', ' let word=screenWordsAt(coord);\n')}/** Whether the view's mode is the probes' occlusion alone (\`viewProbes.w\` bit 0). */
 fn screenOcclusionOnly()->bool{return (u32(view.viewProbes.w)&1u)!=0u;}
 /** Whether the probes gathered the light at the back of a thin surface (\`viewProbes.w\` bit 1 clear). */
 fn screenBackGathered()->bool{return (u32(view.viewProbes.w)&2u)==0u;}
-/** Whether the probes' integration applied the near occlusion to their light and their rough specular (\`viewProbes.w\` bit 2): the lighting applies none. */
-fn screenAppliedInIntegration()->bool{return (u32(view.viewProbes.w)&4u)!=0u;}
+${APPLIED_IN_INTEGRATION}/** The occlusion the ambient light (the lights of every direction, a function of the normal alone) goes under at a pixel, \`ao\` the surface's and the
+ *  image's: no more than the share of the gathering rays that met no surface, where the view's words hold it (\`viewProbes.w\` bit 4). Each direction
+ *  gives one light, the surface's its ray met or the ambient beyond. A pixel no ray left from is under \`ao\` alone. */
+fn screenAmbientOpen(coord:vec2i,ao:f32)->f32{
+ if((u32(view.viewProbes.w)&${SCREEN_RAYS_OPENNESS}u)==0u){return ao;}
+ let word=screenWordsAt(coord);
+ return select(ao,min(ao,screenOcclusionOf(word)),word.w!=0u);
+}
 /** Whether the probes' reading \`seen\` lights the pixel: they left one, and the view's mode is their light. */
 fn screenLights(seen:vec4f)->bool{return seen.a>0.0&&!screenOcclusionOnly();}
 /** The albedo the multi-bounce reads: the surface's base colour, capped. */
@@ -143,7 +169,8 @@ fn screenDiffuse(base:vec3f,diffuse:vec4f,seen:vec4f,foliage:bool)->vec3f{
 
 /**
  * WHAT THE LIGHTING READS OF THE VIEW PROBES, from the history they keep (`VIEW_PROBE_FORMATS.history`, four words a pixel, at
- * the pixel `coord` the resolve is shading): the pixel's irradiance in `rgb` and its near occlusion in `a`
+ * the pixel `coord` the resolve is shading), its light kept under the image's pre-exposure, as every light of the probes' chain is, and
+ * taken out of it here (`unPreExposed`), the lighting summing it with lights that are not: the pixel's irradiance in `rgb` and its near occlusion in `a`
  * (`screenIndirectAt`), the light of its rough specular reflection (`screenRoughAt`: the radiance of the probes along four
  * points of its specular lobe, or the diffuse light over pi, accumulated like the irradiance), the irradiance at the back of a
  * thin double-sided sheet that transmits light (`screenBackAt`; zero for any other surface), and the direction of the open sky the

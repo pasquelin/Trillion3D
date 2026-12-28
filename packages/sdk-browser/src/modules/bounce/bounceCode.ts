@@ -50,6 +50,8 @@ export const passSlot: PassSlotCode = {
     const screen = askViewProbes(rt, device)
     wakeBounce(rt, askGatherAhead(rt, device) && screen)
   },
+  // The view probes' kernels that gather for each closure of a pixel.
+  closuresLanded: (rt, device) => askViewProbes(rt, device, true),
   // The view probes' history, built over the frames it holds at most.
   settling: viewProbesSettling,
   // The module's stop and the session's close: the probes, their caches, the view probes, the

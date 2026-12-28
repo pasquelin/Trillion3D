@@ -28,8 +28,6 @@ import {
 } from './kernelWgsl.ts'
 import { CONVOLUTION_INPUT_BYTES, CONVOLUTION_INPUT_WGSL, INPUT_BINDINGS } from './inputWgsl.ts'
 import { planConvolution, type ConvolutionPlan } from './plan.ts'
-import { twiddleTable } from './twiddles.ts'
-import { writtenStorage } from '../../../../gpu/core/storageBuffer.ts'
 
 /** The longest line a transform holds: the largest power of two that two floats a value fit in the
  *  workgroup memory of a device with `bytes`, 4096 at most, and no fewer
@@ -95,18 +93,14 @@ function inputPass(device: GPUDevice) {
   return { layout, pipeline: preparedPipeline(device, descriptor) }
 }
 
-/** The table of the transform's factors on the device, for lines of `line` values. */
-function factorsBuffer(device: GPUDevice, line: number) {
-  return writtenStorage(device, BLOOM_PASS, twiddleTable(line))
-}
-
 /** The line a plan's transform is made for: the longer of its two sides, no shorter than a workgroup's
  *  threads. Both are powers of two, so is it. */
 export const transformLineOf = (plan: ConvolutionPlan) =>
   Math.max(FFT_LANES, plan.frequency[0], plan.frequency[1])
 
 /** The transform of one line length (`createTransforms`): its three stages, by name and in the order
- *  they run (`passes`), and the table of factors they read, `ready` once every stage is compiled. */
+ *  they run (`passes`), `ready` once every stage is compiled. The table of factors they read is the
+ *  convolution's that draws (`createFactors`): programs last as long as the device's handle. */
 export interface ConvolutionTransform {
   readonly stages: {
     forwardRows: ReturnType<typeof preparedComputeStage>
@@ -114,7 +108,6 @@ export interface ConvolutionTransform {
     inverseRows: ReturnType<typeof preparedComputeStage>
   }
   readonly passes: readonly PreparedStage[]
-  readonly twiddles: GPUBuffer
   readonly ready: boolean
 }
 
@@ -166,7 +159,7 @@ function compileStages(
 /**
  * THE TRANSFORM'S PROGRAMS BY LINE LENGTH, each made at its first ask: a transform holds a line in
  * workgroup memory, so the program is made for the line it transforms — a line of 1024 values holds
- * 8 KiB where the device's longest holds 16 or 32 —, with the table of factors for it. `of(line)`
+ * 8 KiB where the device's longest holds 16 or 32. `of(line)`
  * asks the device for its three stages (the frames held on them where `held`, else started, no
  * frame waiting: `compileStages`); `convolutionArriving` is the compile in flight.
  */
@@ -191,7 +184,6 @@ function createTransforms(
           (transform = {
             stages,
             passes: [stages.forwardRows, stages.convolveColumns, stages.inverseRows],
-            twiddles: factorsBuffer(device, line),
             get ready() {
               return (
                 stages.forwardRows.ready && stages.convolveColumns.ready && stages.inverseRows.ready

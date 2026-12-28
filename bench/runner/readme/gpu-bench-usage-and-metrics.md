@@ -29,9 +29,9 @@ chase` presses a game's Play, skips its film and drives its car twenty seconds; 
 adds each engine area's CPU per image. Each run plays `--repeat` fresh processes; `--engine
 <checkout>` measures another clean checkout, as it is on disk; `--engine <commit>` (any word that is
 no directory: a hash, a branch, `HEAD~2`) measures a commit of this repository while sessions write
-in the checkout: its packages, the bench's kit and the scale laws' world are exported out of git
-(`git archive`, no checkout made, `bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the
-site play shares) into `.mesure/engine/<pid>-<ref>/` (the ref as named, `HEAD~2` as `HEAD-2`),
+in the checkout: its packages, the physics library's at the commit it pins among them, the bench's
+kit and the scale laws' world are exported out of git (`git archive`, no checkout made,
+`bench/dawn/page/engineRoot.ts` `benchEngine`, the one exporter the site play shares) into `.mesure/engine/<pid>-<ref>/` (the ref as named, `HEAD~2` as `HEAD-2`),
 which every play of the run reads and no one writes, removed when the run ends, a failure or a
 catchable signal included; a run killed outright (SIGKILL, as a bound kills its group) leaves it,
 and the next run with a commit sweeps every export whose process is no live bench
@@ -42,6 +42,12 @@ A run reads its scenario once and writes it beside its report, every play readin
 side of an A/B plays a bench scene from its own tree (a commit's export), and a page's bytes are
 checked unchanged around every play (`BENCH_INPUT_MOVED`, `bench/dawn/runs/runInputs.ts`); the
 report says the page, its commit and digest, and the scenario's source (`What the plays read`).
+The library is read in whichever worktree here holds that commit; where none does, the run stops
+before its first play with the command that brings it (`submodulesOf`), as it does on a checkout whose
+submodule is empty. A play whose physics failed says so under its report's `Errors`, with whether
+the simulation still runs, and the run ends with code 1: `--dissect` too, and an A/B of two engines
+or two overrides, which names the side by its letter and gives no verdict. `--ab <setting>`, one play
+of one engine, names no side.
 What the export does not hold is read from the checkout: `node_modules` by walking up from
 `.mesure/`; a bench scene's models and their caches (`tests/fixtures/scenes`, built by `pnpm run
 compile:caches`, never in git) through a link, so a scene plays the checkout's caches; the bench's
@@ -62,7 +68,18 @@ too — programs compiled aside, maps, work done (`bench/dawn/machine/deviceAnsw
 `BENCH_DEVICE_ANSWERS` past 120 s) —, in rounds until one asked nothing more, its workers as long
 as its reads (`BENCH_WORKERS` past 30 s), its image as long as its answers move, the same frame
 seeing the same answers on every play; a timed play keeps the device's own latency, a program
-compiled aside still holding frames. A ghost run's worlds play on the engine's deterministic mode,
+compiled aside still holding frames. On either, the loading ends once no page arrives and the
+scene is whole (`bench/dawn/capture/programWait.ts`): the engine keeps an object out of its scene
+until its programs are compiled, and holds no frame, so no program compiles, the played engine says
+its joins are through (`settledOf`, `capture/worldSettles.ts`; an older one says nothing), and 20
+images were drawn since. The textures' grace counts from there too, and the settling of a variant
+waits for the same. Every such limit counts from the last program that landed; one that never lands
+ends the play by its name (`BENCH_PROGRAMS`). A capture an object may be missing from — a program
+in flight, one landed within 20 images, a join under way — says why in its record and in the report,
+and every comparison with it is void (`report/voidPairs.ts`): it sets no threshold and no anchor, and
+a ghost run whose captures are all void fails (`BENCH_GHOST_VOID`), unless it asks late programs.
+`BENCH_LATE_PROGRAMS` counts on the wall clock, on a deterministic play too: which image a late
+program reaches moves with the machine's speed. A ghost run's worlds play on the engine's deterministic mode,
 and so do those of a run drawn in a view (`--view`) (`fixedTimeStep` of the display's 8.33 ms, or
 of `--step-ms`, `BENCH_FIXED_STEP_MS`, said on the play's first lines), standing from their first
 frame while the bench's clock stands: a cell's merge, a geometry turned static, the distance field's

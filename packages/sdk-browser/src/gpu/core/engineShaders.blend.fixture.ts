@@ -11,6 +11,15 @@ import { blendShader, DEFAULT_TRANSLUCENT_SCENE } from '../../blend/shader.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import type { LightAtlasFormat } from './lightAtlasFormat.ts'
+
+/** Every format a light atlas is read in. */
+const LIGHT_FORMATS: readonly LightAtlasFormat[] = [
+  'r32uint',
+  'rg11b10ufloat',
+  'rgba16float',
+  'rgba32float',
+]
 
 const CLOUDS = { clouds: true, fog: false }
 const FOG = { clouds: false, fog: true }
@@ -88,6 +97,16 @@ export const BLEND_SHADERS: Record<string, string> = {
   BLEND_DIAGNOSTIC: blendShader({}, { diagnostic: DIAGNOSTIC_BLEND_WGSL }),
   // The thin water's stage (`../../modules/water/waterStageWgsl.ts`) in the blend module.
   BLEND_WATER: blendShader({}, { water: waterWgsl({}) }),
+  // And its variant whose fine ripples turn the surface.
+  BLEND_WATER_RIPPLES: blendShader(
+    {},
+    { water: waterWgsl({}, undefined, undefined, false, undefined, false, true) },
+  ),
+  // And its variant whose bent ray looks at the depth pyramid.
+  BLEND_WATER_PYRAMID: blendShader(
+    {},
+    { water: waterWgsl({}, undefined, undefined, false, undefined, false, false, true) },
+  ),
   // And its variant for a world that holds an exclusion volume: the body's rank in the vertex stage's extras and the cut in the fragments.
   BLEND_WATER_EXCLUSION: blendShader(
     {},
@@ -142,4 +161,24 @@ export const BLEND_SHADERS: Record<string, string> = {
   ),
   FRONT_STAGE_CLIP: blendFrontShader(2, 'distance'),
   FRONT_STAGE_CLIP_PIXEL: blendFrontShader(2, 'pixel'),
+  // The programs that reflect what the scene holds along a fragment's mirror direction (`translucentReflectionWgsl`: the probe cache
+  // read as the view probes read it, `spCommon`), in each format its light is read in, opaque, transmissive and over water: the
+  // probes' blocks and the blend's own must meet in one module, each name once (#1679).
+  ...Object.fromEntries(
+    LIGHT_FORMATS.flatMap((format) => [
+      [`BLEND_REFLECT_SCENE_${format}`, blendShader({}, { reflectScene: format })],
+      [
+        `BLEND_LOBELESS_CONTACTLESS_REFLECT_SCENE_${format}`,
+        blendShader({ lobeless: true }, { reflectScene: format }),
+      ],
+      [
+        `BLEND_TRANSMIT_REFLECT_SCENE_${format}`,
+        blendShader({}, { stage: transmitWgsl({}, false), reflectScene: format }),
+      ],
+      [
+        `BLEND_WATER_REFLECT_SCENE_${format}`,
+        blendShader({}, { water: waterWgsl({}), reflectScene: format }),
+      ],
+    ]),
+  ),
 }

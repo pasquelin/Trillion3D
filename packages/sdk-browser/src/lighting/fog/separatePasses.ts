@@ -1,3 +1,5 @@
+import { zeroImage } from '../../gpu/core/standIns.ts'
+import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { dispatchOn } from '../../gpu/core/computeStages.ts'
 import { uniformBlock } from '../../gpu/core/uniformBlock.ts'
@@ -53,6 +55,13 @@ interface ComposePipelines {
   composeFor: (fogLayout: GPUBindGroupLayout) => PreparedPipeline<GPURenderPipeline>
 }
 
+/** What the thin water shaded over the sky wrote, which the composition reads: its normals, its reflectance and the copy it refracts. */
+export interface SkyWaterViews {
+  readonly normals: GPUTextureView
+  readonly specular: GPUTextureView
+  readonly sceneColor: GPUTextureView
+}
+
 /** The composition into the textures `current`: its pass, the scattering's block and its group over
  *  the lit image it last read. */
 export function fogComposition(
@@ -62,7 +71,8 @@ export function fogComposition(
 ) {
   const { composeAttachments, composePass } = composePassOf()
   const scatter = uniformBlock(device, FOG_SEPARATE_PASS, 16)
-  let composeGroup: { hdr: GPUTextureView; group: GPUBindGroup } | undefined
+  let composeGroup:
+    { hdr: GPUTextureView; water: SkyWaterViews | undefined; group: GPUBindGroup } | undefined
   return {
     /** Whether the composition's pipeline on `fogLayout` is compiled, swapped in otherwise. */
     ready: (fogLayout: GPUBindGroupLayout, gate: LandingGate) =>
@@ -73,13 +83,16 @@ export function fogComposition(
       fogGroup: GPUBindGroup,
       hdr: GPUTextureView,
       look: SeparateLook,
+      water?: SkyWaterViews,
     ) {
       const t = current()
       scatter.words.f[0] = look.amountScale
       scatter.words.f[1] = look.amountPower
       scatter.send()
-      if (composeGroup?.hdr !== hdr)
-        composeGroup = { hdr, group: composeGroupOf(device, composeLayout, hdr, scatter.buffer) }
+      if (composeGroup?.hdr !== hdr || composeGroup.water !== water) {
+        const group = composeGroupOf(device, composeLayout, hdr, scatter.buffer, water)
+        composeGroup = { hdr, water, group }
+      }
       composeAttachments[0].view = t.colourFirst
       composeAttachments[1].view = t.sideView
       drawFullscreenTriangle(
@@ -189,21 +202,27 @@ function composePassOf() {
   return { composeAttachments, composePass }
 }
 
-/** The composition's group over the lit image `hdr` and the scattering's block `scatter`. */
+/** The composition's group over the lit image `hdr`, the scattering's block `scatter` and what the water shaded over the sky wrote. */
 const composeGroupOf = (
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   hdr: GPUTextureView,
   scatter: GPUBuffer,
-) =>
-  device.createBindGroup({
+  water?: SkyWaterViews,
+) => {
+  const none = (format: GPUTextureFormat) => zeroImage(device, format).createView()
+  return device.createBindGroup({
     label: FOG_SEPARATE_PASS,
     layout,
     entries: [
       { binding: COMPOSE.sceneColor, resource: hdr },
       { binding: COMPOSE.scatter, resource: { buffer: scatter } },
+      { binding: COMPOSE.waterNormals, resource: water?.normals ?? none(HDR_FORMAT) },
+      { binding: COMPOSE.waterSurface, resource: water?.specular ?? none('rgba8uint') },
+      { binding: COMPOSE.waterCopy, resource: water?.sceneColor ?? none(HDR_FORMAT) },
     ],
   })
+}
 
 /** Writes the values the blur's steps of `t` and the upsample read for `look`. */
 function writeBlurValues(device: GPUDevice, t: Targets, look: SeparateLook) {

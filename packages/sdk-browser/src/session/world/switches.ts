@@ -1,6 +1,7 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { WorldOptions } from './options.ts'
+import { shadowsRun } from '../../modules/shadows/world/engine.ts'
 import type { Guides } from '../../modules/guides/engine.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { joined, type UnionToIntersection } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -37,6 +38,8 @@ type WorldBase = {
   /** Settled once the levels of the first image are written (`createWorldQuality`) — never after
    *  a benchmark run: the world's first session opens after it. */
   decided(): Promise<void>
+  /** Told each turn of the shadows module: started under levels without shadows, it is said. */
+  shadowsTurned(): void
   apply(opened: MeasuredWorld, given: MeasuredWorldOptions): void
   /** Every family by rule resolved over the page and the preset, by field: what a session is
    *  opened with, so a switch it reads once at its opening (`reflectionStatistics`) is the page's. */
@@ -91,6 +94,19 @@ function applyHeld(
 const composed = <T extends object, P extends object[]>(base: T, ...parts: P) =>
   joined(base, ...parts) as T & UnionToIntersection<P[number]>
 
+/** The world's quality (`createWorldQuality`) as `options` ask it, over the `held` switches: its
+ *  shadows module read off its gate. */
+const qualityOf = (
+  options: WorldOptions,
+  held: Held,
+  settings: WorldSettings,
+  scale: ReturnType<typeof qualityScale>,
+  benchmark: QualityBenchmark | undefined,
+) =>
+  createWorldQuality(settings, scale, options.quality, QUALITY_LEVELS, benchmark, () =>
+    shadowsRun(held),
+  )
+
 /**
  * The world's render switches — bounced light, temporal antialiasing, the cut's screen error, the
  * software raster and its hardware edge (`rasterOptions.ts`), the geometry streaming's eight
@@ -138,14 +154,7 @@ export function worldSwitches(
   const held = heldSwitches(options, settings, invalidate)
   const scale = qualityScale(held, runtime, invalidate, frames)
   const stop = new AbortController()
-  const made = benchmark?.(stop.signal)
-  const { quality, decided } = createWorldQuality(
-    settings,
-    scale,
-    options.quality,
-    QUALITY_LEVELS,
-    made,
-  )
+  const leveled = qualityOf(options, held, settings, scale, benchmark?.(stop.signal))
   watchSettings(settings, runtime, invalidate)
   for (const family of Object.values(families))
     family.watch(
@@ -157,8 +166,7 @@ export function worldSwitches(
     held,
     settings,
     families,
-    quality,
-    decided,
+    ...leveled,
     apply(opened, given) {
       applyHeld(held, families, opened, given)
     },

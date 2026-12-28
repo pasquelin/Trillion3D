@@ -24,9 +24,9 @@ const readMin = new Float64Array(3),
  *
  * Every change is a **world** change — a node or a light that moves, a surface whose alpha moved,
  * a cell that switched between its placements and its HLOD actor: it stales its pages at once.
- * Streaming is none: a cluster that enters or leaves residency, or a colour tile that arrives,
- * declares no box here. The pages over a cluster drawn coarser than the view asks are the cull's
- * own to invalidate, behind `shadowInvalidateOnLodDelta`.
+ * Streaming is none: a cluster that leaves residency, or a colour tile that arrives, declares no box.
+ * The clusters whose finer level comes in have a list of their own, for the pages that wait for one
+ * (`WebgpuLightState.finer`), behind `shadowInvalidateOnLodDelta`.
  */
 /** Boxes the list holds apart at least: each is one record the stale kernel tests against every
  *  map at the next plan, so the count bounds that work. Declared: a few hundred changes a frame, and room to

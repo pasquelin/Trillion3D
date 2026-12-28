@@ -296,6 +296,8 @@ const TEMPORAL_MEANINGS: Readonly<Record<TemporalField, string>> = {
     "Whether the temporal anti-aliasing's programs that have a 16-bit float variant (its spatial anti-aliaser) compute in it, where the device grants 16-bit shader floats (true by default); false, or a device without them, computes in 32 bits. The image differs by a hundredth of a texel at most.",
   temporalHistoryPacked:
     "Whether the temporal anti-aliasing's history keeps its colour in the 11-11-10 format where the device stores to it, four bytes a pixel (true by default); false keeps half floats, eight bytes a pixel, a finer blue and shadows: the cinematic preset's value. Read when the pass is made, and made again when it changes.",
+  temporalHistoryValidityBilinear:
+    "Whether the temporal anti-aliasing reads its history's validity back by one bilinear tap instead of the colour's five Catmull-Rom taps (false by default): four texture reads fewer a moving display pixel, the colour read as before. The validity read differs by up to 9/32 of a step it meets at a texel's corner, by none where it is even; a still pixel reads its own texel either way.",
   temporalHistorySampleCount:
     "The most samples a display pixel's history holds in the temporal anti-aliasing, 8 to 32 (16 by default): higher is steadier on highlights of a still image but ghosts more on fireflies. A history at twice the display's size holds a quarter of it a history pixel.",
   temporalShadingRejectionSampleCount:
@@ -525,11 +527,11 @@ const LIGHT_SHAPE_MEANINGS: Readonly<Record<LightShapeField, string>> = {
   visualizeLightShape:
     'Whether each point, spot and rectangle light is drawn as a wireframe of its reach over the lit image, in a colour of its own, for debugging: a sphere of its range, the cone of a spot, the rectangle with its bounding sphere. off by default. Switching it fades the shapes in or out.',
   lightShapeViewFadeTime:
-    'Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number, held to at least 0 where it is read; 0.5 by default.',
+    'Seconds the shapes take to fade in or out when visualizeLightShape is switched; any number, held to at least 0 where it is read, none in reference mode; 0.5 by default.',
   lightShapeViewMaxWaitDistance:
-    "Centimetres within which the fade in of a shape is delayed, the delay growing linearly as the shape's surface comes nearer the eye (the farther shapes appear first); any number, held to at least 100 where it is read; 4000 by default.",
+    "Centimetres within which the fade in of a shape is delayed, the delay growing linearly as the shape's surface comes nearer the eye (the farther shapes appear first); any number, held to at least 100 where it is read, unused in reference mode; 4000 by default.",
   lightShapeViewMaxWait:
-    'Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never delayed; any number, held to at least 0 where it is read; 2.5 by default.',
+    'Seconds of the longest delay of a fade in (a shape at the eye); the fade out is never delayed; any number, held to at least 0 where it is read, none in reference mode; 2.5 by default.',
   lightShapeViewMaxOpacity:
     'Opacity of each wireframe at full, from 0 to 1 where it is read (any number is taken); the wireframe also fades out within a metre of the surface behind it; 0.1 by default.',
 }

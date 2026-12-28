@@ -1,3 +1,4 @@
+import { shownPoolPasses } from '../../blend/shownPools.ts'
 import { viewClosureMax } from './closures.ts'
 import { closureBytes } from '../../materials/surface/surfaceBuffer.ts'
 import { closuresHeld } from '../../materials/surface/surfaceOutputs.ts'
@@ -46,10 +47,11 @@ export const sceneBlends = (rt: Pick<WebgpuPagesRuntime, 'blendState'>) =>
 
 /**
  * Whether the scene has layers to draw into the translucency target: blends (`sceneBlends`), or
- * particle pools, which join a session at any time — the targets are then made again (`targetsFit`).
+ * particle pools, which join a session at any time — the targets are then made again (`targetsFit`),
+ * once the programs that draw the pools landed (`shownPoolPasses`).
  */
 export const drawsTranslucency = (rt: Pick<WebgpuPagesRuntime, 'blendState' | 'context'>) =>
-  sceneBlends(rt) || !!rt.context.particles?.length
+  sceneBlends(rt) || shownPoolPasses(rt) !== 0
 
 /**
  * Whether the scene has layers to draw after the motion blur: the translucency targets then hold a

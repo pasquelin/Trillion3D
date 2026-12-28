@@ -4,7 +4,7 @@
 // emission, no program is asked and nothing is fetched; the stop gives back all the session's
 // decals hold, destroyed at once where no open image may name it; back on, they are drawn again at
 // both their points. A turn of the word is told to the world (`turned`, which a world binds to its open
-// session's release and image, `slotTurned`), and a session opened while the module is off is told
+// session's release and image, `worldSlotLivesOf`), and a session opened while the module is off is told
 // so, as a stop is.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'

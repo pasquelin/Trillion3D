@@ -11,23 +11,26 @@ import type { ValuesOf } from './world/kindSwitches.ts'
 import { type FusedBlend, type WebgpuEffectKind } from './webgpuKinds.ts'
 
 /**
- * WHAT THE CHAIN'S BLOOMS DREW THIS IMAGE: whether any drew a setup, a convolution, a dirt mask.
- * What none drew goes back after the last bloom — the setup's image and its chain, the convolution's
- * images, the dirt mask.
+ * WHAT THE CHAIN'S BLOOMS DREW THIS IMAGE: whether any drew a setup, a Gaussian glow, a convolution,
+ * a dirt mask. What none drew goes back after the last bloom — the setup's image and its chain, the
+ * blurs' targets, the convolution's images, the dirt mask.
  */
 function createUsage(targets: BloomTargets) {
   let setups = false,
+    gaussians = false,
     convolutions = false,
     masks = false
   return {
     /** Notes what the `nth` of `count` blooms drew; after the last, gives back what none did. */
     note(set: BloomSet, masked: boolean, nth: number, count: number) {
-      if (!nth) setups = convolutions = masks = false
+      if (!nth) setups = gaussians = convolutions = masks = false
       setups ||= set.usedSetup
+      gaussians ||= set.usedGaussian
       convolutions ||= set.usedConvolution
       masks ||= masked
       if (nth < count - 1) return
       if (!setups) targets.freeSetup()
+      if (!gaussians) targets.freeBlurs()
       if (!convolutions) targets.freeConvolution()
       if (!masks) targets.freeDirt()
     },

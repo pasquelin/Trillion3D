@@ -9,7 +9,8 @@ import { createShadowMobility } from '../../lighting/shadows/casters/mobility.ts
 import { MOBILITY_OFTEN_MOVING } from '../../lighting/shadows/mobilityBits.ts'
 import { followHostVisibility, settleRoot } from '../../placement/hidden.ts'
 import { engineSources, PACKAGES } from '../../placement/rows/engineSources.fixture.ts'
-import { markCasting, SHADOWLESS_ROOT } from '../../visibility/shader/castingMark.ts'
+import { holdTurnReach } from '../dag/placement/rootReach.ts'
+import { MARK_BITS, markCasting, SHADOWLESS_ROOT } from '../../visibility/shader/castingMark.ts'
 import type { ClusterRoot } from './types.ts'
 import { worldMoved } from './rootWorld.ts'
 import { rootsRevision, rootWritten } from './rootsRevision.ts'
@@ -39,6 +40,17 @@ test('a mark moves it when it changes, not when it is written the same', () => {
     moves(() => markCasting(root, 0)),
     'taken away',
   )
+})
+
+test('a reach moves it when it changes, a root collected at no rank aside', () => {
+  const root = { mark: MARK_BITS.sprite, localBox: Float64Array.of(-1, -1, -1, 1, 1, 1) }
+  const turn = (sx: number, rank: number) => {
+    const world = { elements: [sx, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
+    return () => holdTurnReach(Object.assign(root, { world }) as never, undefined, rank)
+  }
+  assert.ok(moves(turn(2, 0)))
+  assert.ok(!moves(turn(2, 0)), 'the same')
+  assert.ok(!moves(turn(4, -1)), 'collected: no reader read it yet')
 })
 
 test('a parked flag moves it where it flips or is settled by a cast', () => {
@@ -165,6 +177,8 @@ const WRITES = [
   'sdk-browser/src/modules/planarReflections/encodePlanarReflection.ts held.view.parked',
   'sdk-browser/src/modules/planarReflections/encodePlanarReflection.ts view.parked',
   'sdk-browser/src/modules/planarReflections/encodePlanarReflection.ts view.parked',
+  // The objects a mirror's view leaves out, handed to its reader: they name no root.
+  'sdk-browser/src/modules/planarReflections/mirrorSight.ts seen.hidden',
   'sdk-browser/src/frame/render/fogView.ts look.hidden',
   'sdk-browser/src/geometry/dag/pack/packRoots.ts p.mark[w]',
   'sdk-browser/src/geometry/dag/pack/packRoots.ts p.mark[w]',
@@ -244,6 +258,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
   assert.deepEqual(matchesIn(call).sort(), [
     'sdk-browser/src/frame/render/movedRoot.ts worldMoved(root, rank)',
     'sdk-browser/src/frame/render/worldUpload.ts worldMoved(selectionRoots[rank], rank)',
+    'sdk-browser/src/geometry/dag/placement/rootReach.ts rootWritten(rank)',
     'sdk-browser/src/geometry/selection/rootWorld.ts rootWritten(rank)',
     'sdk-browser/src/lighting/shadows/casters/mobilityMoves.ts rootWritten(rank)',
     // Every placement at once: whether each moves was written (`rearriveAll`, a table resized).
@@ -255,7 +270,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/compose/gpuComposeLinks.ts worldMoved(root, rank)',
-    'sdk-browser/src/placement/compose/gpuComposeSlot.ts worldMoved(rt.layout.selectionRoots[rank], rank)',
+    'sdk-browser/src/placement/compose/gpuComposeSlot.ts worldMoved(root, rank)',
     'sdk-browser/src/placement/compose/gpuComposeWorld.ts worldMoved(root, rank)',
     'sdk-browser/src/placement/hidden.ts markCasting(root, nodeCasting(node), rank)',
     'sdk-browser/src/placement/hidden.ts rootWritten(rank)',

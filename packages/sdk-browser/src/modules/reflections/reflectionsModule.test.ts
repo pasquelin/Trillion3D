@@ -6,7 +6,7 @@
 // reader folds the module's word in —, the row wants no image and the code is called by none; the
 // stop gives back what the session holds of the trace, through the retire list, destroyed at once
 // outside a frame, and the start traces again. A turn of the word is told to the world (`turned`,
-// which a world binds to its open session's release and image, `slotTurned`), and a session opened
+// which a world binds to its open session's release and image, `worldSlotLivesOf`), and a session opened
 // while the module is off is told so, as a stop is, and traces none. Turned on after the session's
 // first image, no frame waits for any compile, the kernels swapped in once they landed. A device
 // that cannot make the trace's kernels no longer refuses the scene: its images are drawn untraced,

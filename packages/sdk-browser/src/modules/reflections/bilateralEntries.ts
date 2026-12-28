@@ -8,7 +8,9 @@ const SEEN = {
   clear: (layer: number) => `let seen=bilateralField(own,${layer}u);`,
 } as const
 
-/** What a surface writes of what it reflects, before the resolve weighs it: the opaque one into the reflection target the resolve reads —
+/** What a surface writes of what it reflects, before the resolve weighs it, under the image's pre-exposure (\`preExposed\`: the target's half floats and the
+ *  front's shared exponent clip no bright light of the environment, a ray's own being held to the halves' range as its history was packed, before the pre-exposure,
+ *  `texelWords`; their readers take it out): the opaque one into the reflection target the resolve reads —
  *  layer 0 the rays' answer, the radiance of the lobe the ray serves (a bare pixel's base lobe by its share, a coated pixel's coat whole), with the base lobe's share in its alpha, or, flagged
  *  where it left its base lobe to the rough light (`REFLECTION_PROBES_LEFT`: no ray traced for it, or none for the base lobe), the ray's answer for the coat alone;
  *  layer 1 the share of the coat's lobe the rays leave to the rough light, in its alpha, written only where the surface has a coat
@@ -17,10 +19,10 @@ const SEEN = {
  *  the front one where the forward fragments read it, each lobe's ray and environment blended by its share (`bilateralBlended`). */
 const WRITE = [
   `let entirely=bilateralProbesLeft||!(seen.share.x>0.0);
-  textureStore(reflectionOut,coord,0,vec4f(seen.ray*(seen.share.x+seen.share.y),select(seen.share.x,REFLECTION_PROBES_LEFT,entirely)));
+  textureStore(reflectionOut,coord,0,vec4f(preExposed(seen.ray*(seen.share.x+seen.share.y)),select(seen.share.x,REFLECTION_PROBES_LEFT,entirely)));
   if(hasCoat()){textureStore(reflectionOut,coord,1,vec4f(0.0,0.0,0.0,1.0-seen.share.y));}`,
   `let blended=bilateralBlended(seen);
-  textureStore(frontOut,coord,vec4u(frontPack(blended.base),frontPack(blended.coat),bitcast<u32>(reflectionFrontDepth(coord)),0u));`,
+  textureStore(frontOut,coord,vec4u(frontPack(preExposed(blended.base)),frontPack(preExposed(blended.coat)),bitcast<u32>(reflectionFrontDepth(coord)),0u));`,
 ] as const
 
 /** What a pixel that reflects nothing leaves behind it: the opaque surface nothing, the front one the front's depth alone (`FRONT_TRACED_FORMAT`'s third word, which a forward

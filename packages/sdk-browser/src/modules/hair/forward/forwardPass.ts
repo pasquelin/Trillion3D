@@ -209,17 +209,15 @@ export interface Sources {
 /** The forward raster's resources and what it keeps beside them. */
 export type ForwardResources = ForwardMade & {
   layout: ForwardLayout
-  readonly capacity: number
   readonly binds: ReturnType<typeof forwardBinds>
   readonly paramWords: ReturnType<typeof wordViews>
 }
 
 /** The extension of the resources `made`: the layout they were made for, their bind groups and the words of the parameters. */
 export const extendForward =
-  (layout: ForwardLayout, capacity: number) =>
+  (layout: ForwardLayout) =>
   (made: ForwardMade): Omit<ForwardResources, keyof ForwardMade> => ({
     layout,
-    capacity,
     binds: forwardBinds(made),
     paramWords: wordViews(new ArrayBuffer(FORWARD_PARAM_WORDS * 4)),
   })
@@ -230,6 +228,7 @@ export function sendForwardParams(
   f: ForwardResources,
   size: readonly [number, number],
   fullCoverage: number,
+  needed: number,
 ) {
   const { u, f: floats } = f.paramWords
   const { layout } = f
@@ -242,7 +241,8 @@ export function sendForwardParams(
   u[6] = layout.numBinners
   u[7] = layout.numRasterizers
   u[8] = layout.maxTiles
-  u[9] = f.capacity
+  // The samples the lit strands are given room for, no more: a buffer that grew for a larger image holds past them.
+  u[9] = needed
   floats[10] = fullCoverage
   writeChanged(device, f.params, u, 0, FORWARD_PARAM_WORDS)
 }

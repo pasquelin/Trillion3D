@@ -25,6 +25,7 @@ import {
   type Family,
 } from './bundle-fold.ts'
 import { sharedBeside, type SharedHost } from './bundle-hoist.ts'
+import { writeNamesOnce } from './bundle-names.ts'
 import { ownUrlsPlugin } from './bundle-rewrite.ts'
 import { BUNDLE_SOURCES, bundleSources, covers } from './core-sources.ts'
 import { NOT_IN_RENDERER } from './not-in-renderer.ts'
@@ -288,6 +289,7 @@ async function buildBundle(dist: string) {
     }
   const unwritten = chunks.unwritten()
   if (unwritten.length) throw new Error(`no table of the bundle names ${unwritten.join(', ')}`)
+  writeNamesOnce(dist, core.metafile, BUNDLE_ENTRY)
   writeFileSync(join(dist, BUNDLE_SOURCES), JSON.stringify(bundleSources(core.metafile, dist)))
   writeFileSync(join(dist, BUNDLE_MODULES), JSON.stringify(bundleModules(core.metafile, dist)))
   writeFileSync(join(dist, BUNDLE_PRELOAD), JSON.stringify(preload))

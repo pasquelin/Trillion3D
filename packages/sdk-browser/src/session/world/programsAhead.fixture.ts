@@ -64,7 +64,9 @@ export function ledgerOf(
   device: GPUDevice,
   answer: (name: string) => Promise<unknown> | undefined = () => undefined,
 ) {
-  const asked: AskedProgram[] = []
+  const asked: AskedProgram[] = [],
+    /** The name of each pipeline made. */
+    names = new WeakMap<object, string>()
   const at = { frame: -1 }
   const session = handleOf(t, device)
   const creates = device as unknown as Record<string, (descriptor: never) => unknown>
@@ -80,10 +82,13 @@ export function ledgerOf(
       const name = `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`
       asked.push({ frame: at.frame, name, held: pipelinesCompiling(session.handle) })
       const landed = answer(name) ?? pause(ANSWER_MS)
-      return Promise.resolve(create(descriptor)).then((made) => landed.then(() => made))
+      return Promise.resolve(create(descriptor)).then((made) => {
+        names.set(made as object, name)
+        return landed.then(() => made)
+      })
     }
   }
-  return { asked, at }
+  return { asked, at, names }
 }
 
 type World = ReturnType<typeof engineWorld>

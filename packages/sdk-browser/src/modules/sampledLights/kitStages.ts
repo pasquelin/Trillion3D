@@ -8,7 +8,7 @@ import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import { madeOnce as lazily } from '../../gpu/core/madeOnce.ts'
 import { reflectionLayout } from '../../lighting/rays/view/layouts.ts'
 import { SAMPLED_TILE } from '../../lighting/lightSampling/parameters.ts'
-import type { Stage, StageMaker } from './stageMaker.ts'
+import type { StageMaker } from './stageMaker.ts'
 import { COMPACT_ARGS_ENTRY, COMPACT_ENTRY, compactArgsWgsl, compactWgsl } from './compactWgsl.ts'
 import { SOFTWARE_TRACE_ENTRY, softwareTraceWgsl } from './softwareTraceWgsl.ts'
 import { PAGED_SHADOW_TRACE_ENTRY, pagedShadowTraceSamplesWgsl } from './pagedShadowTraceWgsl.ts'
@@ -193,15 +193,22 @@ function closureTraceStages(
 }
 
 /** The strands' voxels march of the surfaces' rays (`hairSurfaceTraceWgsl.ts`), its pipeline made at the first image that has hair to trace, and its settings' block. */
-function hairVoxelTrace(device: GPUDevice, layouts: StageLayouts, stage: StageMaker) {
-  let hairTraceStage: Stage | undefined
-  const hairTrace = () =>
-    (hairTraceStage ??= stage(
-      layouts.hairTrace,
+function hairVoxelTrace(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  layouts: StageLayouts,
+) {
+  // Group 1 is the reflection group, whose depth pyramid and view the march starts from.
+  const hairTrace = lazily(() =>
+    startedComputeStage(
+      device,
+      [layouts.hairTrace, reflectionLayout(device)],
       hairSurfaceTraceWgsl(),
       HAIR_SURFACE_TRACE_ENTRY,
       'Trillion3D sampled hair voxel trace',
-    ))
+      failed,
+    ),
+  )
   const hairTraceSettings = device.createBuffer({
     label: 'Trillion3D sampled hair voxel trace settings',
     size: HAIR_TRACE_SETTINGS_WORDS * 4,
@@ -220,7 +227,6 @@ export function createTraceStages(
   device: GPUDevice,
   failed: (error: unknown) => void,
   layouts: StageLayouts,
-  stage: StageMaker,
 ) {
   const traceStage = startedComputeStage(
     device,
@@ -256,6 +262,6 @@ export function createTraceStages(
     pagedShadowStages,
     pagedShadowClosures,
     softwareStage,
-    ...hairVoxelTrace(device, layouts, stage),
+    ...hairVoxelTrace(device, failed, layouts),
   }
 }

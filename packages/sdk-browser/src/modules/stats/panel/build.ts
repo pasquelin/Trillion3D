@@ -24,6 +24,8 @@ export const SUMMARY_LINES = [
   'gpuIdle',
   'bound',
   'screen',
+  'camera',
+  'rotation',
 ] as const
 export type SummaryLine = (typeof SUMMARY_LINES)[number]
 

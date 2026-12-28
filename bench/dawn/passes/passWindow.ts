@@ -35,17 +35,14 @@ export const resolveBuffer = (on: GPUDevice, slots: number) =>
 /** One window's timestamps and the passes they time; what its slots held when it was last read,
  *  and the number of the frame it times now. `sets`: its query sets, slot `at` of the window in set
  *  `at / SET_SLOTS` — one more taken when a frame's passes fill them (`take`), all kept for its
- *  later frames, never another window's: its slots then hold no stamp above its `floor` but its own
- *  frames'. `resolved`: where they are resolved, one after another, grown with them. `floor`: the
- *  greatest stamp the window has read back, ns — a slot at or below it holds no stamp of the frame
- *  now open (`readPasses`). */
+ *  later frames, never another window's: its slots then hold no stamp but its own frames'.
+ *  `resolved`: where they are resolved, one after another, grown with them. */
 export type Window = {
   sets: GPUQuerySet[]
   resolved: GPUBuffer
   slot: number
   engineTimed: boolean
   borrowed: Borrowed[]
-  floor: bigint
   passes: ({ label: string; kind: TimedPass['kind']; at: number } & PassWork)[]
   memory: ReturnType<typeof createSlotMemory>
   frame: number

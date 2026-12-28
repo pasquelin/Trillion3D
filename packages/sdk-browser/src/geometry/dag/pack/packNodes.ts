@@ -38,9 +38,7 @@ import {
 /**
  * Copies a primitive's nodes into the GPU array — once, every placement of the primitive reading
  * them —, each node's first page counted from `place.pageBase` (zero: the primitive's own first
- * page, which a placement's entry adds its base to), and returns, per cluster, the leaf node that
- * owns it. `owner` is filled in place; a cluster no leaf stores stays at
- * `NO_INDEX`, as in the oracle (`oracle/*.fixture.ts`), and is never selected. `grow`, the
+ * page, which a placement's entry adds its base to) —, and returns how many. `grow`, the
  * distance a displaced surface of the primitive can move a point (`pagesDisplacementReach`), is
  * added to every side of each node's box and to no ball: what the cut tests the node's presence by
  * holds the displaced points, the error it projects is the surface's own.
@@ -50,7 +48,6 @@ export function packCullingNodes(
   nodeInts: Uint32Array,
   culling: Culling,
   place: { nodeBase: number; pageBase: number },
-  owner: Uint32Array,
   grow = 0,
 ) {
   if (culling.stride < CULL_STRIDE) throw new Error('GPU_DAG_CULLING_STRIDE')
@@ -75,11 +72,6 @@ export function packCullingNodes(
     nodeInts[dst + NODE_SPARE] = 0
     nodeInts[dst + NODE_KIND] = 0
     nodeInts[dst + NODE_PAD] = 0
-    if (!culling.nodes[src + CULL_CHILD_COUNT]) {
-      const first = culling.nodes[src + CULL_FIRST_PAGE],
-        pages = culling.nodes[src + CULL_PAGE_COUNT]
-      for (let i = 0; i < pages && first + i < owner.length; i++) owner[first + i] = nodeBase + n
-    }
   }
   return count
 }

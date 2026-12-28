@@ -1,6 +1,8 @@
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { imagesSinceChange, noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { maxRayIntensity } from '../bounce/screen/viewProbeLayout.ts'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { skyDrawn } from '../../frame/render/skyRoots.ts'
@@ -14,6 +16,7 @@ import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { mirrorRaysOf } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
 import { holdLitImage } from './litImage.ts'
+import { taaRuns } from '../../frame/backend/state/renderScale.ts'
 import { cameraSeen, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import { litFieldReach } from '../surfaceAtlas/frame.ts'
@@ -98,6 +101,12 @@ const firstPerson = new Float64Array(4)
 /** The global field's band over a surface, the scratch every image fills (`fieldBandOf`). */
 const fieldBand: [number, number] = [0, 0]
 
+/** The intensity the probes hold a ray to, told to a view that reflects its environment without a ray alone (`ReflectionFrame.maxRay`). */
+const maxRayOf = (rt: WebgpuPagesRuntime) =>
+  rt.views.active.overrides.environment
+    ? maxRayIntensity(readViewProbeSetting(rt, 'viewProbeMaxRayIntensity'))
+    : 0
+
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward
  *  programs read: `traced`, whether the trace runs this image; unchanged, nothing is sent. */
 function writeFrame(
@@ -113,6 +122,7 @@ function writeFrame(
   frame.frameIndex = noiseFrame(rt)
   frame.eye = run.gate.cam.eye
   frame.preExposure = preExposureOf(rt).now
+  frame.maxRay = maxRayOf(rt)
   frame.exposure = preExposureOf(rt).exposure
   frame.firstPerson = firstPersonBoundsOf(rt, firstPerson)
   // The view was cut, or the image the lit image was drawn at is not the one before: nothing of it describes this image, the history starts again.
@@ -151,6 +161,7 @@ function writeFrame(
   // ray the stage is given, but those the triangles answer whole, which the meshes' fields stage never sees.
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, settings.marchesField, fieldBand)
   frame.settings = settings
+  frame.imageAveraged = taaRuns(rt)
   frame.hitUnlit = false
   // Whether the triangles answer this image's sharp rays whole, and it casts its outlines' own rays: told by the trace once known (`traceReflections`).
   frame.sceneTriangles = false

@@ -14,6 +14,7 @@ import {
 } from './layout.ts'
 import type { FogStaticLight } from '../../modules/fog/engine.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { exposureChange } from '../../post/exposure/pre.ts'
 
 /** The bits of the frame's `medium.w`: which of the medium's switches are on. */
 export const FOG_VOLUME_FLAG = {
@@ -194,7 +195,14 @@ function writeHistory(out: Float32Array, image: FogVolumeImage) {
   // The history's light, written multiplied by its own pre-exposure, is brought to this image's.
   const now = image.preExposure
   // `w`: the exposure of the image before, which a light's blend with its inverse is taken at (`lightStrength`).
-  put(out, at.exposure, now, previous ? now / previous.preExposure : 1, 1 / now, image.exposure)
+  put(
+    out,
+    at.exposure,
+    now,
+    exposureChange(now, previous?.preExposure ?? 0),
+    1 / now,
+    image.exposure,
+  )
 }
 
 /** The medium's fields, the tuning, the lights it takes and the offsets of the samples. */

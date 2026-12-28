@@ -98,6 +98,7 @@
 // here, the word 0), grew by it; the descent writes the word its own (`descentOcclusion`: the first rank its maps' pyramid did not see,
 // 0 here, which no pyramid is kept for), and every other buffer — the plan, the marking, the projections, the lights, the render
 // parameters, the next maps — kept, word for word, every frame.
+// Retaken when `shadowInvalidateOnLodDelta` came on by default (#1728): the uniforms' word for it is 1; with the setting off, the digests of before.
 // Retaken when the marking's parameters lost the previous view and the front layer's words, which the layers' mark pass does without, and took
 // the eye, its direction, its projection and whether the water's sun is projected (#1411): 192 bytes for 240. Each buffer hashed alone, every other one is the same bit for bit in both seeds and all three frames.
 // Nothing else moves them: the throttle is off here.
@@ -108,14 +109,14 @@ import { planFrames, randomWorld } from './planFrames.fixture.ts'
 
 const DIGESTS: Record<number, string[]> = {
   1: [
-    '619c1670a8aea1d45cbd6641b2b7177699e0c152c2aefca7e95b2b6576f9bcf4',
-    'feb4ae9dc339d5e7f3bc37ea13b680a0fd79a94993dabfd796cd9d3abd8c9961',
-    'f18f4037d3222e351b9b5d92d6d1c095fd81e5952431bf78d253bfdb85da13eb',
+    'c983d0526d756e453694334fac39d53515d2df68458a0e42474ca354113bb559',
+    '0e5e23850ae4877dd3b1d280a486643ad27b60820b6b2e35dd9a2b9149a04beb',
+    'f09df0060e1ce03f6f7e0918a4ccc6597b51826c9a48a64de099e56db63f14c2',
   ],
   2: [
-    '5eecbb5d908bd2cbfb1c494c53ee3bfeadda22098f9b93890d3629f937ee1d0c',
-    'c7d8fa3f0db4bb95433ccf0f4f96da110c6c5b7a55de1f321411af5c57deb2a9',
-    '9026c05c9ff1bc5c087dda55cb3f90dd326602039738ce23d28df78f35f5b3e1',
+    '62ae8dec86fae54ee9dc9be49345055a98ee767eef5173128b3c6c6a7e6cac7d',
+    'fc7f8a9823a4543b0cf813b4c6d37378b5eeeeb8d818e4514e4d2788a83f3ca8',
+    '98ec4d1c5414f4c744a9c4df318d36b995b51f9221c5b0e9d033c8b37510813f',
   ],
 }
 

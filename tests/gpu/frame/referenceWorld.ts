@@ -1,7 +1,6 @@
-// The worlds of the reference capture's proof (`reference-capture.gpu.ts`): generated scenes made in
-// code, small, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame
-// left in it — the noise's index, the view's revision and camera, the jitter lent, the motion — read
-// after the frame, so the proof sees every sample the capture draws.
+// The worlds of the reference capture's proof (`reference-capture.gpu.ts`): small scenes made in
+// code, opened by `createWorld` on Dawn with the engine's runtime kept, and what each frame left in
+// it — the noise's index, the view's revision and camera, the jitter lent, the motion — read after.
 import { orient2 } from '../../../packages/math/src/vector/vector.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
@@ -20,6 +19,7 @@ import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { compiledFrame } from '../../kit/device/frame.ts'
 import { shownVerdictOf } from '../../../packages/sdk-core/src/modules/stats/engine.ts'
+import { TOP_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
@@ -129,6 +129,7 @@ export async function openWorld(
   document.body.append(canvas)
   const probe = probedEngine()
   const world = createWorld(canvas, {
+    quality: TOP_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,

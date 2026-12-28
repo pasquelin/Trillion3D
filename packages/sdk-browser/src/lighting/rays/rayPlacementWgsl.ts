@@ -164,7 +164,7 @@ fn placementEnter(w:u32,eyeXY:vec4u,eyeZ:vec2u,offset:vec3f,direction:vec3f)->Pl
  * draw them (`rqPage`), each box grown by how near a line the ray meets it (`lineReach`, taken to
  * the placement's space by the length its direction takes there, and `lineSlope` more a unit of
  * the way to its farthest corner). A placement the ray's filter
- * passes by, the world DAG's, one parked or hidden (its root none) or a singular world holds
+ * passes by, an HLOD actor's, one parked or hidden (its root none) or a singular world holds
  * nothing a ray meets. A stack or a walk past its bound marks the ray cut short (`rqCut`).
  */
 export const RAY_PLACEMENT_WGSL = wgslBlock(
@@ -221,7 +221,7 @@ fn rqAdmits(w:u32,first:u32,word:u32)->bool{
  let listed=low<count&&query[params.filterWord+first+low]==w;
  return listed==((word&RQ_FILTER_INCLUDE)!=0u);
 }
-/** The nearer of \`best\` and what the ray meets of placement \`w\`: none of the world DAG's
+/** The nearer of \`best\` and what the ray meets of placement \`w\`: none of an HLOD actor's
  *  (\`WORLD_ROOT_MARK\`), whose objects their own placements hold. */
 fn rqEnter(w:u32,ray:RqRay,best:RqHit)->RqHit{
  if((framesWord(w,PE_MARK_WORD)&RQ_WORLD_ROOT)!=0u||!rqAdmits(w,ray.filterFirst,ray.filterWord)){return best;}

@@ -133,12 +133,19 @@ function fromObjects(
   return fields
 }
 
+/** The meshes of each list of fields (`distanceFieldMeshes`), read off it once. */
+const fielded = new WeakMap<readonly MeshField[], ReadonlySet<number>>()
 /** The compiled meshes that have a field, the ones whose page records carry `PageRec.distanceField`
  *  (`geometry/selection/collect.ts`); none for a cache with no field. An HLOD cell's field
  *  (`MeshField.hlodCell`) names a cell, not a mesh: it marks no page. */
-export const distanceFieldMeshes = (
+export function distanceFieldMeshes(
   fields: readonly MeshField[] | undefined,
-): ReadonlySet<number> | undefined => {
-  const meshes = fields?.filter((field) => !field.hlodCell)
-  return meshes?.length ? new Set(meshes.map((field) => field.mesh)) : undefined
+): ReadonlySet<number> | undefined {
+  if (!fields) return undefined
+  let meshes = fielded.get(fields)
+  if (!meshes) {
+    meshes = new Set(fields.filter((field) => !field.hlodCell).map((field) => field.mesh))
+    fielded.set(fields, meshes)
+  }
+  return meshes.size ? meshes : undefined
 }

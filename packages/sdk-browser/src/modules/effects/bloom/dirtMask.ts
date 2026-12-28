@@ -7,20 +7,22 @@ import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { levelView } from '../../../gpu/core/textureViews.ts'
 import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { mipLevelCountFor } from '../../../materials/texture/tiles.ts'
-import { filterPrograms } from '../../../post/filters/filterPrograms.ts'
+import { filterPrograms, type FilterPairs } from '../../../post/filters/filterPrograms.ts'
+import type { LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { drawImageLevels, heldImageTexture } from '../../../post/filters/heldImage.ts'
 
 /** The format the dirt mask is held in: a picture of display colours, read as linear light. */
 const DIRT_FORMAT: GPUTextureFormat = 'rgba8unorm-srgb'
+const LEVELS: FilterPairs = [['halve', DIRT_FORMAT]]
 
 /** Whether the dirt mask is drawn: a picture, an intensity, and a glow that has one. */
 export const dirtShows = (dirt: ResolvedBloomDirtMask, intensity: number) =>
   dirt.image !== undefined && dirt.intensity > 0 && intensity > 0
 
-/** Asks, off the frame, the program that draws the mask's mip levels, the frames held until it
- *  landed (`../../../frame/loop/framePipelines.ts`). */
-export const askDirtMask = (device: GPUDevice) =>
-  filterPrograms(device).ask([['halve', DIRT_FORMAT]])
+/** At a frame's entry (`../../../frame/loop/framePipelines.ts`), the program that draws the mask's mip
+ *  levels, swapped in: the glow drawn without its mask until it lands. */
+export const askDirtMask = (device: GPUDevice, gate: LandingGate) =>
+  filterPrograms(device).swapped(LEVELS, gate)
 
 /**
  * The mip level a mask of `mask` texels is read at over an image of `image` texels, as the GPU

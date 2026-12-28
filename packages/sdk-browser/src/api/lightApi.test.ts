@@ -31,7 +31,11 @@ function session(imported: readonly string[] = []) {
     check: () => {},
     store,
     imported,
-    engine: { id: 'engine', refreshSceneLights() {} } as unknown as Engine,
+    engine: {
+      id: 'engine',
+      refreshSceneLights() {},
+      lightProgramsLand: () => false,
+    } as unknown as Engine,
   })
   return { store, api }
 }
@@ -136,7 +140,11 @@ test('a light, the view or the environment written as the store holds them asks 
       check: () => {},
       store,
       imported: [],
-      engine: { id: 'engine', refreshSceneLights: () => void refreshes++ } as unknown as Engine,
+      engine: {
+        id: 'engine',
+        refreshSceneLights: () => void refreshes++,
+        lightProgramsLand: () => false,
+      } as unknown as Engine,
     })
     api.addLight(structuredClone(LAMP))
     api.setEnvironment({ exposure: 1.5 })

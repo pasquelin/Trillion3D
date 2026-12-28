@@ -15,7 +15,7 @@ import { startProgramsAhead } from './framePipelines.ts'
 import { census } from './framePipelines.fixture.ts'
 import { settledRt } from './hold.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { pipelinesCompiling, track } from '../../lighting/deferred/compileLedger.ts'
 import {
   oitCombinePipelines,
   sortedTranslucencyArrived,
@@ -43,10 +43,18 @@ function aheadScene() {
     withEmissiveAo: () => classes,
     displaced: (key: number) => stage(`displaced ${key}`),
   }
+  /** The lobed program's compile, never landed, on the ledger as the lighting's call puts it there:
+   *  the frames wait for it where it is `awaited`, none where it is only to land. */
+  const compile = new Promise<void>(() => {})
+  const lobed = (held: boolean) => {
+    started.push(held ? 'lobed held' : 'lobed')
+    track(gpu.device, compile, held, 'lobed')
+    return compile
+  }
   Object.assign(rt.gpu, {
     device: gpu.device,
-    // The lobed lit program, still in flight: the entry asks it again (`startLobedProgram`).
-    deferred: { awaited: () => (started.push('lobed'), true) },
+    // The lobed lit program, still in flight: the entry starts it (`startLobedProgram`).
+    deferred: { landing: () => lobed(false), awaited: () => lobed(true) },
     reflection: { front: { wanted: true }, settings: () => ({ frontLayer: true }) },
     temporal: { startReduced: () => void started.push('taa reduced') },
     translucency: { reduced: {} },

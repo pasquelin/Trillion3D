@@ -1,3 +1,4 @@
+import type { CausticReadBindings } from '../../modules/water/engine.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import {
   TOON_TABLES_NONE_WGSL,
@@ -150,6 +151,9 @@ export type LightingBindings = {
   /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`): each shadowed light's share is multiplied by the
    *  transmittance of the volumes toward it; left out, a program reads none. */
   volumeShadow?: number
+  /** Where the caustics of the water are bound (`causticsReadWgsl`), of a pass that reads the suns' mask: the share of the sun they are made for
+   *  is multiplied by them; left out, a program reads none. */
+  waterCaustics?: CausticReadBindings
   trace?: PagedShadowTraceBindings
   /** The binding of the per-light draw's mask, an array a layer a light (`directShadowWgsl`, `pass: 'perLight'`): the
    *  shadow of the one light the draw lights is its layer, no other shadow read. */
@@ -180,6 +184,7 @@ export const bindingsLabel = ({
   maskFallback,
   pagedShadow,
   volumeShadow,
+  waterCaustics,
   trace,
   fog,
   lightPattern,
@@ -189,7 +194,7 @@ export const bindingsLabel = ({
   perLightMask,
   toon,
 }: LightingBindings) =>
-  `${pagedShadowSunMask ?? null} ${pagedShadowMask ?? null}${maskFallback ? ` + ${maskFallback.lightGrid} ${pagedShadowBindingsLabel(maskFallback.pagedShadow)} ${maskFallback.view}` : ''}, ${pagedShadow ? pagedShadowBindingsLabel(pagedShadow) : null}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`}, ${trace ? pagedShadowTraceBindingsLabel(trace) : null}, ${fog ? fogBindingsLabel(fog) : null}, ${lightPatternBindingsLabel(lightPattern)}, ${cloudShadow ? `cloud ${cloudShadow.group}:${cloudShadow.block}` : null}${lightProfile ? `, profile ${lightProfileBindingsLabel(lightProfile)}` : ''}${contactBend ? `, contact bend ${contactBend.array} ${contactBend.ranks}` : ''}${perLightMask === undefined ? '' : `, per-light mask ${perLightMask}`}${toon ? `, toon ${toon.group}:${toon.binding}` : ''}`
+  `${pagedShadowSunMask ?? null} ${pagedShadowMask ?? null}${maskFallback ? ` + ${maskFallback.lightGrid} ${pagedShadowBindingsLabel(maskFallback.pagedShadow)} ${maskFallback.view}` : ''}, ${pagedShadow ? pagedShadowBindingsLabel(pagedShadow) : null}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`}${waterCaustics ? ` caustics ${waterCaustics.map}` : ''}, ${trace ? pagedShadowTraceBindingsLabel(trace) : null}, ${fog ? fogBindingsLabel(fog) : null}, ${lightPatternBindingsLabel(lightPattern)}, ${cloudShadow ? `cloud ${cloudShadow.group}:${cloudShadow.block}` : null}${lightProfile ? `, profile ${lightProfileBindingsLabel(lightProfile)}` : ''}${contactBend ? `, contact bend ${contactBend.array} ${contactBend.ranks}` : ''}${perLightMask === undefined ? '' : `, per-light mask ${perLightMask}`}${toon ? `, toon ${toon.group}:${toon.binding}` : ''}`
 
 /**
  * The state a surface is lit through, and what a program does with the thin two-sided surface:
@@ -284,6 +289,7 @@ const shadowReadOf = (
             sun: bindings.pagedShadowSunMask,
             local: bindings.pagedShadowMask,
             volumeShadow: bindings.volumeShadow,
+            waterCaustics: bindings.waterCaustics,
             fallback: bindings.maskFallback,
           },
   )

@@ -55,7 +55,7 @@ import {
   keepOcclusionTables,
   pagedShadowOcclusionContext,
 } from '../occlusion/occlusionPass.ts'
-import { waterFiltersSun } from '../../../water/engine.ts'
+import { waterProjectionAsked } from '../../../water/engine.ts'
 import type { OnePassVariant } from './pagedShadowAskProjection.ts'
 import type { ProjectionLightRecord } from './pagedShadowPlan.ts'
 import { encodeLayerMarks } from '../layerMarks/layerMarksPass.ts'
@@ -501,7 +501,7 @@ export function fillMarkingView(
   view.originShift[1] = -cam.eye[1]
   view.originShift[2] = -cam.eye[2]
   pagedShadowViewToShifted(view.viewToShifted as Float32Array, cam.view, view.originShift)
-  view.waterSunProjected = waterFiltersSun(rt)
+  view.waterSunProjected = waterProjectionAsked(rt)
   view.hair = gpu.hair?.visible?.shadow
   view.samples = sampledMarkingSamples(rt)
   view.frontSamples = sampledMarkingFrontSamples(rt)

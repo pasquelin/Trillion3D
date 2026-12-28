@@ -66,6 +66,8 @@ export type Inputs = {
   base: string
   resources: ExplorerResources
   progress: (phase: string, completed: number, total: number, message: string) => void
+  /** Bytes of the scene's files arrived: the step under way advances (`openWatch.ts`). */
+  moved: () => void
 }
 
 /** A session's prepared engine and streams (`prepareExplorer`): not the partitions it opened with,
@@ -187,7 +189,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
     opening.sources,
     sessionScene(session, inputs, opening.streamer, live),
   ])
-  const { source } = loadedScene
+  const { source, meshOffset } = loadedScene
   await configureExplorer(session, {
     ...{ manifestUrl, metadataUrl, base },
     draws: loadedScene.draws,
@@ -201,7 +203,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   if (options.fixedTimeStep !== undefined && signal) standServed(signal)
   await engineCode // the engine is built once its code and the SDK module have arrived
   const built = await prepareExplorerEngine(session, {
-    ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
+    ...{ source, meshOffset, pageSources, gpuDevice, factory, base, frameBudget },
     lights: inputs.lights,
     orthographic: !!cameraState.camera.orthographic,
     draws: loadedScene.draws,

@@ -67,7 +67,7 @@ const sortPriority = (order: number) => clamp(Math.trunc(order), -0x8000, 0x7fff
  *  record writer derives them with the surface's by `rowFlags`, as a row does — the attributes its
  *  quantized pages carry (`pageFlags`), else its source geometry's. A page that stores no tangent
  *  (`FLAG_TANGENT`) leaves the fragment stage to rebuild the frame, as the opaque resolve does. */
-const blendGeometry = (copy: BlendCopy) => {
+export const blendGeometry = (copy: BlendCopy) => {
   const flags = copy.pageFlags
   if (flags !== undefined)
     return {

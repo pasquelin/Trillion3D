@@ -6,7 +6,11 @@
  */
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { ClassKeys, RowOf } from '../../visibility/passes/shadeCensus.ts'
-import { classesLanded } from '../../lighting/deferred/fullscreen.ts'
+import type { ShadeClasses } from '../../visibility/passes/shadePipelines.ts'
+import { classLanded, classesLanded } from '../../lighting/deferred/fullscreen.ts'
+import { surfaceEmitsOrOccludes } from '../surface/surfaceEmission.ts'
+import { litNeedsOf, litNeedsPending } from '../../frame/prepare/surfacePrograms.ts'
+import { displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import { displacementOn } from '../../modules/displacement/engine.ts'
 import type { TableClasses } from './materialHold.ts'
 import type { MaterialSurface } from './materialRecord.ts'
@@ -37,6 +41,21 @@ export type TableRasters = {
   refused(surfaces: readonly MaterialSurface[]): boolean
 }
 
+/** Whether the classes that write the emission-and-occlusion layer landed, where `waited` on,
+ *  those of its displaced surfaces with them: the set the frames switch to at the entry that finds
+ *  it whole (`askShadeClasses`, `classSetLanded`), where the image writes none. */
+function layerLanded(rt: WebgpuPagesRuntime, classes: ShadeClasses, waited: boolean) {
+  const keys = !waited || rt.vis.writesEmissiveAo ? undefined : rt.vis.shadeCensus?.keys
+  if (!keys) return true
+  const layered = classes.withEmissiveAo(),
+    { device } = rt.gpu,
+    { gate } = rt.run
+  let landed = classesLanded(layered, keys, undefined, device, gate)
+  for (const key of displacedKeys(rt))
+    landed = classLanded(layered.displaced(key), device, gate) && landed
+  return landed
+}
+
 /**
  * The session's classes as the material table asks them (`TableClasses`): the classes a surface's
  * rows draw under once they carry a row read ahead and not carrying the row worn, on each geometry
@@ -57,6 +76,11 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
     if (!census) return
     census.keysAs(mat, worn, WORN)
     census.keysAs(mat, ahead, AHEAD)
+    // Opaque rows alone: a transparent page is lit by its blend program.
+    if (AHEAD.keys.length || AHEAD.displaced.length) {
+      waits.lit |= litNeedsOf(rt, mat)
+      waits.layer ||= !rt.vis.writesEmissiveAo && surfaceEmitsOrOccludes(mat)
+    }
     for (const key of AHEAD.keys) addOnce(waits.keys, WORN.keys, key)
     for (const key of AHEAD.displaced) addOnce(waits.displaced, WORN.displaced, key)
   },
@@ -69,16 +93,23 @@ export const sessionClasses = (rt: WebgpuPagesRuntime, rasters: TableRasters): T
       if (!rasters.held(surfaces)) return false
       waits.rastersFound = inPlace
     }
+    // On the ledger as programs swapped in: a page's read waits for them, the image it takes holding
+    // the values written.
+    const { device } = rt.gpu,
+      gate = rt.run.gate,
+      { displaced } = waits
     let landed = classesLanded(
       classes,
       waits.keys,
       rt.surfaceAtlas ? classes.imprints() : undefined,
+      device,
+      gate,
     )
-    const { displaced } = waits
     if (displaced.length && displacementOn(rt))
       for (let at = 0; at < displaced.length; at++)
-        if (classes.displaced(displaced[at]).start().pending) landed = false
-    return landed
+        if (!classLanded(classes.displaced(displaced[at]), device, gate)) landed = false
+    if (!layerLanded(rt, classes, waits.layer)) landed = false
+    return !litNeedsPending(rt, waits.lit) && landed
   },
   refused: ({ surfaces }) => surfaces.length > 0 && rasters.refused(surfaces),
 })

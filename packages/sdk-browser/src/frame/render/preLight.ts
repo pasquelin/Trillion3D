@@ -5,9 +5,13 @@ import { reflectionsCode } from '../../modules/reflections/engine.ts'
 import { drawHeldVolumeMarks } from '../../blend/radianceMark.ts'
 import { bounceCode } from '../../modules/bounce/engine.ts'
 import { indirectSourceOf } from '../../lighting/bounce/screen/cast.ts'
-import { castNoProbes, writeIndirectWords } from '../../lighting/bounce/screen/indirectWords.ts'
-import { storedLightExposureOf } from '../../post/exposure/frame.ts'
+import {
+  castNoProbes,
+  type IndirectSource,
+  writeIndirectWords,
+} from '../../lighting/bounce/screen/indirectWords.ts'
 import { encodePoint } from '../slots/run.ts'
+import { preExposureOf } from '../../post/exposure/pre.ts'
 import { encodeFogVolume, resolveImageFogMedium } from './encodeFogVolume.ts'
 import { writeSkyLightParams } from './skyLightParams.ts'
 import { encodeQueuedBounce } from './encodeLights.ts'
@@ -16,6 +20,7 @@ import { encodePlanarReflections } from '../../modules/planarReflections/engine.
 import { encodeLightShaftOcclusion } from '../../lighting/lightShafts/frame.ts'
 import {
   encodeScreenSpaceIndirect,
+  type ScreenIndirectOutput,
   encodeScreenSpaceReflections,
   screenIndirectAsked,
   screenReflectionsAsked,
@@ -24,7 +29,7 @@ import { reflects, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { encodeBendContactShadows } from './encodeBendContact.ts'
-import { readsContactView, setContactShadowView } from '../../lighting/contactShadow/frame.ts'
+import { setLightingProjection } from '../../lighting/contactShadow/frame.ts'
 
 /** The compute passes of the pre-light step that follow one another. */
 const compute = new ComputeRun()
@@ -42,9 +47,10 @@ export function encodePreLight(
   direct: ArrayLike<number>,
   overrides: ViewOverrides,
 ) {
-  // What the contact shadows' rays read of the view, if a program holds them: the lit passes' or the translucent ones'.
+  // The view's matrix and forward axis, whatever the lights cast: the contact shadows' rays read them, and so do the fog behind
+  // the water, the fog drawn into textures of its own, thin layers, the probes' offsets and the traced occlusion. Written when they change.
   const { deferred } = rt.gpu
-  if (deferred && readsContactView(rt)) setContactShadowView(deferred, cam)
+  if (deferred) setLightingProjection(deferred, cam)
   // The depth's pyramid, complete with this image's transparents: the contact rays of the lights —
   // the shadows' projection, held until now — and the reflections march it.
   encodeDepthPyramid(rt, encoder)
@@ -99,6 +105,7 @@ function encodeIndirectWords(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
+  reflections: 'scene' | 'screen' | undefined,
 ) {
   const source = indirectSourceOf(rt)
   const code = bounceCode(rt)
@@ -106,21 +113,32 @@ function encodeIndirectWords(
   code?.idleResampledGather(rt)
   if (source === 'field') return code?.encodeFieldPixels(rt, device, encoder)
   if (source !== 'screen' || !screenIndirectAsked(rt, true)) return
-  const out = encodeScreenSpaceIndirect(rt, device, encoder, cam)
-  writeIndirectWords(rt, device, encoder, {
-    light: out.diffuse,
-    rough: out.diffuse,
-    open: out.occlusion,
-    reduction: out.ratio,
-    alphaAnswers: false,
-    openTexture: true,
-    openReduction: 0,
-    openBent: false,
-    appliesOcclusion: false,
-    // The light is the held image's, divided by its pre-exposure: this image's lighting is written under its own.
-    exposure: storedLightExposureOf(rt),
-  })
+  writeIndirectWords(
+    rt,
+    device,
+    encoder,
+    screenIndirectSource(rt, encodeScreenSpaceIndirect(rt, device, encoder, cam, reflections)),
+  )
 }
+
+/** @internal The screen's indirect light as the one writer of the lighting's words reads it (`IndirectSource`): its light and its openness, a
+ *  texel every `ratio` pixels, held under the image's pre-exposure (`screenSpaceExposure`). */
+export const screenIndirectSource = (
+  rt: Pick<WebgpuPagesRuntime, 'gpu'>,
+  out: Pick<ScreenIndirectOutput, 'diffuse' | 'occlusion' | 'ratio'>,
+): IndirectSource => ({
+  light: out.diffuse,
+  rough: out.diffuse,
+  open: out.occlusion,
+  reduction: out.ratio,
+  alphaAnswers: false,
+  openTexture: true,
+  openReduction: 0,
+  openBent: false,
+  appliesOcclusion: false,
+  opensAmbient: true,
+  preExposure: preExposureOf(rt).now,
+})
 
 /**
  * The pixels' indirect light, in its order, then what every surface reflects, traced here: the opaque ones, the resolve's
@@ -135,6 +153,8 @@ function encodeIndirectLight(
   overrides: ViewOverrides,
 ) {
   const reflections = stageReflections(rt, reflects(overrides))
+  // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
+  const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   // The pixels' indirect light, from the probes placed on the image: after the reflection view is staged, and before the lighting, which reads them.
   // Where the bounce's code is absent no probe is placed, and the lighting is told so, as the probes' pass tells it where they cast none.
   const code = bounceCode(rt)
@@ -150,13 +170,15 @@ function encodeIndirectLight(
   // The world probes' radiance maps the image queued, where the view probes made none of the update: before the lighting.
   code?.flushProbeCache(rt, encoder)
   // The light of the sources other than the probes (the diffuse grid's gather, the screen's own indirect light), written as the one set of words the lighting reads.
-  encodeIndirectWords(rt, device, encoder, cam)
+  // Told what draws the image's reflections: the scene's trace keeps the depth the next image reads, which the screen's light then keeps no copy of.
+  const by = screen ? 'screen' : reflections && !overrides.environment ? 'scene' : undefined
+  encodeIndirectWords(rt, device, encoder, cam, by)
   // The see-through surfaces' indirect light, traced from the probe cache just brought up to date: before the blends, which read it.
   code?.encodeTranslucentBounce(rt, device, encoder, cam)
   // The reflections, traced after the probes: they read the vectors the probes made of this image, and the probes' light, which they take the place of past the rays.
-  // Where the view's method is the screen's, the rays march the depth and read the last lit image, in the place of the scene's trace.
-  const screen = screenReflectionsAsked(rt, reflects(overrides), !!reflections)
   if (screen) encodeScreenSpaceReflections(rt, device, encoder, cam)
+  // A view that traces none and says what its surfaces reflect instead: a planar reflection's.
+  else if (overrides.environment) overrides.environment(encoder)
   else reflectionsCode(rt)?.traceReflections(rt, encoder, reflections)
   // The planar reflections laid over them, winning over the rest.
   encodePlanarReflections(rt, device, encoder, cam, screen ? 'screen' : reflections && 'scene')

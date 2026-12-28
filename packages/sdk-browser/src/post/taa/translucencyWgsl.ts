@@ -32,7 +32,7 @@ fn translucencyRatio(composed:vec3f,layers:vec4f)->f32{
  * bilinearly, the place it has in the `drawn` texels the layers cover of the `render` ones, held to the last texel centre drawn
  * (`shownTranslucencyDrawn`). A program of layers the image's size reads the texel itself (`layersRead`).
  */
-const REDUCED_LAYERS_WGSL = wgslBlock(
+export const REDUCED_LAYERS_WGSL = wgslBlock(
   'REDUCED_LAYERS_WGSL',
   [],
   `

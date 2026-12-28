@@ -33,12 +33,16 @@ const LEVELS: QualityLevels = {
   },
 }
 
+/** The next turn of the loop: a benchmark's answer has landed. */
+export const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 /** The quality over fresh settings, its render scale `asked` (the page's none by default), the
- *  benchmark `benchmark` (none by default). */
+ *  benchmark `benchmark` (none by default), its shadows module on as `shadowsRun` says (on). */
 export function quality(
   options?: WorldQualityOptions,
   asked: RenderScale | undefined = undefined,
   benchmark?: QualityBenchmark,
+  shadowsRun?: () => boolean,
 ) {
   const settings = createWorldSettings()
   const frame = {
@@ -49,5 +53,9 @@ export function quality(
     ask: (next: RenderScale | undefined) => void (asked = next),
     drawn: () => frame.last,
   }
-  return { settings, frame, ...createWorldQuality(settings, scale, options, LEVELS, benchmark) }
+  return {
+    settings,
+    frame,
+    ...createWorldQuality(settings, scale, options, LEVELS, benchmark, shadowsRun),
+  }
 }

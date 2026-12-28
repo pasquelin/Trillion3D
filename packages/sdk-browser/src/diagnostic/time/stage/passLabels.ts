@@ -13,6 +13,8 @@ export const PAGED_SHADOW_DENOISE_PASS = `${PAGED_SHADOW_PASS_PREFIX}denoise`
 export const PAGED_SHADOW_DENOISE_TILES_PASS = `${PAGED_SHADOW_DENOISE_PASS}.tiles`
 /** The shadow maps' projection pass (`../../../modules/shadows/pagedShadow/projection/projectionPass.ts`), and its pipelines. */
 export const PAGED_SHADOW_PROJECTION_PASS = `${PAGED_SHADOW_PASS_PREFIX}projection`
+/** The suns' disks read over the tiles a penumbra reaches (`modules/shadows/pagedShadow/projection/sunDisksProjection.ts`). */
+export const PAGED_SHADOW_SUN_DISKS_PASS = `${PAGED_SHADOW_PROJECTION_PASS}.disks`
 /** What the shadow maps' raster's passes, pipes and lists are labelled under (`../../../modules/shadows/pagedShadow/render/`). */
 export const RENDER_LABEL = `${PAGED_SHADOW_PASS_PREFIX}render`
 /** The shadow maps' occlusion build's compute pass (`../../../modules/shadows/pagedShadow/occlusion/occlusionPass.ts`; its label is the shadow raster's budget's: `pagedShadowRenderMs`). */
@@ -123,6 +125,11 @@ export const WATER_TILES_PASS = 'Trillion3D water tiles'
 export const WATER_VELOCITY_PASS = 'Trillion3D water velocity'
 export const WATER_SUN_SHADOW_PASS = 'Trillion3D water sun shadow'
 export const WATER_COMPOSITE_PASS = 'Trillion3D water composite'
+/** The images of the water's fine ripples, made once (`thinWaterRipples`). */
+export const WATER_RIPPLES_PASS = 'Trillion3D water ripples'
+export const WATER_CAUSTICS_PASS = 'Trillion3D water caustics'
+export const WATER_CAUSTICS_REACH_PASS = 'Trillion3D water caustics reach'
+export const WATER_CAUSTICS_LEVELS_PASS = 'Trillion3D water caustics levels'
 export const BLEND_ORDER_PASS = 'Trillion3D blend order and expansion'
 export const DISPLAY_MASK_PASS = 'Trillion3D display mask'
 export const DISPLAY_FILTER_PASS = 'Trillion3D display filter'
@@ -231,6 +238,7 @@ export const TAA_DETECT_THIN_GEOMETRY_PASS = 'Trillion3D temporal detect thin ge
 export const TAA_RELAX_THIN_GEOMETRY_PASS = 'Trillion3D temporal thin geometry weight relaxation'
 export const TAA_REJECT_SHADING_PASS = 'Trillion3D temporal reject shading'
 export const TAA_SPATIAL_ANTI_ALIASING_PASS = 'Trillion3D temporal spatial anti-aliasing'
+export const TAA_HOLD_PLACES_PASS = 'Trillion3D temporal hold places'
 export const TAA_UPDATE_HISTORY_PASS = 'Trillion3D temporal update history'
 export const TAA_RESOLVE_HISTORY_PASS = 'Trillion3D temporal resolve history'
 export const TAA_RESOLVE_LAYERS_PASS = 'Trillion3D temporal resolve display layers'
@@ -436,6 +444,10 @@ export const ENGINE_PASSES = [
   definePass({ label: WATER_VELOCITY_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: WATER_SUN_SHADOW_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: WATER_COMPOSITE_PASS, stage: 'transparents', block: 'other' }),
+  definePass({ label: WATER_RIPPLES_PASS, stage: 'lighting', block: 'other' }),
+  definePass({ label: WATER_CAUSTICS_PASS, stage: 'lighting', block: 'other' }),
+  definePass({ label: WATER_CAUSTICS_REACH_PASS, stage: 'lighting', block: 'other' }),
+  definePass({ label: WATER_CAUSTICS_LEVELS_PASS, stage: 'lighting', block: 'other' }),
   definePass({ label: TRANSPARENT_COMPACTION_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: TRANSPARENT_OCCLUSION_PASS, stage: 'transparents', block: 'other' }),
   definePass({ label: HZB_OCCLUSION_PASS, stage: 'hiZ', block: 'visibility' }),
@@ -504,6 +516,7 @@ export const ENGINE_PASSES = [
   definePass({ label: TAA_RELAX_THIN_GEOMETRY_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_REJECT_SHADING_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_SPATIAL_ANTI_ALIASING_PASS, stage: 'antialiasing', block: 'other' }),
+  definePass({ label: TAA_HOLD_PLACES_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_UPDATE_HISTORY_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_RESOLVE_HISTORY_PASS, stage: 'antialiasing', block: 'other' }),
   definePass({ label: TAA_RESOLVE_LAYERS_PASS, stage: 'antialiasing', block: 'other' }),

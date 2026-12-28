@@ -9,6 +9,7 @@ import {
   imageEntered,
   lastProgramAsked,
   noteFirstImage,
+  pipelineLabel,
   pipelinesCompiling,
   pipelinesSettled,
   programsAsked,
@@ -284,4 +285,13 @@ test('a list tracked with its outcome apart: its end told once each settled, eve
   assert.equal(ended, 1, 'its end told once')
   assert.equal(swapsLanded(device), undefined, 'every one refused: no image owed')
   assert.equal(pipelinesCompiling(device), false, 'no frame held: the first image shown')
+})
+
+test('a compile is named by its label, its module’s, else its entry point: no hold is unnamed', () => {
+  const compute = { module: {}, entryPoint: 'reduceLevel' }
+  assert.equal(pipelineLabel({ compute }), 'reduceLevel')
+  assert.equal(pipelineLabel({ compute: { ...compute, module: { label: 'mips' } } }), 'mips')
+  assert.equal(pipelineLabel({ label: 'own', compute }), 'own')
+  const vertex = { module: {}, entryPoint: 'vs' }
+  assert.equal(pipelineLabel({ vertex, fragment: { module: {}, entryPoint: 'fs' } }), 'fs')
 })

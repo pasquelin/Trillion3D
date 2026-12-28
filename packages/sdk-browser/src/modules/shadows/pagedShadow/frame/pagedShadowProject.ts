@@ -19,7 +19,8 @@ import {
   PER_LIGHT_MASK_LAYERS,
   onePassMaskFormat,
 } from '../../../../lighting/shadows/pagedShadow/projection/maskFormat.ts'
-import { beginDenoiseFrame, denoiseProjected } from '../denoise/denoisePass.ts'
+import { encodeSunDisks } from '../projection/sunDisksProjection.ts'
+import { beginDenoiseFrame, denoiseProjected, sunTilesFor } from '../denoise/denoisePass.ts'
 import { encodeFrontSunShadow } from './pagedShadowFrontShadow.ts'
 import { releaseDenoise } from '../../../../lighting/shadows/pagedShadow/denoise/denoiseHeld.ts'
 import {
@@ -69,6 +70,7 @@ import {
   type MaskDenoise,
 } from './maskContributors.ts'
 import { hairSurfaceShadow } from '../../../hair/engine.ts'
+import { planWaterCaustics } from '../../../water/caustics/engine.ts'
 import { beginPerLightFrame } from '../projection/perLightPass.ts'
 import {
   followPagedShadowDescentPeak,
@@ -89,7 +91,7 @@ import {
   type PagedShadowPerLightMask,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowMask.ts'
 import {
-  pagedShadowSunOccluders,
+  pagedShadowSunsRayless,
   writeDenoiseIterations,
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowLightMaps.ts'
 import { sunPenumbraOf } from './sunPenumbra.ts'
@@ -457,6 +459,8 @@ function translucentShadows(
   const depth = rt.vis.gpuHiz?.depth()
   const translucent = objectShadowFrameOf(rt, device, cam, translucentLights, depth, objectShadows)
   if (translucent) encodeObjectShadowDepths(rt, device, steps.apart(), translucent)
+  // The caustics of the water are the first of these suns'.
+  planWaterCaustics(rt, device, cam, frame.projection, lights)
   // Written in place, cut to its count: emptied by `length = 0`, it gave its store back and the
   // next write made one, at each image.
   if (translucent) contributors[0] = objectShadowContributor(translucent)
@@ -546,9 +550,9 @@ function classicHairShadow(
   return hairSurfaceShadow(rt, device, steps, cam, hairLightIds, normals)
 }
 
-/** The projection's target: the masks it writes, the light grid, and what the one pass `variant` binds — the strands' shadow where
+/** @internal The projection's target: the masks it writes, the light grid, and what the one pass `variant` binds — the strands' shadow where
  *  its `hair`, the capsules' layers where its `capsule`. */
-function fillTarget(
+export function fillTarget(
   frame: PagedShadowFrame,
   steps: ComputeRun,
   scratch: PagedShadowFrameScratch,
@@ -563,6 +567,10 @@ function fillTarget(
   target.locals = mask.localsView
   target.localFormat = mask.localFormat
   target.lightGrid = image.grid
+  // The tiles' words, where the suns' disks are read over them once projected.
+  target.sunTiles = image.penumbra
+    ? sunTilesFor(frame.device, frame.pagedShadow, context.width, context.height)
+    : undefined
   target.onePass = onePass
   // The strands' shadow where the variant binds it: a one pass turned to the plain variant while its own compiles draws none.
   target.hairShadow = variant.hair ? image.hairShadow : undefined
@@ -612,6 +620,7 @@ function writeProjectionHold(
   hold.gridCulled = lightGridCulled()
   hold.cullBackfacing = shadows.shadowCullBackfacingPixels
   hold.contributors = contributorsHoldKey(contributors)
+  hold.arriving = rt.services.clustersArriving?.() === true
   const { field } = hold
   // The cascade of the distance fields is the classic suns' alone: the virtual maps' projection reads none of its settings, which then stay at their idle values.
   if (!context.classic) {
@@ -685,8 +694,8 @@ function chooseProjectionPass(
 }
 
 /** @internal The image's denoise passes, the suns' and the local lights' (`shadowDenoise`), written in place into its record of them
- *  (`writeDenoiseIterations`) — where each image made it —, its frame begun, its resources let go where neither kind has passes and
- *  the suns' disk spreads no penumbra (`image.penumbra`, `sunPenumbraOf`). */
+ *  (`writeDenoiseIterations`) — where each image made it —, its frame begun, its images let go where neither kind has passes, its
+ *  tile lists too unless the suns' disks are read over them (`image.penumbra`, `sunPenumbraOf`). */
 export function denoiseIterationsOf(
   { device, pagedShadow }: Pick<PagedShadowFrame, 'device' | 'pagedShadow'>,
   image: Pick<ProjectionImage, 'iterations' | 'penumbra'>,
@@ -694,7 +703,7 @@ export function denoiseIterationsOf(
   const { iterations } = image
   writeDenoiseIterations(pagedShadow.state.maps.shadows, iterations)
   beginDenoiseFrame(pagedShadow)
-  if (!iterations.suns && !iterations.locals && !image.penumbra) releaseDenoise(device, pagedShadow)
+  if (!iterations.suns && !iterations.locals) releaseDenoise(device, pagedShadow, image.penumbra)
 }
 
 /** The image's masks, its opaque source, the shadowed lights' grid and the denoise over them. */
@@ -711,7 +720,6 @@ function fillProjectionInputs(
   const [width, height] = rt.gpu.allocatedSize
   image.mask = ensureMask(device, pagedShadow, width, height, {
     suns,
-    occluders: pagedShadowSunOccluders(pagedShadow.state.maps.shadows),
     onePass: image.onePass,
     localLights: image.maxLights,
     perLightLayers: Math.min(context.lights.length - suns, PER_LIGHT_MASK_LAYERS),
@@ -852,23 +860,36 @@ function denoiseMasks(
 ) {
   const { denoise, mask, context, source } = image
   if (!denoise) return
-  denoiseProjected(
-    device,
-    pagedShadow,
+  denoiseProjected(device, pagedShadow, steps, denoise.view, denoise.iterations, {
+    suns: mask.suns,
+    sunsView: mask.sunsView,
+    sunCount: image.suns,
+    // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
+    // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
+    locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
+    localsView: mask.localsView,
+    localFormat: mask.localFormat,
+  })
+}
+
+/** The suns' disks over the tiles their penumbra reaches, before any other shadow is laid over their shares; nothing where the
+ *  image reads none (`image.penumbra`). */
+function encodeOpaqueSunDisks(
+  { pagedShadow }: PagedShadowFrame,
+  steps: ComputeRun,
+  image: ProjectionImage,
+  target: ReturnType<typeof fillTarget>,
+) {
+  if (!image.penumbra || !image.denoise) return
+  encodeSunDisks(
     steps,
-    denoise.view,
-    denoise.iterations,
-    {
-      suns: mask.suns,
-      sunsView: mask.sunsView,
-      sunCount: image.suns,
-      // The locals' mask only where the projection wrote it (`projectsLocals`): a frame of suns
-      // alone writes none, and its tiles, marks and filters would read 19 MB for nothing.
-      locals: projectsLocals(context.lights, source, target) ? mask.locals : undefined,
-      localsView: mask.localsView,
-      localFormat: mask.localFormat,
-    },
-    denoise.penumbra,
+    pagedShadow.res,
+    pagedShadow,
+    image.context,
+    image.denoise.view,
+    image.source,
+    target.suns,
+    false,
   )
 }
 
@@ -894,11 +915,11 @@ function encodePagedShadowProjection(
   image.context = context
   readLaidShadows(frame, steps, image, views)
   chooseProjectionPass(frame, scratch.variant, image)
-  // The penumbra the suns' disk spreads where they trace no ray (`sunPenumbraOf`), before the denoise's resources are judged.
+  // Whether the suns' disks are read, where they trace no ray (`sunPenumbraOf`), before the denoise's resources are judged.
   image.penumbra = sunPenumbraOf(
     context.lights,
     image.suns,
-    pagedShadowSunOccluders(pagedShadow.state.maps.shadows),
+    pagedShadowSunsRayless(pagedShadow.state.maps.shadows),
     !!context.classic,
   )
   denoiseIterationsOf(frame, image)
@@ -920,6 +941,7 @@ function encodePagedShadowProjection(
   )
   if (standing) return hairMasks ? 1 : 0
   if (!encodeOpaqueShadowProjection(steps, pagedShadow.res, context, image.source, target)) return 0
+  encodeOpaqueSunDisks(frame, steps, image, target)
   encodeLaidShadows(frame, steps, image, target, views)
   pagedShadow.projectionHold.keep()
   return 1

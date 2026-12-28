@@ -9,6 +9,7 @@ export const worldPhysicsAlone = (
   root: Parameters<typeof createWorldPhysics>[1],
   camera: Parameters<typeof createWorldPhysics>[2],
   options?: Parameters<typeof createWorldPhysics>[3],
+  sight?: Parameters<typeof createWorldPhysics>[6],
 ) =>
   createWorldPhysics(
     runtime,
@@ -17,4 +18,5 @@ export const worldPhysicsAlone = (
     options,
     undefined,
     createWorldModules({ canvas: {} as HTMLCanvasElement, changed() {} }).bindPhysics,
+    sight,
   )

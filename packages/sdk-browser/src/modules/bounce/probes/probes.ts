@@ -104,7 +104,14 @@ function probeApi(
     /** The image's probe pass, once `track` has taken its viewpoint (`probeEncode.ts`). */
     encode: encoder.encode,
     restart: encoder.restart,
+    inputsMoved: encoder.inputsMoved,
+    inputsSettling: encoder.inputsSettling,
+    viewDrawn: pool.viewDrawn,
+    viewLeft: pool.viewLeft,
+    viewAwaited: pool.viewAwaited,
+    workingFor: pool.workingFor,
     discard: encoder.discard,
+    resume: encoder.resume,
     get working() {
       return encoder.working
     },
@@ -116,7 +123,7 @@ function probeApi(
     sync: follow.sync,
     placements: () => follow.boxes.placements,
     /** The pool's last statistics that came back: probes alive, those holding nothing yet — zero once every cell the image reads
-     *  holds a map —, those not traced since the lights last changed, marks refused for want of a probe, probes queued, cells marked (`pool/pool.ts`). */
+     *  holds a map —, those that still refine (owing a trace of the first round or of the second since the last change or move), marks refused for want of a probe, probes queued, cells marked (`pool/pool.ts`). */
     stats,
     /** The buffers an adaptive pool's pixels read and write (`BouncePool.adaptive`): the slots, the adaptive probes of each entry and the interpolation misses. */
     adaptive: pool.adaptive,

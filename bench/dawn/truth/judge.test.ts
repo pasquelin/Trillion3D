@@ -50,7 +50,9 @@ test('each play’s capture is held to its camera’s truth: its FLIP, their med
     ]),
     new Map([['still', truth(image('truth.png'))]]),
   )
-  const [{ flip, median, spread, commit, samples, shot }] = judged.segments[0].truth
+  const [{ flip: means, median, spread, commit, samples, shot }] = judged.segments[0].truth
+  const flip = means.filter((mean) => mean !== null)
+  assert.equal(flip.length, 3, 'every play judged')
   assert.equal(shot, 'still')
   assert.equal(flip[0], 0, 'a play equal to the truth is at 0')
   assert.ok(flip[1] > 0 && flip[2] > flip[1], 'the further a capture, the larger its FLIP')
