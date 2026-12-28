@@ -66,8 +66,8 @@ function fillSource(source: Source, entry: TrackedObject, drawScale: number, ins
   return source
 }
 
-/** Hands the copies whose mesh took a mip to `name`, which says whether the field holds each. */
-export type RefinedCopies = (name: (copy: TrackedObject) => boolean) => void
+/** Hands the copies whose mesh took a mip to `mark`. */
+export type RefinedCopies = (mark: (copy: TrackedObject) => void) => void
 
 /** What a frame takes of `table`: the records to write, the regions changed. */
 export function frameTakes(table: ObjectTable) {
@@ -78,7 +78,7 @@ export function frameTakes(table: ObjectTable) {
   // instance's culled it.
   let scaleWritten = 1,
     instancesWritten = true
-  const refined: RefinedCopies = (name) => takeRefined(table, name)
+  const refined: RefinedCopies = (mark) => takeRefined(table, mark)
   return {
     /** The view distance's scale the draw distances are taken at from now on (`viewDistanceFactor`),
      *  and whether an instance's cull it (`cutDrawDistanceCulling`): another of either writes the
