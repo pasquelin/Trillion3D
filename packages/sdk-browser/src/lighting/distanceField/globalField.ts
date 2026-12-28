@@ -6,7 +6,7 @@ import type { GlobalPipelines } from './globalPipelines.ts'
 import { createGlobalResources, resourceShape, type GlobalResources } from './globalResources.ts'
 import { encodeGlobalUpdate } from './globalUpdate.ts'
 import { GDF_VIEW } from './globalReadWgsl.ts'
-import { holdPlacements, holdStanding, type HeldBox } from './heldBox.ts'
+import { holdPlacements, holdRefined, holdStanding, type HeldBox } from './heldBox.ts'
 import type { MeshFieldState } from './meshFieldScene.ts'
 import { CACHE_FULL } from './objectTracker.ts'
 import type { Vec3 } from './regionBounds.ts'
@@ -40,6 +40,10 @@ import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 export interface GlobalFieldFrame {
   /** The camera, centimetres. */
   readonly origin: Vec3
+  /** Its world matrix, metres. */
+  readonly view: ArrayLike<number>
+  /** Whether the image is a barrier's (`MeshFieldFrame.barrier`). */
+  readonly barrier?: boolean
   readonly frame: number
   /** Seconds since the frame before. */
   readonly delta: number
@@ -125,9 +129,12 @@ function planFrame(
     settings,
     clipmaps,
     origin: frame.origin,
+    view: frame.view,
+    barrier: frame.barrier,
     frame: frame.frame,
     delta: frame.delta,
     modified: mesh.modified,
+    refined: holdRefined(state.held, mesh.refined),
     token: state.token,
     reallocated,
   })
@@ -181,6 +188,8 @@ function updateField(
   const clipmaps = numClipmaps(settings)
   holdPlacements(state.held, mesh)
   if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
+    // No field to composite the refined copies again in: a view at rest waits for none.
+    holdRefined(state.held, mesh.refined)?.(() => undefined)
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
     device.queue.writeBuffer(viewBuffer, 0, viewWords)
@@ -239,6 +248,10 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     /** Changes whenever the resources the programs bind were made again. */
     get generation() {
       return state.generation
+    },
+    /** Whether copies of a mesh that took a mip still wait to be composited again. */
+    get refining() {
+      return state.region.refining
     },
     get resources() {
       return state.res
