@@ -24,7 +24,7 @@ use super::border::cut_clusters;
 use super::*;
 use kept::{keep, lay};
 use plan::{plan_level, reduce_groups, Planned};
-pub(super) use thin::{thinner, thins};
+pub(super) use thin::Thinner;
 
 /// Where a climb starts: the clusters `current` the first level above reads, the groups already
 /// kept and that level's rank, one past the highest of the levels the clusters lie at.
@@ -84,7 +84,9 @@ pub(crate) struct Climber {
     reached: ([f32; 3], [f32; 3]),
     level: usize,
     rules: SolveRules,
+    /// Whether the lone root is thinned (`thin.rs`), and the least surface a version of it shows.
     thin_root: bool,
+    thin_area: f32,
     thinned_from: Option<usize>,
     planned: Option<Planned>,
     ended: bool,
@@ -98,6 +100,7 @@ impl Climber {
         climb: Climb,
         settings: &DagSettings<'_>,
     ) -> Self {
+        let thin_root = settings.thin_root && thin::worth(&dag, &climb.current);
         Self {
             welds,
             grown,
@@ -111,7 +114,8 @@ impl Climber {
             reached: ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]),
             level: climb.first_level,
             rules: settings.rules,
-            thin_root: settings.thin_root,
+            thin_root,
+            thin_area: 0.0,
             thinned_from: None,
             planned: None,
             ended: false,
@@ -139,9 +143,10 @@ impl Climber {
             return None;
         }
         let planned = if self.current.len() < 2 {
-            let vertices = Grown::level(&self.grown, source.0, source.1).0.len() / 3;
+            let (positions, _) = Grown::level(&self.grown, source.0, source.1);
             let made = self.thinned_from.map_or(0, |from| self.level - from);
-            let thinner = || thin::plan_thinner((&self.dag, &self.current), vertices, made);
+            let of = (&self.dag[..], &self.current[..]);
+            let thinner = || thin::plan_thinner(of, positions, made, &mut self.thin_area);
             self.thin_root.then(thinner).flatten()
         } else {
             let of = (&self.dag[..], &self.current[..]);
@@ -169,7 +174,7 @@ impl Climber {
         let (positions, carried) = Grown::level(&self.grown, source.0, source.1);
         let weighted = DagAttributes { carried: &carried }.weighted();
         let input = GroupReductionInput {
-            thin_to: planned.thin_to,
+            thinner: planned.thinner,
             ..(self.welds).input(positions, &carried, &weighted, self.rules)
         };
         let groups: Vec<&[usize]> = slots.iter().map(|&g| &planned.groups[g][..]).collect();
@@ -188,7 +193,7 @@ impl Climber {
             groups,
             base,
             one_group,
-            thin_to,
+            thinner,
         }) = self.planned.take()
         else {
             return;
@@ -207,7 +212,7 @@ impl Climber {
             self.ended = true;
             return;
         }
-        if thin_to.is_some() {
+        if thinner.is_some() {
             self.thinned_from.get_or_insert(self.level);
         }
         (self.current, self.outer) = lay(

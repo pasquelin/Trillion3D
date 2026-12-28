@@ -46,16 +46,16 @@ fn a_thinned_root_is_one_chain_of_rising_errors_and_costs_less_than_a_cluster() 
     assert!(added < DAG_CLUSTER_TRIANGLES, "{added} triangles added");
 }
 
-// A mesh of one cluster has no level above it but the thinner versions of it.
+// The two solves would cost many times its whole cut: a page of thousands of small meshes opens as
+// fast as without them.
 #[test]
-fn a_mesh_of_one_cluster_thins_too() {
-    let (positions, indices) = sphere(6, 0.06);
-    assert!(indices.len() / 3 <= DAG_CLUSTER_TRIANGLES);
-    let cut = cut_of(&positions, &indices, &Deformation::default(), true, false);
-    let near = triangles_at(&cut, 0);
-    assert_eq!(drawn_at(&cut, 0.0), near, "near, its source");
-    assert!(near > 32);
-    assert!(drawn_at(&cut, 0.06) <= 16);
+fn a_small_mesh_is_cut_with_no_thinner_version() {
+    for (rings, levels) in [(4, 1), (8, 1), (11, 2)] {
+        let (positions, indices) = sphere(rings, 0.06);
+        let cut = cut_of(&positions, &indices, &Deformation::default(), true, false);
+        let last = cut.pages.iter().map(|p| p.cluster.level).max();
+        assert_eq!(last, Some(levels - 1), "{} triangles", indices.len() / 3);
+    }
 }
 
 // What an assembly climbs from is the last cluster whole: the merged levels are never made of a
@@ -86,12 +86,12 @@ fn a_tile_thins_within_the_border_its_neighbour_meets() {
     assert!(roots < whole, "{roots} of {whole}");
 }
 
-/// A tuft of fourteen blades of three triangles, drawn from both sides, as grass a page lays.
+/// A tuft of a hundred blades of three triangles, drawn from both sides, as grass a page lays.
 fn tuft() -> (Vec<f32>, Vec<u32>) {
     let mut positions = Vec::new();
-    for blade in 0..14 {
+    for blade in 0..100 {
         let turn = blade as f32 * 2.4;
-        let (from, tall) = (0.02 + 0.005 * blade as f32, 0.07 + 0.006 * blade as f32);
+        let (from, tall) = (0.02 + 0.002 * blade as f32, 0.07 + 0.001 * blade as f32);
         let (cos, sin) = (turn.cos(), turn.sin());
         let bend = [
             (-0.005, 0.0, 0.0),
@@ -105,34 +105,34 @@ fn tuft() -> (Vec<f32>, Vec<u32>) {
         }
     }
     let faces = [0, 1, 2, 2, 1, 3, 2, 3, 4, 2, 1, 0, 3, 1, 2, 4, 3, 2];
-    let indices = (0..14).flat_map(|blade| faces.map(|corner| corner + 5 * blade));
+    let indices = (0..100).flat_map(|blade| faces.map(|corner| corner + 5 * blade));
     (positions, indices.collect())
 }
 
-/// The triangles and the area of each level of a run-time cut's hierarchy, the source first.
-fn shown(positions: &[f32], indices: &[u32]) -> Vec<(usize, f32)> {
+/// The surface each level of one cluster shows, the lone root's first, of the run-time cut of
+/// `positions` and `indices`.
+fn shown(positions: &[f32], indices: &[u32]) -> Vec<f32> {
     let none = DagAttributes { carried: &[] };
     let built = build_dag(positions, none, indices, level_settings(), &|| Ok(())).expect("cut");
     let (placed, _) = Grown::arrays(&built.grown, positions, none);
     let last = built.clusters.iter().map(|c| c.level).max();
-    let level = |level| built.clusters.iter().filter(move |c| c.level == level);
+    let at = |level| built.clusters.iter().filter(move |c| c.level == level);
     (0..=last.expect("a cluster"))
-        .map(|at| (triangles_of(level(at)), clusters_area(placed, level(at))))
+        .filter(|&level| at(level).count() == 1)
+        .map(|level| clusters_area(placed, at(level)))
         .collect()
-}
-
-fn triangles_of<'a>(clusters: impl Iterator<Item = &'a DagCluster>) -> usize {
-    clusters.map(DagCluster::triangles).sum()
 }
 
 // Blades a solve drops leave the tuft barer at any size, which no distance says.
 #[test]
-fn a_tuft_keeps_the_surface_it_shows_however_far() {
-    let (positions, indices) = tuft();
-    let levels = shown(&positions, &indices);
-    let (_, whole) = levels[0];
-    assert!(
-        levels.iter().all(|(_, area)| *area >= 0.6 * whole),
-        "{levels:?}"
-    );
+fn no_version_shows_under_four_fifths_of_the_surface_of_the_root_it_thins() {
+    let pebble = sphere(20, 0.06);
+    for (mesh, versions) in [(tuft(), 0..=1), (pebble, 2..=2)] {
+        let areas = shown(&mesh.0, &mesh.1);
+        assert!(versions.contains(&(areas.len() - 1)), "{areas:?}");
+        assert!(
+            areas.iter().all(|area| *area >= 0.8 * areas[0]),
+            "{areas:?}"
+        );
+    }
 }

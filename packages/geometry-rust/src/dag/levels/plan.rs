@@ -5,12 +5,12 @@ use trillion3d_math::geometry::aabb::extend_aabb_f32;
 
 /// The groups of the level a climb stands at, planned (`Climber::plan`): each one's slots among
 /// the level's clusters, and the level's vertex count, which the vertices its reductions place
-/// follow; and the triangles the level thins a lone root to (`thin.rs`), none for any other level.
+/// follow; and what the level thins a lone root to (`thin.rs`), none for any other level.
 pub(super) struct Planned {
     pub(super) groups: Vec<Vec<usize>>,
     pub(super) base: u32,
     pub(super) one_group: bool,
-    pub(super) thin_to: Option<usize>,
+    pub(super) thinner: Option<Thinner>,
 }
 
 /// A level's groups, planned over the clusters `current` names among `dag` and their external
@@ -54,7 +54,7 @@ pub(super) fn plan_level(
         groups,
         base: (positions.len() / 3) as u32,
         one_group,
-        thin_to: None,
+        thinner: None,
     })
 }
 
