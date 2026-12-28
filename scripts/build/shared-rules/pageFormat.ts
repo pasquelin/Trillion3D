@@ -177,6 +177,7 @@ export function runtimeCutAbiTs() {
     [
       'CUT_ORDERED',
       'CUT_LEVELS',
+      'CUT_QUICK',
       'CUT_VERSION',
       'CUT_HEADER_WORDS',
       'CUT_PAGE_WORDS',

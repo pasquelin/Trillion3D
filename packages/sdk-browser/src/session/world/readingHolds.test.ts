@@ -37,6 +37,20 @@ test('a mesh ahead holds the first image bare, and under a stand-in only while i
   )
 })
 
+test('a mesh whose stand-in strays by nothing holds no first image, however near, nor a critical one', () => {
+  const near = crate(0, -5)
+  assert.equal(readingHolds(new Set([near]), holds), true, 'bare')
+  assert.equal(
+    readingHolds(new Set([near]), holds, () => 0),
+    false,
+  )
+  near.loadPriority = 'critical'
+  assert.equal(
+    readingHolds(new Set([near]), holds, () => 0),
+    false,
+  )
+})
+
 test('a mesh beside or behind the view never holds the first image', () => {
   assert.equal(readingHolds(new Set([crate(0, 50), crate(50, 0)]), holds), false)
 })
