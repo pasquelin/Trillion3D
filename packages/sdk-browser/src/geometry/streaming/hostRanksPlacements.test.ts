@@ -154,3 +154,30 @@ test('a layout the module refuses room is laid out whole by the next one, and no
   s.agree()
   s.release()
 })
+
+test('a cover the module refuses room leaves the tables whole: the passes keep what they kept', () => {
+  const mesh = primitive(7) as Ranked[],
+    roots = [{ pages: mesh as PageRec[] }],
+    pages = createPackedPages(roots, postPackedBases(roots)),
+    ranks = createHostRankDelta(CAPACITY, URLS, mesh),
+    cover: Ranked[] = [{ requestIndex: 3 }, { requestIndex: 5 }],
+    none = arenaList([])
+  const kept = () => {
+    const { held, heldCount } = ranks.retain(none, none)
+    return countedList(held, heldCount)
+  }
+  ranks.place(pages, pages.recordOf, cover)
+  assert.deepEqual(kept(), [3, 5])
+  // The records of another source join the cover, before its roots do (`growCatalogue`).
+  for (let i = 0; i < 500; i++) cover.push({ requestIndex: 7 })
+  arena.refuses = true
+  try {
+    assert.throws(() => ranks.layOut(), /WASM_INTS_MEMORY/)
+  } finally {
+    arena.refuses = false
+  }
+  assert.deepEqual(kept(), [3, 5])
+  ranks.layOut()
+  assert.deepEqual(kept(), [3, 5, 7])
+  ranks.release()
+})

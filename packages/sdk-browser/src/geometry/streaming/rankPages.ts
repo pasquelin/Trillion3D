@@ -6,7 +6,7 @@
 // catalogue opens, grows or changes its cover, never in a frame.
 import type { createCutDelta } from '../cut/adoption/delta.ts'
 import type { RankList } from '../cut/adoption/copyRanks.ts'
-import type { Ints } from '../../wasm/arenaInts.ts'
+import { heapInts, type Ints } from '../../wasm/arenaInts.ts'
 import type { SdkWasm } from '../../wasm/sdkWasm.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { isRank, rankWord, type RankClosures, type Ranked } from './rankClosures.ts'
@@ -44,11 +44,11 @@ export type RankRows = {
   count: number
 }
 
-/** The rows of no root; `ints` makes their list. */
-export const createRankRows = (ints: () => Ints): RankRows => ({
+/** The rows of no root. */
+export const createRankRows = (): RankRows => ({
   byPages: new Map(),
   byRoot: [],
-  shift: ints(),
+  shift: heapInts(),
   shared: false,
   count: 0,
 })
@@ -95,9 +95,9 @@ function ownBundles(r: RankPass, tabled: Int32Array, rec: Ranked) {
 /** A run of rows to write: `count` of them from `row` on, the `i`-th that of `recordOf(i)`. */
 type Run = { row: number; count: number; recordOf: (i: number) => Ranked | undefined }
 
-/** The rows of the roots that joined since `kept` packed pages were laid out: a block a new array of
+/** The `rows` of the roots that joined since `kept` packed pages were laid out: a block a new array of
  *  pages, to write; the block an array has already, for the rest. O(roots that joined). */
-function placeRoots({ rows }: RankPass, { pages, recordOf }: Catalogue, kept: number): Run[] {
+function placeRoots(rows: RankRows, { pages, recordOf }: Catalogue, kept: number): Run[] {
   const { placed } = pages
   if (!placed) {
     rows.count = pages.length
@@ -155,42 +155,58 @@ function writeRows(r: RankPass, runs: readonly Run[], at: number) {
   return at
 }
 
-/** The packed pages of a layout that did not end: no pass reads it (`RANKS_LAYOUT_STALE`), and the
- *  next one writes every row. */
-const HALF_LAID = -1
+/** The roots placed in `rows` from root `first` on taken back: `count` rows laid out, `shared` as they
+ *  were. */
+function unplaceRoots(rows: RankRows, first: number, count: number, shared: boolean) {
+  for (const block of rows.byRoot.splice(first))
+    if (block && !--block.uses) rows.byPages.delete(block.pages)
+  rows.count = count
+  rows.shared = shared
+}
 
 /** Nothing laid out: the next layout writes every row. */
 export function forgetRows(r: RankPass) {
-  const { rows } = r
-  rows.byPages.clear()
-  rows.byRoot.length = rows.count = r.packed = 0
-  rows.shared = false
+  r.rows = createRankRows()
+  r.packed = 0
+}
+
+/** Room for `count` rows, `cover` of them the root cover's, and `own` bundles of the pages', the
+ *  `laid` rows and the cover the tables hold carried over: whole still where the module refuses it. */
+function reserve(r: RankPass, count: number, cover: number, own: number, laid: number) {
+  const held = laid + r.cover
+  r.pageRanks.fit(own, laid ? r.pageStarts.view[laid] : 0)
+  r.rankOf.fit(count, held)
+  r.pageStarts.fit(count + 1, held + 1)
+  r.bootstrap.fit(cover, r.cover)
 }
 
 /**
  * The tables by page laid out, from the roots the last one left — whole when a rank they hold has
  * left the rank table since, whose pages are closed from their own bundles from then on —, then a
  * row a record of the root cover, which its list names. O(pages of the primitives that joined +
- * roots that joined + cover).
+ * roots that joined + cover). Where the module refuses the room, the tables stay as they were and the
+ * refusal is thrown: the session goes on without what joined, and the next layout takes it.
  */
 export function layOut(r: RankPass) {
   const c = r.catalogue
   if (!c || !r.capacity) return
   const packed = c.pages.length,
-    cover = c.bootstrap.length
-  if (r.packed < 0 || r.untabled !== r.closures.untabled || r.packed > packed) forgetRows(r)
-  const from = r.packed,
-    kept = r.rows.count,
-    base = kept ? r.pageStarts.view[kept] : 0
-  // Until every row is written: the module may refuse the room of the roots placed.
-  r.packed = HALF_LAID
-  const runs = placeRoots(r, c, from),
-    total = r.rows.count
-  const own = base + ownBundleCount(r, runs)
-  r.rankOf.fit(total + cover, kept)
-  r.pageStarts.fit(total + cover + 1, kept + 1)
-  r.pageRanks.fit(own, base)
-  r.bootstrap.fit(cover)
+    cover = c.bootstrap.length,
+    whole = r.untabled !== r.closures.untabled || r.packed > packed,
+    laid = r.rows.count,
+    rows = whole ? createRankRows() : r.rows
+  const { count: kept, shared } = rows,
+    first = rows.byRoot.length,
+    base = kept ? r.pageStarts.view[kept] : 0,
+    runs = placeRoots(rows, c, whole ? 0 : r.packed),
+    total = rows.count
+  try {
+    reserve(r, total + cover, cover, base + ownBundleCount(r, runs), laid)
+  } catch (refused) {
+    if (!whole) unplaceRoots(rows, first, kept, shared)
+    throw refused
+  }
+  r.rows = rows
   // Read once every list holds its room: a list given room may move the others' views.
   const starts = r.pageStarts.view
   starts[kept] = base
