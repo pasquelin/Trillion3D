@@ -1,6 +1,7 @@
 //! A mesh a few pixels wide draws a few triangles: past the one cluster it coarsens to, the cut
 //! goes on in thinner versions of it, drawn by the same error (`dag/levels/thin.rs`).
 use super::*;
+use crate::dag::clusters_area;
 
 /// The triangles the cut draws of `cut` where an error of `error` shows a pixel: one level at every
 /// place, as the GPU's cut rule draws them.
@@ -83,4 +84,55 @@ fn a_tile_thins_within_the_border_its_neighbour_meets() {
     // A sheet with no point inside has two triangles fewer than its border has points.
     assert!(roots >= 4 * n - 2, "{roots} triangles lose the border");
     assert!(roots < whole, "{roots} of {whole}");
+}
+
+/// A tuft of fourteen blades of three triangles, drawn from both sides, as grass a page lays.
+fn tuft() -> (Vec<f32>, Vec<u32>) {
+    let mut positions = Vec::new();
+    for blade in 0..14 {
+        let turn = blade as f32 * 2.4;
+        let (from, tall) = (0.02 + 0.005 * blade as f32, 0.07 + 0.006 * blade as f32);
+        let (cos, sin) = (turn.cos(), turn.sin());
+        let bend = [
+            (-0.005, 0.0, 0.0),
+            (0.005, 0.0, 0.0),
+            (-0.003, 0.014, 0.6),
+            (0.003, 0.014, 0.6),
+        ];
+        for (side, out, up) in bend.into_iter().chain([(0.0, 0.04, 1.0)]) {
+            let out = from + out;
+            positions.extend([cos * out - sin * side, up * tall, sin * out + cos * side]);
+        }
+    }
+    let faces = [0, 1, 2, 2, 1, 3, 2, 3, 4, 2, 1, 0, 3, 1, 2, 4, 3, 2];
+    let indices = (0..14).flat_map(|blade| faces.map(|corner| corner + 5 * blade));
+    (positions, indices.collect())
+}
+
+/// The triangles and the area of each level of a run-time cut's hierarchy, the source first.
+fn shown(positions: &[f32], indices: &[u32]) -> Vec<(usize, f32)> {
+    let none = DagAttributes { carried: &[] };
+    let built = build_dag(positions, none, indices, level_settings(), &|| Ok(())).expect("cut");
+    let (placed, _) = Grown::arrays(&built.grown, positions, none);
+    let last = built.clusters.iter().map(|c| c.level).max();
+    let level = |level| built.clusters.iter().filter(move |c| c.level == level);
+    (0..=last.expect("a cluster"))
+        .map(|at| (triangles_of(level(at)), clusters_area(placed, level(at))))
+        .collect()
+}
+
+fn triangles_of<'a>(clusters: impl Iterator<Item = &'a DagCluster>) -> usize {
+    clusters.map(DagCluster::triangles).sum()
+}
+
+// Blades a solve drops leave the tuft barer at any size, which no distance says.
+#[test]
+fn a_tuft_keeps_the_surface_it_shows_however_far() {
+    let (positions, indices) = tuft();
+    let levels = shown(&positions, &indices);
+    let (_, whole) = levels[0];
+    assert!(
+        levels.iter().all(|(_, area)| *area >= 0.6 * whole),
+        "{levels:?}"
+    );
 }
