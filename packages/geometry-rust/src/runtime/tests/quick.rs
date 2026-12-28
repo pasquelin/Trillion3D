@@ -84,6 +84,24 @@ fn a_level_of_a_quick_cut_strays_no_farther_than_it_says() {
     }
 }
 
+/// The clusters are runs along a curve, few and small: half full at least, and each about the size
+/// its share of the surface takes.
+#[test]
+fn the_clusters_of_a_quick_cut_are_full_and_compact() {
+    let mesh = rock(200);
+    let cut = quick(&mesh);
+    let clusters: Vec<_> = (cut.pages.iter())
+        .filter(|page| page.cluster.level == 0)
+        .collect();
+    let full = mesh.1.len() / 3 / CAPS.triangles;
+    assert!(clusters.len() <= full * 2, "{} of {full}", clusters.len());
+    let spans = clusters.iter().map(|page| page.cluster.sphere[3]);
+    let mean = spans.sum::<f64>() / clusters.len() as f64;
+    // A disc of the ball's surface shared out evenly.
+    let even = (4.0 / clusters.len() as f64).sqrt();
+    assert!(mean <= even * 2.5, "{mean} for {even}");
+}
+
 /// A mesh with no extent has its source alone.
 #[test]
 fn a_quick_cut_of_a_point_keeps_one_level() {
