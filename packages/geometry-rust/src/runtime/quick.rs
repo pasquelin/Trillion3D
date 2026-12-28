@@ -174,7 +174,7 @@ impl<'a> Source<'a> {
             cell_of[v as usize] = *slot;
         }
         let mut indices = Vec::new();
-        for t in self.indices.chunks_exact(3) {
+        for t in self.indices.as_chunks::<3>().0 {
             let [a, b, c] = [t[0], t[1], t[2]].map(|v| cell_of[v as usize]);
             if a != b && b != c && a != c {
                 indices.extend([a, b, c]);
@@ -210,7 +210,7 @@ impl<'a> Source<'a> {
     /// Each cell's normal: the mean of its vertices', its first's where they cancel out.
     fn normals(&self, normals: &Attribute, cell_of: &[u32], first: &[u32]) -> Vec<f32> {
         let mut turned = means(&normals.values, 3, cell_of, first.len());
-        for (n, &v) in turned.chunks_exact_mut(3).zip(first) {
+        for (n, &v) in turned.as_chunks_mut::<3>().0.iter_mut().zip(first) {
             let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
             if length > 1e-6 {
                 n.iter_mut().for_each(|x| *x /= length);

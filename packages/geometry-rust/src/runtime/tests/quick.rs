@@ -20,7 +20,7 @@ fn quick((positions, indices): &(Vec<f32>, Vec<u32>)) -> Cut {
 /// A ball of `n` rings of `n` sides, its surface pushed in and out.
 fn rock(n: usize) -> (Vec<f32>, Vec<u32>) {
     let (mut positions, indices) = sphere(n, 1.0);
-    for p in positions.chunks_exact_mut(3) {
+    for p in positions.as_chunks_mut::<3>().0 {
         let push = 1.0 + 0.05 * (p[0] * 9.0).sin() * (p[1] * 7.0).cos();
         p.iter_mut().for_each(|x| *x *= push);
     }
@@ -74,7 +74,7 @@ fn a_level_of_a_quick_cut_strays_no_farther_than_it_says() {
     let error = cut.groups.last().expect("a coarser level").error;
     for v in 0..mesh.0.len() / 3 {
         let p = point(&mesh.0, v as u32);
-        let nearest = (cover.indices.chunks_exact(3))
+        let nearest = (cover.indices.as_chunks::<3>().0.iter())
             .map(|t| {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|c| point(&cover.positions, c));
                 distance2(p, closest_point(p, a, b, c)).sqrt()
