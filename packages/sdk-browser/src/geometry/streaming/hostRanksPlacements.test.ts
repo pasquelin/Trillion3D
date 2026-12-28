@@ -1,7 +1,8 @@
-// The tables by page read a primitive's records once, its other placements' rows copied (#1606):
-// the ranks retained are those of a layout that reads every record, bundles of a page's own
-// included, across growths; and a placement that joins reads no record. Sixteen thousand placements
-// of a mesh of thousands of pages, each record read, held the page's thread for seconds a join.
+// The tables by page hold a row a page of a primitive, shared by its placements (#1606): the ranks
+// retained are those of a catalogue that holds a row a packed page, the bundles of a page's own
+// included, across growths and as an actor's pages change; and a placement that joins reads no record
+// and takes no row. A row a packed page weighed eight bytes a page of a placement: the module refused
+// the room of sixteen thousand placements of a mesh of thirteen thousand pages.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
@@ -10,7 +11,7 @@ import { postPackedBases } from '../selection/placements.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { countedList } from '../../gpu/core/selection.fixture.ts'
 import { createHostRankDelta } from './hostRanks.ts'
-import { arenaList } from './hostRanks.fixture.ts'
+import { arenaList, countBundleReads } from './hostRanks.fixture.ts'
 import type { Ranked } from './rankClosures.ts'
 
 const CAPACITY = 24
@@ -25,50 +26,103 @@ function primitive(count: number) {
   return pages as PageRec[]
 }
 
-test('placements laid out by copy retain what a layout that reads every record does, and read none', () => {
-  const shapes = [primitive(7), primitive(12), primitive(0), primitive(5)],
-    records = shapes.flat() as Ranked[],
-    roots = [0, 1, 0, 2, 0].map((at) => ({ pages: shapes[at] })),
+const URLS = Array.from({ length: CAPACITY }, (_, rank) => `r${rank}`)
+
+/** Two deltas over the primitives of `shapes` placed by `drawn`: one that shares rows, and the oracle,
+ *  a list that places no root. `reads` counts the records the first reads. */
+function session(shapes: PageRec[][], drawn: number[]) {
+  const roots = drawn.map((at) => ({ pages: shapes[at] })),
     placement = postPackedBases(roots),
     pages = createPackedPages(roots, placement),
-    cover = [shapes[1][3], shapes[0][0]] as Ranked[],
-    urls = Array.from({ length: CAPACITY }, (_, rank) => `r${rank}`)
-  let read = 0
-  const copied = createHostRankDelta(CAPACITY, urls, records),
-    whole = createHostRankDelta(CAPACITY, urls, records)
-  copied.place(pages, (packed) => (read++, pages.recordOf(packed)), cover)
-  // A list that names no root: every record is read.
+    cover = [shapes[1][3], shapes[0][0]] as Ranked[]
   const flat = {
     get length() {
       return pages.length
     },
   }
-  whole.place(flat, pages.recordOf, cover)
-  const agree = () => {
-    for (let frame = 0; frame < 20; frame++) {
-      const some = () => arenaList(Array.from({ length: below(9) }, () => below(pages.length)))
-      const [shown, cut] = [some(), some()]
-      const [a, b] = [copied, whole].map((ranks) => {
-        const { held, heldCount } = ranks.retain(shown, cut)
-        return countedList(held, heldCount)
-      })
-      assert.deepEqual(a, b)
-      for (const list of [shown, cut]) list.ints.release()
-    }
+  const both = [pages, flat].map((list) => {
+    const ranks = createHostRankDelta(CAPACITY, URLS, shapes.flat() as Ranked[])
+    ranks.place(list, pages.recordOf, cover)
+    return ranks
+  })
+  return {
+    roots,
+    placement,
+    both,
+    join(added: number[]) {
+      for (const at of added) roots.push({ pages: shapes[at] })
+      postPackedBases(roots, placement)
+      for (const ranks of both) ranks.layOut()
+    },
+    /** Twenty moved frames of random lists: the same ranks held, in the same order. */
+    agree() {
+      for (let frame = 0; frame < 20; frame++) {
+        const some = () => arenaList(Array.from({ length: below(9) }, () => below(pages.length)))
+        const lists = [some(), some()]
+        const [shared, oracle] = both.map((ranks) => {
+          const { held, heldCount } = ranks.retain(lists[0], lists[1])
+          return countedList(held, heldCount)
+        })
+        assert.deepEqual(shared, oracle)
+        for (const list of lists) list.ints.release()
+      }
+    },
+    release: () => both.forEach((ranks) => ranks.release()),
   }
-  agree()
-  for (const added of [
-    [3, 3, 1, 1],
-    [0, 2, 3],
-  ]) {
-    for (const at of added) roots.push({ pages: shapes[at] })
-    postPackedBases(roots, placement)
-    read = 0
-    for (const ranks of [copied, whole]) ranks.layOut()
-    const once = new Set(added.map((at) => shapes[at]))
-    // Each primitive's records twice: its bundles counted, then its rows written.
-    assert.equal(read, 2 * [...once].reduce((sum, { length }) => sum + length, 0))
-    agree()
+}
+
+test('placements that share rows retain what a row a packed page does, across growths', () => {
+  const s = session([primitive(7), primitive(12), primitive(0), primitive(5)], [0, 1, 0, 2, 0])
+  s.agree()
+  for (const added of [[3, 3, 1, 1], [0, 2, 3], [2]]) {
+    s.join(added)
+    s.agree()
   }
-  for (const ranks of [copied, whole]) ranks.release()
+  s.release()
+})
+
+test('an actor whose pages change moves its placements alone, whoever shared its rows', () => {
+  const blank = primitive(6),
+    s = session([primitive(7), primitive(12), blank], [2, 0, 2, 1, 2])
+  s.agree()
+  // Every placement of it, then one of three: the others keep what they read.
+  for (const drawn of [[0, 2, 4], [2]]) {
+    const pages = primitive(6)
+    for (const at of drawn) s.roots[at].pages = pages
+    for (const at of drawn)
+      for (const ranks of s.both) ranks.repage(s.placement.baseOfRoot[at], pages.length)
+    s.agree()
+  }
+  s.join([2, 0])
+  s.agree()
+  s.release()
+})
+
+test('a placement that joins reads no record and takes no row', () => {
+  const mesh = primitive(1000),
+    reads = countBundleReads(mesh as Ranked[])
+  const roots = [{ pages: mesh }],
+    placement = postPackedBases(roots),
+    pages = createPackedPages(roots, placement),
+    ranks = createHostRankDelta(CAPACITY, URLS, [])
+  ranks.place(pages, pages.recordOf, [])
+  for (let i = 0; i < 300; i++) roots.push({ pages: mesh })
+  postPackedBases(roots, placement)
+  const before = reads.count
+  let longest = 0
+  const { Int32Array: made } = globalThis
+  globalThis.Int32Array = new Proxy(made, {
+    construct(target, args) {
+      if (typeof args.at(-1) === 'number') longest = Math.max(longest, args.at(-1))
+      return Reflect.construct(target, args)
+    },
+  })
+  try {
+    ranks.layOut()
+  } finally {
+    globalThis.Int32Array = made
+  }
+  assert.equal(reads.count, before)
+  assert.ok(longest <= 1000, `a table of ${longest} integers for 301 placements`)
+  ranks.release()
 })
