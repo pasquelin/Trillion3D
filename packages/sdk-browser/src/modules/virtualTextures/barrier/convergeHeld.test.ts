@@ -131,8 +131,8 @@ test('a reference capture holds a still view that streams a texture within a few
     now: () => 0,
   })
   await capture()
-  // Drawn for the setting, confirmed, its final image, then held: a forced draw of the still view.
-  assert.equal(reference.mode.last?.holdFrames, 4)
+  // Drawn for the setting, confirmed, its final image, then held at two forced draws of the still view running.
+  assert.equal(reference.mode.last?.holdFrames, 5)
 })
 
 test('a barrier converges again a pose that moved since its convergence, though the view holds it', async () => {
