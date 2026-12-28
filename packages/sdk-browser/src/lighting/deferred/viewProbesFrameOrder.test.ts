@@ -7,7 +7,7 @@ import { PASS_SLOTS } from '../../frame/slots/table.ts'
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 /** `text` with no whitespace and no comma before a closing parenthesis: a call reads the same
  *  whether the formatter keeps it on one line or splits it an argument a line (`const held =
- *  lightSurfaces(`, 22c48a1fb1). */
+ *  lightSurfaces(`, fa34d3ecde). */
 const flat = (text: string) => text.replace(/\s+/g, '').replace(/,\)/g, ')')
 
 test('the frame stages the reflections, runs the view probes, the probe cache the view probes did not update after them, the translucent bounce, the reflections’ trace, the occlusion after that, and the lighting binds their results after all', () => {
@@ -54,7 +54,7 @@ test('the frame builds the translucent light volume once the surfaces are lit, b
   const calls = flat(frame)
   const start = calls.indexOf(flat('export function encodeSurfaceLighting'))
   const inFrame = (call: string) => calls.indexOf(flat(call), start)
-  // The frame's steps, split under the function bound (0e3d228b60): the pre-light step in the
+  // The frame's steps, split under the function bound (b890be6921): the pre-light step in the
   // lighting's preparation, the transparents in the step that draws what stands over the lit image.
   const body = (name: string) => {
     const from = frame.indexOf(`function ${name}(`)
