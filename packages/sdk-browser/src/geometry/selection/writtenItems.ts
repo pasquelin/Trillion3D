@@ -61,6 +61,8 @@ function createChains() {
     item: new Int32Array(0),
     sizes: new Int32Array(0),
     links: 0,
+    /** The first link let go, the others after it by `next`: the next items take them. */
+    free: -1,
   }
 }
 
@@ -68,7 +70,9 @@ type Chains = ReturnType<typeof createChains>
 
 /** Item `at` held in `chains` as one of those of `owner`. */
 function link(chains: Chains, at: number, owner: number) {
-  const made = chains.links++
+  const reused = chains.free,
+    made = reused < 0 ? chains.links++ : reused
+  if (reused >= 0) chains.free = chains.next[reused]
   chains.first = resized(chains.first, owner + 1, -1)
   chains.sizes = resized(chains.sizes, owner + 1)
   chains.next = resized(chains.next, made + 1)
@@ -79,11 +83,26 @@ function link(chains: Chains, at: number, owner: number) {
   chains.sizes[owner]++
 }
 
-/** Whether `chains` hold item `at` as one of those of `owner`. */
-function holds({ first, next, item }: Chains, at: number, owner: number) {
-  let held = owner < first.length ? first[owner] : -1
+/** The link by which `chains` hold item `at` as one of those of `owner`, -1 for none. */
+function linkOf({ first, next, item }: Chains, at: number, owner: number) {
+  let held = owner >= 0 && owner < first.length ? first[owner] : -1
   while (held >= 0 && item[held] !== at) held = next[held]
-  return held >= 0
+  return held
+}
+/** Item `at` out of those of `owner`, its link let go. */
+function unlink(chains: Chains, at: number, owner: number) {
+  const { first, next } = chains,
+    gone = linkOf(chains, at, owner)
+  if (gone < 0) return
+  let before = first[owner]
+  if (before === gone) first[owner] = next[gone]
+  else {
+    while (next[before] !== gone) before = next[before]
+    next[before] = next[gone]
+  }
+  next[gone] = chains.free
+  chains.free = gone
+  chains.sizes[owner]--
 }
 
 /** `chains` made again over the owners `eachOwner` names. */
@@ -91,6 +110,7 @@ function index(chains: Chains, eachOwner: EachOwner) {
   chains.first.fill(-1)
   chains.sizes.fill(0)
   chains.links = 0
+  chains.free = -1
   eachOwner((at, owner) => {
     if (owner >= 0) link(chains, at, owner)
   })
@@ -113,8 +133,23 @@ export function createWrittenItems() {
     /** `item`, one of those the chains hold or the next, is read from `owner` too: the chains, where they stand, hold it so. */
     own(item: number, owner: number) {
       if (indexed < 0) return
-      if (owner >= 0 && !holds(chains, item, owner)) link(chains, item, owner)
+      if (owner >= 0 && linkOf(chains, item, owner) < 0) link(chains, item, owner)
       indexed = Math.max(indexed, item + 1)
+    },
+    /** `item`, read from `owner` alone, is no more, and `last`, the last item, read from `lastOwner` alone, takes its place:
+     *  the chains, where they stand, still hold every item. */
+    lost(item: number, owner: number, last: number, lastOwner: number) {
+      if (indexed < 0) return
+      unlink(chains, item, owner)
+      const moved = last === item ? -1 : linkOf(chains, last, lastOwner)
+      if (moved >= 0) chains.item[moved] = item
+      indexed--
+    },
+    /** `item` is read from `owner` from now, no more from `before`. */
+    handed(item: number, before: number, owner: number) {
+      if (indexed < 0) return
+      unlink(chains, item, before)
+      if (owner >= 0) link(chains, item, owner)
     },
     /** Lists the `count` items the writes `from` to `to`, less one, name, `eachOwner` naming each
      *  one's owners where the chains are made again; false where the poll of them all is due: no
