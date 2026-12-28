@@ -38,7 +38,14 @@ import '../../wasm/sdkWasm.fixture.ts'
  *  `createPageRecords` packs it; and the cuts the world made. */
 async function cutOnce(shape: Geometry, paint: Material = material.meshStandard()) {
   const cuts = createWorldCuts()
-  const cut = (await cuts.of(object.mesh(shape, paint)))!
+  const mesh = object.mesh(shape, paint)
+  const landed = new Promise<void>((resolve) => shape._listeners.subscribe(() => resolve()))
+  let cut = (await cuts.of(mesh))!
+  if (cut.standIn !== undefined) {
+    // A dense shape wears its quick cut first: its own is the one read here (#1606).
+    await landed
+    cut = (await cuts.of(mesh))!
+  }
   const records = cut.runtime.primitive.pages.map(
     (page) =>
       ({
