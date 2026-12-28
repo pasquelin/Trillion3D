@@ -164,14 +164,16 @@ const KERNEL_INPUT = {
  *  merged in: the clipmap holds the objects that stand for a first-person one alone, so it shades the
  *  receivers that are not first-person ones and are not fully shadowed already, the most shadowed of the
  *  two taken with its occluder distance. The trace is made by every lane of the group (`participating`
- *  says which take part), as a light's own. */
+ *  says which take part), as a light's own. An image whose suns hold no such clipmap runs it compiled out
+ *  (`PAGED_SHADOW_FIRST_PERSON`), its shares the same to the bit. */
 export const FIRST_PERSON_TRACE = wgslBlock(
   'FIRST_PERSON_TRACE',
   [],
   /* wgsl */ `
+override PAGED_SHADOW_FIRST_PERSON:bool=true;
 fn pagedShadowFirstPersonTrace(r:PagedShadowTraceResult,k:u32,pixel:PagedShadowPixel,receiver:PagedShadowReceiver,participating:bool)->PagedShadowTraceResult{
  let light=pagedShadowView.lights[k];
- if(light.firstPersonMapId<0){return r;}
+ if(!PAGED_SHADOW_FIRST_PERSON||light.firstPersonMapId<0){return r;}
  var own=light;
  own.mapId=light.firstPersonMapId;
  let shadowedWhole=r.rayCount>0u&&r.shadowFactor==0.0;

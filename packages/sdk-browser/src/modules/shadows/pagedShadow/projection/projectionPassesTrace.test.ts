@@ -156,21 +156,29 @@ test('suns that trace no ray are projected by a pipeline without the march, both
     pagedShadowProjectionStages(device, res.layout, 'rg32uint').map((stage) => stage.prepare()),
   )
   await pipelinesSettled(device)
-  const constantsOf = (shadowRayCountDirectional: number) => {
+  const constantsOf = (shadowRayCountDirectional: number, light = sun) => {
     const passes = kit.computePasses.length
     const trace = {
       ...{ shadowRayCountDirectional, shadowRayCountLocal: 0 },
       ...{ shadowSamplesPerRayDirectional: 4, shadowSamplesPerRayLocal: 4 },
     }
-    project([sun], { trace })
+    project([light], { trace })
     const [set] = commandArgs(kit.computePasses[passes].commands, 'setPipeline')
     return (set[0] as { constants?: object }).constants
   }
   const compiled = kit.computePipelines.length
-  assert.deepEqual(constantsOf(0), { PAGED_SHADOW_RAYLESS: 1 }, 'no ray: no march')
+  const rayless = { PAGED_SHADOW_RAYLESS: 1, PAGED_SHADOW_FIRST_PERSON: 0 }
+  assert.deepEqual(constantsOf(0), rayless, 'no ray: no march')
   assert.equal(constantsOf(4), undefined, 'rays: the march')
-  assert.deepEqual(constantsOf(0), { PAGED_SHADOW_RAYLESS: 1 }, 'none again')
+  assert.deepEqual(constantsOf(0), rayless, 'none again')
   assert.equal(kit.computePipelines.length, compiled, 'nothing compiled in play')
+  // A sun with a first-person clipmap keeps its second trace: the whole pipeline until its own is compiled, never the one without it.
+  const held = { ...sun, firstPersonMapId: 3 }
+  assert.equal(constantsOf(0, held), undefined, 'the whole pipeline meanwhile')
+  await pipelinesSettled(device)
+  assert.deepEqual(constantsOf(0, held), { PAGED_SHADOW_RAYLESS: 1 }, 'the clipmap merged in')
+  assert.deepEqual(constantsOf(0), rayless, 'compiled out once it is gone')
+  assert.match(SUNS, /override PAGED_SHADOW_FIRST_PERSON:bool=true;/)
   assert.match(SUNS, /override PAGED_SHADOW_RAYLESS:bool=false;/)
   assert.match(
     SUNS,
