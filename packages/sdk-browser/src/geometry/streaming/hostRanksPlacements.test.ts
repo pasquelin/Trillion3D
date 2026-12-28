@@ -11,8 +11,21 @@ import { postPackedBases } from '../selection/placements.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { countedList } from '../../gpu/core/selection.fixture.ts'
 import { createHostRankDelta } from './hostRanks.ts'
-import { arenaList, countBundleReads } from './hostRanks.fixture.ts'
 import type { Ranked } from './rankClosures.ts'
+import type { SdkWasm } from '../../wasm/sdkWasm.ts'
+
+// The module the tests are handed, its arena's refusal in this file's hands: an instance's exports are
+// frozen, so the one instantiated is copied with that entry watched.
+const arena = { refuses: false }
+const instantiate = WebAssembly.instantiate
+WebAssembly.instantiate = (async (...args: Parameters<typeof instantiate>) => {
+  const made = (await instantiate(...args)) as unknown as WebAssembly.Instance
+  const exports = made.exports as unknown as SdkWasm
+  const arena_alloc = (bytes: number) => (arena.refuses ? 0 : exports.arena_alloc(bytes))
+  return { exports: { ...exports, arena_alloc } }
+}) as unknown as typeof instantiate
+const { arenaList, countBundleReads } = await import('./hostRanks.fixture.ts')
+WebAssembly.instantiate = instantiate
 
 const CAPACITY = 24
 const random = lcgRandom(1606)
@@ -125,4 +138,19 @@ test('a placement that joins reads no record and takes no row', () => {
   assert.equal(reads.count, before)
   assert.ok(longest <= 1000, `a table of ${longest} integers for 301 placements`)
   ranks.release()
+})
+
+test('a layout the module refuses room is laid out whole by the next one, and no pass reads it before', () => {
+  const s = session([primitive(7), primitive(12), primitive(900)], [0, 1, 0])
+  s.agree()
+  arena.refuses = true
+  try {
+    assert.throws(() => s.join([2, 0]), /WASM_INTS_MEMORY/)
+  } finally {
+    arena.refuses = false
+  }
+  assert.throws(() => s.agree(), /RANKS_LAYOUT_STALE/)
+  for (const ranks of s.both) ranks.layOut()
+  s.agree()
+  s.release()
 })

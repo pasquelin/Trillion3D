@@ -155,6 +155,10 @@ function writeRows(r: RankPass, runs: readonly Run[], at: number) {
   return at
 }
 
+/** The packed pages of a layout that did not end: no pass reads it (`RANKS_LAYOUT_STALE`), and the
+ *  next one writes every row. */
+const HALF_LAID = -1
+
 /** Nothing laid out: the next layout writes every row. */
 export function forgetRows(r: RankPass) {
   const { rows } = r
@@ -174,10 +178,13 @@ export function layOut(r: RankPass) {
   if (!c || !r.capacity) return
   const packed = c.pages.length,
     cover = c.bootstrap.length
-  if (r.untabled !== r.closures.untabled || r.packed > packed) forgetRows(r)
-  const kept = r.rows.count,
-    base = kept ? r.pageStarts.view[kept] : 0,
-    runs = placeRoots(r, c, r.packed),
+  if (r.packed < 0 || r.untabled !== r.closures.untabled || r.packed > packed) forgetRows(r)
+  const from = r.packed,
+    kept = r.rows.count,
+    base = kept ? r.pageStarts.view[kept] : 0
+  // Until every row is written: the module may refuse the room of the roots placed.
+  r.packed = HALF_LAID
+  const runs = placeRoots(r, c, from),
     total = r.rows.count
   const own = base + ownBundleCount(r, runs)
   r.rankOf.fit(total + cover, kept)

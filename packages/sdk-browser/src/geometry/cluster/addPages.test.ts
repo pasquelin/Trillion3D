@@ -10,6 +10,7 @@ import { postPackedBases } from '../selection/placements.ts'
 import { createPackedInstances } from '../rows/instances.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { createClusterState } from './clusterState.ts'
+import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 
 /** A primitive of `count` pages, each its own address. */
 const primitive = (name: string, count: number) =>
@@ -71,4 +72,14 @@ test('a page that arrives after the join names every placement that joined', () 
   assert.equal(clusters.touched.count, 0)
   clusters.instances.each(pages[7].url, clusters.touchPage)
   assert.deepEqual(Array.from(clusters.touched.pages).slice(0, 2), [3 + 7, 3 + 10 + 7])
+})
+
+test('a page given up for good keeps its flag at the rank a compaction gives it, and hands it to none', () => {
+  // Pages 0 to 2 leave: 5, given up, is ranked 2 now, and the rank 5 it had is a page's that joins.
+  const { clusters } = join([primitive('a', 4)], [])
+  clusters.setRefusedFlag(1, 1)
+  clusters.setRefusedFlag(5, 1)
+  clusters.renumberPages(renumberingOf(7, (old) => old >= 3))
+  const up = Array.from({ length: 7 }, (_, page) => clusters.refusedFlag(page))
+  assert.deepEqual(up, [0, 0, 1, 0, 0, 0, 0])
 })
