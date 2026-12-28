@@ -147,7 +147,7 @@ test('a page the residency log moves under three surfaces reaches every record t
         }
       },
     }),
-    onPrimitiveChange: (page) => records.moved(page),
+    onOffsetChange: (page) => records.moved(page),
   })
   let writes = 0
   const read = rt.layout.recordOf

@@ -105,7 +105,7 @@ function publicationOf(
     residencySets.queueRank,
   )
   // Every coverage flip — bytes in or out, a slot taken or given — goes through the rank journal.
-  clusters.watchTouched((page) => cutPending.touch(page))
+  clusters.watchTouched((page) => cutPending.touch(closure.heldAt(page)))
   // Every view publishes its cut into the same sets, which count each page per placement: the budget
   // ranks the union of the views' cuts. The main view's are the two above; with one view, no more.
   views.main.cut = { asked: cutDelta, drawn: drawnDelta }
