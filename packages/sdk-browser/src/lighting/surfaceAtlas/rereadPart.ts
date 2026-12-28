@@ -28,6 +28,40 @@ type Read<R, E> = (
   held: (entry: E) => void,
 ) => void
 
+/** The places of `roots` to read and the placements among them, from those the writes named, those that strayed and the
+ *  roots not `listed`; none where a whole read costs no more. */
+function reachOf<R extends TrackedRoot, E extends Entry<R>>(
+  state: Holding<R, E>,
+  placedBy: (root: R) => Placed | undefined,
+  roots: readonly R[],
+  places: ReadonlyMap<R, number>,
+  named: readonly E[],
+  listed: Uint8Array,
+) {
+  const among = new Set<E>(),
+    ranks = new Set<number>()
+  const join = (entry: E) => {
+    if (among.has(entry) || !state.held.has(entry)) return
+    among.add(entry)
+    for (const root of entry.roots) ranks.add(places.get(root)!)
+  }
+  named.forEach(join)
+  state.strayed.forEach(join)
+  for (let place = 0; place < roots.length; place++)
+    if (!listed[place] && !roots[place].retired) ranks.add(place)
+  // A placement met adds its roots, which stand where the one that met it does.
+  for (const place of ranks) {
+    if (ranks.size > roots.length * MOST_READ) return undefined
+    const root = roots[place]
+    const own = root.retired ? undefined : placedBy(root)
+    if (own) state.told!.each(own, root, join)
+  }
+  return {
+    ranks: Int32Array.from(ranks).sort(),
+    among: [...among].sort((a, b) => a.slot - b.slot),
+  }
+}
+
 /**
  * THE ROOTS THAT CHANGED READ AGAIN, NOT THE OTHERS: what a whole read of the roots would leave, where the list only grew or a class
  * move handed roots from a generation to another. Read are the roots no placement was listed from — new, or taken back —, those of
@@ -52,39 +86,13 @@ export function createPartRead<R extends TrackedRoot, E extends Entry<R>>(
   let known = false
   const settle = (roots: readonly R[], place: number) =>
     void (listed[place] = Number(!roots[place].retired))
-  /** The places to read and the placements among them; none where a whole read is due. */
-  const reachOf = (roots: readonly R[]) => {
-    const named = known && polls.named()
-    const places = named && ranker.placesIn(roots)
-    if (!places) return undefined
-    const among = new Set<E>(),
-      ranks = new Set<number>()
-    const join = (entry: E) => {
-      if (among.has(entry) || !state.held.has(entry)) return
-      among.add(entry)
-      for (const root of entry.roots) ranks.add(places.get(root)!)
-    }
-    named.forEach(join)
-    state.strayed.forEach(join)
-    for (let place = 0; place < roots.length; place++)
-      if (!listed[place] && !roots[place].retired) ranks.add(place)
-    // A placement met adds its roots, which stand where the one that met it does.
-    for (const place of ranks) {
-      if (ranks.size > roots.length * MOST_READ) return undefined
-      const root = roots[place]
-      const own = root.retired ? undefined : placedBy(root)
-      if (own) state.told!.each(own, root, join)
-    }
-    return {
-      ranks: Int32Array.from(ranks).sort(),
-      among: [...among].sort((a, b) => a.slot - b.slot),
-    }
-  }
   return {
     /** Reads again the roots of `roots` that changed; false, nothing read, where a whole read is due. */
     read(cache: SurfaceAtlas, roots: readonly R[]) {
       listed = resized(listed, roots.length)
-      const reach = reachOf(roots)
+      const named = known && polls.named()
+      const places = named && ranker.placesIn(roots)
+      const reach = places && reachOf(state, placedBy, roots, places, named, listed)
       if (!reach) return false
       const fresh: E[] = []
       read(cache, roots, reach.ranks, reach.among, (entry) => fresh.push(entry))
