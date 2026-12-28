@@ -1,18 +1,11 @@
-import {
-  RAY_TRACING_FLAG_MASKED,
-  RAY_TRACING_FLAG_SKY,
-  RAY_TRACING_FLAG_TRANSLUCENT,
-  RAY_TRACING_FLAG_TWO_SIDED,
-} from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import {
   withRuntimeTrees,
   type RuntimeTree,
 } from '../../../../../sdk-core/src/lighting/rayTracingRuntime.ts'
-import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import { castsFrosted } from '../../../materials/surface/transparentShadow.ts'
+import { createPlacedTrees, placesTree, type TracedRoot } from './runtimeTrees.ts'
 import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
 
 /**
@@ -22,41 +15,6 @@ import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
  * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent — a frosted surface not, `castsFrosted`). The same object while the primitives are the same, so that a scene trace made
  * for it is kept (`ensureSceneTrace`).
  */
-
-/** The roots of the cut, as `layout.selectionRoots` lists them, that place a run-time primitive with a tree. */
-interface TracedRoot {
-  readonly mesh?: number
-  readonly primitive?: number
-  readonly rayTracing?: RayTracingTree
-  readonly worn?: {
-    readonly surface: {
-      readonly side: string
-      readonly alphaTest: number
-      readonly transparent: boolean
-      readonly sky?: boolean
-      readonly transmission?: number
-      readonly roughness?: number
-    }
-  }
-}
-
-/** The flags a run-time primitive's record takes from the materials of the roots that place it: double-sided or masked where one is, translucent where all are, a sky material where all wear one. */
-function flagsOf(wearing: readonly TracedRoot[]) {
-  const surfaces = wearing.map((root) => root.worn?.surface)
-  const any = (has: (surface: NonNullable<(typeof surfaces)[number]>) => boolean) =>
-    surfaces.some((surface) => !!surface && has(surface))
-  // A frosted surface stops a shadow ray as it casts into the maps (`castsFrosted`).
-  const translucent =
-    surfaces.length > 0 &&
-    surfaces.every((surface) => surface?.transparent && !castsFrosted(surface))
-  const sky = surfaces.length > 0 && surfaces.every((surface) => surface?.sky === true)
-  return (
-    (sky ? RAY_TRACING_FLAG_SKY : 0) |
-    (any((surface) => surface.side === 'double') ? RAY_TRACING_FLAG_TWO_SIDED : 0) |
-    (any((surface) => surface.alphaTest > 0) ? RAY_TRACING_FLAG_MASKED : 0) |
-    (translucent ? RAY_TRACING_FLAG_TRANSLUCENT : 0)
-  )
-}
 
 /** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them; and what its
  *  trees and their flags were read at — the cut's list of roots and how many, the compactions of their ranks (`ranksEpoch`: a list
@@ -68,6 +26,8 @@ interface Held {
   /** The trees held and the flags each was written with. */
   readonly trees: readonly Pick<RuntimeTree, 'tree' | 'flags'>[]
   readonly made: RayTracing | undefined
+  /** What reads the trees of the cut's roots, those that may read otherwise alone. */
+  readonly treesOf: ReturnType<typeof createPlacedTrees>
   roots: readonly unknown[]
   count: number
   epoch: number
@@ -95,10 +55,6 @@ function noteRead(record: Held, layout: Layout) {
   record.surfaces = surfacesRevision()
 }
 
-/** Whether the root places a run-time primitive with a tree. */
-const placesTree = (root: TracedRoot) =>
-  !!root.rayTracing && root.mesh !== undefined && root.primitive !== undefined
-
 /**
  * The first image whose rays want the file asks for it (`EngineContext.rayTracingFile`); it joins the scene when read, and a held image is
  * drawn again to carry it. A read that fails is told as the strands' is (`../../../modules/hair/frame.ts`) and never asked again: the rays stay the
@@ -123,28 +79,6 @@ export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | '
 /** The read an image asked for that has not landed, which never fails (`askRayTracing` tells it); none otherwise. */
 export const rayTracingLanding = ({ context }: Pick<WebgpuPagesRuntime, 'context'>) =>
   context.rayTracingFile && !context.rayTracing ? context.rayTracingRead : undefined
-
-/** The trees of a cut whose roots place none: read only, never kept. */
-const NO_TREES: readonly RuntimeTree[] = []
-
-/** The trees of the run-time primitives the roots `roots` place, each once, with the numbers a root names its primitive by. */
-function treesOf(roots: readonly TracedRoot[]): readonly RuntimeTree[] {
-  let placed: Map<RayTracingTree, TracedRoot[]> | undefined
-  for (const root of roots) {
-    if (!placesTree(root)) continue
-    placed ??= new Map()
-    const wearing = placed.get(root.rayTracing!)
-    if (wearing) wearing.push(root)
-    else placed.set(root.rayTracing!, [root])
-  }
-  if (!placed) return NO_TREES
-  return Array.from(placed, ([tree, wearing]): RuntimeTree => ({
-    mesh: wearing[0].mesh!,
-    primitive: wearing[0].primitive!,
-    flags: flagsOf(wearing),
-    tree,
-  }))
-}
 
 /** What `hasRayTracing` read of a list of the cut's roots: how many of them, whether one places a tree, and the compactions of their
  *  ranks it was read at (the layout's `ranksEpoch`). A list is appended to (`webgpuGrownCut.ts`), made anew (`layout.ts`) or compacted
@@ -207,7 +141,9 @@ export function rayTracingOf(
   const { layout } = rt
   const before = held.get(layout)
   if (before && before.file === file && readAt(before, layout)) return before.made
-  const trees = treesOf(layout.selectionRoots as readonly TracedRoot[])
+  const treesOf = before?.treesOf ?? createPlacedTrees(),
+    roots = layout.selectionRoots as readonly TracedRoot[]
+  const trees = treesOf(roots, layout.ranksEpoch, surfacesRevision())
   if (before && before.file === file && sameTrees(before.trees, trees))
     return (noteRead(before, layout), before.made)
   const made = withRuntimeTrees(file, trees)
@@ -215,6 +151,7 @@ export function rayTracingOf(
   const record: Held = {
     file,
     trees: kept,
+    treesOf,
     made,
     roots: layout.selectionRoots,
     count: 0,
