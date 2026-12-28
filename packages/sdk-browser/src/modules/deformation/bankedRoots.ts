@@ -116,6 +116,9 @@ export function createBankedRoots(
       listed = false
       return gone
     },
+    /** How far the pages of root `rank` reach past their rest boxes this frame (`BankedRoot.reach`), 0 for a root that plays no
+     *  track. */
+    reachOf: (rank: number) => byRank[rank]?.reach ?? 0,
     /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
      *  `undefined` for any other root, whose rows name its own. */
     named(rank: number) {

@@ -93,7 +93,8 @@ function shapeMesh(s: Shape) {
   return mesh
 }
 
-/** The world of case `c` on `canvas`; `moved()` carries the moving shapes to where their moves end. */
+/** The world of case `c` on `canvas`, its shapes' meshes in the case's order; `moved()` carries the moving shapes to where their
+ *  moves end. */
 export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
   const world = createWorld(canvas, { quality: PROOF_QUALITY })
   // The shapes are made at run time: no compiler gave them a distance field, so each is built one.
@@ -132,5 +133,5 @@ export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
           s.centre[2] + s.move[2],
         )
     })
-  return { world, moved }
+  return { world, moved, meshes }
 }

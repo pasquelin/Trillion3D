@@ -42,6 +42,7 @@ export function deformationRecords() {
     bases: new Uint32Array(0),
     layouts: [] as (ReturnType<typeof recordLayout> | null)[],
     reach: new Float64Array(0),
+    waveReach: new Float64Array(0),
     moving: new Uint8Array(0),
     dirty: new Uint8Array(0),
     // Each placement's `stale` answer once read this frame: 0 not yet, 1 fresh, 2 stale; noted
@@ -67,6 +68,7 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
     count = first + entries.length
   r.bases = resized(r.bases, count)
   r.reach = resized(r.reach, count)
+  r.waveReach = resized(r.waveReach, count)
   r.moving = resized(r.moving, count)
   r.dirty = resized(r.dirty, count)
   r.known = resized(r.known, count)
@@ -129,7 +131,8 @@ export function renumberRecords(r: Records, entries: Renumbering) {
   r.block.fill(0, floats, r.floats)
   r.floats = floats
   r.bases.fill(0, entries.kept, held)
-  for (const table of [r.reach, r.moving, r.dirty, r.known]) compactHeld(table, entries, held)
+  for (const table of [r.reach, r.waveReach, r.moving, r.dirty, r.known])
+    compactHeld(table, entries, held)
   compactList(r.placed, entries)
   compactList(r.layouts, entries)
   compactList(r.waveHeld, entries)

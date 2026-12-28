@@ -115,7 +115,7 @@ test("the pages of a sprite's quad are bounded by the cube of its radius", async
   }
 })
 
-// Its tree for the rays is made with its cut, in the same task, for the faces of a mesh that does not deform.
+// Its tree for the rays is made with its cut, in the same task, for the faces of a mesh (a deforming one over its rest pose).
 test('the primitive of a mesh of faces carries the tree its rays walk, a line or a dynamic geometry none', async () => {
   const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
   const { primitive, urls } = await cutRuntimePrimitive(packDrawn(drawn, false, false), drawn)

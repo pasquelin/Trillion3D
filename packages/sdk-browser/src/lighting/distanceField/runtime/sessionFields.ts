@@ -13,6 +13,7 @@ import {
   WORLD_FIELD_PAGE_RESOLUTION as PAGE,
   numClipmaps,
 } from '../../../../../sdk-core/src/lighting/worldField.ts'
+import { fieldTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
@@ -67,11 +68,11 @@ export const buildsRuntimeFields = (rt: Pick<WebgpuPagesRuntime, 'context'>) =>
   !!readViewProbeSetting(rt, 'viewProbeSceneTraces')
 
 /** Whether meshes cut at run time get fields built (`buildsRuntimeFields`) and the cut holds one whose triangles are known
- *  (`Primitive.rayTracing`). */
+ *  (`Primitive.rayTracing`) and do not deform (`fieldTreeOf`). */
 export function asksRuntimeFields(rt: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) {
   if (!buildsRuntimeFields(rt)) return false
   // Read until the scene of fields exists, then no more: only while nothing runtime is in the cut yet.
-  return rt.layout.selectionRoots.some((root) => root.runtime && root.rayTracing)
+  return rt.layout.selectionRoots.some((root) => root.runtime && fieldTreeOf(root.rayTracing))
 }
 
 /** The run-time fields of `rt` on `device`, made the first time: each build's kernel on the device (`createVoxelKernel`), its halves in
@@ -205,7 +206,7 @@ export function firstImageFieldWaits(
   const { waited, built } = held
   if (fields.building)
     for (const root of rt.layout.selectionRoots) {
-      const tree = root.rayTracing
+      const tree = fieldTreeOf(root.rayTracing)
       if (root.runtime && tree && !waited.has(tree) && fields.awaits(root))
         if (reachesField(rt, root, tree)) waited.set(tree, root)
     }

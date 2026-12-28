@@ -1,7 +1,7 @@
 import { length2, normalizeVector2, normalizeVector3 } from '../../../math/src/vector/vector.ts'
 import { HALF_PI, TAU } from '../../../math/src/constants.ts'
 import { sum } from '../../../math/src/scalar/quantile.ts'
-import { ceilDiv } from '../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { GRAVITY_PRESETS } from '../physics/engine.ts'
 
 /**
@@ -118,6 +118,9 @@ const rectangle = new Float64Array(6)
 export const WAVE_FIELDS = ['dirX', 'dirZ', 'k', 'amplitude', 'lateral', 'phase'] as const
 /** Doubles of one wave the module's planes read. */
 export const WAVE_DOUBLES = WAVE_FIELDS.length
+/** Floats of one wave in the GPU's records (the deformation stage's, the scene trace's poses): its `WAVE_FIELDS`, padded to a
+ *  multiple of four. */
+export const WAVE_FLOATS = alignUp(WAVE_FIELDS.length, 4)
 
 /** The slots of a wave's terms (`waveTerms`): the displacement it adds, then what it takes from the
  *  surface's unnormalised normal; the rest point's (`waveRest.ts`) exported. */

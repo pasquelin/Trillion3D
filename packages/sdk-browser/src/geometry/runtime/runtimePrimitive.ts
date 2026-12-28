@@ -25,6 +25,8 @@ export type RuntimePrimitive = {
   standIn?: number
   /** Its triangles' flat faces, made where they were cut (`PageCutPayload.flatFaces`). */
   flatFaces?: PageCutPayload['flatFaces']
+  /** Its deformation past the budget of a mesh: no ray tree (`PageCutPayload.deformedTreeRefused`). */
+  deformedTreeRefused?: PageCutPayload['deformedTreeRefused']
 }
 
 /** A dynamic primitive's held box: six numbers, the least corner then the greatest. */
@@ -138,6 +140,7 @@ export async function cutRuntimePrimitive(
     ...(cut.unknownJoints && { unknownJoints: cut.unknownJoints }),
     ...(cut.standIn !== undefined && { standIn: cut.standIn }),
     ...(cut.flatFaces && { flatFaces: cut.flatFaces }),
+    ...(cut.deformedTreeRefused && { deformedTreeRefused: cut.deformedTreeRefused }),
   }
 }
 

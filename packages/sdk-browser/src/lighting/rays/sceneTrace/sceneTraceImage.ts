@@ -11,7 +11,10 @@ import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
+import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
+import { poseRoom, type PoseSource } from './sceneTracePoses.ts'
+import { tracedPoseSource, type SessionDeformation } from '../../../modules/deformation/engine.ts'
 
 /** Where an image's rays leave from and look: the settings of their trace, the eye, the view's direction and the cut's root. */
 export interface SceneTraceEye {
@@ -27,12 +30,102 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
     pass,
   })
 
+/** The poses each session's deformation gives the trace (`tracedPoseSource`), made once a deformation. */
+const poseSources = new WeakMap<SessionDeformation, PoseSource>()
+
+/** The poses of `rt`'s deformed placements, none where the session deforms nothing. */
+function posesOf(rt: WebgpuPagesRuntime) {
+  const deformation = rt.vis.deformation
+  if (!deformation) return undefined
+  let source = poseSources.get(deformation)
+  if (!source) poseSources.set(deformation, (source = tracedPoseSource(deformation)))
+  return source
+}
+
+/** The placements of a session's cut that may have a pose (`posedRanks`), and what they were read from: the roots' list, its
+ *  length and the compaction it holds (`ranksEpoch`), the roots with a record of their own, and the banked roots a frame plays. */
+type PosedHeld = {
+  roots: readonly unknown[]
+  count: number
+  epoch: number
+  records: number
+  playing: readonly unknown[]
+  ranks: readonly number[]
+}
+const posedHeld = new WeakMap<SessionDeformation, PosedHeld>()
+
+/**
+ * The ranks of `rt`'s roots that may have a pose: those that place a run-time tree and read a record — their own
+ * (`SessionDeformation.recordRanks`) or a bank's track (`tracks.playing`) —, increasing. Read again only once the roots grew, were
+ * compacted, or the records or the banked roots changed: no image walks the cut's roots for them.
+ * @internal Read by sceneTraceImagePoses.test.ts.
+ */
+export function posedRanks(
+  rt: Pick<WebgpuPagesRuntime, 'layout'>,
+  deformation: SessionDeformation,
+) {
+  const roots = rt.layout.selectionRoots,
+    epoch = rt.layout.ranksEpoch,
+    records = deformation.recordRanks,
+    playing = deformation.tracks.playing
+  const held = posedHeld.get(deformation)
+  if (
+    held?.roots === roots &&
+    held.count === roots.length &&
+    held.epoch === epoch &&
+    held.records === records.length &&
+    held.playing === playing
+  )
+    return held.ranks
+  const ranks = new Set<number>()
+  for (const rank of records) if (roots[rank]?.rayTracing) ranks.add(rank)
+  for (const { rank } of playing) if (roots[rank]?.rayTracing) ranks.add(rank)
+  const sorted = [...ranks].sort((a, b) => a - b)
+  posedHeld.set(deformation, {
+    roots,
+    count: roots.length,
+    epoch,
+    records: records.length,
+    playing,
+    ranks: sorted,
+  })
+  return sorted
+}
+
+/** No placement has a pose. */
+const NO_RANKS: readonly number[] = []
+const NO_POSES: PoseSource = { poseWords: () => 0, writePose: () => -1 }
+
+/** An image's poses: the frame they were read for, their source, the ranks that may have one and the words they take. */
+type ImagePoses = { frame: number; source: PoseSource; ranks: readonly number[]; room: number }
+const imagePosesHeld = new WeakMap<WebgpuPagesRuntime, ImagePoses>()
+
+/** The poses of `rt`'s placements its traces read this image (`ImagePoses`), measured once an image whatever the traces that read
+ *  them; none where the session deforms nothing or no placement of a run-time tree reads a record. */
+function imagePoses(rt: WebgpuPagesRuntime) {
+  const deformation = rt.vis.deformation
+  if (!deformation?.any) return undefined
+  let held = imagePosesHeld.get(rt)
+  if (held?.frame !== rt.run.frame) {
+    const source = posesOf(rt)!
+    const ranks = posedRanks(rt, deformation)
+    const room = ranks.length ? poseRoom(rt.layout.selectionRoots, ranks, source) : 0
+    imagePosesHeld.set(rt, (held = { frame: rt.run.frame, source, ranks, room }))
+  }
+  return held.ranks.length ? held : undefined
+}
+
+/** The words the poses of `rt`'s deformed placements take in its traces (`poseRoom`): none where the session deforms nothing. */
+export const imagePoseRoom = (rt: WebgpuPagesRuntime) => imagePoses(rt)?.room ?? 0
+
 /**
  * THE SCENE TRACE `held` BROUGHT UP TO AN IMAGE: made once for its size and file (`ensureSceneTrace`; `why` says what the device's
  * budget refused), its any-hit test reading the atlas, the surfaces' records and the graph frame the rasters read and cutting by the
  * graph masks `maskHold` holds — until the atlas and the sampler are named, the stand-ins, and no placement marked masked —, its table
  * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
- * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds — and its parameters written for the image's `eye`. What the surface atlas's lighting
+ * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds —, the poses of its
+ * deformed placements written where a run-time tree of the scene deforms (`sceneTracePoses.ts`, the palettes of those that play a bank's
+ * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. What the surface atlas's lighting
  * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(
@@ -44,14 +137,17 @@ export function imageSceneTrace(
   eye: SceneTraceEye,
 ) {
   const selection = rt.run.gpuSelection
+  const roots = rt.layout.selectionRoots
+  const poses = imagePoses(rt)
   const made = ensureSceneTrace(
     held,
     device,
     file,
-    rt.layout.selectionRoots.length,
+    roots.length,
     selection,
     maskHold,
     rt.vis.drawsCopies,
+    poses?.room ?? 0,
   )
   const { sceneTrace } = made
   if (!sceneTrace) return made
@@ -69,7 +165,7 @@ export function imageSceneTrace(
       sceneTrace.maskReads = { color: textures.color, sampler: mapsSampler, table, frame }
   } else if (reads !== sceneMaskNone(device)) sceneTrace.maskReads = sceneMaskNone(device)
   sceneTrace.syncPlacements(
-    rt.layout.selectionRoots,
+    roots,
     selection,
     cacheRootsOf(rt),
     textures && mapsSampler ? sceneMaskOf(rt) : NO_SCENE_CUTOUTS,
@@ -77,6 +173,8 @@ export function imageSceneTrace(
     sceneCopiesOf(rt),
     rt.layout.ranksEpoch,
   )
+  // A trace that held poses an image before holds none once no placement has one: its words taken back.
+  sceneTrace.writePoses(roots, poses?.ranks ?? NO_RANKS, poses?.source ?? NO_POSES)
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {
       scale: viewDistanceFactor(rt),
@@ -84,4 +182,23 @@ export function imageSceneTrace(
     }),
   )
   return made
+}
+
+/** The placements the rays of `rt`'s image can meet through `sceneTrace`, over the cut's tables `views`, chosen on `encoder` once, before
+ *  any ray is cast (`SceneTrace.cullPlacements`): after the palettes the bank pass posed this image are copied into the poses of the
+ *  placements that play them (`copyPoses`). */
+export function cullTracedPlacements(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  sceneTrace: SceneTrace,
+  views: DagReadTables,
+) {
+  sceneTrace.copyPoses(encoder, rt.vis.concatPos)
+  sceneTrace.cullPlacements(
+    encoder,
+    views,
+    rt.run.gpuSelection?.previous,
+    rt.run.gate,
+    rt.vis.fadesCopies,
+  )
 }

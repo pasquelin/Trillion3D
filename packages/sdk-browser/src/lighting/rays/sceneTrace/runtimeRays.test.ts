@@ -36,6 +36,30 @@ test('a scene with neither a file nor a run-time tree has no structure', () => {
   assert.equal(rayTracingOf(scene([root(0, undefined)])), undefined)
 })
 
+// #1867: a tree that deforms is in the scene the rays are cast through, its deformation in the scene's table: the trace moves its
+// triangles by the placement's pose. Mutant: the gate of before, which left it out.
+test('a run-time tree that deforms is in the scene the rays are cast through, with its deformation', () => {
+  const corners = new Uint32Array(3 * 3)
+  const deformed = {
+    ...tree,
+    deformation: {
+      influences: 0,
+      targets: 1,
+      verticesAt: 0,
+      movesAt: 0,
+      nodes: 1,
+      nodeSets: new Uint32Array(0),
+      words: corners,
+      balls: new Float32Array(0),
+    },
+  }
+  const rt = scene([root(4, deformed)])
+  assert.equal(hasRayTracing(rt), true)
+  const made = rayTracingOf(rt)!
+  assert.equal(made.byPrimitive.get(4)?.get(0), 0)
+  assert.ok(made.deformations, 'its deformation in the table')
+})
+
 test('a run-time primitive is a record of its mesh, flagged as the material that places it', () => {
   const rt = scene([root(4, tree, surface('double', true))])
   const made = rayTracingOf(rt)!

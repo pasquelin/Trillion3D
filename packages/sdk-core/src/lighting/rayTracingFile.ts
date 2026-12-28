@@ -64,7 +64,7 @@ import {
 /** Words of a record, of a node and of a triangle. */
 export const RAY_TRACING_RECORD_WORDS = RAY_TRACING_RECORD_BYTES / 4
 const RAY_TRACING_NODE_WORDS = RAY_TRACING_NODE_BYTES / 4
-const RAY_TRACING_TRIANGLE_WORDS = RAY_TRACING_TRIANGLE_BYTES / 4
+export const RAY_TRACING_TRIANGLE_WORDS = RAY_TRACING_TRIANGLE_BYTES / 4
 /** Words of a corner's attributes. */
 export const RAY_TRACING_CORNER_WORDS = RAY_TRACING_CORNER_BYTES / 4
 /** Words of a corner's cutout coordinate. */
@@ -86,6 +86,9 @@ export interface RayTracing {
   readonly corners: Uint32Array
   /** `RAY_TRACING_MASK_CORNER_WORDS` words a corner, three corners a triangle of the records whose flags name a mask set (`RAY_TRACING_FLAG_MASK_SET`), in the triangles' order: the coordinate of the set the record's alpha mask reads; a record's first triangle in it is its `RAY_TRACING_RECORD_AT.maskTriangle`. */
   readonly maskCorners: Uint32Array
+  /** How the triangles of the records that deform move (`sceneDeformations`): a word for each record — where its part begins, zero for
+   *  one that does not deform —, then each part, its counts and its corners. None where no record deforms: a compiled file's never does. */
+  readonly deformations?: Uint32Array
   /** The record of each primitive, by its compiled mesh and its number in the mesh (the two
    *  numbers `ClusterRoot.mesh` and `ClusterRoot.primitive` name it by). */
   readonly byPrimitive: ReadonlyMap<number, ReadonlyMap<number, number>>

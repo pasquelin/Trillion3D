@@ -11,7 +11,11 @@ import { viewProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { imageSceneTrace, maskHoldReport } from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
+import {
+  cullTracedPlacements,
+  imageSceneTrace,
+  maskHoldReport,
+} from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
 import type { SceneTrace } from '../../lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { sceneRaysOver } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 
@@ -72,13 +76,7 @@ export function pathTracingRays(
   own.sceneTrace = sceneTrace
   noteTraceRefusal(rt, why)
   if (!sceneTrace) return undefined
-  sceneTrace.cullPlacements(
-    encoder,
-    cut.views,
-    rt.run.gpuSelection?.previous,
-    rt.run.gate,
-    rt.vis.fadesCopies,
-  )
+  cullTracedPlacements(rt, encoder, sceneTrace, cut.views)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
 }
 

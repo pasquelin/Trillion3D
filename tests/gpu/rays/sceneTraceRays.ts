@@ -37,11 +37,12 @@ const SHADOW_REACH = 100,
 export const RAYS_BINDING = sceneTraceLayoutEntries(0).length
 
 /** The trace's compute program: a ray in, its hit out (two `vec4u`: the distance, the placement, the triangle and the
- *  flags, then the object), a thread each. The library is in group 1
- *  from binding 0, the cut's tables in group 0; the rays and the answers follow it. */
+ *  flags, then the object), a thread each, over the library's variant (`sceneTraceWgsl`: with its `reach`, with its `short` walk).
+ *  The library is in group 1 from binding 0, the cut's tables in group 0; the rays and the answers follow it. */
 const GROUP = 1
-export const KERNEL = wgslProgram(
-  `@group(${GROUP}) @binding(${RAYS_BINDING}) var<storage,read> casts:array<vec4f>;
+export const traceKernel = (reach = false, short = false) =>
+  wgslProgram(
+    `@group(${GROUP}) @binding(${RAYS_BINDING}) var<storage,read> casts:array<vec4f>;
 @group(${GROUP}) @binding(${RAYS_BINDING + 1}) var<storage,read_write> answers:array<vec4u>;
 @compute @workgroup_size(64) fn traceRays(@builtin(global_invocation_id) id:vec3u){
  let i=id.x;
@@ -53,8 +54,10 @@ export const KERNEL = wgslProgram(
  answers[2u*i]=vec4u(bitcast<u32>(hit.distance),hit.placement,hit.triangle,u32(hit.hit)|(u32(stComplete)<<1u)|(u32(hit.frontFace)<<2u));
  answers[2u*i+1u]=vec4u(hit.object,0u,0u,0u);
 }`,
-  [sceneTraceWgsl(GROUP, 0)],
-)
+    [sceneTraceWgsl(GROUP, 0, reach, short)],
+  )
+/** The program over the library as the scene trace proof casts it. */
+export const KERNEL = traceKernel()
 
 /** The rays as the kernel reads them: three `vec4f` each, the origin from the eye and its nearest
  *  distance, the unit direction and its reach, the flags (a word). */

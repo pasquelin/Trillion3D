@@ -279,7 +279,7 @@ export function createBankTracks(frame: DeformationFrame) {
   }
   const shared: SharedOutputs = new WeakMap()
   const banked = createBankedRoots(frame, t),
-    { add, rest, plays, named } = banked
+    { add, rest, plays, named, reachOf } = banked
   return {
     /** The result blocks the roots playing each track share (`assignDeformationOutputs`). */
     shared,
@@ -308,7 +308,7 @@ export function createBankTracks(frame: DeformationFrame) {
      *  (`renumberTracks`): the result blocks let go. */
     renumber: (ranks: Renumbering, entries: Renumbering) =>
       renumberTracks(t, frame, banked, shared, { ranks, entries }),
-    ...{ add, rest, plays, named },
+    ...{ add, rest, plays, named, reachOf },
     /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
      *  reads, made again when one joins (`revision`). */
     pool() {

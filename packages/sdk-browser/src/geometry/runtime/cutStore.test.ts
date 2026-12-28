@@ -11,6 +11,8 @@ import { memoryCutStore } from './cutStore.fixture.ts'
 import { entryDigest } from './cutDigest.ts'
 import { cutDrawnTriangles } from './runtimeCut.ts'
 import { packDrawn, unpackDrawn } from './runtimePack.ts'
+import { rayTracingTreeOf } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { NODE_SET_AT } from '../../../../sdk-core/src/lighting/rayTracingDeformationNodes.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 /** A sphere's triangles packed for a cut, a new buffer at each call. */
@@ -137,6 +139,30 @@ test('a cut is kept under the answer’s layout, the store’s version, the modu
   assert.match(
     asked[0],
     new RegExp(`^${PAGE_TASK_PROTOCOL}/${CUT_STORE_VERSION}/[^/]+/cut/[0-9a-f]{64}$`),
+  )
+})
+
+/** The shape a kept cut's deformed tree has under each version of the store: its deformation's fields, then the words of a node's
+ *  set before its joints (`NODE_SET_AT`). */
+const DEFORMED_TREE_SHAPE: Readonly<Record<number, string>> = {
+  8: 'balls,influences,movesAt,nodeSets,nodes,targets,verticesAt,words / joints,targets,loose,items',
+}
+
+// Review (#1867): a deformed tree's nodes went from `nodesAt` to `nodes` and `nodeSets`, a set's head gained `loose`, under the same
+// version: a cut an older build kept was read back, `nodeSets` undefined, the trace failing at every image. Red until the version
+// that shapes a cut is bumped with its shape (`CUT_STORE_VERSION`), and this table with it.
+test('a change to the shape of a kept deformed tree is a new version of the store', () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])
+  const tree = rayTracingTreeOf(positions, [0, 1, 2], undefined, {
+    influences: 1,
+    joints: new Float32Array([0, 0, 0]),
+    weights: new Float32Array([1, 1, 1]),
+    targets: [],
+  })
+  const fields = Object.keys(tree?.deformation ?? {}).sort()
+  assert.equal(
+    `${fields.join()} / ${Object.keys(NODE_SET_AT).join()}`,
+    DEFORMED_TREE_SHAPE[CUT_STORE_VERSION],
   )
 })
 

@@ -95,7 +95,8 @@ function noteRead(record: Held, layout: Layout) {
   record.surfaces = surfacesRevision()
 }
 
-/** Whether the root places a run-time primitive with a tree. */
+/** Whether the root places a run-time primitive with a tree, one that deforms among them: the trace moves its triangles by the
+ *  placement's pose (`sceneTraceDeformWgsl.ts`). */
 const placesTree = (root: TracedRoot) =>
   !!root.rayTracing && root.mesh !== undefined && root.primitive !== undefined
 
