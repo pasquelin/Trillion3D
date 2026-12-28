@@ -60,7 +60,7 @@ coarser cluster: past that error its surface is not drawn, and the `stall` event
 `rootTriangles` are the level-0 triangles no coarser level replaces.
 
 A mesh cut at run time goes on past its last cluster: two coarser versions of that one cluster, of
-about 64 and 16 triangles (`geometry-rust/src/dag/levels/thin.rs`). The cut
+about 64 and 32 triangles (`geometry-rust/src/dag/levels/thin.rs`). The cut
 draws them by the same pixel error as any level, so a small mesh far away stops costing the triangles
 of a whole cluster. A cluster of 16 triangles or fewer stays, and so does the border a
 neighbouring tile meets. A cook does not thin: its caches keep their bytes.

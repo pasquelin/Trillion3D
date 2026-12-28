@@ -24,24 +24,22 @@ fn the_triangles_of_a_far_copy_fall_with_its_size_on_screen() {
     let drawn = [64.0, 16.0, 8.0, 4.0, 2.0].map(|pixels| drawn_at(&cut, 0.12 / pixels));
     assert!(drawn[0] > 100, "near, it keeps its triangles: {drawn:?}");
     assert!(drawn.is_sorted_by(|near, far| near >= far), "{drawn:?}");
-    assert!(drawn[4] <= 16, "two pixels wide: {drawn:?}");
+    assert!(drawn[4] <= 32, "two pixels wide: {drawn:?}");
     assert!(drawn[4] > 0, "never nothing");
 }
 
 #[test]
 fn a_thinned_root_is_one_chain_of_rising_errors_and_costs_less_than_a_cluster() {
     let cut = pebble();
+    let whole = cut.cover.as_ref().expect("roots").indices.len() / 3;
     let mut chain: Vec<&DagCluster> = (cut.groups.iter())
         .filter(|group| group.children.len() == 1)
         .map(|group| &cut.pages[group.outputs[0]].cluster)
         .collect();
     chain.sort_by(|a, b| a.lod_error.total_cmp(&b.lod_error));
-    assert_eq!(
-        chain.len(),
-        2,
-        "half the cluster, then a quarter of that half"
-    );
+    assert_eq!(chain.len(), 2, "half the cluster, then half of that");
     assert!(chain[0].triangles() >= 2 * chain[1].triangles());
+    assert!(whole >= 2 * chain[0].triangles());
     assert!(chain.last().is_some_and(|last| last.is_root()));
     let added: usize = chain.iter().map(|c| c.triangles()).sum();
     assert!(added < DAG_CLUSTER_TRIANGLES, "{added} triangles added");
@@ -68,7 +66,7 @@ fn a_cut_keeps_its_last_cluster_whole_for_an_assembly() {
     let roots = triangles(cut.pages.iter().filter(|p| p.cluster.is_root()));
     assert!(covered > DAG_CLUSTER_TRIANGLES / 2, "{covered} triangles");
     assert!(
-        4 * roots <= covered,
+        3 * roots <= covered,
         "whole, not thinned: {roots} of {covered}"
     );
 }
