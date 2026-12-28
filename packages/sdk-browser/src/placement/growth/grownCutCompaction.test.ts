@@ -135,6 +135,43 @@ test('a cut the device made lifts the wait a refused one left', async () => {
   }
 })
 
+// The double of a world of 48 000 copies was past the tables' share, and its own size never asked:
+// the roots that joined after waited for good, their objects gone from the image (#1606).
+test('a cut the device refuses at twice its roots is made at their own size, and that room not asked again', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    assert.equal((await world.join(64)).refused, undefined)
+    const device = rt.gpu.device!,
+      make = device.createBuffer.bind(device),
+      asks: number[] = []
+    // The device holds the roots' own size alone: every room before it is refused.
+    let refusals = 3
+    device.createBuffer = (asked) => {
+      if (asked.label?.startsWith('Trillion3D DAG work')) {
+        asks.push(asked.size)
+        if (refusals-- > 0) throw new Error('GPU_CUT_TABLES_PAST_SHARE')
+      }
+      return make(asked)
+    }
+    const cut = async () => {
+      asks.length = 0
+      askNodeRoom(rt)
+      assert.equal(startGrownCut(rt), false, 'made beside')
+      await rt.growth!.making
+      return rt.growth!.ready
+    }
+    assert.equal((await cut())?.roots, 65, 'every root in the cut')
+    assert.equal(asks.length, 4, 'each room asked, the roots’ own last')
+    assert.ok(asks[3] < asks[1], 'smaller than the double')
+    assert.ok(adoptGrownCut(rt), 'adopted: they draw')
+    assert.equal((await cut())?.roots, 65)
+    assert.equal(asks.length, 1, 'the refused rooms not asked again')
+  } finally {
+    await world.dispose()
+  }
+})
+
 // After a refusal, roots let go one at a time ask no whole cut each: one is asked again once 64
 // more are let go than the refused one was asked at.
 test('a refused cut is asked again 64 roots let go later, not at each one', () => {

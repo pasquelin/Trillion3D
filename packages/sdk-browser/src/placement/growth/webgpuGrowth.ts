@@ -93,6 +93,9 @@ export type GrowthInFlight = {
    *  (`makeCut`): none is asked again to let them go until `LEFT_ROOTS_MIN` more are
    *  (`compactionDue`); a cut the device makes since lifts the wait. */
   refusedLeft?: number
+  /** The pages of the smallest room the device refused a cut made beside (`makeCut`): no room as
+   *  large is asked again. */
+  refusedPages?: number
 }
 /** Whether the session grows the rows in place, asked before any is (`growth.ts`): while it takes
  *  content (`shut`), its first cut on its way included. */
