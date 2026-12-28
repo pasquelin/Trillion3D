@@ -389,9 +389,10 @@ function createReread(state: PlacementState) {
     if (same < 0 || wanted.placed[same] !== entry.imprints) return release(state, cache!, entry)
     wanted.claimed[same] = 1
     entry.root = wanted.roots[firstRank(wanted, same)]
-    entry.roots = rootsOfPlaced(wanted, same, entry.roots)
-    // What it is told comes of all its roots: told again.
-    entry.version = NaN
+    const own = rootsOfPlaced(wanted, same, entry.roots)
+    // What it is told comes of all its roots: told again where they are others, else as a poll finds them.
+    if (own !== entry.roots) entry.version = NaN
+    entry.roots = own
   }
   /** Reads `roots` again as a whole: the placements gone forgotten, the new ones held. */
   return (into: SurfaceAtlas, roots: readonly ImprintRoot[]) => {
