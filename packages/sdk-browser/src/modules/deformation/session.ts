@@ -5,7 +5,7 @@ import { placementDeformation } from './placementSource.ts'
 import { deformedOf } from './source.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import { rekeyRebound } from '../../placement/growth/growth.ts'
-import { createRowsAnimate, rootHasOutputs, unsourced } from './outputs.ts'
+import { createRootHasOutputs, createRowsAnimate, unsourced } from './outputs.ts'
 import { createBankTracks } from './bankTracks.ts'
 import { createRootTracks } from './rootTracks.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -39,19 +39,16 @@ function recordOf(owner: ClusterRoot<PageRec>, capacities: Capacities) {
 
 /**
  * Whether `roots` give the deformation work: a bank's track to play (`createRootTracks`), a
- * record (`recordOf`) or a page's results (`rootHasOutputs`). The one rule that loads the stage's
+ * record (`recordOf`) or a page's results (`createRootHasOutputs`). The one rule that loads the stage's
  * code, at the open as at a growth and a start (`families.deformation`); its compute is made
  * wherever the code is.
  */
 export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
   const capacities: Capacities = new WeakMap()
-  const rowsAnimate = createRowsAnimate(),
+  const hasOutputs = createRootHasOutputs(),
     playable = createRootTracks()
   return roots.some(
-    (root) =>
-      playable(root).length > 0 ||
-      rootHasOutputs(root, rowsAnimate) ||
-      !!recordOf(root, capacities),
+    (root) => playable(root).length > 0 || hasOutputs(root) || !!recordOf(root, capacities),
   )
 }
 
