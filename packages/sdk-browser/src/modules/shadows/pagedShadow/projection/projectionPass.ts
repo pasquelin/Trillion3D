@@ -38,6 +38,7 @@ import {
   localsPipeline,
   sunsHairPass,
   pipelinesFor,
+  firstPersonSuns,
   opaqueSunsPipeline,
   type sunsPipeline,
   tablesGroup,
@@ -571,7 +572,7 @@ function opaqueProjectionStages(
     suns: suns
       ? sunsHair
         ? sunsHair.pipeline
-        : opaqueSunsPipeline(p, trace.shadowRayCountDirectional)
+        : opaqueSunsPipeline(p, trace.shadowRayCountDirectional, firstPersonSuns(lights))
       : undefined,
     sunsLayout: sunsHair?.groupLayout ?? p.sunsLayout,
     locals: projected
