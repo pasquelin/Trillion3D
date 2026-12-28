@@ -1,0 +1,68 @@
+// The trees the cut's roots place (`runtimeTrees.ts`), read of the roots that changed alone.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { rayTracingTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
+import { rayTracingOf } from './runtimeRays.ts'
+
+const surface = (side: string, transparent = false) => ({
+  side,
+  alphaTest: 0,
+  transparent,
+  version: 0,
+})
+const sceneOf = (roots: object[]) =>
+  ({ context: {}, layout: { selectionRoots: roots } }) as unknown as Parameters<
+    typeof rayTracingOf
+  >[0]
+
+test('a root that joins thousands, one written and one let go are read alone, and give the trees a whole read would', () => {
+  const COUNT = 3000
+  const trees = Array.from({ length: 5 }, (_, k) =>
+    rayTracingTreeOf([0, 0, 0, 1 + k, 0, 0, 0, 1, 0], [0, 1, 2])!,
+  )
+  const surfaces = [surface('front'), surface('double'), surface('front', true)]
+  let reads = 0
+  const counted = (k: number) => {
+    let worn: object | undefined = { surface: surfaces[(k * k) % 3] }
+    return Object.defineProperty({ mesh: k % 5, primitive: 0, rayTracing: trees[k % 5] }, 'worn', {
+      get: () => (reads++, worn),
+      set: (next) => (worn = next),
+    }) as { worn?: object }
+  }
+  const roots = Array.from({ length: COUNT }, (_, k) => counted(k))
+  const rt = sceneOf(roots),
+    layout = rt.layout as { ranksEpoch: number; rootsLeft: number }
+  Object.assign(layout, { ranksEpoch: 0, rootsLeft: 0 })
+  const agrees = () => {
+    const made = rayTracingOf(rt)!
+    const read = reads
+    const whole = rayTracingOf(sceneOf([...roots]))!
+    for (let mesh = 0; mesh < 6; mesh++) {
+      const [a, b] = [made, whole].map((of) => {
+        const record = of.byPrimitive.get(mesh)?.get(0)
+        return record === undefined ? undefined : of.records[16 * record + 2]
+      })
+      assert.equal(a, b, `mesh ${mesh}`)
+    }
+    reads = 0
+    return read
+  }
+  agrees()
+  roots.push(
+    counted(7),
+    Object.assign(counted(3), {
+      mesh: 5,
+      rayTracing: rayTracingTreeOf([0, 0, 0, 9, 0, 0, 0, 1, 0], [0, 1, 2])!,
+    }),
+  )
+  assert.ok(agrees() < 10, 'those that joined')
+  roots[11].worn = undefined
+  layout.rootsLeft++
+  rootWritten(11)
+  assert.ok(agrees() < 10, 'the one let go')
+  roots[12].worn = { surface: surfaces[1] }
+  layout.rootsLeft++
+  rootWritten(12)
+  assert.ok(agrees() < 10)
+})
