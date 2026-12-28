@@ -10,12 +10,13 @@ import { loadClusterManifest } from './manifestLoad.ts'
 const ORIGIN = 'http://localhost'
 const FOLDER = `${ORIGIN}/cache/native/full`
 
-/** Loads the cache of `m`, its root changed by `change`, from a server that answers its files. */
-function load(t: TestContext, m: object, change: object = {}) {
+/** Loads the cache of `m`, its root changed by `change` and its pointer by `pointed`, from a server
+ *  that answers its files. */
+function load(t: TestContext, m: object, change: object = {}, pointed: object = {}) {
   const whole = { ...manifest(), ...m }
   const { root, files } = pagedManifest(whole)
   const json = (value: object) => new TextEncoder().encode(JSON.stringify(value))
-  const pointer = { status: 'ready', scope: whole.scope, url: 'key/clusters.json' }
+  const pointer = { status: 'ready', scope: whole.scope, url: 'key/clusters.json', ...pointed }
   const all = new Map<string, Uint8Array>([
     [`${FOLDER}/manifest.json`, json(pointer)],
     [`${FOLDER}/key/clusters.json`, json({ ...root, ...change })],
@@ -55,3 +56,13 @@ for (const [what, code, words, m, change] of [
       return true
     })
   })
+
+test("a pointer that says no status is refused naming the pointer's address", async (t) => {
+  await assert.rejects(load(t, {}, {}, { status: undefined }), (error: Error) => {
+    assert.ok(
+      error.message.startsWith(`${FOLDER}/manifest.json: preparation pointer`),
+      error.message,
+    )
+    return true
+  })
+})

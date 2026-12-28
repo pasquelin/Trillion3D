@@ -66,10 +66,10 @@ async function jsonResource(
 }
 
 type Details = { url: string; status: number; contentType: string }
-/** `error`, a refusal that names no file of its own, naming the resource that was refused in its
- *  message and keeping its HTTP details, which is what a host reads in a failure. */
+/** `error`, an engine's refusal, naming the resource that was refused in its message and keeping its
+ *  HTTP details, which is what a host reads in a failure. */
 function refusedAt(error: unknown, details: Details) {
-  if (!(error instanceof EngineError) || error.details.url) return error
+  if (!(error instanceof EngineError)) return error
   return new EngineError(
     error.code,
     `${details.url}: ${error.message}, HTTP ${details.status}, type ${details.contentType}`,
@@ -161,8 +161,9 @@ export async function loadClusterManifest(
     return new Uint8Array(bytes)
   }
   const base = new URL('.', metadataUrl).href
+  // A page that could not be read already names its own address; a refusal of what it holds, none.
   const metadata = await readPagedManifest(value, read).catch((error: unknown) => {
-    throw refusedAt(error, metadataResource.details)
+    throw (error as EngineError).details?.url ? error : refusedAt(error, metadataResource.details)
   })
   located(() => {
     assertCacheReady(metadata, scope)
