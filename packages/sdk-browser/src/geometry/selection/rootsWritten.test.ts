@@ -55,6 +55,18 @@ test('a home names the rank it wrote, one that writes every rank none', () => {
   assert.equal(named(), ANY_RANK, 'every placement')
 })
 
+test('the roots that grow past the room held write none: each placement moves or not as it did', () => {
+  const world = new Float64Array(16)
+  const mobility = createShadowMobility()
+  mobility.ensure(4, () => world)
+  mobility.move(2, world, true)
+  const written = rootsRevision()
+  mobility.ensure(5, () => world)
+  mobility.ensure(500, () => world)
+  assert.equal(rootsRevision(), written)
+  assert.deepEqual([mobility.moves(2), mobility.moves(3)], [true, false])
+})
+
 test('a write is read by any number of readers, until it is too old to be kept', () => {
   const first = rootsRevision()
   rootWritten(9)
