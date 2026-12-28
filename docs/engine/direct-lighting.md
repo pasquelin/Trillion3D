@@ -68,8 +68,8 @@ A translucent surface reads each light's shadow in its own fragment
 - Quality 1: opaque projection's trace, dithered in a penumbra.
 - Both are project switches read at session open (`frame/prepare/setup.ts`), compiled into the
   translucent programs (`blend/pipelines.ts`).
-- Pages read: opaque pixels' marked ones and, at quality 1, the sun's pages of the previous image's
-  nearest translucent surface (`modules/shadows/pagedShadow/frame/pagedShadowFrontLayer.ts`); missing: coarser level.
+- Pages read: marked at either quality for every blended layer and the water, at the point and level
+  each reads (`modules/shadows/pagedShadow/layerMarks/`); missing: coarser level.
 - A material can ask more (`translucentDirectionalLightShadowQuality`, `translucentLocalLightShadow`,
   `translucentLocalLightShadowQuality`); its marks ride the item's flags
   (`TRANSLUCENT_SHADOW_MARK`, `translucentMarksFrom`).

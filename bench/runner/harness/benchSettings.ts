@@ -37,6 +37,7 @@ export interface BenchSettings {
   lightRangeFactor: number
   movingLight: boolean
   importedLights: boolean
+  translucentShadows: boolean
   sun: boolean
   movingNode: string | null
   movingNodeRadius: number
