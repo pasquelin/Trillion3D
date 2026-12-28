@@ -2,7 +2,7 @@ import type { HostRetentionDelta } from './types.ts'
 import { eachRankUrl } from './streamingPins.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { createRankClosures, tableClosures, vacateRanks, type Ranked } from './rankClosures.ts'
-import { arenaInts, heapInts } from '../../wasm/arenaInts.ts'
+import { arenaInts } from '../../wasm/arenaInts.ts'
 import { loadedMathBatchModule } from '../decode/batchState.ts'
 import { nextPass } from './rankStamps.ts'
 import {
@@ -107,7 +107,7 @@ const createRankPass = (): RankPass => ({
   closed: arenaInts(),
   marked: arenaInts(),
   pass: 0,
-  rows: createRankRows(heapInts),
+  rows: createRankRows(),
   rankOf: arenaInts(),
   pageStarts: arenaInts(),
   pageRanks: arenaInts(),
