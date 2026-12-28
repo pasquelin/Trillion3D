@@ -1,3 +1,4 @@
+import { length3 } from '../../../../math/src/vector/vector.ts'
 import {
   clipmapResolution,
   minMeshRadius,
@@ -10,7 +11,7 @@ import { holdBox, MAX_PARTIAL_REGIONS, reaches, type Placed } from './regionBoun
 
 /**
  * WHERE A CLIPMAP COMPOSITES AGAIN THE COPIES OF THE MESHES THAT TOOK A MIP, in cells of the world as large as those of its culling
- * grid (`cullWgsl.ts`): a copy marks those it reaches, and a frame composites a few of the marked, each once however many copies
+ * grid (`cullWgsl.ts`): a copy marks those it reaches, and a frame composites a few of the marked, the nearest first, each once however many copies
  * marked it. So the arrival of a mip costs an image a few cells, whatever the number of copies. A clipmap holds only the copies
  * larger than its smallest mesh (`minMeshRadius`): the others mark nothing in it.
  */
@@ -48,22 +49,26 @@ export function cellMarker(cells: Set<number>, settings: WorldFieldSettings, whe
   }
 }
 
-/** Takes at most `most` of the marked `cells` of the clipmap at `where`, their regions added to `held`; how many are left to take
- *  of `most`. */
+/** Takes at most `most` of the marked `cells` of the clipmap at `where`, the nearest to its centre first: the light by the camera
+ *  waits for none of the others. Their regions are added to `held`; how many are left to take of `most`. */
 export function takeCells(cells: Set<number>, where: Placed, held: number[], most: number) {
+  if (!most || !cells.size) return most
   const size = cellOf(where)
   // The influence range grows a region: drawn in by more than it, the cell's names its own pages alone.
   const inset = (where.influence * 5) / 4
-  for (const cell of cells) {
-    if (!most) break
-    most--
-    cells.delete(cell)
+  const placed = Array.from(cells, (cell) => {
     const low = where.min.map((min, k) => {
       const first = Math.floor(min / size)
       return (first + (((cell >> (k * BITS)) - first) & WRAP)) * size
     })
+    const [x, y, z] = low.map((at, k) => at + size / 2 - where.snapped[k])
+    return { cell, low, apart: length3(x, y, z) }
+  })
+  const taken = placed.sort((a, b) => a.apart - b.apart).slice(0, most)
+  for (const { cell, low } of taken) {
+    cells.delete(cell)
     const box = [...low.map((at) => at + inset), ...low.map((at) => at + size - inset)]
     holdBox(held, MAX_PARTIAL_REGIONS, box, 0)
   }
-  return most
+  return most - taken.length
 }
