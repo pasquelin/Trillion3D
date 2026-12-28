@@ -2,23 +2,28 @@
 //! mesh that covers fewer pixels than its last cluster has triangles (`DagSettings::thin_root`).
 //!
 //! Each is a level of one group of one child, reduced and measured as any group (`reduce.rs`): the
-//! cut draws it by the same error, on the same terms. A version has half the triangles of the one
-//! below it, as any level: a quarter in one step errs twice as much for the same triangles, so the
-//! cut would take it twice as far away. The chain holds fewer triangles than the cluster it starts
-//! from. It ends where no solve takes a quarter of the triangles away, or where the border a cut made
-//! of the mesh, held as at every level, leaves no room.
+//! cut draws it by the same error, on the same terms. Two versions at most, half the cluster, then a
+//! quarter of that half: with the cluster they are the three coarsest levels, which the culling tree
+//! tests at its root (`trillion3d_page_codec::culling`), so a copy they draw opens no more nodes than
+//! before; a third version would send every copy of a middle size one step deeper. The thinning ends
+//! early where no solve comes near its target, or where the border a cut made of the mesh, held as at
+//! every level, leaves no room.
 use super::*;
 
-/// The fewest triangles a thinned root is asked to keep: a closed shape's volume at its least,
-/// about what a mesh a few pixels wide shows.
-const THINNEST: usize = 8;
-/// The most triangles a lone root keeps as it is: a box's, the shape most made at run time.
-const WHOLE: usize = 12;
+/// The most triangles a lone root keeps as it is: about what a mesh a few pixels wide shows.
+const THIN: usize = 16;
 
 /// The triangles a lone root of `triangles` is thinned to; none where it stays whole.
 pub(in crate::dag) fn thinner(triangles: usize) -> Option<usize> {
-    (triangles > WHOLE).then(|| (triangles / 2).max(THINNEST))
+    match triangles {
+        ..=THIN => None,
+        ..=DAG_CLUSTER_HALF => Some((triangles / 4).max(THIN / 2)),
+        _ => Some(triangles / 2),
+    }
 }
+
+/// Half a full cluster: the first version of one.
+const DAG_CLUSTER_HALF: usize = DAG_CLUSTER_TRIANGLES / 2;
 
 /// The plan of the level that thins the lone cluster `current` names among `dag`, over the
 /// `vertices` of the level; none for any other count, or a cluster no thinner one stands for.

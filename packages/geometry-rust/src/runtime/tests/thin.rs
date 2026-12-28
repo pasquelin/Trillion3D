@@ -36,8 +36,12 @@ fn a_thinned_root_is_one_chain_of_rising_errors_and_costs_less_than_a_cluster() 
         .map(|group| &cut.pages[group.outputs[0]].cluster)
         .collect();
     chain.sort_by(|a, b| a.lod_error.total_cmp(&b.lod_error));
-    assert!(chain.len() >= 3, "{} versions", chain.len());
-    assert!(chain.is_sorted_by(|a, b| 3 * a.triangles() >= 4 * b.triangles()));
+    assert_eq!(
+        chain.len(),
+        2,
+        "half the cluster, then a quarter of that half"
+    );
+    assert!(chain[0].triangles() >= 2 * chain[1].triangles());
     assert!(chain.last().is_some_and(|last| last.is_root()));
     let added: usize = chain.iter().map(|c| c.triangles()).sum();
     assert!(added < DAG_CLUSTER_TRIANGLES, "{added} triangles added");
