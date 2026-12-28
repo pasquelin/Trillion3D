@@ -134,8 +134,8 @@ function textOf(cause: unknown) {
 /**
  * `cause` as a named engine error. An `EngineError` of a documented code as it is — one of
  * another copy of the engine (an `EngineError` by its `name`, and `code`) as this copy's; the
- * browser refusing memory is `MEMORY_REFUSED` where the engine allocates (`allocation.ts`, `madeAt`), never read here from
- * an error's words. Anything else under the documented code it carries in `code`, else in its
+ * browser refusing memory is `MEMORY_REFUSED` where the engine allocates (`allocation.ts`,
+ * `madeAt`), never read here from an error's words. Anything else under the documented code it carries in `code`, else in its
  * whole message (the bare `new Error('WEBGPU_LOST')` of the renderers; an engine error's message
  * is prose), else under `fallback`; the error thrown is kept in `details.cause`.
  */
