@@ -260,7 +260,11 @@ test('the first field of a mesh lands as a mip: its copies are composited a few 
   landed.version++
   tracker.sync(roots, () => false, 0, 1e9, 0)
   assert.equal(tracker.objects.length, roots.length)
-  assert.deepEqual(tracker.takeModified(), [[], []], 'no region is named at once')
+  assert.deepEqual(
+    tracker.takeModified().map((boxes) => boxes.length / 6),
+    [16, 0],
+    'a few regions are named at once, whatever the copies',
+  )
   const held: HeldBox = { box: undefined, grew: false }
   let handed = 0
   while (tracker.refined()) holdRefined(held, tracker.refined())!(() => void handed++)

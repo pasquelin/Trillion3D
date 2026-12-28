@@ -93,6 +93,9 @@ const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 /** The copies of the refined meshes a frame looks at, at most (`takeRefined`). */
 const MOST_LOOKED = 8192
 
+/** The copies of a mesh whose first field lands that name their region at once: the light waits for none of a mesh of few copies. */
+const MOST_AT_ONCE = 16
+
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
@@ -200,8 +203,8 @@ export function removeObject(table: ObjectTable, at: number) {
 }
 
 /** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
- *  over, added to the table: its region named, or, where its mesh's first field `landed`, looked at with the copies of the
- *  meshes that took a mip. */
+ *  over, added to the table: its region named, or, where its mesh's first field `landed` over more than a few copies, looked at
+ *  with those of the meshes that took a mip. */
 export function addObject(
   table: ObjectTable,
   rank: number,
@@ -229,12 +232,11 @@ export function addObject(
   table.upload.add(table.objects.length)
   table.objects.push(entry)
   const { ofAsset, refining } = table
-  const others = ofAsset.get(entry.asset)
-  const placed = others?.add(entry) ?? new Set([entry])
+  const placed = ofAsset.get(entry.asset)?.add(entry) ?? new Set([entry])
   ofAsset.set(entry.asset, placed)
-  if (!landed) note(table, cacheOf(moving), box)
+  if (!landed || placed.size <= MOST_AT_ONCE) note(table, cacheOf(moving), box)
   // The others, where they are being looked at, have this one after them.
-  else if (!others || !refining.has(entry.asset)) refining.set(entry.asset, placed.values())
+  else if (!refining.has(entry.asset)) refining.set(entry.asset, placed.values())
 }
 
 // The box that holds both a moved placement's places, filled and read within one `updateObject`.
