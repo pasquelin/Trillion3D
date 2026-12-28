@@ -13,8 +13,8 @@ import { TEXTURE_PREVIEW_VERSION } from './writtenFormats.ts'
 
 /**
  * The error the engine throws: a stable `code` a page can test, words for a person, and details.
- * Its message ends with the code, `(STALE_CACHE)`, unless its words already hold it: a console shows
- * an error by its name and its message alone, so one nothing caught still says which it is.
+ * Its `name` holds the code (`EngineError STALE_CACHE`): a console shows an error by its name and
+ * its message alone, so one nothing caught still says which it is.
  * @errorCodes Every code it may carry is in `ENGINE_ERROR_CODES` (`errorCodes.ts`).
  */
 export class EngineError extends Error {
@@ -23,8 +23,8 @@ export class EngineError extends Error {
   /** Facts about the error: the file, the value, the limit. */
   readonly details: Record<string, unknown>
   constructor(code: EngineErrorCode, message: string, details: Record<string, unknown> = {}) {
-    super(message.includes(code) ? message : `${message} (${code})`)
-    this.name = 'EngineError'
+    super(message)
+    this.name = `EngineError ${code}`
     this.code = code
     this.details = details
   }
