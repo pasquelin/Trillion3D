@@ -3,6 +3,11 @@
  *  their readers. */
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { readCacheManifest } from '../../bench/runner/assets/cacheManifest.ts'
+import {
+  assertCacheIdentity,
+  assertCacheReady,
+} from '../../packages/sdk-core/src/contracts/cache.ts'
 import { firstNewer } from '../../packages/sdk-node/src/compiler/freshness.mts'
 import { heavyStep } from './heavy-lock.ts'
 import {
@@ -59,7 +64,7 @@ export const sourceOf = ({ directory }: CookedScene, root = REPOSITORY_ROOT) =>
  *  read, so a file removed or renamed since, which no timestamp shows, makes it stale. */
 const stampPath = (scene: CookedScene, root = REPOSITORY_ROOT) =>
   resolve(root, scene.directory, cacheOf(scene), 'compiled-with.json')
-const stampOf = (scene: CookedScene, root = REPOSITORY_ROOT) => {
+export const stampOf = (scene: CookedScene, root = REPOSITORY_ROOT) => {
   // `none` as `compileFullCache` defaults it, not the compiler's default: the stamps pin it.
   const { source, simplification = 'none', partitionGrid } = scene
   const files = readdirSync(sourceOf(scene, root), { recursive: true }).map(String).sort()
@@ -77,40 +82,81 @@ function compilerTime(): number | null {
   }
 }
 
-/** Compiles the cache of `scene` again, from nothing, and stamps it. */
-export function compileCache(scene: CookedScene): void {
-  const { directory, ...compile } = scene
-  const cwd = resolve(REPOSITORY_ROOT, directory),
+/** A compiler of one cache: the native one (`compileFullCache`), unless a test gives its own. */
+type Compile = (job: FullCompile) => void
+
+/** Why this runtime refuses the compiled cache under `cache`, by a load's own checks on its whole
+ *  manifest, in their words; null when it reads it. */
+async function cacheRefusal(cache: string): Promise<string | null> {
+  try {
+    const { manifest } = await readCacheManifest(resolve(cache, 'native', 'full'))
+    assertCacheReady(manifest, 'full')
+    assertCacheIdentity(manifest)
+    return null
+  } catch (error) {
+    return messageOf(error)
+  }
+}
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/** Compiles the cache of `scene` again, from nothing, and stamps it. A cache this runtime still
+ *  refuses — a compiler behind it — is refused in its words, unstamped. */
+export async function compileCache(
+  scene: CookedScene,
+  root = REPOSITORY_ROOT,
+  compile: Compile = compileFullCache,
+): Promise<void> {
+  const { directory, ...options } = scene
+  const cwd = resolve(root, directory),
     cache = cacheOf(scene)
   rmSync(resolve(cwd, cache), { recursive: true, force: true })
-  compileFullCache({ cwd, ...compile, cache })
+  compile({ cwd, ...options, cache })
   rmSync(resolve(cwd, cache, 'native/.lock'), { force: true })
-  writeFileSync(stampPath(scene), stampOf(scene))
+  const refusal = await cacheRefusal(resolve(cwd, cache))
+  if (refusal) throw new Error(`compiled again, it is still refused: ${refusal}`)
+  writeFileSync(stampPath(scene, root), stampOf(scene, root))
 }
 
-/** Whether the cache of `scene` is missing, compiled with other options, or older than a file of
- *  its source or than the compiler built at `compiled`. */
-export function isStale(
+/** Whether the cache of `scene` is missing, compiled with other options, older than a file of its
+ *  source or than the compiler built at `compiled`, or refused by this runtime (`cacheRefusal`). */
+export async function isStale(
   scene: CookedScene,
   root = REPOSITORY_ROOT,
   compiled = compilerTime(),
-): boolean {
+): Promise<boolean> {
   const stamp = stampPath(scene, root)
   if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== stampOf(scene, root)) return true
   const since = statSync(stamp).mtimeMs
-  return (compiled ?? 0) > since || firstNewer(sourceOf(scene, root), since) !== null
+  if ((compiled ?? 0) > since || firstNewer(sourceOf(scene, root), since) !== null) return true
+  return (await cacheRefusal(resolve(root, scene.directory, cacheOf(scene)))) !== null
+}
+
+/** Compiles the cache of each of `scenes`; one that fails stops no other: the failures are thrown
+ *  together at the end. */
+export async function compileEach(
+  scenes: readonly CookedScene[],
+  root = REPOSITORY_ROOT,
+  compile: Compile = compileFullCache,
+): Promise<void> {
+  const failures: string[] = []
+  for (const scene of scenes)
+    try {
+      await compileCache(scene, root, compile)
+    } catch (error) {
+      failures.push(`COMPILE_CACHES: ${scene.directory}: ${messageOf(error)}`)
+    }
+  if (failures.length) throw new Error(failures.join('\n'))
 }
 
 /** Compiles every stale cache of `scenes`; without a compiler, throws before any is compiled. */
-export function compileCaches(scenes = Object.values(TEST_SCENES)): void {
+export async function compileCaches(scenes = Object.values(TEST_SCENES)): Promise<void> {
   const compiled = compilerTime()
-  const stale = scenes.filter((scene) => isStale(scene, REPOSITORY_ROOT, compiled))
+  const stale: CookedScene[] = []
+  for (const scene of scenes) if (await isStale(scene, REPOSITORY_ROOT, compiled)) stale.push(scene)
   if (!stale.length) return
   requireNativeCompiler()
   // Only a real compilation is a heavy step: a fresh check never waits for another worktree's.
-  heavyStep('compile:caches', () => {
-    for (const scene of stale) compileCache(scene)
-  })
+  await heavyStep('compile:caches', () => compileEach(stale))
 }
 
-if (import.meta.main) compileCaches()
+if (import.meta.main) await compileCaches()

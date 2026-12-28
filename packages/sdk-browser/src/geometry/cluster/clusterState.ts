@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { PageRec } from '../selection/types.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
@@ -85,20 +86,48 @@ export function createClusterState(
     placementInfo: createPlacementInfo(),
     /** The packed pages a compaction renumbered (`renumberClusterPages`). */
     renumberPages: (r: Renumbering) => renumberClusterPages(flags, journal, r),
-    /** `packedPages` grew from `first` on (`addClusterPages`). */
-    addPages: (first: number) => addClusterPages(state, packedPages, first),
+    /** `packedPages` grew by the pages of the roots `added`, from `first` on (`addClusterPages`). */
+    addPages: (first: number, added: readonly AddedRoot[], joins: RootJoins) =>
+      addClusterPages(state, slotWords, first, added, joins),
   }
   return state
 }
 
-/** `packedPages` grew from `first` on: `state` names each page it gained. */
+/** A root that joined, as the residency reads it: the pages of its primitive, one array shared by
+ *  every placement of it. */
+type AddedRoot = { readonly pages: readonly PageRec[] }
+/** What the session says of the roots that join: whether the `i`-th is in a slot of the cut — an HLOD
+ *  actor out of one has its pages named as it takes one (`./clusterResidency.ts`, `followSeats`) —,
+ *  and whether a page was given up for good (`../residency/queue.ts`, `refused`). */
+type RootJoins = { seated(i: number): boolean; refused(rec: PageRec): boolean }
+
+/** The packed pages grew from `first` on by those of the roots `added`, in their order: `state` names
+ *  each page the pass has something to read of — one whose address holds a pool slot, or given up for
+ *  good. Any other page of a root that joins holds no flag, no slot and no record, and its
+ *  address names every placement as its bytes arrive (`PackedInstances.each`): nothing is owed of it.
+ *  The pages to name are looked for once a primitive, whatever its placements: O(pages of the
+ *  primitives + pages in the pool placed), where every page of every placement was named (#1606). */
 function addClusterPages(
   state: { readonly instances: PackedInstances; touchPage(page: number): void },
-  packedPages: PageList,
+  slotWords: (address: string) => number,
   first: number,
+  added: readonly AddedRoot[],
+  { seated, refused }: RootJoins,
 ) {
   state.instances.add()
-  for (let page = first; page < packedPages.length; page++) state.touchPage(page)
+  const owed = new Map<readonly PageRec[], number[]>()
+  const owedOf = (pages: readonly PageRec[]) => {
+    const offsets: number[] = []
+    pages.forEach((rec, offset) => {
+      if (slotWords(pageAddress(rec)) >= 0 || refused(rec)) offsets.push(offset)
+    })
+    return offsets
+  }
+  let base = first
+  for (let i = 0; i < added.length; base += added[i++].pages.length) {
+    if (!seated(i)) continue
+    for (const offset of entryOf(owed, added[i].pages, owedOf)) state.touchPage(base + offset)
+  }
 }
 
 /** The packed pages a compaction renumbered (`../../placement/ranks/compactSession.ts`): their
