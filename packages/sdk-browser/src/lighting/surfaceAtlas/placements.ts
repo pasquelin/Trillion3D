@@ -26,7 +26,7 @@ import { createReading, POLL_ALL, POLL_NONE } from './placementsReading.ts'
 import { createPartRead } from './rereadPart.ts'
 import { createToldIndex } from './toldIndex.ts'
 import { createHeldSlots } from './heldSlots.ts'
-import { createRanker } from './rootRanks.ts'
+import { createRanker, type RankOfRoot } from './rootRanks.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
 import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
@@ -544,7 +544,7 @@ function createPollAll(state: PlacementState) {
 /** The placements held listed again after a whole read of the roots, in place, in the order a poll
  *  of them all takes, each ranked anew in the list read (`createRanker`): the walk takes one step
  *  made once. */
-function createHeldList(state: PlacementState, rankOfRoot: ReturnType<typeof createRanker>) {
+function createHeldList(state: PlacementState, rankOfRoot: RankOfRoot) {
   const entries: Held[] = []
   let roots: readonly TrackedRoot[] = [],
     listed = 0
@@ -573,7 +573,7 @@ function createHeldList(state: PlacementState, rankOfRoot: ReturnType<typeof cre
 export function createPolls(
   state: PlacementState,
   reading: ReturnType<typeof createReading>,
-  rankOfRoot: ReturnType<typeof createRanker>,
+  rankOfRoot: RankOfRoot,
   pollAll: (cache: SurfaceAtlas, channelsOf: (rank: number) => number) => void,
   listHeld: (roots: readonly TrackedRoot[]) => Held[],
 ) {
@@ -652,7 +652,7 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
 function distinctRanks(
   shown: ReturnType<typeof shownRoots>,
   roots: readonly TrackedRoot[],
-  rankOfRoot: ReturnType<typeof createRanker>,
+  rankOfRoot: RankOfRoot,
 ) {
   const ranks: number[] = []
   for (const root of shown) {
@@ -698,7 +698,7 @@ function relist(
 
 /** @internal What the number of a placement held in `state` names: its roots, those of them a
  *  capture draws, and their ranks (`rankOfRoot`). */
-export function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof createRanker>) {
+export function lookupsOf(state: PlacementState, rankOfRoot: RankOfRoot) {
   const rootsOf = (id: number): readonly ImprintRoot[] => state.ids.get(id)?.roots ?? []
   return {
     /** The roots the placement `id` stands for, as the list was last read: the roots of its mesh at its world, one for

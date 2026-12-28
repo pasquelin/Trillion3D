@@ -1,5 +1,8 @@
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
 
+/** The rank, in the cut's tables, `root` stands as in a list of roots, -1 where it is none of them. */
+export type RankOfRoot = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => number
+
 /** The rank, in the cut's tables, each root of a list stands as: kept for the list it was last asked of, until the list
  *  is read as a whole again (`forget`). */
 export function createRanker() {
