@@ -1,3 +1,4 @@
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import type { PageRec } from '../selection/types.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
@@ -115,18 +116,17 @@ function addClusterPages(
 ) {
   state.instances.add()
   const owed = new Map<readonly PageRec[], number[]>()
+  const owedOf = (pages: readonly PageRec[]) => {
+    const offsets: number[] = []
+    pages.forEach((rec, offset) => {
+      if (slotWords(pageAddress(rec)) >= 0 || refused(rec)) offsets.push(offset)
+    })
+    return offsets
+  }
   let base = first
   for (let i = 0; i < added.length; base += added[i++].pages.length) {
     if (!seated(i)) continue
-    const { pages } = added[i]
-    let offsets = owed.get(pages)
-    if (!offsets) {
-      owed.set(pages, (offsets = []))
-      for (let offset = 0; offset < pages.length; offset++)
-        if (slotWords(pageAddress(pages[offset])) >= 0 || refused(pages[offset]))
-          offsets.push(offset)
-    }
-    for (const offset of offsets) state.touchPage(base + offset)
+    for (const offset of entryOf(owed, added[i].pages, owedOf)) state.touchPage(base + offset)
   }
 }
 

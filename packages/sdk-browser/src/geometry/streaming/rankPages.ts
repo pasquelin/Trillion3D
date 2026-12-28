@@ -109,17 +109,16 @@ function placeRoots({ rows }: RankPass, { pages, recordOf }: Catalogue, kept: nu
   rows.shift.fit(index.baseOfRoot.length, first)
   const shift = rows.shift.view
   for (let root = first; root < index.baseOfRoot.length; root++) {
-    const own = roots[root].pages,
-      held = rows.byPages.get(own)
-    if (held) {
-      held.uses++
+    const own = roots[root].pages
+    let block = rows.byPages.get(own)
+    if (block) {
+      block.uses++
       rows.shared = true
     } else if (own.length) {
-      rows.byPages.set(own, { row: rows.count, pages: own, uses: 1 })
+      rows.byPages.set(own, (block = { row: rows.count, pages: own, uses: 1 }))
       runs.push({ row: rows.count, count: own.length, recordOf: (i) => own[i] })
       rows.count += own.length
     }
-    const block = rows.byPages.get(own)
     rows.byRoot[root] = block
     shift[root] = block ? block.row - index.baseOfRoot[root] : 0
   }
