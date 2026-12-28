@@ -23,7 +23,10 @@ export function createClusterPageState(
     refused = createSparseInts()
   return {
     /** The flags of the pages a compaction renumbered follow them (`../../placement/ranks/rankMap.ts`). */
-    renumber: (r: Renumbering) => renumberSparse(flags, r),
+    renumber(r: Renumbering) {
+      renumberSparse(flags, r)
+      renumberSparse(refused, r)
+    },
     /** `page`'s residency flag, as the cut reads it. */
     residentFlag: (at: number) => flags.get(at),
     setResidentFlag: (at: number, value: number) => void flags.set(at, value),

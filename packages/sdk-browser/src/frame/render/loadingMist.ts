@@ -4,6 +4,7 @@ import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.t
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { bandAhead, bandOne } from '../loop/unsettled.ts'
 import type { BoxHolds } from '../../session/world/readingHolds.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
 
 /**
@@ -18,8 +19,7 @@ import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
  *
  * The fog pass lays it (`../../lighting/fog/fogPassWgsl.ts`, its mist program, bound only while
  * one stands): loaded, the image is the one the fog pass draws without it, and nothing of it is
- * read. Cost: a search of `SEARCH_STEPS` questions to the world an image while one stands, none
- * otherwise.
+ * read. Cost: one question to the world an image while one stands, none otherwise.
  */
 
 /** The mist's opacity where it is full: light, the world behind it seen.
@@ -35,10 +35,8 @@ const MIST_EASE = 0.2
 /** Metres past which the mist stands no more.
  *  @internal */
 export const MIST_GONE = 1e6
-/** Metres from the eye the nearest box on its way is searched between. */
-const SEARCH_NEAR = 1
-/** Halvings of the search, in the logarithm of the distance: an answer within 2^(log2(MIST_GONE)/2^14). */
-const SEARCH_STEPS = 14
+/** Metres from the eye the mist starts at, at least. */
+const NEAREST = 1
 
 const readLoading = contextReader(LOADING_RULES)
 
@@ -58,9 +56,10 @@ export function mistStands(rt: WebgpuPagesRuntime) {
 /**
  * The distance from `eye` to the nearest box the world still has on its way past band one
  * (`inBand`, none: no band) and ahead in the view (`ahead`, none: everywhere) — what the image can
- * show of the far world —, searched by halving its logarithm between `SEARCH_NEAR` and `MIST_GONE`
- * metres; `Infinity` where none is on its way; `NaN` while a thing on its way has no box known yet,
- * which answers every test and so says nothing of where the far world stands.
+ * show of the far world —, between `NEAREST` and `MIST_GONE` metres; `Infinity` where none is on its
+ * way; `NaN` while a thing on its way has no box known yet, which answers every test and so says
+ * nothing of where the far world stands. Asked once, by a test that keeps no box and so is shown
+ * every one: each question walks every placement on its way (`readingHolds`, #1606).
  * @internal
  */
 export function nearestArriving(
@@ -73,19 +72,14 @@ export function nearestArriving(
   // A box beside or behind the eye is never seen: the mist it would set would veil what is near.
   const past = (box: ArrayLike<number>, standIn?: number) =>
     !inBand?.(box, standIn) && (ahead?.(box) ?? true)
-  if (arriving(() => false)) return NaN
-  if (!arriving(past)) return Infinity
-  let low = Math.log2(SEARCH_NEAR),
-    high = Math.log2(MIST_GONE)
-  for (let step = 0; step < SEARCH_STEPS; step++) {
-    const mid = (low + high) / 2,
-      reach = 2 ** mid
-    const within: BoxHolds = (box, standIn) =>
-      past(box, standIn) && boxPointDistance(box, 0, eye[0], eye[1], eye[2]) < reach
-    if (arriving(within)) high = mid
-    else low = mid
+  let nearest = Infinity
+  const measured: BoxHolds = (box, standIn) => {
+    if (past(box, standIn))
+      nearest = Math.min(nearest, boxPointDistance(box, 0, eye[0], eye[1], eye[2]))
+    return false
   }
-  return 2 ** high
+  if (arriving(measured)) return NaN
+  return nearest === Infinity ? nearest : clamp(nearest, NEAREST, MIST_GONE)
 }
 
 /** The next start of a mist that stood at `start` (`undefined`: none yet) toward the nearest box on
