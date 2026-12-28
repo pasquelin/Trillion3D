@@ -3,6 +3,7 @@
 // small, or out of reach — cost nothing.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
@@ -175,6 +176,18 @@ test('an image composites a few cells again, as many images for ten times the co
     return plans.length
   })
   assert.ok(Math.abs(images[0] - images[1]) <= 1, `${images} images`)
+})
+
+test('the cells by the camera are composited first', () => {
+  const field = standing(square(2_000, 40, 0.5))
+  field.arrive()
+  const near = field
+    .rest()
+    .map(({ caches }) => caches[0][0].updates.map(({ center }) => Math.hypot(...center)))
+  const each = near.filter((image) => image.length)
+  assert.ok(each.length > 2)
+  for (let k = 1; k < each.length; k++)
+    assert.ok(maxOf(each[k - 1]) <= minOf(each[k]) + 1e-6, `image ${k}`)
 })
 
 test('far from the origin the cells named are those the copy lies in', () => {
