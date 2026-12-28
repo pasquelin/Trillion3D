@@ -139,7 +139,8 @@ function retiredMoved(rt: WebgpuPagesRuntime) {
  *  (`fromBounds`), where they stayed till the next compaction. */
 function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'roots' | 'items'>) {
   const { clusters, placement } = rt.layout,
-    records: PageRec[] = []
+    records: PageRec[] = [],
+    gone = new Set<readonly PageRec[]>()
   // Its items are drawn never again either: the next cut made beside drops them with its roots.
   // Each lets go of its world box and of its root's local box, held by it and by its copy.
   for (const rank of items) {
@@ -157,12 +158,15 @@ function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'ro
     root.localBox = undefined
     if (!root.left) rt.layout.rootsLeft++
     root.left = true
-    for (let offset = 0; offset < root.pages.length; offset++) {
-      const rec = root.pages[offset]
+    // Its records are its primitive's, let go once: thousands of placements of thousands of pages
+    // each pushed theirs, hundreds of millions, past what an array holds (#1606).
+    if (gone.has(root.pages)) continue
+    gone.add(root.pages)
+    root.pages.forEach((rec, offset) => {
       rec.array = undefined
       if (base !== undefined) clusters.touchPage(base + offset)
       records.push(rec)
-    }
+    })
   }
   leaveCatalogue(rt, records)
 }
