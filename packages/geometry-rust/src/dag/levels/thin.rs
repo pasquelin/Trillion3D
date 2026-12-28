@@ -13,17 +13,16 @@ use super::*;
 /// The most triangles a lone root keeps as it is: about what a mesh a few pixels wide shows.
 const THIN: usize = 16;
 
-/// The triangles a lone root of `triangles` is thinned to; none where it stays whole.
+/// The triangles a lone root of `triangles` is thinned to: half of more than half a full cluster, a
+/// quarter of any fewer; none where it stays whole.
 pub(in crate::dag) fn thinner(triangles: usize) -> Option<usize> {
-    match triangles {
-        ..=THIN => None,
-        ..=DAG_CLUSTER_HALF => Some((triangles / 4).max(THIN / 2)),
-        _ => Some(triangles / 2),
-    }
+    let parts = if 2 * triangles > DAG_CLUSTER_TRIANGLES {
+        2
+    } else {
+        4
+    };
+    (triangles > THIN).then(|| (triangles / parts).max(THIN / 2))
 }
-
-/// Half a full cluster: the first version of one.
-const DAG_CLUSTER_HALF: usize = DAG_CLUSTER_TRIANGLES / 2;
 
 /// The plan of the level that thins the lone cluster `current` names among `dag`, over the
 /// `vertices` of the level; none for any other count, or a cluster no thinner one stands for.
