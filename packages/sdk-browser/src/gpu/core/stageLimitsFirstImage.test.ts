@@ -7,10 +7,10 @@
 // defaults, each kind of binding counted against its limit (`withinDefaults`: sampled textures,
 // samplers, storage buffers, storage textures, uniform buffers). The build's sweep
 // (`stageLimits.test.ts`) counts the layouts the build makes, none of these: the motion pass's table,
-// a ninth storage buffer beside the blends' eight (82466f25ef), passed it, and every image that drew
+// a ninth storage buffer beside the blends' eight (b0afdc8028), passed it, and every image that drew
 // layers under the temporal pass failed (`visibility-render-failed`) until the table went into the
-// pass's uniform (5a181fd8e1); the lit front layer's tile mask, a fifth storage texture beside the
-// blend group's four (24459303db), until the front stages drew on the items' group. The kit's device,
+// pass's uniform (f48229ec78); the lit front layer's tile mask, a fifth storage texture beside the
+// blend group's four (360e6dadc3), until the front stages drew on the items' group. The kit's device,
 // holding the defaults, refuses such a layout as it is made (`tests/kit/fakeDevice/limitRules.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'

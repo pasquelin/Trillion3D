@@ -8,7 +8,7 @@ const sourceFile = /\.(?:[cm]?js|[cm]?ts|jsx|tsx|rs)$/
  * The bound the runtime source does not answer to, and what answers in its place.
  *
  * A line count on a file stopped describing the code: 42 modules sat at exactly `MAX_LINES` and 14
- * commits in a week existed only to get back under it, `19ca7891a` splitting one 5-line import in
+ * commits in a week existed only to get back under it, `26dcdb24b` splitting one 5-line import in
  * two to save three lines. What made a module hard to change was never its length but the length
  * and the branching of its functions, which a file bound cannot see — a module of six one-line
  * functions and a module of one 189-line function both passed it. `check:cohesion` measures those
@@ -16,7 +16,7 @@ const sourceFile = /\.(?:[cm]?js|[cm]?ts|jsx|tsx|rs)$/
  * are its queue rather than a failure, which is why it is not a step of `validate`.
  *
  * The tests keep the bound: a test is long by nature, its cases are its sections, and the split
- * that stays under it is by the behaviour under test (`b237eb625`). The scripts keep it too — they
+ * that stays under it is by the behaviour under test (`41ce7dda7`). The scripts keep it too — they
  * are read whole, one gate or one step each.
  */
 

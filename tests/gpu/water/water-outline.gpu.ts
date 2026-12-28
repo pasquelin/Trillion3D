@@ -31,7 +31,7 @@ type Image = Shown & { bed: Bed; scale: number; copy: number; zones?: Zone[] }
 
 /** The most a band five display pixels wide along a side may lie off the full-size one, levels, on the mean. */
 const OFF = 2
-/** The most places that alternate on `develop` (74c8dcdd84), which reads the bed between four texels, over nine plays: a play moves
+/** The most places that alternate on `develop` (ef56efb33b), which reads the bed between four texels, over nine plays: a play moves
  *  its counts by 1 to 19. Over the striped bed, beside each plate, then within it. */
 const DEVELOP: Record<string, readonly [beside: number, within: number]> = {
   rock: [131, 0],
