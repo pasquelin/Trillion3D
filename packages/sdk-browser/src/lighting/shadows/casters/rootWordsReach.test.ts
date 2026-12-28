@@ -144,3 +144,22 @@ test('the state per view reads and writes the buffer by the room its sections ho
     { offset: 0, disableSq: 9 },
   ])
 })
+
+// Every growth of a world of thousands of placements walked the pages of each (#1606).
+test('the displacement of a primitive’s pages is read once an upload, whatever its placements', () => {
+  const { rt, roots, upload } = rootWordsTwin(ROOTS)
+  let read = 0
+  const pages = [
+    {
+      get material() {
+        return (read++, {})
+      },
+    },
+  ]
+  for (const root of roots) root.pages = pages
+  upload()
+  assert.equal(read, 1, 'one read for four placements')
+  for (const rank of [0, 1, 2, 3]) rt.lights.mobility.touch(rank)
+  upload()
+  assert.equal(read, 2, 'read again at the next upload')
+})
