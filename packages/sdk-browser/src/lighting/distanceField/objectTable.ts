@@ -148,6 +148,8 @@ export interface ObjectTable {
   readonly modified: [number[], number[]]
   /** The objects of each asset, whatever their index: a mesh's placements are found without a walk of the table. */
   readonly ofAsset: Map<number, Set<TrackedObject>>
+  /** The asset of each field some object places. */
+  readonly assetOf: Map<MeshField, number>
   /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
   readonly refining: Map<number, Iterator<TrackedObject, undefined>>
   /** The objects by the rank whose writes can change them (`ownerOf`), kept as they come and go: a frame polls those its
@@ -179,6 +181,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   upload: createMarkedList(),
   modified: [noBoxes(), noBoxes()],
   ofAsset: new Map(),
+  assetOf: new Map(),
   refining: new Map(),
   written: createWrittenItems(),
   idle: new Set(),
@@ -219,6 +222,7 @@ export function removeObject(table: ObjectTable, at: number) {
   placed.delete(gone)
   if (!placed.size) {
     table.ofAsset.delete(gone.asset)
+    table.assetOf.delete(gone.field)
     // Those that come back stand in another set, that a walk of this one would not meet.
     table.refining.delete(gone.asset)
     table.landing.delete(gone.asset)
@@ -267,6 +271,7 @@ export function addObject(
   const { ofAsset, refining, landing } = table
   const placed = ofAsset.get(entry.asset)?.add(entry) ?? new Set([entry])
   ofAsset.set(entry.asset, placed)
+  if (placed.size === 1) table.assetOf.set(field, entry.asset)
   if (!landed || placed.size <= MOST_AT_ONCE) note(table, cacheOf(moving), box)
   // The others, where they are being looked at, have this one after them.
   else if (refining.has(entry.asset)) landing.get(entry.asset)?.push(entry)

@@ -119,7 +119,7 @@ function claimStanding(placing: Placing) {
     const field = index.placed[listed]!
     if (seen.has(field)) continue
     seen.add(field)
-    const asset = table.atlas.assetOf(field)
+    const asset = table.assetOf.get(field)
     for (const entry of (asset !== undefined && table.ofAsset.get(asset)) || [])
       if (entry.field === field) claim(placing, entry)
   }
