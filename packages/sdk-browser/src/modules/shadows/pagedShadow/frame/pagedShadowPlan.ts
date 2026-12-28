@@ -54,7 +54,12 @@ import {
 } from '../../../../lighting/shadows/pagedShadow/frame/pagedShadowCastingLights.ts'
 import { followRoots } from '../../../../lighting/shadows/casters/castDiff.ts'
 import { followDistantWorld } from './distantFollow.ts'
-import { followMaskLights, framePipelinesCompiled, throttleOn } from './pagedShadowPipelines.ts'
+import {
+  firstPersonLanded,
+  followMaskLights,
+  framePipelinesCompiled,
+  throttleOn,
+} from './pagedShadowPipelines.ts'
 
 /** A light as the projection pass reads it (`PagedShadowProjectionLight`), kept by its frame and written again at each (`writeProjectionLight`):
  *  every kind's fields in one shape, those its kind has not at rest — a sun's no position, range nor cone, a local light's no first-person
@@ -295,8 +300,9 @@ function planInvalidation(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   cam: EngineCamera,
-  state: EnginePagedShadow['state'],
+  pagedShadow: EnginePagedShadow,
 ) {
+  const { state } = pagedShadow
   // The world's cells that switched between their placements and their HLOD actors are declared
   // here, and the clusters whose finer group came in, for the pages that wait for one.
   shadowsFollowCells(rt)
@@ -307,9 +313,11 @@ function planInvalidation(
   const diff = followRoots(rt, device, state.maps.shadows)
   // What the distant lights' maps are drawn from, read before the plan's stamp moves.
   followDistantWorld(rt, state.cache, cam.viewProjection, diff)
-  // Read once the placements' words are written (`followRoots`): this frame's world-space stand-ins.
+  // Read once the placements' words are written (`followRoots`): this frame's world-space stand-ins, their clipmap's programs compiled.
   if (state.maps.firstPerson)
-    state.maps.firstPerson.active = pagedShadowFirstPersonActive(rt, state.maps.shadows)
+    state.maps.firstPerson.active =
+      pagedShadowFirstPersonActive(rt, state.maps.shadows) &&
+      firstPersonLanded(rt, device, pagedShadow)
   // The invalidation: the world's change boxes and the diff's shadow changes against the PREVIOUS
   // frame's maps, read before the plan gives this frame its ids — the maps only when something
   // changed.
@@ -338,7 +346,7 @@ export function planPagedShadowFrame(rt: WebgpuPagesRuntime, device: GPUDevice, 
   let { tiers } = ready
   const { state } = pagedShadow
   followDepthOfField(rt, cam, state.maps.shadows.shadowMaxDofResolutionBias, state.maps.dof)
-  const { boxes, diff, castMaps } = planInvalidation(rt, device, cam, state)
+  const { boxes, diff, castMaps } = planInvalidation(rt, device, cam, pagedShadow)
   const prevSlots = state.cache.prevFrame?.mapCount ?? 0
   const planned = pagedShadow.res.layout
   const plan = planMaps(rt, device, cam, list, pagedShadow)

@@ -289,23 +289,32 @@ export function sunsHairPass(p: Pipelines, input: PagedShadowInputType = 'gbuffe
   })
 }
 
-/** The pass of the suns' disks of `p` for `cut` (its group layout and its pipeline), made at its first ask; the nearest translucent
- *  layer's is the opaque surfaces' module and layout, its pixel another receiver (`PAGED_SHADOW_FRONT_LAYER`). */
+/** The constants of a pipeline for suns without a first-person clipmap: its second trace is compiled out. */
+const NO_FIRST_PERSON = { PAGED_SHADOW_FIRST_PERSON: 0 }
+
+/** The constants of each cut of the suns' disks' pass. */
+const SUN_DISKS_CONSTANTS: Record<SunDisksCut, Record<string, number> | undefined> = {
+  opaque: NO_FIRST_PERSON,
+  opaqueFirstPerson: undefined,
+  front: PAGED_SHADOW_FRONT_CONSTANTS,
+}
+
+/** The pass of the suns' disks of `p` for `cut` (its group layout and its pipeline), made at its first ask; every cut
+ *  is of the opaque surfaces' module and layout, told apart by its constants (`SUN_DISKS_CONSTANTS`). */
 export function sunDisksPass(p: Pipelines, cut: SunDisksCut): SunDisksPass {
   const passes = (p.sunDisks ??= {})
   const made = passes[cut]
   if (made) return made
-  const front = cut === 'front'
   const { groupLayout, module } =
-    cut !== 'opaque'
-      ? sunDisksPass(p, 'opaque')
-      : {
+    cut === 'opaque'
+      ? {
           groupLayout: sunsLayoutOf(p.device, p.layout.prefilteredDistant, 'gbuffer', false, true),
           module: p.device.createShaderModule({
             label: 'pagedShadow.projection.suns.disks',
             code: pagedShadowSunsProjectionWgsl(p.layout, 'gbuffer', false, true),
           }),
         }
+      : sunDisksPass(p, 'opaque')
   return (passes[cut] = {
     groupLayout,
     module,
@@ -315,7 +324,7 @@ export function sunDisksPass(p: Pipelines, cut: SunDisksCut): SunDisksPass {
       module,
       'pagedShadowProjectSunDisks',
       PAGED_SHADOW_SUN_DISKS_PASS,
-      front ? PAGED_SHADOW_FRONT_CONSTANTS : cut === 'opaque' ? NO_FIRST_PERSON : undefined,
+      SUN_DISKS_CONSTANTS[cut],
     ),
   })
 }
@@ -356,12 +365,9 @@ export const firstPersonSuns = (lights: ArrayLike<{ firstPersonMapId?: number }>
   return false
 }
 
-/** The constants of a pipeline for suns without a first-person clipmap: its second trace is compiled out. */
-const NO_FIRST_PERSON = { PAGED_SHADOW_FIRST_PERSON: 0 }
-
 /** The suns' pipeline of `p` over the opaque surfaces for suns that trace no ray (`PAGED_SHADOW_RAYLESS`), made at its first ask: the
  *  shares of `sunsPipeline`'s, to the bit, with no march compiled, nor the first-person clipmap's trace without `firstPerson`. */
-const raylessSunsPipeline = (p: Pipelines, firstPerson = false) =>
+const raylessSunsPipeline = (p: Pipelines, firstPerson: boolean) =>
   firstPerson
     ? (p.sunsRaylessFirstPerson ??= sunsStage(p, 'gbuffer', { PAGED_SHADOW_RAYLESS: 1 }))
     : (p.sunsRayless ??= sunsStage(p, 'gbuffer', { PAGED_SHADOW_RAYLESS: 1, ...NO_FIRST_PERSON }))
@@ -440,14 +446,18 @@ export const tablesGroup = (res: PagedShadowResources, p: Pipelines) =>
     'pagedShadow.projection.pagedShadow',
   )
 
-/** The passes of the suns' disks for `layout`: over the opaque surfaces, and with `front` over the nearest translucent layer. */
+/** The passes of the suns' disks for `layout`: over the opaque surfaces, with `front` over the nearest translucent layer, and with
+ *  `firstPerson` over the opaque surfaces where a sun holds a first-person clipmap. */
 export const pagedShadowSunDisksStages = (
   device: GPUDevice,
   layout: PagedShadowLayout,
   front = false,
+  firstPerson = false,
 ) => {
   const p = pipelinesFor(device, layout)
-  const cuts = front ? (['opaque', 'front'] as const) : (['opaque'] as const)
+  const cuts: SunDisksCut[] = ['opaque']
+  if (front) cuts.push('front')
+  if (firstPerson) cuts.push('opaqueFirstPerson')
   return cuts.map((cut) => sunDisksPass(p, cut).pipeline)
 }
 
@@ -464,7 +474,7 @@ export const pagedShadowProjectionStages = (
   const p = pipelinesFor(device, layout)
   return [
     sunsPipeline(p),
-    ...(layout.classic ? [] : [raylessSunsPipeline(p)]),
+    ...(layout.classic ? [] : [raylessSunsPipeline(p, false)]),
     localsPipeline(p, format).pipeline,
     ...(front ? [sunsPipeline(p, 'gbuffer', true)] : []),
   ]

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { cameraAt } from '../../frame/backend/twoPlaces.fixture.ts'
 import { draw, turn } from '../../frame/slots/passSlot.fixture.ts'
 import { PAGED_SHADOW_SUN_DISKS_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { rootSource } from '../../placement/hidden.ts'
 import { shadowsLanded } from '../../lighting/shadows/pagedShadow/frame/pagedShadowGates.ts'
 import {
   firstImageDrawnOff,
@@ -14,6 +15,7 @@ import {
   type Session,
 } from './shadowedWorld.fixture.ts'
 import { levelThree } from './shadowsSetMove.fixture.ts'
+import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { stepUntil } from '../../../../../tests/kit/turns.ts'
 
 const ofDisks = (label = '') => label.startsWith(PAGED_SHADOW_SUN_DISKS_PASS)
@@ -105,3 +107,69 @@ for (const angularRadius of [undefined, 0])
     await draw(session.backend, 2)
     for (let at = 0; at < 3; at++) await shadowedImage(session, at)
   })
+
+/** Draws image `at` of `session`: the pipeline that read the suns' disks, by its constants (`none` where they were not read), and
+ *  whether the suns held a first-person clipmap. */
+async function disksRead(session: Session, at: number) {
+  const { rt, gpu } = session
+  const passes = gpu.computePasses.length
+  await shadowedImage(session, at)
+  const bound = gpu.computePasses
+    .slice(passes)
+    .flatMap(({ commands }) => commandArgs(commands, 'setPipeline'))
+    .map(([pipeline]) => pipeline as GPUProgrammableStage)
+    .find(({ entryPoint }) => entryPoint === 'pagedShadowProjectSunDisks')
+  return {
+    disks: bound ? (bound.constants?.PAGED_SHADOW_FIRST_PERSON === 0 ? 'plain' : 'whole') : 'none',
+    firstPerson: rt.lights.pagedShadow!.state.maps.firstPerson!.active,
+  }
+}
+
+/** Every object of `session` made one that stands for a first-person one, or no more. */
+function standIns({ rt }: Session, stands: boolean) {
+  rt.layout.selectionRoots.forEach((root, rank) => {
+    rootSource(root)!.firstPersonWorldSpaceRepresentation = stands
+    rt.lights.mobility.touch(rank)
+  })
+}
+
+const PLAIN = { disks: 'plain', firstPerson: false }
+const WHOLE = { disks: 'whole', firstPerson: true }
+
+test('a first-person object that enters in play: no penumbra goes out, its clipmap taken once the disks beside it are compiled', async (t) => {
+  const { session, held, hold, land } = await levelThree(t)
+  assert.deepEqual(await disksRead(session, 0), PLAIN)
+  hold()
+  standIns(session, true)
+  for (let at = 1; at < 4; at++) assert.deepEqual(await disksRead(session, at), PLAIN, `${at}`)
+  land()
+  await turn()
+  assert.deepEqual(await disksRead(session, 4), WHOLE, 'landed')
+  // Gone, then back: both programs are kept.
+  standIns(session, false)
+  assert.deepEqual(await disksRead(session, 5), PLAIN, 'gone')
+  standIns(session, true)
+  assert.deepEqual(await disksRead(session, 6), WHOLE, 'back')
+  assert.equal(session.rt.lights.pagedShadow, held)
+})
+
+test('a first-person object whose disks the device refuses keeps its shadow', async (t) => {
+  const { session } = await levelThree(t)
+  const asked = disksRefused(session)
+  standIns(session, true)
+  await disksRead(session, 0)
+  await turn()
+  assert.deepEqual(await disksRead(session, 1), { disks: 'none', firstPerson: true })
+  assert.ok(asked.some(ofDisks), 'the disks asked')
+})
+
+test('a set made again while a first-person object stands waits for the disks it reads: no image without them', async (t) => {
+  const { session, held } = await levelThree(t, { shadowPrefilteredDistant: false })
+  standIns(session, true)
+  await disksRead(session, 0)
+  await turn()
+  assert.deepEqual(await disksRead(session, 1), WHOLE)
+  Object.assign(session.rt.context, { shadowPrefilteredDistant: true })
+  for (let at = 2; at < 12; at++) assert.deepEqual(await disksRead(session, at), WHOLE, `${at}`)
+  assert.notEqual(session.rt.lights.pagedShadow, held, 'the set made again')
+})
