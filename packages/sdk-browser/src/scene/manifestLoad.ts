@@ -85,6 +85,12 @@ function located<T>(check: () => T, details: Details): T {
   }
 }
 
+/** Throws a refusal of the manifest's pages: one that could not be read already names its own
+ *  address; what a page holds is refused at the manifest's, `details`. */
+const pageRefusal = (details: Details) => (error: unknown) => {
+  throw (error as EngineError).details?.url ? error : refusedAt(error, details)
+}
+
 /** What the manifest cost to obtain: `json*` its root, `binary*` its pages and their column files,
  *  read and decoded. Reported as a diagnostic so a campaign can measure it. */
 interface ManifestTiming {
@@ -161,10 +167,7 @@ export async function loadClusterManifest(
     return new Uint8Array(bytes)
   }
   const base = new URL('.', metadataUrl).href
-  // A page that could not be read already names its own address; a refusal of what it holds, none.
-  const metadata = await readPagedManifest(value, read).catch((error: unknown) => {
-    throw (error as EngineError).details?.url ? error : refusedAt(error, metadataResource.details)
-  })
+  const metadata = await readPagedManifest(value, read).catch(pageRefusal(metadataResource.details))
   located(() => {
     assertCacheReady(metadata, scope)
     assertCacheIdentity(metadata)
