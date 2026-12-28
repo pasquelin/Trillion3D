@@ -1,6 +1,7 @@
 import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 import { writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
+import type { RankOfRoot } from './rootRanks.ts'
 
 /** A placement held, as its slot keeps it (`placements.ts` `Held`). */
 interface Slotted {
@@ -18,10 +19,7 @@ const NO_ROOTS: readonly never[] = []
  * concern (`createWrittenItems`). A whole read of the roots lists them all again (`relisted`); a read of a part of
  * them (`patched`) keeps the list, a placement let go leaving its slot, and owes those it read a poll.
  */
-export function createHeldSlots<E extends Slotted>(
-  held: ReadonlySet<E>,
-  rankOfRoot: (root: TrackedRoot, roots: readonly TrackedRoot[]) => number,
-) {
+export function createHeldSlots<E extends Slotted>(held: ReadonlySet<E>, rankOfRoot: RankOfRoot) {
   const written = createWrittenItems(),
     { listed } = written,
     owed = new Set<E>()
