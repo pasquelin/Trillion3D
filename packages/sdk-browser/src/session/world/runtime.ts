@@ -63,6 +63,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     wake,
     named: inputs.named,
     camera,
+    inOrder: () => !!inputs.options().reference,
   })
   const placeCamera = followPageCamera(camera, canvas, inputs.viewport)
   const track = worldReopens(
