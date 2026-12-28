@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { createHostRankDelta, type PackedList } from './hostRanks.ts'
+import { createHostRankDelta } from './hostRanks.ts'
+import type { PackedList } from './rankPages.ts'
 import {
   createRankClosures,
   isRank,
