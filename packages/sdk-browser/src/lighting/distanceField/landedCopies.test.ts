@@ -134,7 +134,7 @@ function awaiting(roots: Root[]) {
   )
   return {
     tracker,
-    image: () => tracker.sync(roots, () => false, 0, 1e9, 0),
+    image: () => tracker.sync(roots, () => false, 0, 1e9, rootsRevision(), writtenRank),
     land(tree: RayTracingTree) {
       built.add(tree)
       ended.push(tree)
@@ -182,6 +182,7 @@ test('a root that comes and one that moves while copies wait name their regions 
   const moved = tracker.objects[0].root
   elementsOf(moved)[13] += 300
   Object.assign(moved, { worldAt: 1 })
+  rootWritten(roots.indexOf(moved))
   roots.push({ ...roots[3], world: { elements: elementsOf(copyAt(900, 0, 1)) } })
   image()
   const { length } = tracker.objects
