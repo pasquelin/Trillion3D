@@ -1,9 +1,10 @@
 // What a played page loads of its caches stops the play in words (`cacheWatch.ts`, #1850): a cache
-// file the server refuses or the network fails, or the engine's refusal of a cache it read.
+// file the server refuses or the network keeps failing, or the engine's refusal of a cache it read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { EngineError } from '../../../packages/sdk-core/src/contracts/cache.ts'
+import { QUICK_TRIES } from '../../../packages/sdk-browser/src/geometry/cluster/readBackoff.ts'
 import { watchCaches, type PageLoads } from './cacheWatch.ts'
 
 /** A page heard by `watchCaches`, and the reasons it stopped the play for, in order. */
@@ -18,7 +19,7 @@ const NATIVE = 'http://127.0.0.1:4300/assets/examples/district/cache/native'
 const CACHE = `${NATIVE}/full`
 
 /** A console line of `type` saying `text`, as Chrome writes it: an engine's error logged by its
- *  stack, whose head says its code. */
+ *  stack, whose head says its message and its code. */
 const line = (type: string, text: string) => ({ type: () => type, text: () => text })
 
 test('a cache file the server refuses stops the play; any other answer does not', () => {
@@ -30,13 +31,23 @@ test('a cache file the server refuses stops the play; any other answer does not'
   assert.deepEqual(stops, [`SITE_PLAY_CACHE: ${CACHE}/manifest.json answered 404`])
 })
 
-test('a cache file the network fails stops the play; one the page gave up does not', () => {
+// Behaviour: the engine asks again a read the network failed, and the page goes on: a cut that
+// passes, over many files or many ranges of one, stops nothing; one read failed each time does.
+test('a cache file the network keeps failing stops the play; a cut that passes does not', () => {
   const { page, stops } = heard()
-  const failed = (errorText: string) => ({
-    url: () => `${CACHE}/key/clusters.json`,
+  const failed = (errorText: string, file = 'full/key/clusters.json', range?: string) => ({
+    url: () => `${NATIVE}/${file}`,
+    headers: () => (range ? { range } : {}),
     failure: () => ({ errorText }),
   })
-  page.emit('requestfailed', failed('net::ERR_ABORTED'))
+  for (let k = 0; k < 2 * QUICK_TRIES; k++) {
+    page.emit('requestfailed', failed('net::ERR_ABORTED'))
+    page.emit('requestfailed', failed('net::ERR_NETWORK_CHANGED', 'objects/ab.bin', `bytes=${k}-`))
+    page.emit('requestfailed', failed('net::ERR_CONNECTION_RESET', 'textures/v13/ab/base-3.bc7'))
+  }
+  for (let k = 1; k < QUICK_TRIES; k++)
+    page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
+  assert.deepEqual(stops, [])
   page.emit('requestfailed', failed('net::ERR_CONNECTION_REFUSED'))
   assert.deepEqual(stops, [
     `SITE_PLAY_CACHE: ${CACHE}/key/clusters.json could not be read: net::ERR_CONNECTION_REFUSED`,
@@ -47,10 +58,10 @@ test("the engine's refusal of a cache it read, logged, stops the play by its cod
   const { page, stops } = heard()
   const logged = `World session failed ${new EngineError('STALE_CACHE', 'Cache error model').stack}`
   page.emit('console', line('warning', 'STALE_CACHE said as a warning'))
-  page.emit('console', line('error', 'World session failed EngineError SESSION_OPEN_FAILED: x'))
+  page.emit('console', line('error', 'World session failed EngineError: x (SESSION_OPEN_FAILED)'))
   page.emit('console', line('error', logged))
   assert.deepEqual(stops, [
-    'SITE_PLAY_CACHE: the engine refused a cache: World session failed EngineError STALE_CACHE: Cache error model',
+    'SITE_PLAY_CACHE: the engine refused a cache: World session failed EngineError: Cache error model (STALE_CACHE)',
   ])
 })
 
@@ -86,6 +97,6 @@ test("an engine's refusal the page left uncaught stops the play by its code", ()
   page.emit('pageerror', new EngineError('UNSUPPORTED_FORMAT', 'Expected cache format 13'))
   page.emit('pageerror', new Error('no code here'))
   assert.deepEqual(stops, [
-    'SITE_PLAY_CACHE: the engine refused a cache: EngineError UNSUPPORTED_FORMAT: Expected cache format 13',
+    'SITE_PLAY_CACHE: the engine refused a cache: EngineError: Expected cache format 13 (UNSUPPORTED_FORMAT)',
   ])
 })
