@@ -62,7 +62,7 @@ export interface TracedSurface extends Pick<ShadowAsker, 'water' | 'sky' | 'fami
 const DIELECTRIC_F0 = 0.04
 
 /**
- * @internal THE MATERIAL WORDS OF A SURFACE, written into `out` at `at` (`TRACED_MATERIAL_WORDS` floats): the diffuse colour (the base colour less its metalness), the specular colour (the dielectric
+ * THE MATERIAL WORDS OF A SURFACE, written into `out` at `at` (`TRACED_MATERIAL_WORDS` floats): the diffuse colour (the base colour less its metalness), the specular colour (the dielectric
  * reflectance mixed to the base colour by the metalness), the roughness, the emitted light, the opacity (the coverage of a blended surface; one for an opaque one), and, for a transmissive one,
  * the index of refraction and the colour its medium lets through (its attenuation colour times its transmission) — a blended surface lets through what its coverage leaves. A surface the
  * material graph shades by texture is read at its constants: the hit shading reads the textures where it lights a hit.
@@ -107,7 +107,7 @@ export function writeTracedMaterial(
   }
 }
 
-/** The material words of every root, in the order of the cut's roots, the cutout of each (`maskOf`) beside. */
+/** @internal The material words of every root, in the order of the cut's roots, the cutout of each (`maskOf`) beside. */
 export function tracedMaterialsOf<
   Root extends { readonly worn?: { readonly surface: TracedSurface } },
 >(

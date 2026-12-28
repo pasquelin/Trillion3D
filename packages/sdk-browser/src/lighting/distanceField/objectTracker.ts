@@ -12,15 +12,18 @@ import {
 } from './objectTable.ts'
 import {
   addListed,
+  claimCame,
   handOver,
   idleRank,
   placeRoots,
   rootsToPlace,
   takeOut,
+  type Landed,
   type Placing,
   type RootsRead,
 } from './rootsJoined.ts'
 import { frameTakes } from './objectTakes.ts'
+import { add, createLandings, empty, noRoots, type Landings, type Roots } from './landings.ts'
 import {
   beginRead,
   createPlacedIndex,
@@ -96,8 +99,8 @@ function wantedOf(
 }
 
 /** Reads the roots again as a whole, `listRoot` listing in `index` the fields each is placed as:
- *  the placements gone removed, the new ones added. */
-function resync(placing: Placing, read: RootsRead) {
+ *  the placements gone removed, the new ones added, those of the roots `landed` as a landing's are. */
+function resync(placing: Placing, read: RootsRead, landed: Landed) {
   const { table, index, listRoot } = placing,
     { roots, moving, maxRadius } = read
   if (table.idle.size) table.idle.clear()
@@ -124,22 +127,16 @@ function resync(placing: Placing, read: RootsRead) {
       }
     }
     for (let listed = 0; listed < index.count; listed++)
-      if (!index.claimed[listed]) addListed(placing, listed, read, false)
+      if (!index.claimed[listed]) addListed(placing, listed, read, landed)
   } finally {
     endRead(index)
   }
 }
 
-/** The roots of one tree a whole read found awaiting its field: `count` of them, their ranks and each
- *  root as it was read, which the rank must still hold for the field to be placed without a whole
- *  read; `whole`, the whole read that found them. Written over by the next read that finds the tree
- *  awaited, never made again: its arrays only grow. */
-interface AwaitedTree {
-  ranks: Int32Array
-  readonly roots: (TrackedRoot | undefined)[]
-  count: number
-  whole: number
-}
+/** The roots of one tree a whole read found awaiting its field, each of which its rank must still hold
+ *  for the field to be placed without a whole read; `whole`, the whole read that found them. Written
+ *  over by the next read that finds the tree awaited, never made again. */
+type AwaitedTree = Roots & { whole: number }
 
 /** The roots whole reads found awaiting their run-time field, by tree, those of the last read
  *  (`whole`) alone standing; `read` false while that read did not end: what it holds is not all.
@@ -163,16 +160,13 @@ function createAwaited() {
     hear(rank, root, tree) {
       let held = awaited.byTree.get(tree)
       if (!held) {
-        held = { ranks: new Int32Array(4), roots: [], count: 0, whole: awaited.whole }
+        held = { ...noRoots(), whole: awaited.whole }
         awaited.byTree.set(tree, held)
       } else if (held.whole !== awaited.whole) {
         held.whole = awaited.whole
-        held.roots.fill(undefined, 0, held.count)
-        held.count = 0
+        empty(held)
       }
-      held.ranks = resized(held.ranks, held.count + 1)
-      held.ranks[held.count] = rank
-      held.roots[held.count++] = root
+      add(held, rank, root)
     },
     stale(held, tree) {
       if (held.whole !== awaited.whole) awaited.byTree.delete(tree)
@@ -181,7 +175,7 @@ function createAwaited() {
   return awaited
 }
 
-/** The ranks of the roots `placeEnded` places, `endedCount` of them, ascending: grown, never made
+/** The ranks of the roots a landing hears, `endedCount` of them, ascending: grown, never made
  *  again for each landing. */
 let endedRanks = new Int32Array(64)
 let endedCount = 0
@@ -192,23 +186,16 @@ function awaitedOf(awaited: Awaited, tree: RayTracingTree) {
   return held && held.whole === awaited.whole && held.count ? held : undefined
 }
 
-/**
- * Places the fields of the trees `ended` names, whose builds ended since the last sync: the roots
- * of each tree that the last whole read found awaiting it (`Awaited`) are listed in `index`, in the
- * order of their ranks, and each placement listed is added — what a whole read of the roots does at
- * that sync, every other placement level with its root (a poll found it so), and no placement held
- * placing a field just built. False, nothing changed, where the last whole read did not end or a
- * rank holds another root than the one it read: the roots are then read again as a whole. Its work
- * follows the placements of those trees, never the roots nor the placements held.
- */
-function placeEnded(
-  placing: Placing,
+/** `landings` hears the roots that the last whole read found awaiting the trees `ended` (`Awaited`), in the order of their
+ *  ranks: those trees await no more. False, nothing heard, where that read did not end or a rank holds another root than
+ *  the one it read. */
+function hearEnded(
   awaited: Awaited,
   ended: readonly RayTracingTree[],
-  read: RootsRead,
+  roots: readonly TrackedRoot[],
+  landings: Landings,
+  idle: Set<number>,
 ) {
-  const { table, index, listRoot } = placing,
-    { roots } = read
   if (!awaited.read) return false
   for (let at = 0; at < ended.length; at++) {
     const held = awaitedOf(awaited, ended[at])
@@ -222,20 +209,37 @@ function placeEnded(
     endedRanks = resized(endedRanks, endedCount + held.count)
     endedRanks.set(held.ranks.subarray(0, held.count), endedCount)
     endedCount += held.count
-    // Placed: the tree awaits no more; its roots let go.
-    held.roots.fill(undefined, 0, held.count)
-    held.count = 0
+    empty(held)
   }
   if (!endedCount) return true
   if (ended.length > 1) endedRanks.subarray(0, endedCount).sort()
+  for (let at = 0; at < endedCount; at++) {
+    const rank = endedRanks[at]
+    if (!roots[rank].retired) landings.hear(rank, roots[rank])
+    else idleRank(idle, rank, roots[rank])
+  }
+  landings.heard()
+  return true
+}
+
+/**
+ * Places the next part of the roots whose field landed (`landings.ts`), or all of them (`all`): they are listed in `index`, in the
+ * order of their ranks, and each placement listed is added — what a whole read of the roots does at
+ * that sync, every other placement level with its root (a poll found it so), and no placement held
+ * placing a field just built. False, nothing changed, where a rank holds another root than the one heard, or one retired since:
+ * the roots are then read again as a whole. Its work
+ * follows the placements of that part, never the roots nor the placements held.
+ */
+function placeEnded(placing: Placing, landings: Landings, read: RootsRead, all: boolean) {
+  const { table, index, listRoot } = placing,
+    { roots } = read
+  if (!landings.waiting) return true
   beginRead(index, roots)
   try {
-    for (let at = 0; at < endedCount; at++) {
-      const rank = endedRanks[at]
-      if (!roots[rank].retired) listRoot(roots[rank], rank)
-      else idleRank(table.idle, rank, roots[rank])
-    }
-    for (let listed = 0; listed < index.count; listed++) addListed(placing, listed, read, true)
+    if (!landings.take(roots, all, listRoot)) return false
+    if (table.came.length) claimCame(placing)
+    for (let listed = 0; listed < index.count; listed++)
+      if (!index.claimed[listed]) addListed(placing, listed, read, true)
   } finally {
     endRead(index)
   }
@@ -328,12 +332,14 @@ function polledSince(
 }
 
 /** How the tracker places the run-time fields that ended since a sync: `version` moves each time
- *  one ends, `place` places those since `since` (`placeEnded`), false where it cannot, and `read`
- *  lets go those up to a version a whole read placed (`EndedFields.readTo`). */
+ *  one ends, `place` places those since `since`, a part a sync or `all` at once (`placeEnded`), false where it cannot,
+ *  `waiting` says whether a part is left to the next, and `read` lets go those up to a version a whole read placed
+ *  (`EndedFields.readTo`). */
 interface PlacesEnded {
   version(): number
+  waiting(): boolean
   read(version: number): void
-  place(since: number, read: RootsRead): boolean
+  place(since: number, read: RootsRead, all: boolean): boolean
 }
 
 /** Places the roots at `ranks`, `poll` bringing the placements held level (`placeRoots`): false where a whole read is due. */
@@ -382,10 +388,11 @@ export function createSync(
     revision = NaN,
     writtenRank?: (write: number) => number,
     ranks = 0,
+    all = false,
   ) => {
     const shaped = otherThan(last, roots, epoch, ranks)
     const version = ended ? ended.version() : NaN
-    const landed = !!ended && version !== lastVersion
+    const landed = !!ended && (version !== lastVersion || ended.waiting())
     if (!shaped && !landed && revision === lastRevision) return
     from = lastRevision
     to = revision
@@ -402,13 +409,15 @@ export function createSync(
     // as a whole next, the trees it was handed let go.
     const level =
       levelled(shaped, grown, grown ? last.count : roots.length) &&
-      (!landed || ended!.place(since, read))
+      (!landed || ended!.place(since, read, all))
     if (!level) {
       hold(last, roots, epoch, ranks)
       written.forget()
       readWhole(read)
       ended?.read(version)
     } else if (grown) hold(last, roots, epoch, ranks)
+    // No field that landed waits: none can come where a placement of the roots that came stands.
+    if (table.came.length && !ended?.waiting()) table.came.length = 0
     read.roots = NOTHING_READ.roots
     read.moving = NOTHING_READ.moving
     named = undefined
@@ -419,12 +428,12 @@ export function createSync(
 
 /** The tracker's whole read of the roots (`resync`), `placing` listing the fields each root is placed as
  *  and `awaited` hearing those that await theirs, the trees no longer awaited let
- *  go: made once. */
-function wholeReader(placing: Placing, awaited: Awaited) {
+ *  go, those `landings` still held placed as landed: made once. */
+function wholeReader(placing: Placing, awaited: Awaited, landings: Landings) {
   return (read: RootsRead) => {
     awaited.whole++
     awaited.read = false
-    resync(placing, read)
+    resync(placing, read, landings.left())
     // `Map.clear` makes a table anew even for an empty map: an entry is written over, never made
     // again, so a whole read of the roots as they stood makes nothing, whether roots await or not.
     if (awaited.byTree.size) awaited.byTree.forEach(awaited.stale)
@@ -434,13 +443,27 @@ function wholeReader(placing: Placing, awaited: Awaited) {
 
 /** How the tracker places the run-time fields `ended` names (`PlacesEnded`), `placing` listing
  *  the fields of the roots `awaited` heard: made once. */
-function placesEndedOf(ended: EndedFields, placing: Placing, awaited: Awaited): PlacesEnded {
+function placesEndedOf(
+  ended: EndedFields,
+  placing: Placing,
+  awaited: Awaited,
+  landings: Landings,
+): PlacesEnded {
+  const { idle } = placing.table
   return {
     version: () => ended.version,
-    read: (version) => ended.readTo(version),
-    place(since, read) {
+    waiting: () => landings.waiting,
+    read(version) {
+      landings.clear()
+      ended.readTo(version)
+    },
+    place(since, read, all) {
       const trees = ended.endedSince(since)
-      return !!trees && placeEnded(placing, awaited, trees, read)
+      return (
+        !!trees &&
+        hearEnded(awaited, trees, read.roots, landings, idle) &&
+        placeEnded(placing, landings, read, all)
+      )
     },
   }
 }
@@ -464,13 +487,14 @@ export function createObjectTracker(
   const listRoot = (root: TrackedRoot, rank: number) =>
     wantedOf(fields, runtime, root, rank, listed)
   // The roots a whole read finds awaiting their run-time field, placed as each lands.
-  const awaited = createAwaited()
+  const awaited = createAwaited(),
+    landings = createLandings()
   const listWhole = (root: TrackedRoot, rank: number) =>
     wantedOf(fields, runtime, root, rank, listed, awaited.hear)
   // Those that came to the list are heard as a whole read hears them, where it ended.
   const whole: Placing = { table, index, listRoot: ended ? listWhole : listRoot }
-  const readWhole = wholeReader(whole, awaited)
-  const placesEnded = ended && placesEndedOf(ended, { table, index, listRoot }, awaited)
+  const readWhole = wholeReader(whole, awaited, landings)
+  const placesEnded = ended && placesEndedOf(ended, { table, index, listRoot }, awaited, landings)
   const placeCame: PlacesCame = (read, ranks, poll) =>
     awaited.read && placeRoots(whole, read, ranks, poll)
   return {
@@ -497,6 +521,8 @@ export function createObjectTracker(
       for (let rank = 0; rank < roots.length; rank++)
         if (!roots[rank].retired) wantedOf(fields, runtime, roots[rank], rank, NOWHERE)
     },
+    /** Whether roots whose field landed wait for the next sync to place them. */
+    landing: () => landings.waiting,
     ...frameTakes(table),
   }
 }
