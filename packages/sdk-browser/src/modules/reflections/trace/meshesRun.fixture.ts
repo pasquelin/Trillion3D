@@ -55,11 +55,8 @@ export interface MeshRay {
   told?: number
   met?: boolean
   boxes?: readonly MeshBox[]
-  /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default), and the device depth of the opaque surface behind the pixel
-   *  (`surfaceDepthAt` of the layer 0: the pixel's own `z` by default), each read of it counted in `behindReads`. */
+  /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default). */
   layer?: number
-  behind?: number
-  gap?: number
 }
 
 /** The cells of the grid the run stands in for, past any it computes. */
@@ -126,7 +123,6 @@ export function meshRayRun(ray: MeshRay) {
   const reaches: number[] = []
   const begins: number[] = []
   const cells: number[] = []
-  let behindReads = 0
   let fieldReads = 0
   // A pane's ray marches the surface of the meshes it came near of: the one it meets is a mesh of the cell.
   const met = ray.layer === 1 && ray.meets < Infinity
@@ -141,11 +137,7 @@ export function meshRayRun(ray: MeshRay) {
     reflectionPaneWanted: (entry: number[]) => boolean
   }>(MESHES_PROGRAM, ['traceReflectionMeshes', 'reflectionPaneWanted'], {
     REFLECTION_LAYER: ray.layer ?? 0,
-    worldAt: () => [0, ray.gap ?? 0, 0],
-    surfaceDepthAt: (layer: number) => (
-      (behindReads += layer === 0 ? 1 : 0),
-      layer === 0 ? (ray.behind ?? ray.z ?? NEAR / 10) : (ray.z ?? NEAR / 10)
-    ),
+    surfaceDepthAt: () => ray.z ?? NEAR / 10,
     flatIndex: () => 0,
     meshRaysIn: { count: 1, entries: [0] },
     pendingMesh: { entries },
@@ -209,7 +201,6 @@ export function meshRayRun(ray: MeshRay) {
     cell: cells[0]!,
     stores,
     entry: entries[0]!,
-    behindReads,
     fieldReads,
   }
   return { ...traced, wanted: ray.layer === 1 && run.reflectionPaneWanted(given) }

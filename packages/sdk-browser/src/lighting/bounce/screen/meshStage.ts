@@ -21,6 +21,7 @@ import {
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { frontStamp } from '../../reflections/frontLayer.ts'
 
 /** @internal The storage buffers the widest stage of the view probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
@@ -173,6 +174,7 @@ const INPUTS: MeshGridInputs = frameRecord({
   traceDistance: 0,
   // The view's scene detail (the radius threshold is divided by it): the full detail.
   sceneDetail: 1,
+  panes: undefined,
 })
 
 /** What the grid is told of this image, in the one record written over (`INPUTS`): nothing made. */
@@ -200,6 +202,10 @@ function gridInputsOf(
   inputs.settings = settings
   inputs.endDistance = settings.endDistance
   inputs.traceDistance = settings.traceDistance
+  // The panes whose rays trace the meshes: this very image's front pass wrote them and holds the list of their rays.
+  const front = rt.gpu.reflection?.front
+  inputs.panes =
+    front?.grids.meshRays && front.reflected === frontStamp(rt.run.frame) ? front.views : undefined
   return inputs
 }
 

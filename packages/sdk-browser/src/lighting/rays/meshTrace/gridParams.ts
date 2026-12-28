@@ -100,6 +100,8 @@ export interface MeshGridScene {
   sceneDetail: number
   /** The entries the scatter has room for. */
   entries: number
+  /** The panes' depths of each column are written (`MESH_GRID_FLAG.panes`). */
+  panes: boolean
 }
 
 /**
@@ -151,7 +153,9 @@ export function writeMeshGridParams(
   )
   words[at.counts + 1] = scene.objects
   words[at.counts + 2] = scene.sphereIndices
-  words[at.counts + 3] = shape.cells[2] > 1 ? MESH_GRID_FLAG.slices : 0
+  const slices = shape.cells[2] > 1
+  words[at.counts + 3] =
+    (slices ? MESH_GRID_FLAG.slices : 0) | (slices && scene.panes ? MESH_GRID_FLAG.panes : 0)
   words.set([shape.cells[0], shape.cells[1], shape.cells[2], shape.pixelShift], at.grid)
   // The level `max(log2(cell) - 1, 0)` is read of a pyramid whose first level is half the view's size;
   // ours starts at the full size, so the same texels are one level up.
