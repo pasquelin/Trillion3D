@@ -1,6 +1,6 @@
 # Performance audit — lossless frame rate
 
-Issue #1339. Base: `develop` at `8b43efc6b3`. Machine: Apple M2 Max, macOS 27.0, Node 26.9.0 (Dawn).
+Issue #1339. Base: `develop` at `164148a1f1`. Machine: Apple M2 Max, macOS 27.0, Node 26.9.0 (Dawn).
 
 ## Method
 
@@ -36,7 +36,7 @@ Issue #1339. Base: `develop` at `8b43efc6b3`. Machine: Apple M2 Max, macOS 27.0,
 
 ## Reference (step 1)
 
-`develop` at `8b43efc6b3`, 3 fresh plays a scene, 2026-11-05 11:00–11:39, GPU not shared (each play's GPU busy before
+`develop` at `164148a1f1`, 3 fresh plays a scene, 2026-11-05 11:00–11:39, GPU not shared (each play's GPU busy before
 it: 0–7 %), CPU loaded by another session's tests (load 5–16): CPU figures are noisy, GPU ones are not. Medians over
 the plays; frame p95/p99 are the intervals between drawn images in the bench, where each frame waits for its GPU
 (the bench's frame = CPU + GPU, never overlapped).
@@ -115,7 +115,7 @@ whose result nothing reads); "compromis visuel": the image changes, listed, neve
 
 | #   | lead                                                                                                                                                                                                                                   | proof (file:line, numbers)                                                                                                                                                                                                                                                                                                                                                                                                   | gain expected                                                                               | risk                                                                                                                                                                                                | effort                               | state                    |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------ |
-| L1  | The surface atlas walks every placement it holds at every image, though nothing moved: visibility, light groups and the material's version of each, 10 000 times a frame on `ten-thousand-objects`                                | `lighting/surfaceAtlas/frame.ts:715` calls `placements.sync` → `poll` (`placements.ts`), with no revision gate; the distance fields' twin walk cost 0.61 ms at 10 000 objects and was gated in `eb9c50d844`, whose message leaves this one open ("surfaceAtlas/placements.ts keeps a poll of its own"). `ten-thousand-objects` spends 13.2 ms of engine CPU against 6.0 for the light scene with the same commands per image | 0.5–1 ms CPU at 10 000 objects (est. from the twin), growing with the objects; nothing at 2 | low: a write that bypasses its home (`worldMoved`, `settleRoot`, `followHidden`, `markCasting`, `surfaceWritten`, `rootOffsets.hold`) would be missed; the same contract as `rootsRevision`, tested | small                                | kept with L5, see step 3 |
+| L1  | The surface atlas walks every placement it holds at every image, though nothing moved: visibility, light groups and the material's version of each, 10 000 times a frame on `ten-thousand-objects`                                | `lighting/surfaceAtlas/frame.ts:715` calls `placements.sync` → `poll` (`placements.ts`), with no revision gate; the distance fields' twin walk cost 0.61 ms at 10 000 objects and was gated in `371cf78a6d`, whose message leaves this one open ("surfaceAtlas/placements.ts keeps a poll of its own"). `ten-thousand-objects` spends 13.2 ms of engine CPU against 6.0 for the light scene with the same commands per image | 0.5–1 ms CPU at 10 000 objects (est. from the twin), growing with the objects; nothing at 2 | low: a write that bypasses its home (`worldMoved`, `settleRoot`, `followHidden`, `markCasting`, `surfaceWritten`, `rootOffsets.hold`) would be missed; the same contract as `rootsRevision`, tested | small                                | kept with L5, see step 3 |
 | L5  | The imprint law is asked about every imprint of every mesh imprints at every image, though the eye moved a few centimetres: 60 000 imprints on `ten-thousand-objects`                                                                              | `sdk-core/src/lighting/surfaceAtlas/requests.ts` `planSlice`: `imprintResLevel` per imprint per eye per image; the law is monotone in the distance (`imprintResolution.ts` `imprintResLevel`), so a settled imprint keeps its level while the eye stays within a span of its distance                                                                                                                                                       | the law's CPU, ~6 ms an image at 10 000 boxes in a CPU micro-benchmark                      | low if the slack is proven: a wrong skip leaves an imprint at a stale level                                                                                                                             | medium                               | kept with L1, see step 3 |
 | L2  | Small copies and clears scattered between the compute passes: 33 copies and 12 clears an image on the light scene, 85–129 copies on Bistro and long-district; each run of copies between two compute passes is a blit encoder on Metal | counts from the reference (`Commands per frame`); list heads reset by copy at `gpu/dispatch/list.ts:39` (`resetListIn`), 122 copy sites in `sdk-browser/src`; a compute→blit switch measured at 3.7–43 µs depending on the passes' size (step 3)                                                                                                                                                                             | measured bound: < 1.1 % of the frame even if every copy left (step 3)                       | medium: a copy moved earlier must not cross a pass that reads or writes its buffers                                                                                                                 | high: the copies live in ~50 modules | rejected (< 3 %)         |
 | L3  | Programs compiled while the scene plays: 37 (still) and 74 (move) on Emerald, 111 (move) on Bistro over three plays                                                                                                                    | probe `pipelinesMadeInSegment`; one hitch carried 3 of them (Bistro frame 305, 161 ms, with the ray file's 381 MiB upload)                                                                                                                                                                                                                                                                                                   | measured bound: every hitch of the reference together is ≤ 2.1 % of the frame time (step 3) | low                                                                                                                                                                                                 | medium                               | rejected (< 3 %)         |
@@ -150,8 +150,8 @@ Listed with the result (end of this file): proposed, never applied.
 Each lead built, tested, then measured with `ab.sh`: A (base) and B (change) played alternately in fresh processes,
 one round = one A play and one B play of a scene; the gain of a segment is the median over rounds of each round's B/A.
 Frame = the bench's frame (CPU and GPU in series). Images: each round's captures compared A against B, beside the
-base's own spread (two base plays, A/A). The leads were measured against the reference commit `8b43efc6b3`; the kept
-change, rebased, against `develop` at `c90d46019b` (its final measure below). Leads whose mechanism alone cannot reach
+base's own spread (two base plays, A/A). The leads were measured against the reference commit `164148a1f1`; the kept
+change, rebased, against `develop` at `1bcebd9730` (its final measure below). Leads whose mechanism alone cannot reach
 3 % of the frame were measured by that bound rather than built across the engine.
 
 ### L1 — the surface atlas's placements polled only when what they read moved: under 3 % alone
@@ -244,7 +244,7 @@ own share of the allocations is 0.4–0.56 MiB of 1.7–6.2 MiB an image. Below 
 
 ### The kept change, final: reviewed, rebased, measured
 
-`perf(surface atlas)` on `develop` at `c90d46019b` (one commit). After the reviews (simplification, then correctness):
+`perf(surface atlas)` on `develop` at `1bcebd9730` (one commit). After the reviews (simplification, then correctness):
 the memo lives in fields of the mesh imprints (`MeshImprintsInstance.lawEyes`, `lawSlack`, `lawStamp`) and of the cache
 (`lawLimits`, `lawStamp`), not in side maps; a placement that only moves or turns keeps its memo (the eyes, taken in its
 space, see it), a new scale takes it away (`moveMeshImprints`); a mesh imprints' slack is worked out only once all its imprints
@@ -264,7 +264,7 @@ by image, median of the per-image ratios, two processes):
 At a metre an image (a jump every image) every mesh imprints is asked again and the slack is worked out for nothing: up to
 4 % of the update there, which stays in the noise of the frame.
 
-Final A/B, `develop` at `c90d46019b` (A) against the change (B), 15:02–15:56, the bench as in the method. Frame and
+Final A/B, `develop` at `1bcebd9730` (A) against the change (B), 15:02–15:56, the bench as in the method. Frame and
 engine CPU: median over rounds of each round's B/A; GPU: the same; images: A against B beside the base's own spread.
 
 | scene                         | rounds                        | frame Δ (still / move / back / rest)                         | engine CPU Δ                   | GPU Δ                      | commands per image                                                   | images A vs B (base A/A)                                                                                             |
@@ -293,7 +293,7 @@ Building the last lead, a property test of the slack under a bound found a defec
 checked the law at the distance less the slack, which, under the bound another imprint of the mesh imprints gives, can fall
 below zero, where the law's arithmetic means nothing. An imprint too small to be kept near the eye (level -1) then passed
 the check and its mesh imprints were left unasked, though the eye coming nearer would have asked them again: a decision
-the memo could have taken differently from asking every imprint. Mended in `ab9fa08b56` (merged): the near end is read as
+the memo could have taken differently from asking every imprint. Mended in `06caf51320` (merged): the near end is read as
 the law reads a distance, held at a metre (`viewerDistance`); a test of 4 000 cases of small imprints near the eye under
 bounds up to three times their distance fails before and passes after. Its cost, the update alone (`planpair.ts`):
 +3.2 % at 3 cm an image, +0.2 % at a metre, the price of the cases it held wrongly.
@@ -329,7 +329,7 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
 
 **Leads the kept change opened, each built, measured, and under 3 % on the reference scenes:**
 
-- _The poll reads only the roots written_ (`writtenRank`, which `develop` gained in `f1911f034e` for the distance
+- _The poll reads only the roots written_ (`writtenRank`, which `develop` gained in `6ce5d2c8c5` for the distance
   fields): built and measured (`1e33732766`, not kept). A write that names ranks polls the placements of those ranks
   alone (a rank's placements listed when the roots are read as a whole; a write of no rank, one no longer kept, a
   surface, a channel or the rays' mode, or more names than half the placements: all of them); one more test, the
@@ -367,7 +367,7 @@ longer of the two: the gain is the CPU's headroom, and the frame's on CPU-bound 
 
 | #   | proposal                                                                                       | gain expected (M2 Max, Retina)                                                   | expected impact                                      |
 | --- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| P1  | Render scale floor in motion back to 0.25 (`e61665844c`, reverted by the boss in `81e86aec39`) | Chrome then: a-first-world 56.7 → 70.6 FPS, long-district 27.9 → 36.5            | coarser contact shadows and reflections while moving |
+| P1  | Render scale floor in motion back to 0.25 (`79b1eff30b`, reverted by the boss in `2734a55254`) | Chrome then: a-first-world 56.7 → 70.6 FPS, long-district 27.9 → 36.5            | coarser contact shadows and reflections while moving |
 | P2 | TSR history below display resolution | the update and resolve scale with it: ~1.5–2.5 ms of the 5.5–6.2 | softer still image |
 | P3  | Quality `balanced` or `smooth` instead of `fine`                                               | earlier Chrome measure, a-first-world: fine 57.3, balanced 66.8, smooth 99.8 FPS | fewer rays, coarser shadows and GI                   |
 | P4  | Bloom blurred by linear sampling (half the taps) or one level fewer                            | ~0.3–0.4 ms                                                                      | glow's shape and rounding                            |
