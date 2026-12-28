@@ -227,7 +227,8 @@ export function addObject(
     parked: !!root.parked,
     mark: root.mark ?? 0,
     drawDistance: root.drawDistance,
-    world: Float64Array.from({ length: 16 }, (_, k) => root.world.elements[k]),
+    // Copied whole: a call for each number is five times as long, over the copies of a mesh that lands.
+    world: new Float64Array(root.world.elements),
   }
   table.upload.add(table.objects.length)
   table.objects.push(entry)
