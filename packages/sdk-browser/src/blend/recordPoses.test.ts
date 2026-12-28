@@ -189,7 +189,7 @@ test('records of 28 words — programs whose graphs read no copy — carry no co
 // A see-through surface moved by itself stamps the image (`posesMovedAt`, `unposed`), which the
 // velocity stage tells the reflections' front surface by (`layerMovers`, #1598). Mutants, each red
 // here: the stamp of a moved pose dropped, or given a sky surface; the whole write's stamp dropped;
-// the records' deformation word not read (`unposedOf` returning false), or not kept (`unposed`).
+// the records' deformation word not read (`namesWord` returning false), or not kept (`unposed`).
 test('an item whose pose moved stamps the image, as records written whole do; no pose moved, a sky surface’s, none; a deformed item is told apart', () => {
   const { matrices, items, blendState, device, rt } = scene()
   const run = rt.run as unknown as { frame: number }
@@ -203,6 +203,7 @@ test('an item whose pose moved stamps the image, as records written whole do; no
   refreshBlendScene(rt, device)
   assert.equal(blendState.posesMovedAt, 7, 'records written whole')
   assert.equal(blendState.unposed, true, 'a deformed item')
+  assert.equal(blendState.deformed, true)
   run.frame = 8
   refreshBlendScene(rt, device, 'proxies')
   assert.equal(blendState.posesMovedAt, 7, 'no pose moved')
@@ -221,4 +222,5 @@ test('an item whose pose moved stamps the image, as records written whole do; no
   items[3].surface.sky = false
   refreshBlendScene(rt, device)
   assert.equal(blendState.unposed, false)
+  assert.equal(blendState.deformed, false)
 })
