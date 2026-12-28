@@ -34,12 +34,16 @@ function refusedFile(url: string, status: number) {
  *  earlier engine prints without its code. */
 const CACHE_REFUSED =
   /\b(INVALID_POINTER|CACHE_NOT_READY|SCOPE_MISMATCH|INVALID_CACHE|STALE_CACHE|UNSUPPORTED_FORMAT|INVALID_JSON_RESPONSE)\b|\bExpected cache format |[;:] recompile\b|\bthis (engine|runtime) reads /
-/** The engine's word that its session did not open (`handles.ts`), over a cache file it names: its
- *  tries are spent, whatever the server or the network answered. */
-const CACHE_LOST = /^World session failed\b.*\/native\//
+/** The engine's error over a cache file it names, uncaught or logged by the page, or as its session
+ *  did not open (`handles.ts`): its tries are spent, whatever the server or the network answered. */
+const CACHE_LOST = /^(World session failed|EngineError)\b.*\/native\//
 /** How long the network may fail, nothing answered meanwhile, ms: under it, the engine asks again
  *  and the page goes on; past it, what the play reads is no page any more. */
 const OUTAGE_MS = 5_000
+/** Two failures further apart are of two cuts, ms: the engine asks or probes again well before. */
+const CUT_GAP_MS = 10_000
+/** A probe of the engine (`probe.ts`), of whichever address answered last. */
+const PROBE = /[?&]t3d-probe=/
 /** A request the page itself gave up — a stream cut short, a page left —: no failure of the cache. */
 const ABORTED = 'net::ERR_ABORTED'
 
@@ -64,22 +68,25 @@ export interface PageLoads {
 }
 
 /** Stops the play (`stop`) on the first cache file `page` is refused, or fails to read
- *  after `OUTAGE_MS` of failures without an answer — the engine's own probes of the file count —, or
+ *  after `OUTAGE_MS` of failures without an answer — the engine's own probes count —, or
  *  the first error, logged or uncaught, in which the engine refuses a cache it read: by the code an
  *  engine's error says wherever it is printed (`EngineError`), or a session that did not open. */
 export function watchCaches(page: PageLoads, stop: (why: string) => void) {
-  /** When the network began to fail, nothing answered since. */
-  let failingSince: number | null = null
+  /** When the network began to fail, nothing answered since, and when it last did. */
+  let failing: { since: number; last: number } | null = null
   page.on('response', (response) => {
-    failingSince = null
+    failing = null
     if (refusedFile(response.url(), response.status()))
       stop(`SITE_PLAY_CACHE: ${response.url()} answered ${response.status()}`)
   })
   page.on('requestfailed', (request) => {
     const failure = request.failure()?.errorText ?? 'failed'
-    if (failure === ABORTED || neededFile(request.url()) === null) return
-    failingSince ??= Date.now()
-    if (Date.now() - failingSince >= OUTAGE_MS)
+    if (failure === ABORTED) return
+    if (neededFile(request.url()) === null && !PROBE.test(request.url())) return
+    const now = Date.now()
+    if (!failing || now - failing.last > CUT_GAP_MS) failing = { since: now, last: now }
+    failing.last = now
+    if (now - failing.since >= OUTAGE_MS)
       stop(`SITE_PLAY_CACHE: ${request.url()} could not be read: ${failure}`)
   })
   // Said by its first line: an error's stack follows it.

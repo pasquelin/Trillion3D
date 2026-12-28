@@ -49,18 +49,21 @@ test('a network that goes on failing the cache stops the play; a cut that passes
     fail('textures/v13/ab/base-3.bc7')
     t.mock.timers.tick(1_000)
   }
-  assert.deepEqual(stops, [])
+  // Two cuts with no read between them: the page gave up the first's, then asked nothing.
   fail('objects/ab.bin')
+  t.mock.timers.tick(60_000)
+  fail('objects/ab.bin')
+  assert.deepEqual(stops, [])
   t.mock.timers.tick(5_000)
-  fail('objects/ab.bin?t3d-probe=1')
+  fail('textures/v13/ab/base-3.bc7?t3d-probe=1')
   assert.deepEqual(stops, [
-    `SITE_PLAY_CACHE: ${NATIVE}/objects/ab.bin?t3d-probe=1 could not be read: net::ERR_CONNECTION_REFUSED`,
+    `SITE_PLAY_CACHE: ${NATIVE}/textures/v13/ab/base-3.bc7?t3d-probe=1 could not be read: net::ERR_CONNECTION_REFUSED`,
   ])
 })
 
 // Behaviour: a server that goes on answering 503 is asked again until the engine's tries are spent:
-// its session did not open, over the cache file its error names.
-test('a session that did not open over a cache file stops the play', () => {
+// its session did not open, or the page's own load failed, over the cache file its error names.
+test('a session or a load that a cache file kept shut stops the play', () => {
   const { page, stops } = heard()
   const said = (url: string) =>
     `World session failed EngineError RESOURCE_HTTP_ERROR: ${url}: HTTP 503`
@@ -71,6 +74,11 @@ test('a session that did not open over a cache file stops the play', () => {
   assert.deepEqual(stops, [
     `SITE_PLAY_CACHE: the engine refused a cache: ${said(`${CACHE}/manifest.json`)}`,
   ])
+  page.emit(
+    'pageerror',
+    new EngineError('RESOURCE_HTTP_ERROR', `${CACHE}/manifest.json: HTTP 503, type absent`),
+  )
+  assert.equal(stops.length, 2, 'a load the page awaited, uncaught')
 })
 
 test("the engine's refusal of a cache it read, logged, stops the play by its code", () => {
