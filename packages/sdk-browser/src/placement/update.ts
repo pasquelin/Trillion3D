@@ -120,10 +120,17 @@ export function rootsOfRows<T>(roots: readonly ClusterRoot<T>[], rows: Placement
   return read
 }
 
-/** Roots joined `roots` behind rank `from`: the index held, where one is, reads their rows alone. */
+/** Roots joined `roots` behind rank `from`: the index held, where one is, reads their rows alone, each with the owner its row has:
+ *  a root that joins re-seats none. */
 export function joinRowRoots(roots: readonly ClusterRoot<unknown>[], from: number) {
   const index = indexes.get(roots)
-  if (index) readRows(index, roots, from)
+  if (!index) return
+  readRows(index, roots, from)
+  for (let rank = from; rank < roots.length; rank++) {
+    const { placement } = roots[rank],
+      entry = placement && index.get(placement.rows)?.[placement.index]
+    if (entry?.rank === rank) entry.owner = placement!.rows.sources?.[placement!.index] ?? null
+  }
 }
 
 /** A root list's rows were rebound or extended (`growth/growth.ts`): its index is built again

@@ -89,8 +89,7 @@ const at = PLACEMENT_INFO.at
 const fit = (s: InfoTables, placements: number) => {
   if (placements <= s.count) return
   const held = s.words.length / PLACEMENT_INFO_WORDS
-  if (placements <= held) for (let rank = s.count; rank < placements; rank++) s.dirty.mark(rank)
-  else {
+  if (placements > held) {
     const capacity = grownLength(held, placements)
     const next = new Uint32Array(capacity * PLACEMENT_INFO_WORDS)
     next.set(s.words)
@@ -101,6 +100,7 @@ const fit = (s: InfoTables, placements: number) => {
     s.outputsBase = bases
     s.grown = true
   }
+  for (let rank = s.count; rank < placements; rank++) s.dirty.mark(rank)
   s.count = placements
 }
 
@@ -179,21 +179,21 @@ const markRange = (s: InfoTables, placements: number, from = 0) => {
   for (let rank = from; rank < placements; rank++) s.dirty.mark(rank)
 }
 
-/** The records sent to `buffer`, whole when `whole` or the table grew, else the runs marked; the
- *  results to `outputBuffer` likewise. */
+/** The records marked made again — every one where `whole` — and sent to `buffer`: their runs alone, or the whole table where it
+ *  grew or the buffer is new (`fresh`); the results to `outputBuffer` likewise. */
 const flushInfo = (
   s: InfoTables,
   device: GPUDevice,
   buffer: GPUBuffer,
   outputBuffer: GPUBuffer,
   whole: boolean,
+  fresh: boolean,
 ) => {
-  if (whole || s.grown) {
-    markRange(s, s.count)
-    s.outputsDirty = true
-  }
+  if (whole) markRange(s, s.count)
+  const all = whole || fresh || s.grown
+  s.outputsDirty ||= all
   s.grown = false
-  flushRecords(s, device, buffer)
+  flushRecords(s, device, buffer, all)
   if (s.outputsDirty && s.outputsUsed * 4 <= outputBuffer.size) {
     if (s.outputsUsed)
       device.queue.writeBuffer(outputBuffer, 0, s.outputs.subarray(0, s.outputsUsed))
@@ -228,26 +228,35 @@ const renumberInfo = (s: InfoTables, r: Renumbering) => {
   s.laid = 0
 }
 
-/** The records marked made and written to `buffer`, run by run. */
-const flushRecords = (s: InfoTables, device: GPUDevice, buffer: GPUBuffer) => {
+/** The `count` records from `first` on sent to `buffer`. */
+const sendRecords = (
+  s: InfoTables,
+  device: GPUDevice,
+  buffer: GPUBuffer,
+  first: number,
+  count: number,
+) => {
+  const at = first * PLACEMENT_INFO_BYTES,
+    end = at + count * PLACEMENT_INFO_BYTES
+  // The caller sized the buffer to the table (`placementTables.ts`): a run past its end is a
+  // broken invariant, and stays marked.
+  if (end > buffer.size)
+    throw new RangeError(
+      `Placement records ${first}..${first + count - 1} lie past the info buffer (${buffer.size} bytes).`,
+    )
+  const from = first * PLACEMENT_INFO_WORDS
+  device.queue.writeBuffer(buffer, at, s.words.subarray(from, from + count * PLACEMENT_INFO_WORDS))
+}
+/** The records marked made and written to `buffer`, run by run, or with every other at once (`all`). */
+const flushRecords = (s: InfoTables, device: GPUDevice, buffer: GPUBuffer, all: boolean) => {
   const { count: runs, pairs } = s.dirty.runs()
   for (let r = 0; r < runs; r++) {
     const first = pairs[r * 2],
       last = pairs[r * 2 + 1]
     for (let rank = first; rank <= last; rank++) make(s, rank)
-    const bytes = (last - first + 1) * PLACEMENT_INFO_BYTES
-    // The caller sized the buffer to the table (`placementTables.ts`): a run past its end is a
-    // broken invariant, and stays marked.
-    if (first * PLACEMENT_INFO_BYTES + bytes > buffer.size)
-      throw new RangeError(
-        `Placement records ${first}..${last} lie past the info buffer (${buffer.size} bytes).`,
-      )
-    device.queue.writeBuffer(
-      buffer,
-      first * PLACEMENT_INFO_BYTES,
-      s.words.subarray(first * PLACEMENT_INFO_WORDS, (last + 1) * PLACEMENT_INFO_WORDS),
-    )
+    if (!all) sendRecords(s, device, buffer, first, last - first + 1)
   }
+  if (all && s.count) sendRecords(s, device, buffer, 0, s.count)
   s.dirty.clear()
 }
 
@@ -294,11 +303,15 @@ export function createPlacementInfo() {
     joined: (placements: number) => joinedTo(s, placements),
     /** The tables at the placements a compaction keeps (`renumberInfo`). */
     renumber: (r: Renumbering) => renumberInfo(s, r),
-    /** The records sent to `buffer`, whole when `buffer` is another than the last (or the table
-     *  grew), else the runs marked; the results to `outputBuffer` likewise. Returns whether a
-     *  buffer is to be made larger: the capacity in placements, or in result words, it wants. */
-    flush: (device: GPUDevice, buffer: GPUBuffer, outputBuffer: GPUBuffer, whole: boolean) =>
-      flushInfo(s, device, buffer, outputBuffer, whole),
+    /** The records marked sent to `buffer`, every one made again where `whole`, those that stand sent with them where
+     *  `buffer` is another than the last (`fresh`) or the table grew (`flushInfo`). */
+    flush: (
+      device: GPUDevice,
+      buffer: GPUBuffer,
+      outputBuffer: GPUBuffer,
+      whole: boolean,
+      fresh = false,
+    ) => flushInfo(s, device, buffer, outputBuffer, whole, fresh),
     /** Placements the table holds room for, and the words the results take. */
     get capacity() {
       return s.words.length / PLACEMENT_INFO_WORDS
