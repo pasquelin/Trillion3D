@@ -112,6 +112,7 @@ fn nothing() -> DagBuild {
         tallies: Vec::new(),
         stalls: Vec::new(),
         grown: None,
+        thinned_from: None,
         indices: Vec::new(),
         triangle_source: Vec::new(),
     }
