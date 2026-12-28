@@ -27,7 +27,7 @@ async function jsonResource(
   meter: ByteMeter,
 ): Promise<{
   value: Record<string, unknown>
-  details: { url: string; status: number; contentType: string }
+  details: Details
   bytes: number
 }> {
   const response = meter.read(await checked(url, signal), url),
@@ -65,23 +65,32 @@ async function jsonResource(
   }
 }
 
-/** The public checks know the format, not the response that carried it: this names the resource in
- *  the message and keeps its HTTP details, which is what a host reads in a failure. */
-function located<T>(
-  check: () => T,
-  details: { url: string; status: number; contentType: string },
-): T {
+type Details = { url: string; status: number; contentType: string }
+/** `error`, an engine's refusal, naming the resource that was refused in its message and keeping its
+ *  HTTP details, which is what a host reads in a failure. */
+function refusedAt(error: unknown, details: Details) {
+  if (!(error instanceof EngineError)) return error
+  return new EngineError(
+    error.code,
+    `${details.url}: ${error.message}, HTTP ${details.status}, type ${details.contentType}`,
+    { ...error.details, ...details },
+  )
+}
+/** The public checks know the format, not the response that carried it: `refusedAt` names it. */
+function located<T>(check: () => T, details: Details): T {
   try {
     return check()
   } catch (error) {
-    if (!(error instanceof EngineError)) throw error
-    throw new EngineError(
-      error.code,
-      `${details.url}: ${error.message}, HTTP ${details.status}, type ${details.contentType}`,
-      { ...error.details, ...details },
-    )
+    throw refusedAt(error, details)
   }
 }
+
+/** Throws a refusal of the manifest's pages: one that could not be read already names its own
+ *  address; what a page holds is refused at the manifest's, `details`. */
+const pageRefusal = (details: Details) => (error: unknown) => {
+  throw (error as EngineError).details?.url ? error : refusedAt(error, details)
+}
+
 /** What the manifest cost to obtain: `json*` its root, `binary*` its pages and their column files,
  *  read and decoded. Reported as a diagnostic so a campaign can measure it. */
 interface ManifestTiming {
@@ -158,9 +167,11 @@ export async function loadClusterManifest(
     return new Uint8Array(bytes)
   }
   const base = new URL('.', metadataUrl).href
-  const metadata = await readPagedManifest(value, read)
-  located(() => assertCacheReady(metadata, scope), metadataResource.details)
-  assertCacheIdentity(metadata)
+  const metadata = await readPagedManifest(value, read).catch(pageRefusal(metadataResource.details))
+  located(() => {
+    assertCacheReady(metadata, scope)
+    assertCacheIdentity(metadata)
+  }, metadataResource.details)
   const voxelLevels = await readVoxelLevels(metadata, metadataUrl, signal, meter)
   // Its voxel levels' bundles are served while the manifest lives: what draws them holds it.
   if (voxelLevels) served.releaseWith(metadata, voxelLevels.urls)
