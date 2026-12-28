@@ -272,6 +272,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
     // A root a class move parks for good, and one the move back draws again (`retire`, `revive`).
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
+    'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/compose/gpuComposeLinks.ts worldMoved(root, rank)',
     'sdk-browser/src/placement/compose/gpuComposeSlot.ts worldMoved(root, rank)',
     'sdk-browser/src/placement/compose/gpuComposeWorld.ts worldMoved(root, rank)',
