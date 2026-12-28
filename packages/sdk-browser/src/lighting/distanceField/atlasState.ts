@@ -144,6 +144,8 @@ export function createAtlasState() {
       assets[id]!.refCount++
       return id
     },
+    /** The asset of `field`, none where no placement uses it. */
+    assetOf: (field: MeshField) => byField.get(field),
     /** One placement fewer uses the asset; with none it is freed at the next step. */
     release(id: number) {
       const asset = assets[id]

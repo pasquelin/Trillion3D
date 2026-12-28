@@ -29,6 +29,7 @@ export function countingAtlas() {
       if (!ids.has(placed)) ids.set(placed, ids.size)
       return ids.get(placed)!
     },
+    assetOf: (placed: MeshField) => ids.get(placed),
     release: () => undefined,
   } as unknown as AtlasState
 }

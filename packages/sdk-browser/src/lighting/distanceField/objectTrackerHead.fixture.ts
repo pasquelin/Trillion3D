@@ -86,7 +86,7 @@ export function createHeadObjectTracker(
   const table = createObjectTable(atlas)
   return {
     objects: table.objects,
-    sync: createSync(table, (roots, moving, maxRadius) =>
+    sync: createSync(table, ({ roots, moving, maxRadius }) =>
       resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius),
     ),
     takeUpload: () => takeUpload(table),
