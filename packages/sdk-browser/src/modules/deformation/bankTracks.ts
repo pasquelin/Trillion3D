@@ -92,6 +92,8 @@ type TrackTable = {
   table: Uint32Array<ArrayBuffer>
   tableFloats: Float32Array<ArrayBuffer>
   blendPosed: boolean
+  /** How many times what the played roots draw moved (`BankedRoot.moved`). */
+  poses: number
 }
 
 /** The rank of `track` among the tracks, -1 for one of banks no record holds. */
@@ -276,6 +278,7 @@ export function createBankTracks(frame: DeformationFrame) {
     ...{ floats: 0, revision: 0, interpolate: true },
     ...{ table: new Uint32Array(0), tableFloats: new Float32Array(0) },
     blendPosed: true,
+    poses: 0,
   }
   const shared: SharedOutputs = new WeakMap()
   const banked = createBankedRoots(frame, t),
@@ -294,6 +297,10 @@ export function createBankTracks(frame: DeformationFrame) {
     /** Moves each time a banks joins: the floats to send again (`pool`). */
     get revision() {
       return t.revision
+    },
+    /** Moves each time what a banked root draws does (`playRoots`): it stands while every track read stands. */
+    get poses() {
+      return t.poses
     },
     /** The table the bank pass reads, `BANK_TRACK.words` words a track. */
     get table() {
@@ -347,6 +354,9 @@ function playRoots(
   voters: readonly BankVoter[],
   minScreenSize: number,
 ) {
-  for (let k = 0; k < roots.length; k++) playRoot(roots[k], t, frame, shared, voters, minScreenSize)
+  for (let k = 0; k < roots.length; k++) {
+    playRoot(roots[k], t, frame, shared, voters, minScreenSize)
+    if (roots[k].moved) t.poses++
+  }
   keepPoses(t)
 }

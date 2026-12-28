@@ -14,7 +14,7 @@ import type { PagedShadowResources } from '../resources.ts'
 export const PAGED_SHADOW_CLEAR_ARGS_EMPTY = [16, 0, 1, 0] as const
 
 /** Byte size of `PagedShadowMarkingParams`. */
-export const PAGED_SHADOW_MARKING_PARAMS_BYTES = 240
+export const PAGED_SHADOW_MARKING_PARAMS_BYTES = 192
 
 export const PAGED_SHADOW_PER_PAGE_BIN_COUNT = 4
 

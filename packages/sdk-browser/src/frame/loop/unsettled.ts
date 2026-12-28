@@ -15,7 +15,7 @@ import { finishMoving } from '../../post/finish/frame.ts'
 import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
-import { castersSettling } from '../prepare/castersSettling.ts'
+import { castersSettling, layersOwed } from '../prepare/castersSettling.ts'
 import { litProbes } from '../prepare/lit.ts'
 import { layersGranting } from '../prepare/layerGrowth.ts'
 import { VIEW_CONE_HALF_ANGLE, veilHoldsBox, viewStep } from '../../geometry/streaming/viewBand.ts'
@@ -96,8 +96,8 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // (`shadowsUnsettled`).
   if (shadowsUnsettled(lights)) mask |= BIT.shadowsPending
   // A caster that moved stays cached as dynamic until enough still frames are drawn
-  // (`castersSettling`): a view held before shows other shadows.
-  if (castersSettling(rt)) mask |= BIT.casterSettling
+  // (`castersSettling`): a view held before shows other shadows. So does one whose layers asked their pages before something moved.
+  if (castersSettling(rt) || layersOwed(rt)) mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
   // Placements placed or moved past what one flush looks at wait for the next (`FLUSH_COST`,

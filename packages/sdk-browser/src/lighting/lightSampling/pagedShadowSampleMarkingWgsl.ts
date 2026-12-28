@@ -18,6 +18,7 @@ import {
   PAGED_SHADOW_MARKING_PARAMS_WGSL,
   PAGED_SHADOW_PIXELS_SPECS,
   pagedShadowPageMarkingBlock,
+  pagedShadowSunIdsWgsl,
 } from '../shadows/pagedShadow/markingWgsl.ts'
 import { pagedShadowBindingsWgsl } from '../shadows/pagedShadow/resources.ts'
 import type { PagedShadowLayout } from '../shadows/pagedShadow/layout.ts'
@@ -52,7 +53,6 @@ export const pagedShadowSampleMarkingWgsl = (layout: PagedShadowLayout, throttle
 @group(1) @binding(${G.view}) var<uniform> view:View;
 @group(1) @binding(${G.directLights}) var<storage,read> directLights:DirectLights;
 @group(1) @binding(${G.lightIds}) var<storage,read> pagedShadowLightIds:array<i32>;
-@group(1) @binding(${G.sunIds}) var<storage,read> pagedShadowDirectionalLightIds:array<u32>;
 @group(1) @binding(${G.marking}) var<uniform> pagedShadowMarking:PagedShadowMarkingParams;
 @group(1) @binding(${G.samples}) var samples:texture_2d<u32>;
 @compute @workgroup_size(${SAMPLED_GROUP},${SAMPLED_GROUP},1)
@@ -74,7 +74,7 @@ fn ${PAGED_SHADOW_SAMPLE_MARKING_ENTRY}(@builtin(global_invocation_id) id:vec3u,
   let hasMargin=pagedShadowMarking.pageDilation.x>0.0;
   let marginOffset=pagedShadowMarking.pageDilation.x*marginSide;
   for(var m=0u;m<pagedShadowMarking.sunMapCount;m++){
-   pagedShadowMarkPageDirectional(pagedShadowHandleFromId(pagedShadowDirectionalLightIds[m]),shifted,hasMargin,marginOffset,extraBias,${NO_MIN_LEVEL});
+   pagedShadowMarkPageDirectional(pagedShadowHandleFromId(pagedShadowSunId(m)),shifted,hasMargin,marginOffset,extraBias,${NO_MIN_LEVEL});
   }
   return;
  }
@@ -94,6 +94,7 @@ fn ${PAGED_SHADOW_SAMPLE_MARKING_ENTRY}(@builtin(global_invocation_id) id:vec3u,
       PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
       pagedShadowViewDepthOfDeviceZ,
       pagedShadowPageMarkingBlock(throttled, layout.prefilteredDistant),
+      pagedShadowSunIdsWgsl(1, G.sunIds),
       WORLD_AT_WGSL,
       PARAMS_GROUP_1,
       jitterWgsl(PARAMS_GROUP_1),
