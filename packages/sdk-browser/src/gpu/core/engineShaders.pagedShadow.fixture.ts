@@ -58,6 +58,7 @@ import {
   pagedShadowTessDiceWgsl,
   pagedShadowWindowFillSource,
 } from '../../modules/displacement/kit.fixture.ts'
+import { pagedShadowHeldPagesWgsl } from '../../modules/shadows/pagedShadow/layerMarks/heldPagesWgsl.ts'
 import { pagedShadowPruneLightGridWgsl } from '../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
 import { layerMarkVariants } from './engineShaders.layerMarks.fixture.ts'
@@ -76,6 +77,7 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_PRUNE_LIGHT_GRID: pagedShadowPruneLightGridWgsl(),
     PAGED_SHADOW_MARKING_RECTS: pagedShadowPageRectInitWgsl(layout),
     PAGED_SHADOW_MARKING_COARSE: pagedShadowCoarseMarkingWgsl(layout),
+    PAGED_SHADOW_MARKING_HELD: pagedShadowHeldPagesWgsl(layout),
     PAGED_SHADOW_MARKING_DENSE: pagedShadowDenseMarkingWgsl(layout),
     PAGED_SHADOW_MARKING_PIXELS: pagedShadowPixelPageMarkingWgsl(layout),
     FROXEL_BUILD_WGSL,
@@ -272,6 +274,7 @@ export function pagedShadowVariants() {
   variants.PAGED_SHADOW_RENDER_CULL_PREFILTERED = pagedShadowRenderCullWgsl(prefiltered)
   variants.PAGED_SHADOW_DESCENT_PREFILTERED = pagedShadowDescentWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_COARSE_PREFILTERED = pagedShadowCoarseMarkingWgsl(prefiltered)
+  variants.PAGED_SHADOW_MARKING_HELD_PREFILTERED = pagedShadowHeldPagesWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_DENSE_PREFILTERED = pagedShadowDenseMarkingWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_PIXELS_PREFILTERED = pagedShadowPixelPageMarkingWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_FROXELS_PREFILTERED = pagedShadowFroxelPageMarkingWgsl(prefiltered)

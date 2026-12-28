@@ -53,6 +53,22 @@ test('the marks are drawn one image in eight once two are drawn, and at once aft
   assert.equal(next(), true)
 })
 
+test('an image that draws the marks and one that holds their pages are one work to the frame’s signature', async () => {
+  const { next, run } = await images()
+  const signed = () => {
+    Object.assign(run, { gpuDrawCalls: 0, postDrawCalls: 0 })
+    const marks = next()
+    return { marks, draws: run.gpuDrawCalls - run.postDrawCalls }
+  }
+  assert.deepEqual(
+    [signed(), signed()],
+    [
+      { marks: true, draws: 0 },
+      { marks: false, draws: 0 },
+    ],
+  )
+})
+
 test('the marks are drawn at once where the pages held would not be those the layers ask', async () => {
   const causes: Record<string, (s: Awaited<ReturnType<typeof images>>) => object | void> = {
     'a light new or moved': ({ cache }) => void (cache.mapsDropped = true),

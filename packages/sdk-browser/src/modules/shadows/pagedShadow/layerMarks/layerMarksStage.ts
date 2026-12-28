@@ -19,6 +19,7 @@ import { planMapSettings } from '../../../../lighting/shadows/pagedShadow/frame/
 import type { ShadowValues } from '../../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { PAGED_SHADOW_PASS_PREFIX } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { LAYER_CELLS_FORMAT, markingLightsLayout, viewMarking } from '../markingPass.ts'
+import { heldPagesPipe } from './heldPagesWgsl.ts'
 import { LAYER_MARKS_DEPTH_BINDING, layerMarksShader } from './layerMarksWgsl.ts'
 
 /** The label of the pass, its groups and its stage. */
@@ -118,7 +119,7 @@ export const sourceInPlace = ({ blendState, vis }: WebgpuPagesRuntime) =>
     ? vis.blendPipelines?.layerMarks
     : undefined
 
-/** The compiles of the layers' mark of `source` over `layout` under `shadows` not compiled yet, beside the maps' own: at the preparation, and
+/** The compiles of the layers' mark of `source`, and of the hold of its pages (`heldPagesPipe`), over `layout` under `shadows` not compiled yet, beside the maps' own: at the preparation, and
  *  for a set about to replace the one held. None for maps not marked from the view. Whatever light casts: the first whose shadow the layers
  *  read finds the stage made. A refusal leaves the layers unmarked. */
 export function layerMarksCompiles(
@@ -129,8 +130,10 @@ export function layerMarksCompiles(
   source = sourceInPlace(rt),
 ): Promise<undefined>[] {
   if (!source || !marksFromView(shadows)) return []
-  return (mayThrottle(rt, shadows) ? [false, true] : [false])
-    .map((throttled) => layerMarksStage(device, source, layout, throttled))
+  const stages = (mayThrottle(rt, shadows) ? [false, true] : [false]).map((throttled) =>
+    layerMarksStage(device, source, layout, throttled),
+  )
+  return [...stages, heldPagesPipe(device, layout).prepared]
     .filter((stage) => !stage.ready)
     .map((stage) =>
       stage.prepare().then(

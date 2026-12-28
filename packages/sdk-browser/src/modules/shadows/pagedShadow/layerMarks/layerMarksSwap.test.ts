@@ -153,9 +153,10 @@ test('the throttled mark is made ahead where the settings throttle, and where th
   const { rt, device } = await heldMarks()
   const asked = (shadows: object) =>
     layerMarksCompiles(rt, device, LAYOUT, { ...PAGED_SHADOW_DEFAULT_SHADOWS, ...shadows }).length
-  assert.equal(asked({}), 1)
-  assert.equal(asked({ shadowDynamicResolutionLoadBudget: 1 }), 2)
-  assert.equal(asked({ shadowShowStats: 'clusters' }), 2)
+  // The hold of the pages with either.
+  assert.equal(asked({}), 2)
+  assert.equal(asked({ shadowDynamicResolutionLoadBudget: 1 }), 3)
+  assert.equal(asked({ shadowShowStats: 'clusters' }), 3)
 })
 
 test('programs waiting for their marks wait for those over the set of maps that came meanwhile', async () => {

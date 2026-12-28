@@ -196,7 +196,8 @@ test('the layers marked are those held, or those the scene declares before their
     Object.assign(rt.vis, { shadeCensus: { blendedSurfaces: Array(declared).fill({}) } })
     return layerMarksCompiles(rt, device, res.layout, PAGED_SHADOW_DEFAULT_SHADOWS).length
   }
-  assert.equal(asked({}, 0), 1)
-  assert.equal(asked({ blendGpu: [] }, 1), 1, 'declared alone')
+  // The mark, and the hold of the pages it asked.
+  assert.equal(asked({}, 0), 2)
+  assert.equal(asked({ blendGpu: [] }, 1), 2, 'declared alone')
   assert.equal(asked({ blendGpu: [] }, 0), 0)
 })
