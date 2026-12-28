@@ -166,6 +166,10 @@ test('an image composites a few cells again, as many images for ten times the co
       assert.ok(!whole(plan))
       assert.ok(sum(regionsOf(plan)) <= CELLS, `${regionsOf(plan)} regions in one image`)
     }
+    assert.ok(
+      sum(plans.flatMap(regionsOf)) > CELLS,
+      'the copies hold more cells than an image takes',
+    )
     return plans.length
   })
   assert.ok(Math.abs(images[0] - images[1]) <= 1, `${images} images`)
