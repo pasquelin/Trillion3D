@@ -81,8 +81,8 @@ pub(super) fn attempt(
             return Ok(Solved::none(error));
         }
         let triangles = solved.indices.len() / 3;
-        // A lone root its solve did not halve is not thinned.
-        if input.thin_to.is_some_and(|to| triangles > 2 * to) {
+        // A lone root its solve hardly thinned stays as it is.
+        if input.thin_to.is_some_and(|to| 2 * triangles > 3 * to) {
             return Ok(Solved::none(error));
         }
         if triangles <= parents * DAG_CLUSTER_TRIANGLES {

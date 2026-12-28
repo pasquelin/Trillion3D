@@ -2,19 +2,22 @@
 //! mesh that covers fewer pixels than its last cluster has triangles (`DagSettings::thin_root`).
 //!
 //! Each is a level of one group of one child, reduced and measured as any group (`reduce.rs`): the
-//! cut draws it by the same error, on the same terms. A version has a quarter of the triangles of
-//! the one below it, `THINNEST` at least: a chain under a third of a cluster in all. The thinning
-//! ends where no solve reaches half the triangles — a border a cut made of the mesh holds it.
+//! cut draws it by the same error, on the same terms. A version has half the triangles of the one
+//! below it, as any level: a quarter in one step errs twice as much for the same triangles, so the
+//! cut would take it twice as far away. The chain holds fewer triangles than the cluster it starts
+//! from. It ends where no solve takes a quarter of the triangles away — a border a cut made of the
+//! mesh holds it.
 use super::*;
 
 /// The fewest triangles a thinned root is asked to keep: a closed shape's volume at its least,
 /// about what a mesh a few pixels wide shows.
 const THINNEST: usize = 8;
+/// The most triangles a lone root keeps as it is: a box's, the shape most made at run time.
+const WHOLE: usize = 12;
 
-/// The triangles a lone root of `triangles` is thinned to; none once a solve that few would not
-/// halve it.
+/// The triangles a lone root of `triangles` is thinned to; none where it stays whole.
 pub(in crate::dag) fn thinner(triangles: usize) -> Option<usize> {
-    (triangles > 2 * THINNEST).then(|| (triangles / 4).max(THINNEST))
+    (triangles > WHOLE).then(|| (triangles / 2).max(THINNEST))
 }
 
 /// The plan of the level that thins the lone cluster `current` names among `dag`, over the
