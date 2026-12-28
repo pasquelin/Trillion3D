@@ -226,8 +226,9 @@ export async function settlePose(
     // Cluster records the per-image time budget left owed are part of the pose: a barrier image,
     // with the budget lifted, writes them all, and the GPU cut the barrier then adopts sees every
     // page; and the copies of the meshes whose field took a mip, left waiting by the images before, are composited at once
-    // (`MeshFieldFrame.barrier`).
-    if ((rt.services.clustersOwed() || rt.distanceFields?.scene.refining) && settleImage(rt, draw))
+    // (`MeshFieldFrame.barrier`), by an image of the main view, which the field follows.
+    const refining = rt.views.active === rt.views.main && rt.distanceFields?.scene.refining
+    if ((rt.services.clustersOwed() || refining) && settleImage(rt, draw))
       await gpuDevice.queue.onSubmittedWorkDone()
     for (let round = 0; round < POSE_ROUNDS && !capture.capturing; round++, rounds++) {
       if (vis.textures) served += await convergeTextures(rt, gpuDevice, pictured, draw)
