@@ -158,3 +158,20 @@ test('a receiver wholly under an occluder is dark, and told its distance', () =>
   assert.equal(shadowFactor, 0)
   assert.ok(Math.abs(occluderDistance / above(6) - 1) < 1e-2, `${occluderDistance}`)
 })
+
+// The map keeps the higher occluder alone where the two overlap: the lower one seems to end at its edge.
+test('no light passes between an occluder and the lower one that goes on under it', () => {
+  for (const [low, high] of [
+    [8, 12],
+    [5, 10],
+    [12, 28],
+  ] as const)
+    for (const asked of [4, 8]) {
+      const over = { reach: high, covers: (x: number) => x >= 128 }
+      const map = mapOf([{ reach: low, covers: () => true }, over], [0, 0], undefined, asked)
+      let light = 0
+      for (let x = 128 - high; x < 128 + high; x++)
+        for (const n of NOISES) light = Math.max(light, map.disk(x + 0.37, 128, n).shadowFactor)
+      assert.ok(light < 0.02, `${low} under ${high}, ${asked} half lines: ${light}`)
+    }
+})
