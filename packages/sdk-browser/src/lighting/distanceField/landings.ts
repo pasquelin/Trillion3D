@@ -1,4 +1,4 @@
-import { hashOf, wordsOfDoubles } from './placedIndex.ts'
+import { mixed, wordsOfDoubles } from './placedIndex.ts'
 import type { TrackedRoot } from './objectTable.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -6,43 +6,61 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 /** The roots a frame places of the fields that landed, about: a landing of no more is placed at once. */
 const MOST_PLACED = 8192
 
-/** What each root is hashed as placing: their world alone parts them. */
-const PLACED = { mesh: 0, hlodCell: false }
-
-const noRoots = () => ({
-  ranks: new Int32Array(64),
+/** A list of roots, each with its rank as it was read: emptied and written over, its arrays only grow. */
+export const noRoots = () => ({
+  ranks: new Int32Array(4),
   roots: [] as (TrackedRoot | undefined)[],
   count: 0,
 })
-type Roots = ReturnType<typeof noRoots>
+export type Roots = ReturnType<typeof noRoots>
 
-function add(to: Roots, rank: number, root: TrackedRoot) {
+export function add(to: Roots, rank: number, root: TrackedRoot) {
   to.ranks = resized(to.ranks, to.count + 1)
   to.ranks[to.count] = rank
   to.roots[to.count++] = root
 }
 
-function empty(roots: Roots) {
+/** `roots` lets go of the roots it lists. */
+export function empty(roots: Roots) {
   roots.roots.fill(undefined, 0, roots.count)
   roots.count = 0
 }
 
 const at = wordsOfDoubles()
 /** The part of each root heard, filled and read within one `part`. */
-let parted = new Uint32Array(64)
+let parted = new Uint16Array(64)
+
+/** The part of `parts` a root at world `w` is in, by a hash of its place, its turn and its scale: two roots at one world share theirs. */
+function partOf(w: ArrayLike<number>, parts: number) {
+  let hash = mixed(at, 0, w[12] + 3 * w[0] + 5 * w[1])
+  hash = mixed(at, hash, w[13] + 3 * w[5] + 5 * w[6])
+  hash = mixed(at, hash, w[14] + 3 * w[10] + 5 * w[8])
+  return ((hash >>> 16) * parts) >>> 16
+}
 
 /** The ranks heard, ascending with their roots, follow in `waiting` parted, where each part ends in `ends`. */
 function part(heard: Roots, waiting: Roots, ends: number[]) {
-  const parts = ceilDiv(heard.count, MOST_PLACED)
-  parted = resized(parted, heard.count)
-  for (let k = 0; k < heard.count; k++) {
-    const root = heard.roots[k]!
-    parted[k] = parts > 1 ? (hashOf(at, PLACED, root, root.world.elements) >>> 0) % parts : 0
+  const { count, ranks, roots } = heard
+  const parts = ceilDiv(count, MOST_PLACED),
+    first = ends.length
+  let from = waiting.count
+  for (let of = 0; of < parts; of++) ends.push(0)
+  parted = resized(parted, count)
+  for (let k = 0; k < count; k++) {
+    ends[first + (parted[k] = partOf(roots[k]!.world.elements, parts))]++
+    // Room made for it: its place comes once each part is counted.
+    add(waiting, ranks[k], roots[k]!)
   }
-  for (let of = 0; of < parts; of++) {
-    for (let k = 0; k < heard.count; k++)
-      if (parted[k] === of) add(waiting, heard.ranks[k], heard.roots[k]!)
-    ends.push(waiting.count)
+  // Where each part begins, then, its roots put there one after the other, where it ends.
+  for (let of = first; of < ends.length; of++) {
+    const held = ends[of]
+    ends[of] = from
+    from += held
+  }
+  for (let k = 0; k < count; k++) {
+    const to = ends[first + parted[k]]++
+    waiting.ranks[to] = ranks[k]
+    waiting.roots[to] = roots[k]
   }
 }
 
@@ -58,6 +76,8 @@ export function createLandings() {
   /** Where each part ends in `waiting`, and the next one to place. */
   const ends: number[] = []
   let next = 0
+  /** How many of `waiting` were placed. */
+  const placed = () => (next ? ends[next - 1] : 0)
   const clear = () => {
     empty(waiting)
     ends.length = next = 0
@@ -74,27 +94,32 @@ export function createLandings() {
       part(heard, waiting, ends)
       empty(heard)
     },
-    /** Visits the roots of the next part, or of every part (`all`); false, all of them let go, where a rank holds another root than
-     *  the one heard, or one a class move retired since: the roots are then read again as a whole. */
+    /** Visits the roots of the next part, with those after it a frame has room for, or of every part (`all`); false, none taken,
+     *  where a rank holds another root than the one heard, or one a class move retired since: the roots are then read again as a
+     *  whole. */
     take(
       roots: readonly TrackedRoot[],
       all: boolean,
       visit: (root: TrackedRoot, rank: number) => void,
     ) {
-      const from = next ? ends[next - 1] : 0
-      next = all ? ends.length : next + 1
-      const to = ends[next - 1]
-      for (let k = from; k < to; k++) {
+      const from = placed()
+      let end = next + 1
+      // The parts after it that a frame has room for go with it: small landings never queue behind one another.
+      while (end < ends.length && (all || ends[end] - from <= MOST_PLACED)) end++
+      for (let k = from; k < ends[end - 1]; k++) {
         const root = waiting.roots[k]!
-        if (roots[waiting.ranks[k]] !== root || root.retired) {
-          clear()
-          return false
-        }
+        if (roots[waiting.ranks[k]] !== root || root.retired) return false
         visit(root, waiting.ranks[k])
       }
+      next = end
       if (next === ends.length) clear()
       return true
     },
+    /** The roots that wait, none where no part does. */
+    left: () =>
+      next < ends.length
+        ? new Set(waiting.roots.slice(placed(), waiting.count) as TrackedRoot[])
+        : undefined,
     /** The roots were read as a whole: none waits. */
     clear,
   }
