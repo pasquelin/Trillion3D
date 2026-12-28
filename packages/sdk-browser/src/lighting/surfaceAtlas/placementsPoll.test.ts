@@ -114,3 +114,46 @@ test('an object that gives no indirect light keeps no imprints, and takes them b
   placements.sync(cache, roots, 0, () => 1, true, 0)
   assert.equal(cache.placements.size, 1, 'and go')
 })
+
+test('a whole read of the roots tells again the placements whose roots changed alone, not those that stand', () => {
+  const cache = cacheOf()
+  const placements = placementsOf([])
+  let told = 0
+  const worn = () => ({
+    surface: {
+      version: 0,
+      transparent: false,
+      get emissive() {
+        told++
+        return [0, 0, 0]
+      },
+    },
+  })
+  const roots = [0, 10, 20].map((x): ImprintRoot => ({ ...root(x, true), worn: worn() }))
+  const sync = (epoch: number) => {
+    told = 0
+    placements.sync(cache, roots, epoch, () => 1, true, 0)
+    return told
+  }
+  const one = sync(0) / 3
+  assert.ok(one > 0, 'each placement is told once')
+  roots.push({ ...root(30, true), worn: worn() })
+  assert.equal(sync(0), one, 'the new one alone')
+  assert.equal(sync(1), 0, 'read again as they stood: none')
+  assert.equal(cache.placements.size, 4)
+})
+
+test('a smaller least face takes in at the next sync the placement it was too small for', () => {
+  const cache = cacheOf()
+  const placements = placementsOf([])
+  const small = Float64Array.of(-0.04, -0.04, -0.04, 0.04, 0.04, 0.04)
+  const roots: ImprintRoot[] = [root(0, true), { ...root(5, true), localBox: small }]
+  const sync = () => placements.sync(cache, roots, 0, () => 1, true, 0)
+  sync()
+  assert.equal(cache.placements.size, 1)
+  Object.assign(cache.settings, { surfaceAtlasMeshImprintsMinSize: 5 })
+  sync()
+  assert.equal(cache.placements.size, 2)
+  sync()
+  assert.equal(placements.polled, 0, 'once')
+})
