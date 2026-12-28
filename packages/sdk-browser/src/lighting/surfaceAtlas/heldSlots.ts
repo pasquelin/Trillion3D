@@ -14,6 +14,9 @@ interface Slotted {
 /** No roots: what a slot let go reads. */
 const NO_ROOTS: readonly never[] = []
 
+/** The slots let go past which, with as many as the placements held, a whole read lists them again: else they add up. */
+const MOST_LEFT = 1024
+
 /**
  * THE PLACEMENTS HELD, BY SLOT: in the order they came, each found by the ranks of its roots, so that the root writes name those they
  * concern (`createWrittenItems`). A whole read of the roots lists them all again (`relisted`); a read of a part of
@@ -51,7 +54,7 @@ export function createHeldSlots<E extends Slotted>(held: ReadonlySet<E>, rankOfR
       owed.clear()
     },
     named(from: number, to: number) {
-      if (!listWritten(from, to)) return undefined
+      if (entries.length > 2 * held.size + MOST_LEFT || !listWritten(from, to)) return undefined
       const slots = Array.from(listed.list.subarray(0, listed.count))
       return slots.flatMap((slot) => entries[slot] ?? [])
     },
