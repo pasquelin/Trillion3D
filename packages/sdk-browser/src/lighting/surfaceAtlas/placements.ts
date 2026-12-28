@@ -21,11 +21,12 @@ import {
   type PlacedIndex,
 } from '../distanceField/placedIndex.ts'
 import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
-import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
-import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
+import { rootsRevision } from '../../geometry/selection/rootsRevision.ts'
 import { createReading, POLL_ALL, POLL_NONE } from './placementsReading.ts'
 import { createPartRead } from './rereadPart.ts'
 import { createToldIndex } from './toldIndex.ts'
+import { createHeldSlots } from './heldSlots.ts'
+import { createRanker } from './rootRanks.ts'
 import type { VisMaterial } from '../../visibility/materialType.ts'
 import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
@@ -576,36 +577,16 @@ export function createPolls(
   pollAll: (cache: SurfaceAtlas, channelsOf: (rank: number) => number) => void,
   listHeld: (roots: readonly TrackedRoot[]) => Held[],
 ) {
-  const written = createWrittenItems()
-  /** By slot; none where one was let go since they were listed. */
-  let entries: (Held | undefined)[] = [],
-    roots: readonly TrackedRoot[] = []
-  /** The placements a part of the roots read again owes a poll (`patched`). */
-  const owed = new Set<Held>()
-  const owners = (visit: (item: number, owner: number) => void) => {
-    for (let at = 0; at < entries.length; at++)
-      for (const root of entries[at]?.roots ?? NO_ROOTS) visit(at, rankOfRoot(root, roots))
-  }
-  /** The placements the writes `reading.since()` to `to`, less one, name are listed; false where a poll of them all is due. */
-  const listWritten = (to: number) => {
-    if (reading.since() !== to)
-      return written.take(entries.length, owners, reading.since(), to, writtenRank)
-    written.listed.clear()
-    return true
-  }
+  const slots = createHeldSlots(state.held, rankOfRoot)
   /** Polls the placements the writes since the last poll name, and those owed; false where too many, or one
    *  naming no root, leave the poll of them all due. */
   const pollWritten = (cache: SurfaceAtlas, channelsOf: (rank: number) => number) => {
-    if (!listWritten(reading.seen.roots)) return false
-    const { listed } = written
-    if (owed.size) {
-      for (const { slot } of owed) listed.add(slot)
-      listed.list.subarray(0, listed.count).sort()
-    }
+    const listed = slots.due(reading.since(), reading.seen.roots)
+    if (!listed) return false
     const hardware = hardwareRayTracing(),
       { list, count } = listed
     for (let k = 0; k < count; k++) {
-      const entry = entries[list[k]]
+      const entry = slots.at(list[k])
       if (entry) pollEntry(state, cache, entry, hardware, channelsOf)
     }
     state.polled = count
@@ -614,35 +595,10 @@ export function createPolls(
   return {
     /** The placements were read as a whole from `list`: listed again (`listHeld`) for the polls
      *  that follow. */
-    stale(list: readonly TrackedRoot[]) {
-      roots = list
-      entries = listHeld(list)
-      written.forget()
-      if (owed.size) owed.clear()
-    },
+    stale: (list: readonly TrackedRoot[]) => slots.relisted(list, listHeld(list)),
     /** The placements the writes since the last poll name; none where they name too many or no root. */
-    named() {
-      if (!listWritten(rootsRevision())) return undefined
-      const { list, count } = written.listed
-      return Array.from({ length: count }, (_, k) => entries[list[k]]).filter((entry) => !!entry)
-    },
-    /** The placements of `read` were read again, and `fresh` with them for the first time, from `list`: those held take their
-     *  ranks, and are polled next. */
-    patched(list: readonly TrackedRoot[], read: readonly Held[], fresh: readonly Held[]) {
-      roots = list
-      const own = (entry: Held) => {
-        entry.rank = rankOfRoot(entry.root, list)
-        for (const root of entry.roots) written.own(entry.slot, rankOfRoot(root, list))
-        owed.add(entry)
-      }
-      for (const entry of read)
-        if (state.held.has(entry)) own(entry)
-        else entries[entry.slot] = undefined
-      for (const entry of fresh) {
-        entry.slot = entries.push(entry) - 1
-        own(entry)
-      }
-    },
+    named: () => slots.named(reading.since(), rootsRevision()),
+    patched: slots.patched,
     /** Polls what is due — `reread`: the list was read again —, then holds it polled at
      *  `channelsRevision`. */
     due(
@@ -654,54 +610,12 @@ export function createPolls(
       state.polled = 0
       const due = reading.due(reread || state.holding, channelsRevision)
       state.holding = false
-      if (due === POLL_NONE && !owed.size) return
+      if (due === POLL_NONE && !slots.owing()) return
       if (due === POLL_ALL || !pollWritten(cache, channelsOf)) pollAll(cache, channelsOf)
-      if (owed.size) owed.clear()
+      slots.polled()
       reading.polled(channelsRevision)
     },
   }
-}
-
-/** The rank, in the cut's tables, each root of a list stands as: kept for the list it was last asked of, until the list
- *  is read as a whole again (`forget`). */
-function createRanker() {
-  /** The place of each root of the list the ranks were last asked of, its last where it stands
-   *  twice: written over in place when the list is read again, so a list of the same roots makes
-   *  nothing. */
-  const places = new Map<TrackedRoot, number>()
-  let ranked: readonly TrackedRoot[] | undefined
-  let rankedCount = -1
-  /** A root its list no longer holds where it was placed is out of it: let go. */
-  const sweep = (place: number, root: TrackedRoot) => {
-    if (ranked![place] !== root) places.delete(root)
-  }
-  /** The rank, in the cut's tables, `root` of `roots` stands as — its place, or the one it stands
-   *  for —, -1 for a root that is none of them. */
-  const level = (roots: readonly TrackedRoot[]) => {
-    if (ranked === roots && rankedCount === roots.length) return
-    // The same list, grown: its first roots stand where they stood.
-    const grown = ranked === roots && rankedCount < roots.length
-    for (let place = grown ? rankedCount : 0; place < roots.length; place++)
-      places.set(roots[place], place)
-    ranked = roots
-    rankedCount = roots.length
-    if (!grown) places.forEach(sweep)
-  }
-  const rankOf = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => {
-    level(roots)
-    const place = root && places.get(root)
-    return place === undefined ? -1 : (root!.standsFor ?? place)
-  }
-  /** The ranks read again at the next ask: the list was read as a whole again, its ranks naming other roots maybe — a
-   *  compaction of the ranks keeps the list and may keep its length. */
-  return Object.assign(rankOf, {
-    forget: () => void (ranked = undefined),
-    /** The place of each root of `roots`, none where one stands twice. */
-    placesIn(roots: readonly TrackedRoot[]): ReadonlyMap<TrackedRoot, number> | undefined {
-      level(roots)
-      return places.size === roots.length ? places : undefined
-    },
-  })
 }
 
 /** `imprints` by the compiled mesh they belong to, and those of the HLOD cells by their cell. */
@@ -810,18 +724,22 @@ function setImprints(state: PlacementState, imprints: readonly MeshImprints[]) {
   state.stale = true
 }
 
-/** The placements of the scene whose meshes' imprints are `imprints`. */
-export function createImprintPlacements(imprints: readonly MeshImprints[]) {
-  const state = emptyPlacementState(imprints)
+/** What syncs the placements of `state` (`Syncing`), found by where they stand from now (`createToldIndex`). */
+function syncingOf(state: PlacementState): Syncing {
   const reading = createReading()
   const rankOfRoot = createRanker()
-  const pollAll = createPollAll(state)
-  const polls = createPolls(state, reading, rankOfRoot, pollAll, createHeldList(state, rankOfRoot))
+  const listHeld = createHeldList(state, rankOfRoot)
+  const polls = createPolls(state, reading, rankOfRoot, createPollAll(state), listHeld)
   const reread = createReread(state)
   state.told = createToldIndex<Held>(state.ids)
   const part = createPartRead(state, (root) => imprintsOf(state, root), reread, polls, rankOfRoot)
-  const syncing = { state, reading, polls, rankOfRoot, reread, part }
+  return { state, reading, polls, rankOfRoot, reread, part }
+}
 
+/** The placements of the scene whose meshes' imprints are `imprints`. */
+export function createImprintPlacements(imprints: readonly MeshImprints[]) {
+  const syncing = syncingOf(emptyPlacementState(imprints))
+  const { state, reading, polls, rankOfRoot, part } = syncing
   return joined(
     {
       /** How many placements are held. */
