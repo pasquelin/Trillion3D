@@ -79,6 +79,7 @@ export function frameTakes(table: ObjectTable) {
   let scaleWritten = 1,
     instancesWritten = true
   const refined: RefinedCopies = (mark) => takeRefined(table, mark)
+  const allRefined: RefinedCopies = (mark) => takeRefined(table, mark, Infinity)
   return {
     /** The view distance's scale the draw distances are taken at from now on (`viewDistanceFactor`),
      *  and whether an instance's cull it (`cutDrawDistanceCulling`): another of either writes the
@@ -101,8 +102,10 @@ export function frameTakes(table: ObjectTable) {
     },
     /** The regions changed since the last call, per cache. */
     takeModified: () => takeModified(table),
-    /** The copies of the meshes that took a mip, a bounded part of them a frame (`takeRefined`); none once all were looked at. */
-    refined: () => (table.refining.size ? refined : undefined),
+    /** The copies of the meshes that took a mip, a bounded part of them a frame (`takeRefined`) or, for a `barrier`, them all; none once all
+     *  were looked at. */
+    refined: (barrier = false) =>
+      table.refining.size ? (barrier ? allRefined : refined) : undefined,
     /** The meshes that took a mip, their copies to look at (`noteRefined`). */
     noteRefined: (refined: ReadonlySet<number>) => noteRefined(table, refined),
     /** The source of object `index`'s records: the tracker's own, written over by the next call

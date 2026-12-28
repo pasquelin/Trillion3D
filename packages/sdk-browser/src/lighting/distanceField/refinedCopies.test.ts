@@ -33,16 +33,17 @@ function standing(roots: Root[], origin: Vec3 = [0, 0, 0]) {
   tracker.sync(roots, () => false, 0, 1e9)
   const state = createRegionState()
   let frame = 0
-  const image = (): RegionPlan => {
+  const image = (barrier = false): RegionPlan => {
     const plan = planRegions(state, {
       settings,
       clipmaps,
       origin,
       view: IDENTITY_MATRIX4,
+      barrier,
       frame,
       delta: 1 / 60,
       modified: tracker.takeModified(),
-      refined: tracker.refined(),
+      refined: tracker.refined(barrier),
       token: 0,
       reallocated: false,
     })
@@ -217,6 +218,16 @@ test('a frame looks at a bounded part of the copies, those out of reach never co
   const plans = field.rest()
   assert.equal(plans.length, 4)
   assert.equal(sum(plans.flatMap(regionsOf)), 0)
+})
+
+test('a barrier’s image composites every copy that waits, none left to the next', () => {
+  const field = standing(square(20_000, 200, 0.5))
+  field.arrive()
+  field.image()
+  assert.ok(field.waiting())
+  const plan = field.image(true)
+  assert.ok(!field.waiting())
+  assert.ok(sum(regionsOf(plan)) > CELLS)
 })
 
 test('a second mip while cells wait has every copy composited again after it', () => {

@@ -42,6 +42,8 @@ export interface GlobalFieldFrame {
   readonly origin: Vec3
   /** Its world matrix, metres. */
   readonly view: ArrayLike<number>
+  /** Whether the image is a barrier's (`MeshFieldFrame.barrier`). */
+  readonly barrier?: boolean
   readonly frame: number
   /** Seconds since the frame before. */
   readonly delta: number
@@ -128,6 +130,7 @@ function planFrame(
     clipmaps,
     origin: frame.origin,
     view: frame.view,
+    barrier: frame.barrier,
     frame: frame.frame,
     delta: frame.delta,
     modified: mesh.modified,
