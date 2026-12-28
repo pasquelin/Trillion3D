@@ -24,7 +24,7 @@ import { ready } from './layerMarksSession.fixture.ts'
 /** The world matrix of a camera turned by `degrees` about the vertical, `metres` along its first axis from the origin. */
 const place = (degrees: number, metres: number) => {
   const [c, s] = [Math.cos(degrees * DEG2RAD), Math.sin(degrees * DEG2RAD)]
-  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, metres, 0, 0, 1]
+  return Float64Array.of(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, metres, 0, 0, 1)
 }
 
 /** A session whose images are drawn one after the other: each says whether it drew the marks. */
