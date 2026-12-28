@@ -172,3 +172,21 @@ export const copyHomes = (homes: PageHomes): PageHomes => ({
   bytes: homes.bytes,
   holes: homes.holes?.map((hole) => ({ ...hole })),
 })
+
+/** The pool's `homes` with those of the streaming pages `released` names holes (`freeHomes`) and
+ *  the homes of those `widths` names in them or behind (`extendHomes`), as a copy: `homes` itself is
+ *  the held layout's, handed back as it is where neither changes it. None where they span no byte —
+ *  every page let go —, as `pageHomes` makes none: slots of the widest hold such a catalogue, never
+ *  a buffer of no bytes, which no storage binding takes. */
+export function joinedHomes(
+  homes: PageHomes | undefined,
+  widths: ReadonlyMap<string, number> | undefined,
+  released: ReadonlySet<string>,
+) {
+  if (!widths?.size && !released.size) return homes
+  if (!homes) return widths && pageHomes(widths)
+  const joined = copyHomes(homes)
+  freeHomes(joined, released)
+  if (widths) extendHomes(joined, widths)
+  return joined.bytes > 0 ? joined : undefined
+}
