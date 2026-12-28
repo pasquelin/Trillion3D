@@ -128,6 +128,7 @@ function planFrame(
     frame: frame.frame,
     delta: frame.delta,
     modified: mesh.modified,
+    refined: mesh.refined,
     token: state.token,
     reallocated,
   })
@@ -181,6 +182,8 @@ function updateField(
   const clipmaps = numClipmaps(settings)
   holdPlacements(state.held, mesh)
   if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
+    // No field to composite the refined copies again in: a view at rest waits for none.
+    mesh.refined?.(() => false)
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
     device.queue.writeBuffer(viewBuffer, 0, viewWords)

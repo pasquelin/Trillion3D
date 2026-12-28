@@ -114,6 +114,9 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // (`VoxelPace.loading`): a view drawn for it would only take the device from it.
   const runtime = rt.runtimeFields
   if (runtime?.fields.building && !runtime.pace.loading()) mask |= BIT.fieldsBuilding
+  // The copies of a mesh whose field took a mip are composited again a bounded part an image, the main view's (`takeRefined`).
+  if (rt.distanceFields?.scene.meshes.refining && rt.views.active === rt.views.main)
+    mask |= BIT.fieldsBuilding
   return mask | exposureMask(rt)
 }
 /** The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its

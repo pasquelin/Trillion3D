@@ -2,11 +2,16 @@ import {
   clampCameraOffset,
   clipmapExtent,
   clipmapMipResolution,
+  clipmapResolution,
+  minMeshRadius,
   pageTableClipmapResolution,
   updatesThisFrame,
   WORLD_FIELD_MAX_CLIPMAPS,
 } from '../../../../sdk-core/src/lighting/worldField.ts'
 import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
+import { placedRadius } from './objectRecords.ts'
+import { cacheOf, type TrackedObject } from './objectTable.ts'
+import type { RefinedCopies } from './objectTakes.ts'
 import { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes } from './objectTracker.ts'
 import {
   holdBox,
@@ -31,8 +36,9 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *
  * A clipmap is a cube centred on the camera, snapped to a whole page; as the camera moves it
  * scrolls — its contents are not moved, only addressed with an offset, and the slab the camera
- * uncovered is composited — and a placement that changed names the region it changed, its mesh's
- * shape among the changes (a finer mip it wanted, `noteRefined`). A clipmap is composited whole
+ * uncovered is composited — and a placement that changed names the region it changed. A mesh that
+ * took a mip changes the shape of its copies, which name theirs a bounded part a frame, each to the
+ * clipmaps that hold it alone (`nameHeld`): most copies of a small mesh are in none. A clipmap is composited whole
  * when it has never been, when the settings or the scene changed under it, on request, and when
  * too many regions changed; the page tables and the free list begin again only on a frame that
  * composites every clipmap whole (`forcedFrame`), never under one composited whole at its turn,
@@ -120,6 +126,8 @@ export interface RegionInputs {
   readonly delta: number
   /** The regions changed since the last frame, per cache. */
   readonly modified: ModifiedBoxes
+  /** The copies whose mesh took a mip; none where none did. */
+  readonly refined?: RefinedCopies
   /** A token that changes when the scene's meshes or their fields were remade. */
   readonly token: unknown
   /** Whether a buffer the field shares was made anew: every clipmap is composited whole. */
@@ -295,6 +303,36 @@ function holdRegions(
   }
 }
 
+/** What names a copy whose mesh took a mip to the clipmaps that hold it where they stand: those it reaches, whose smallest mesh
+ *  (`minMeshRadius`) it is larger than, as the culling lists it (`cullWgsl.ts`). True where one does. A clipmap that takes it
+ *  later composites it from the mips held then. */
+function nameHeld(state: RegionState, { settings, clipmaps }: RegionInputs) {
+  const separately = settings.worldFieldCacheMostlyStaticSeparately
+  const holders = state.clipmaps.slice(0, clipmaps).map(({ lastOrigin, modified }, index) => {
+    const { min, max, influence, extent } = placedAt(settings, index, lastOrigin)
+    // As the GPU compares them.
+    const smallest = Math.fround(
+      minMeshRadius(settings, (2 * extent) / clipmapResolution(settings)),
+    )
+    return { modified, box: [...min, ...max], influence, smallest }
+  })
+  return ({ box, moving, root }: TrackedObject) => {
+    const radius = placedRadius(box, root.placement)
+    let held = false
+    for (const clipmap of holders) {
+      if (radius <= clipmap.smallest || !reaches(box, 0, clipmap.box, clipmap.influence)) continue
+      holdBox(
+        clipmap.modified[separately ? cacheOf(moving) : CACHE_FULL],
+        MAX_PARTIAL_REGIONS,
+        box,
+        0,
+      )
+      held = true
+    }
+    return held
+  }
+}
+
 const samePages = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
 
 /** Plans clipmap `index` at its turn, or on a frame that composites it whole whatever its turn: where
@@ -403,6 +441,7 @@ export function planRegions(state: RegionState, input: RegionInputs): RegionPlan
   }
   const plans: [ClipmapPlan[], ClipmapPlan[]] = [[], []]
   const forced = forcedFrame(state, input)
+  input.refined?.(nameHeld(state, input))
   for (let index = 0; index < input.clipmaps; index++)
     planClipmap(state, input, index, plans, forced)
   state.forcedOnce = false
