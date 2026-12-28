@@ -259,6 +259,14 @@ export class PagedShadowLightCache {
     this.mapCaches = Array.from({ length: mapCount }, () => new PagedShadowMapCache())
   }
 
+  /** Whether every map of the light, at the id it now has, goes on with the pages it had last frame. */
+  keepsPages() {
+    if (this.prevMapId < 0) return false
+    for (let i = 0; i < this.mapCaches.length; i++)
+      if ((this.mapCaches[i].nextMaps.flags & PAGED_SHADOW_NEXT_KEEPS_PAGES) === 0) return false
+    return true
+  }
+
   markRendered(frameIndex: number) {
     this.renderedFrame = frameIndex
   }

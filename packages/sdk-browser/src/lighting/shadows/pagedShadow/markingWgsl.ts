@@ -16,6 +16,7 @@
  * What the engine's view uniform lacks (the +z-forward view-to-clip matrix, the depth-from-device-Z
  * coefficients, the origin shift, the view rect) comes in `PagedShadowMarkingParams` (`markingPass.ts`).
  */
+import { PAGED_SHADOW_LAYER_PAGE_WGSL } from './layerPageWgsl.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL, PAGED_SHADOW_MAX_SINGLE_PAGE_MAPS } from './constants.ts'
 import {
   PAGED_SHADOW_HANDLE_WGSL,
@@ -347,7 +348,7 @@ export const pagedShadowPageRectInitWgsl = (layout: PagedShadowLayout) =>
  * Requests a page, and fills its whole receiver cover, through the module's
  * `pagedShadowPageRequestsStore` and, for the full-page mask, `pagedShadowReceiverCoverStore`.
  */
-const PAGED_SHADOW_MARK_PAGE_ADDRESS_WGSL = wgslBlock(
+export const PAGED_SHADOW_MARK_PAGE_ADDRESS_WGSL = wgslBlock(
   'PAGED_SHADOW_MARK_PAGE_ADDRESS_WGSL',
   [PAGED_SHADOW_PAGE_ADDRESS_WGSL],
   `
@@ -360,7 +361,7 @@ fn pagedShadowRequestPage(entryCell:PagedShadowTableCell,flags:u32){
 }
 `,
 )
-const PAGED_SHADOW_FILL_COVER_WGSL = wgslBlock(
+export const PAGED_SHADOW_FILL_COVER_WGSL = wgslBlock(
   'PAGED_SHADOW_FILL_COVER_WGSL',
   [PAGED_SHADOW_PAGE_ADDRESS_WGSL],
   `
@@ -574,9 +575,11 @@ fn pagedShadowMarkCover(entryCell:PagedShadowTableCell,mapTexelAt:vec2u){
  }
 }`
 
-/** The mark of the page of a position. */
+/** The mark of the page of a position; `layers`, by the blended surfaces and the water, whose pages are told from the others
+ *  (`PAGED_SHADOW_PAGE_LAYER`). */
 const markingPageText = (
   prefiltered: boolean,
+  layers: boolean,
 ) => `/** Marks the page of a position. \`ortho\`, a literal at each call: a clipmap level's projection is
  *  orthographic, its w row (0, 0, 0, 1) gives w = 1 exactly for a finite point, and the divide
  *  that would return xyz as they are is left out (\`orthoW.test.ts\`). */
@@ -590,7 +593,7 @@ fn pagedShadowMarkPage(handle:PagedShadowHandle,mipLevel:u32,shiftedPosition:vec
  let inClip=mapUvz.w>0.0&&all(mapUvz.xyz<=vec3f(mapUvz.w))&&all(mapUvz.xyz>=vec3f(-mapUvz.w,-mapUvz.w,0.0));
  if(!inClip){return;}
  // A page marked from a pixel is fine: the fine casters draw into it.
- let flags=${markedPageFlagsText(prefiltered)};
+ let flags=${markedPageFlagsText(prefiltered)}${layers ? '|PAGED_SHADOW_PAGE_LAYER' : ''};
  let lastTexel=pagedShadowTexelsAtLevel(mipLevel)-1u;
  let texelPos=mapUvz.xy*f32(pagedShadowTexelsAtLevel(mipLevel));
  let mapTexelAt=clamp(vec2u(texelPos),vec2u(0u),vec2u(lastTexel));
@@ -636,19 +639,20 @@ fn pagedShadowMarkPageLocal(lightShiftedPosition:vec3f,radialNotSpot:bool,handle
 }
 `
 
-const markingHelpersText = (prefiltered: boolean) =>
-  `${markingLevelText}\n${markingPageText(prefiltered)}\n${markingLightsText}`
+const markingHelpersText = (prefiltered: boolean, layers: boolean) =>
+  `${markingLevelText}\n${markingPageText(prefiltered, layers)}\n${markingLightsText}`
 
 /**
  * The page marking and the projection helpers it calls, against the primary
  * view in `pagedShadowMarking`, through the module's `pagedShadowPageRequestsStore` and `pagedShadowReceiverCoverOr`.
  */
-const pageMarkingBlock = (throttled: boolean) =>
+const pageMarkingBlock = (throttled: boolean, layers = false) =>
   wgslVariants((prefiltered) =>
     wgslBlock(
-      `PAGED_SHADOW_PAGE_MARKING${throttled ? '_THROTTLED' : ''}${prefiltered ? '_PREFILTERED' : ''}_WGSL`,
+      `PAGED_SHADOW_PAGE_MARKING${layers ? '_LAYERS' : ''}${throttled ? '_THROTTLED' : ''}${prefiltered ? '_PREFILTERED' : ''}_WGSL`,
       [
         ...prefilteredDeps(prefiltered),
+        ...(layers ? [PAGED_SHADOW_LAYER_PAGE_WGSL] : []),
         PAGED_SHADOW_CONSTANTS_WGSL,
         perspectiveDivide,
         PAGED_SHADOW_HANDLE_WGSL,
@@ -661,7 +665,7 @@ const pageMarkingBlock = (throttled: boolean) =>
         PAGED_SHADOW_MARK_PAGE_ADDRESS_WGSL,
       ],
       `
-${markedLevelText(throttled)}${markingHelpersText(prefiltered)}`,
+${markedLevelText(throttled)}${markingHelpersText(prefiltered, layers)}`,
     ),
   )
 
@@ -669,6 +673,10 @@ const PAGED_SHADOW_PAGE_MARKING_WGSL = pageMarkingBlock(false)
 
 /** The page marking when the compute throttle is on (`markedLevelText`). */
 const PAGED_SHADOW_PAGE_MARKING_THROTTLED_WGSL = pageMarkingBlock(true)
+
+/** The same by the blended surfaces and the water. */
+const LAYER_PAGE_MARKING_WGSL = pageMarkingBlock(false, true),
+  LAYER_PAGE_MARKING_THROTTLED_WGSL = pageMarkingBlock(true, true)
 
 /** The page marking block of a program, throttled or not, with the prefiltered distant shadow or
  *  without. */
@@ -679,7 +687,12 @@ export const pagedShadowPageMarkingBlock = (throttled: boolean, prefiltered = fa
 
 /** What the marks of a position call, over the tables of `group`: the pixel pass's and the blended surfaces' (`throttled`,
  *  `markedLevelText`). */
-const markingDeps = (layout: PagedShadowLayout, group: number, throttled: boolean) => [
+const markingDeps = (
+  layout: PagedShadowLayout,
+  group: number,
+  throttled: boolean,
+  layers = false,
+) => [
   PAGED_SHADOW_HANDLE_WGSL,
   PAGED_SHADOW_PROJECTION_DATA_WGSL,
   PAGED_SHADOW_MARKING_PARAMS_WGSL,
@@ -691,7 +704,11 @@ const markingDeps = (layout: PagedShadowLayout, group: number, throttled: boolea
   pixelCellWgsl(),
   SHADOW_SLICE_WGSL,
   PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
-  pagedShadowPageMarkingBlock(throttled, layout.prefilteredDistant),
+  layers
+    ? (throttled ? LAYER_PAGE_MARKING_THROTTLED_WGSL : LAYER_PAGE_MARKING_WGSL)(
+        layout.prefilteredDistant,
+      )
+    : pagedShadowPageMarkingBlock(throttled, layout.prefilteredDistant),
 ]
 
 /** The bindings the marks of a position read, in the group past the tables' of each pass that marks: the engine's deferred `View`, the
@@ -747,7 +764,7 @@ export const pagedShadowSurfaceMarksWgsl = (
   wgslBlock(
     `pagedShadowSurfaceMarksWgsl(${group}${throttled ? ', throttled' : ''}${layout.prefilteredDistant ? ', prefiltered' : ''})`,
     [
-      ...markingDeps(layout, group, throttled),
+      ...markingDeps(layout, group, throttled, true),
       pagedShadowSunIdsWgsl(group + 1, PAGED_SHADOW_MARKING_BINDING.sunIds),
       pagedShadowReceiverPoint,
     ],

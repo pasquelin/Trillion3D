@@ -54,6 +54,12 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
      bias added for a traced read. So a read starts no coarser than the page marked at its pixel.
    - The pass's program is compiled before the blend programs it goes with are put in place
      (`layerMarksReady`): a layer on screen keeps its pages while they are built again, and no image waits.
+   - The pass is drawn one image in `LAYER_MARKS_IMAGES`. In the others, one dispatch over the pool asks again the
+     pages the layers asked (`layerMarks/heldPagesWgsl.ts`, the bit `PAGED_SHADOW_PAGE_LAYER`), so none is
+     freed in between. It is drawn at once at the first image, for another view or a cut, a layer more or less, a light
+     new or moved, another resolution bias, and always for throttled maps (`holdsLayerPages`).
+   - Limit: a layer or a camera that moves reads a coarser page where it needs one not asked yet, until the next
+     image that draws the marks.
    - Limits: a page that only pixels between two strides see is not asked; a page the pool cannot hold
      is read coarser.
    - Asked in excess: pages of a fully clear texel, of a back face the blend then drops, of the water inside an exclusion

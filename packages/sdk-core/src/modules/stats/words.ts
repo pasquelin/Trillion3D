@@ -1569,7 +1569,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.pagedShadow markLayers': word(
     'paged shadow map page marking, transparent layers',
-    'Marks the shadow pages the transparent surfaces and the thin water need, each layer drawn; rises with the render size, the layers over one another and the shadowed lights.',
+    'Marks the shadow pages the transparent surfaces and the thin water need, each layer drawn; one image in eight, the pages it asked held in the others; rises with the render size, the layers over one another and the shadowed lights.',
   ),
   'pass.pagedShadow pageMapping': word(
     'paged shadow map page mapping',

@@ -81,7 +81,7 @@ export function session({ lights = {}, blend = {}, context = {}, frame = {}, qua
     ...frame,
   } as unknown as PagedShadowMarkingFrame
   const draw = () => encodeLayerMarks(rt, device, steps, res, marking, image)
-  return { rt, device, res, marking, fake, passes, groups, draw, view, landed }
+  return { rt, device, res, marking, fake, passes, groups, draw, view, landed, image }
 }
 /** The same once its programs landed, its first image shown. */
 export async function ready(more?: Parameters<typeof session>[0]) {
