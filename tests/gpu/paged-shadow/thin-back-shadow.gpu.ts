@@ -2,7 +2,7 @@
 // front layer's shadow holds the face the view sees, projected along its normal, and a fragment reads it only for that face
 // (`pagedShadowFrontShare`); the back, lit along `-N`, traces its own, so the slats between the sun and the layer shade the light
 // it transmits. Red where the back reads the band of its face, which the projection culled as facing away from the sun: lit whole,
-// the slats leave no shadow on the transmitted light (before 2674a4e417).
+// the slats leave no shadow on the transmitted light (before a5e755cfe8).
 //
 //   node bench/dawn/proofs.ts tests/gpu/paged-shadow/thin-back-shadow.gpu.ts
 import test from 'node:test'

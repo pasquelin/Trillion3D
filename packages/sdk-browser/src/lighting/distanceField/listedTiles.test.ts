@@ -6,7 +6,7 @@
 // the allocation of a stale tile, whose cell the pass never culled, gave back the pages of buildings
 // (the towers' glass reflected the sky). Every stage that reads a list stops at its count, which the
 // arguments' setup writes at the head of the tiles; every tile and cell of the tiles' dispatch is its
-// own clipmap's. Red at 2e9a521607: no stage stopped, and none of these names existed.
+// own clipmap's. Red at 5a4d02a742: no stage stopped, and none of these names existed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
