@@ -103,7 +103,7 @@ test('a dense static mesh made by code keeps its roots and its coarsest groups, 
   // No streaming page waits on one that waits on it: no page's parent lies in a later one.
   const rank = new Map<string, number>()
   const level = (group: number | null | undefined) =>
-    Math.max(...records.filter((page) => page.group === group).map((page) => page.level ?? 0))
+    maxOf(records.filter((page) => page.group === group).map((page) => page.level ?? 0))
   for (const page of [...finer].sort(
     (a, b) => level(b.group) - level(a.group) || a.group! - b.group!,
   ))
