@@ -13,6 +13,8 @@ import { TEXTURE_PREVIEW_VERSION } from './writtenFormats.ts'
 
 /**
  * The error the engine throws: a stable `code` a page can test, words for a person, and details.
+ * Printed, by `String` or at the head of its stack (what a console shows of it), it says its code:
+ * `EngineError STALE_CACHE: …`. Its `name` and `message` stay those a page tests.
  * @errorCodes Every code it may carry is in `ENGINE_ERROR_CODES` (`errorCodes.ts`).
  */
 export class EngineError extends Error {
@@ -22,9 +24,16 @@ export class EngineError extends Error {
   readonly details: Record<string, unknown>
   constructor(code: EngineErrorCode, message: string, details: Record<string, unknown> = {}) {
     super(message)
+    // The stack's head is written once, from the name it is first read under: the code's.
+    this.name = `EngineError ${code}`
+    void this.stack
     this.name = 'EngineError'
     this.code = code
     this.details = details
+  }
+  /** `EngineError <code>: <message>`. */
+  override toString() {
+    return `${this.name} ${this.code}: ${this.message}`
   }
 }
 /** Where a model's pages are read from, by key. */
@@ -105,7 +114,8 @@ export function assertCacheRoot(root: unknown, scope: AssetScope): void {
       cacheScope: value.scope,
     })
 }
-/** The manifest read through its pages: its root (`assertCacheRoot`) and selected geometry.
+/** The manifest read through its pages: its root (`assertCacheRoot`), selected geometry and
+ *  versions (`assertCacheVersions`), so a host that checks it is refused what a load refuses.
  *  Returns that triangle count; the clusters' identity is `assertCacheIdentity`'s. */
 export function assertCacheReady(metadata: unknown, scope: AssetScope): number {
   assertCacheRoot(metadata, scope)
@@ -117,10 +127,7 @@ export function assertCacheReady(metadata: unknown, scope: AssetScope): number {
     !Number.isFinite(value.selectedTriangles)
   )
     throw new EngineError('INVALID_CACHE', 'invalid cache schema', {})
-  // The one identity statement a slim manifest can make on its own: a DAG cache names the model its
-  // clusters were certified with. Older caches name neither and stay readable.
-  if (value.clusterStrategy === 'dag-groups' && value.errorModel !== DAG_ERROR_MODEL)
-    throw staleErrorModel(value.errorModel)
+  assertCacheVersions(value as Pick<ClusterManifest, 'errorModel' | 'textures'>)
   return value.selectedTriangles
 }
 /**
@@ -168,10 +175,17 @@ export function assertCacheIdentity(metadata: ClusterManifest) {
       },
     )
   }
-  if (metadata.errorModel !== DAG_ERROR_MODEL) throw staleErrorModel(metadata.errorModel)
+  assertCacheVersions(metadata)
+}
+/** The versions this runtime reads of a cache: its clusters' error model and its texture levels'.
+ *  The one rule of a host's check (`assertCacheReady`) and of a load (`assertCacheIdentity`). */
+function assertCacheVersions({
+  errorModel,
+  textures,
+}: Pick<ClusterManifest, 'errorModel' | 'textures'>) {
+  if (errorModel !== DAG_ERROR_MODEL) throw staleErrorModel(errorModel)
   // Texture levels of another version — before 6, block files not laid out in tile records —
   // would be cut at the wrong bytes: the cache is refused whole, never drawn coarse.
-  const { textures } = metadata
   if (textures && textures.version !== TEXTURE_PREVIEW_VERSION)
     throw new EngineError(
       'STALE_CACHE',

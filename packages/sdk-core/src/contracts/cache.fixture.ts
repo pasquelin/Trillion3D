@@ -7,6 +7,7 @@ export const root = {
   formatVersion: FORMAT_VERSION,
   status: 'ready',
   scope: 'full',
+  errorModel: DAG_ERROR_MODEL,
   primitives: [],
   selectedNodes: 0,
   selectedTriangles: 0,
