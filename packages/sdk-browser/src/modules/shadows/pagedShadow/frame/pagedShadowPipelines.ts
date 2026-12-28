@@ -8,6 +8,7 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import {
   maskLightsOf,
   type MaskCounts,
+  pagedShadowFirstPersonActive,
   planMapSettings,
   setMoveHolding,
   pagedShadowMapSettings,
@@ -21,7 +22,7 @@ import {
   pagedShadowSunLevels,
   type PagedShadowMapSettings,
 } from '../../../../lighting/shadows/pagedShadow/mapSettings.ts'
-import { pagedShadowCountersOn } from './enginePagedShadow.ts'
+import { type EnginePagedShadow, pagedShadowCountersOn } from './enginePagedShadow.ts'
 import {
   pagedShadowSunsRayless,
   writeDenoiseIterations,
@@ -54,12 +55,14 @@ import {
   compileOf,
   compilesOf,
   listSwapped,
+  stageSwapped,
   type PreparedPipeline,
 } from '../../../../lighting/deferred/fullscreen.ts'
 import { marksWater, type PagedShadowViewMarking } from './pagedShadowFrontLayer.ts'
 import {
   localsPipeline,
   pipelinesFor,
+  sunDisksPass,
   pagedShadowProjectionStages,
   pagedShadowSunDisksStages,
 } from '../projection/projectionPipelines.ts'
@@ -133,16 +136,35 @@ function diskSunCasts({ lights: { store } }: WebgpuPagesRuntime) {
   return false
 }
 
-/** What reads the suns' disks over `layout` (`encodeSunDisks`): their pass and the kernels that list its tiles, where a sun has one,
- *  over virtual maps whose suns trace no ray at the session's own settings, not those a frame is still planned with. A set waits
+/** Whether an image under `shadows` reads the suns' disks over `layout`: a sun has one, over virtual maps whose suns trace no ray. */
+const readsSunDisks = (rt: WebgpuPagesRuntime, layout: PagedShadowLayout, shadows: ShadowValues) =>
+  !layout.classic && pagedShadowSunsRayless(shadows) && diskSunCasts(rt)
+
+/** What reads the suns' disks over `layout` (`encodeSunDisks`): their pass and the kernels that list its tiles, where they are read
+ *  (`readsSunDisks`) at the session's own settings, not those a frame is still planned with. A set waits
  *  for them so that its first image draws no penumbra hard, landed or refused; no frame does (`framePipelinesCompiled`). */
-const diskStages = (rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) =>
-  layout.classic || !pagedShadowSunsRayless(pagedShadowMapSettings(rt).shadows) || !diskSunCasts(rt)
-    ? []
-    : [
-        ...pagedShadowSunDisksStages(device, layout, tracesTranslucent(rt)),
-        ...penumbraStages(device),
-      ]
+function diskStages(rt: WebgpuPagesRuntime, device: GPUDevice, layout: PagedShadowLayout) {
+  const { shadows } = pagedShadowMapSettings(rt)
+  if (!readsSunDisks(rt, layout, shadows)) return []
+  const firstPerson = pagedShadowFirstPersonActive(rt, shadows)
+  return [
+    ...pagedShadowSunDisksStages(device, layout, tracesTranslucent(rt), firstPerson),
+    ...penumbraStages(device),
+  ]
+}
+
+/** Whether the suns of the set `pagedShadow` may take the first-person clipmap its scene asks (`pagedShadowFirstPersonActive`): once
+ *  the pass that reads their disks beside it is compiled or refused, swapped in meanwhile (`stageSwapped`) — a clipmap taken before
+ *  would leave every penumbra of the image to the filtered read. One taken already is kept. */
+export function firstPersonLanded(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  { res: { layout }, state: { maps } }: Pick<EnginePagedShadow, 'res' | 'state'>,
+) {
+  if (maps.firstPerson?.active || !readsSunDisks(rt, layout, maps.shadows)) return true
+  const { pipeline } = sunDisksPass(pipelinesFor(device, layout), 'opaqueFirstPerson')
+  return stageSwapped(device, pipeline, rt.run.gate) || pipeline.refused
+}
 
 /** The compiles of every shadow pipeline over `layout` not compiled yet (`compileOf`), under the
  *  settings the maps are planned with (`planMapSettings`), the projection's mask format among them:
