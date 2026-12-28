@@ -183,7 +183,7 @@ function updateField(
   holdPlacements(state.held, mesh)
   if (!settings.worldField || mesh.objects === 0 || clipmaps === 0) {
     // No field to composite the refined copies again in: a view at rest waits for none.
-    mesh.refined?.(() => false)
+    mesh.refined?.(() => undefined)
     release(state)
     writeGdfView(viewWords, 0, settings, [], frame.origin, 0, NO_ATLAS)
     device.queue.writeBuffer(viewBuffer, 0, viewWords)
@@ -242,6 +242,10 @@ export function createGlobalField(device: GPUDevice, pipelines: GlobalPipelines)
     /** Changes whenever the resources the programs bind were made again. */
     get generation() {
       return state.generation
+    },
+    /** Whether copies of a mesh that took a mip still wait to be composited again. */
+    get refining() {
+      return state.region.refining
     },
     get resources() {
       return state.res

@@ -90,10 +90,8 @@ export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
  *  of a forest names a bounded list, whatever the runs its copies were written in. */
 const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 
-/** The copies of the refined meshes a frame looks at, and those it composites again, at most
- *  (`takeRefined`): the arrival of a mip costs an image that much, however many copies its mesh has. */
-const MOST_LOOKED = 16_384
-const MOST_REFINED = 128
+/** The copies of the refined meshes a frame looks at, at most (`takeRefined`). */
+const MOST_LOOKED = 8192
 
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
@@ -164,8 +162,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
   holdBox(table.modified[cache], MOST_NAMED, box, 0)
-/** The cache that holds a placement, by whether it is `moving`. */
-export const cacheOf = (moving: boolean) => (moving ? CACHE_FULL : CACHE_STATIC)
+const cacheOf = (moving: boolean) => (moving ? CACHE_FULL : CACHE_STATIC)
 
 // A placement's new box, filled and read within one call, which calls nothing back: a frame takes one
 // for each placement that moved.
@@ -325,21 +322,19 @@ export function noteRefined({ ofAsset, refining }: ObjectTable, refined: Readonl
   }
 }
 
-/** Hands `name` the next shown copies of the meshes that took a mip, which the field composites from every mip a mesh holds:
- *  true from it where the field holds the copy, whose region it then composites again. A frame looks at `MOST_LOOKED` and names
- *  `MOST_REFINED`, the rest left to the next ones. */
-export function takeRefined({ refining }: ObjectTable, name: (copy: TrackedObject) => boolean) {
-  let looked = 0,
-    named = 0
+/** Hands `mark` the next shown copies of the meshes that took a mip: the field is composited from every mip a mesh holds. A frame
+ *  looks at `MOST_LOOKED`, the rest left to the next ones. */
+export function takeRefined({ refining }: ObjectTable, mark: (copy: TrackedObject) => void) {
+  let looked = 0
   for (const [asset, copies] of refining)
     for (;;) {
-      if (looked++ === MOST_LOOKED || named === MOST_REFINED) return
+      if (looked++ === MOST_LOOKED) return
       const copy = copies.next().value
       if (!copy) {
         refining.delete(asset)
         break
       }
-      if (copy.visible && name(copy)) named++
+      if (copy.visible) mark(copy)
     }
 }
 

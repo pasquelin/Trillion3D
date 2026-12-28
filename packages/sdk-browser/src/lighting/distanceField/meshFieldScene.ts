@@ -69,7 +69,7 @@ export interface MeshFieldState {
   /** The placements, `objects` of them, each with its world box: read within the frame, never kept. */
   readonly placements: readonly { readonly box: Float64Array }[]
   readonly modified: ModifiedBoxes
-  /** The copies whose mesh took a mip, for the field to name those it holds (`updateRegions.ts` `nameHeld`); none where none did. */
+  /** The copies whose mesh took a mip, for the field to mark where it holds them (`refinedCells.ts`); none where none did. */
   readonly refined?: RefinedCopies
   /** Whether a buffer or the atlas was made anew: the bind group is not the one before. */
   readonly remade: boolean

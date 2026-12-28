@@ -163,7 +163,7 @@ test('a mesh that took a mip names the regions of its shown placements, and none
   tracker.noteRefined(new Set([0]))
   assert.deepEqual(tracker.takeModified(), [[], []], 'the field names those it holds')
   const boxes: number[] = []
-  tracker.refined()?.(({ box }) => (appendAll(boxes, box), true))
+  tracker.refined()?.(({ box }) => void appendAll(boxes, box))
   // Each box's lower x, the field's -1 m to 1 m at the placement, in centimetres.
   assert.deepEqual(
     Array.from({ length: boxes.length / 6 }, (_, k) => boxes[6 * k] / 100 + 1),
