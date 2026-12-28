@@ -68,7 +68,11 @@ test('a time scale of 0 stands its clock as a pause does: no frame asked, a burs
 test('a burst is a whole number of particles, 0 or more; any other count is refused by name', () => {
   const emitter = new ParticleEmitter({ capacity: 8 })
   for (const count of [Number.NaN, 1.5, -1, Infinity, '2' as unknown as number])
-    assert.throws(() => emitter.burst(count), /^EngineError: PARTICLE_BURST:/, String(count))
+    assert.throws(
+      () => emitter.burst(count),
+      /^EngineError [A-Z_]+: PARTICLE_BURST:/,
+      String(count),
+    )
   assert.deepEqual([emitter.pool.staged, emitter.pool.dropped], [0, 0], 'nothing asked')
   emitter.burst(0)
   emitter.burst(3)

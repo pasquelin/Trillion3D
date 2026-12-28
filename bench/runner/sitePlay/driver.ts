@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Browser, Page } from 'playwright'
 import { onFreshPage } from '../harness/chrome.ts'
+import { watchCaches } from './cacheWatch.ts'
 import { pageAddress, type SitePlayOptions } from './options.ts'
 import { keptWhy } from './loading.ts'
 import * as inPage from './pageSide.ts'
@@ -65,8 +66,9 @@ export interface PlayResult {
   console: string[]
 }
 
-/** Hears the page and its browser before it loads: a device lost, a crash or Chrome gone stops
- *  the play; errors and warnings are kept (`CONSOLE_KEPT`). */
+/** Hears the page and its browser before it loads: a device lost, a crash, Chrome gone or a cache
+ *  the page cannot read (`watchCaches`) stops the play; errors and warnings are kept
+ *  (`CONSOLE_KEPT`). */
 function watch(page: Page, browser: Browser, name: string, { stop }: Stopper, result: PlayResult) {
   result.chrome = name
   const keep = (line: string) => {
@@ -85,6 +87,7 @@ function watch(page: Page, browser: Browser, name: string, { stop }: Stopper, re
     lost(String(error))
     keep(`page error: ${String(error)}`)
   })
+  watchCaches(page, stop)
   page.on('crash', () => stop('SITE_PLAY_CRASH: the page crashed'))
   browser.on('disconnected', () => stop('SITE_PLAY_CLOSED: Chrome went away'))
 }
