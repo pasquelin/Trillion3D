@@ -24,7 +24,7 @@ use super::border::cut_clusters;
 use super::*;
 use kept::{keep, lay};
 use plan::{plan_level, reduce_groups, Planned};
-pub(super) use thin::thinner;
+pub(super) use thin::{thinner, thins};
 
 /// Where a climb starts: the clusters `current` the first level above reads, the groups already
 /// kept and that level's rank, one past the highest of the levels the clusters lie at.

@@ -9,15 +9,26 @@
 //! where no solve comes near its target, or where the border a cut made of the mesh, held as at every
 //! level, leaves no room.
 use super::*;
+use crate::simplify::region::{surface_area, SolvedRegion};
 
 /// The versions a lone root is thinned to at most.
 const VERSIONS: usize = 2;
 /// The most triangles a lone root keeps as it is: about what a mesh a few pixels wide shows.
 const THIN: usize = 16;
+/// The least share of its surface a version keeps: a tuft whose blades it drops, or a net whose
+/// wires, shows less of itself at any size, which the distance to the surface left does not say.
+const AREA_KEPT: f32 = 0.8;
 
 /// The triangles a lone root of `triangles` is thinned to; none where it stays whole.
 pub(in crate::dag) fn thinner(triangles: usize) -> Option<usize> {
     (triangles > THIN).then_some(triangles / 2)
+}
+
+/// Whether `solved`, a lone root of surface `area` thinned to `to` triangles, stands for it: its solve
+/// came near its target, and kept the surface it shows (`AREA_KEPT`).
+pub(in crate::dag) fn thins(solved: &SolvedRegion<'_>, to: usize, area: f32) -> bool {
+    2 * solved.indices.len() / 3 <= 3 * to
+        && surface_area(&solved.positions, &solved.indices) >= AREA_KEPT * area
 }
 
 /// The plan of the level that thins the lone cluster `current` names among `dag`, over the

@@ -62,8 +62,9 @@ coarser cluster: past that error its surface is not drawn, and the `stall` event
 A mesh cut at run time goes on past its last cluster: two coarser versions of that one cluster, of
 about 64 and 32 triangles (`geometry-rust/src/dag/levels/thin.rs`). The cut
 draws them by the same pixel error as any level, so a small mesh far away stops costing the triangles
-of a whole cluster. A cluster of 16 triangles or fewer stays, and so does the border a
-neighbouring tile meets. A cook does not thin: its caches keep their bytes.
+of a whole cluster. A cluster of 16 triangles or fewer stays, and so do the border a
+neighbouring tile meets and a mesh whose thinner version would show less surface: a tuft of grass
+keeps its blades. A cook does not thin: its caches keep their bytes.
 
 A mesh's glTF `extras` set how it keeps its shape as it coarsens:
 

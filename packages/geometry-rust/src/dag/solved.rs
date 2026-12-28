@@ -8,6 +8,7 @@
 use super::attributes::group_weighted;
 use super::border::{Border, HeldCut};
 use super::grown::Placed;
+use super::levels::thins;
 use super::placed::{Local, RegionWeld};
 use super::*;
 use crate::simplify::region::Region;
@@ -81,8 +82,7 @@ pub(super) fn attempt(
             return Ok(Solved::none(error));
         }
         let triangles = solved.indices.len() / 3;
-        // A lone root its solve hardly thinned stays as it is.
-        if input.thin_to.is_some_and(|to| 2 * triangles > 3 * to) {
+        if (input.thin_to).is_some_and(|to| !thins(&solved, to, area)) {
             return Ok(Solved::none(error));
         }
         if triangles <= parents * DAG_CLUSTER_TRIANGLES {
