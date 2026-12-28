@@ -313,7 +313,9 @@ function refineRegions(state: RegionState, { settings, clipmaps, refined, view }
   const cache = settings.worldFieldCacheMostlyStaticSeparately ? CACHE_STATIC : CACHE_FULL
   const held = state.clipmaps.slice(0, clipmaps)
   const places = held.map(({ lastOrigin }, index) => placedAt(settings, index, lastOrigin))
-  const marks = held.map(({ refined }, index) => cellMarker(refined, settings, places[index]))
+  const marks = held.map(({ refined }, index) =>
+    cellMarker(refined, settings, places[index], index),
+  )
   refined?.((copy) => marks.forEach((mark) => mark(copy)))
   let left = MOST_COPIES
   for (const ahead of [true, false])

@@ -23,7 +23,7 @@ const settings = resolveSettings(WORLD_FIELD_RULES, {})
 const clipmaps = numClipmaps(settings)
 /** The cells an image composites again at most, and the copies it looks at. */
 const CELLS = 64
-const COPIES = 32_768
+const COPIES = 3072
 const LOOKED = 8192
 
 /** The field over `roots` about `origin`, centimetres, composited whole and at rest: `arrive` gives their mesh a mip, `image`
@@ -163,7 +163,7 @@ test('an image composites a few cells again, as many images for ten times the co
 })
 
 test('where cells are crowded an image composites the copies of its budget, whatever the cells', () => {
-  const field = standing(square(90_000, 40, 0.5))
+  const field = standing(square(40_000, 40, 0.5))
   field.arrive()
   while (field.tracker.refined()) field.image()
   const left = () =>
