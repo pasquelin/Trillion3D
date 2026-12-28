@@ -8,7 +8,6 @@
 use super::attributes::group_weighted;
 use super::border::{Border, HeldCut};
 use super::grown::Placed;
-use super::levels::thins;
 use super::placed::{Local, RegionWeld};
 use super::*;
 use crate::simplify::region::Region;
@@ -44,7 +43,7 @@ pub(super) struct Solved {
 /// (`Region::hold`): every lower target goes on from it, that border thinned. A re-split of
 /// at most one cluster's triangles is that one cluster, of the group's identity; any other gives
 /// each cluster its range (`identity::of_parts`). A lone root is solved once, to the triangles it is
-/// thinned to (`GroupReductionInput::thin_to`).
+/// thinned to (`GroupReductionInput::thinner`).
 pub(super) fn attempt(
     input: &GroupReductionInput,
     (corners, border): (&[u32], &Border),
@@ -65,7 +64,7 @@ pub(super) fn attempt(
     let region_weld = RegionWeld::of(input, &region);
     let held = HeldCut::of(input.cut, &mut region);
     let base = (input.positions.len() / 3) as u32;
-    let mut cluster_size = input.thin_to.unwrap_or(DAG_CLUSTER_TRIANGLES - 2);
+    let mut cluster_size = (input.thinner).map_or(DAG_CLUSTER_TRIANGLES - 2, |thinner| thinner.to);
     // Every target is the region simplified afresh; a lower one goes on from the last, which is
     // the same solve without the collapses already made (`Region::solve_from`).
     let mut run = None;
@@ -82,7 +81,7 @@ pub(super) fn attempt(
             return Ok(Solved::none(error));
         }
         let triangles = solved.indices.len() / 3;
-        if (input.thin_to).is_some_and(|to| !thins(&solved, to, area)) {
+        if (input.thinner).is_some_and(|thinner| !thinner.takes(&solved)) {
             return Ok(Solved::none(error));
         }
         if triangles <= parents * DAG_CLUSTER_TRIANGLES {

@@ -4,7 +4,7 @@
 mod source;
 
 use super::clusters::first_uses;
-use super::levels::{thinner, Climb, Climber};
+use super::levels::{Climb, Climber};
 use super::*;
 pub use source::laid_source;
 use source::read_source;
@@ -156,9 +156,7 @@ pub(crate) fn begin_levels(
     let grown = input::finished(built, &indices, (positions, attributes));
     let (drawn, carried) = Grown::level(&grown, positions, attributes);
     let (dag, identities) = leaves(level0, drawn, &first_use);
-    let lone = |root: &DagCluster| settings.thin_root && thinner(root.triangles()).is_some();
-    let climbs = dag.len() > 1 || dag.iter().any(lone);
-    if settings.strategy == DagStrategy::ExactClusters || !climbs {
+    if settings.strategy == DagStrategy::ExactClusters || dag.len() < 2 {
         return Ok(Begun::Built(Box::new(DagBuild {
             clusters: dag,
             groups: Vec::new(),
