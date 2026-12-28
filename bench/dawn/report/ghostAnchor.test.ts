@@ -37,7 +37,7 @@ const run = (file: string, setsThresholds = false, live = false) => ({
   file,
   page: 'p',
   path: 'walk',
-  commit: 'e6f4a9e896aa',
+  commit: 'e6ab07f722aa',
   live,
   setsThresholds,
 })
@@ -126,7 +126,7 @@ test('a run holds its images to the anchor, says a path with none, and writes it
     holdRunToAnchor(run(file, true), seen('ref'), '', decode),
     /^anchor: written with the thresholds/,
   )
-  assert.equal(readAnchor(file)!.commit, 'e6f4a9e896aa')
+  assert.equal(readAnchor(file)!.commit, 'e6ab07f722aa')
   assert.throws(
     () => holdRunToAnchor(run(file, true), seen('half'), '', decode),
     /^Error: BENCH_GHOST_ANCHOR: the references do not look like the anchor .* at 3 of 3 instants:\np-f0: /,
