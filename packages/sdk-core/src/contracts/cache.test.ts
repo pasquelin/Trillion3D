@@ -2,7 +2,14 @@
 // and words for a person that carry the values refused.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assertCachePointer, assertCacheReady, assertCacheRoot, assertFormat } from './cache.ts'
+import {
+  assertCachePointer,
+  assertCacheReady,
+  assertCacheRoot,
+  assertFormat,
+  EngineError,
+} from './cache.ts'
+import { DAG_ERROR_MODEL } from './base.ts'
 import { refuses, root } from './cache.fixture.ts'
 
 test('pointers return their URL only when ready, with compatible optional scope and format', () => {
@@ -78,18 +85,28 @@ test('ready cache counts must be finite numbers and nodes must be safe integers'
     { selectedTriangles: '0' },
   ])
     refuses(() => assertCacheReady({ ...root, ...patch }, 'full'), 'INVALID_CACHE')
-  const dag = { ...root, clusterStrategy: 'dag-groups' }
-  assert.equal(assertCacheReady({ ...dag, errorModel: 'dag-group-qem-v4' }, 'full'), 0)
+  // A host that checks a head is refused what the engine would refuse: the versions' one rule
+  // (`assertCacheVersions`), every cache alike.
+  assert.equal(assertCacheReady({ ...root, errorModel: DAG_ERROR_MODEL }, 'full'), 0)
+  for (const errorModel of [undefined, 'legacy-v2'])
+    refuses(
+      () => assertCacheReady({ ...root, clusterStrategy: 'dag-groups', errorModel }, 'full'),
+      'STALE_CACHE',
+      { errorModel: errorModel ?? null, expected: DAG_ERROR_MODEL },
+      [errorModel ?? 'absent', DAG_ERROR_MODEL],
+    )
   refuses(
-    () => assertCacheReady(dag, 'full'),
+    () => assertCacheReady({ ...root, textures: { url: 't', version: 1 } }, 'full'),
     'STALE_CACHE',
-    { errorModel: null, expected: 'dag-group-qem-v4' },
-    ['absent', 'dag-group-qem-v4'],
   )
-  refuses(
-    () => assertCacheReady({ ...dag, errorModel: 'legacy-v2' }, 'full'),
-    'STALE_CACHE',
-    { errorModel: 'legacy-v2', expected: 'dag-group-qem-v4' },
-    ['legacy-v2', 'dag-group-qem-v4'],
-  )
+})
+
+// Behaviour: an engine's error nothing caught says its code where a console or a host shows it —
+// its text and the head of its stack —, its name and words left as a page tests them (#1850).
+test("an engine's error shows its code wherever it is printed", () => {
+  const error = new EngineError('STALE_CACHE', 'Cache error model absent cannot be used')
+  assert.equal(String(error), 'EngineError STALE_CACHE: Cache error model absent cannot be used')
+  assert.equal(error.stack?.split('\n')[0], String(error))
+  assert.equal(error.name, 'EngineError')
+  assert.equal(error.message, 'Cache error model absent cannot be used')
 })
