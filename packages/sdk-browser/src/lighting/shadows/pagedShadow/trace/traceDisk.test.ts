@@ -92,18 +92,18 @@ test('where nothing averages the images, a thin post leaves its faint shadow fro
   }
 })
 
-test('a receiver wholly lit or wholly hidden is told by the first round of texels, one in the penumbra by them all', () => {
+test('a receiver wholly lit, wholly hidden or in the penumbra is told by the same texels, in one round', () => {
   const at = (x: number) => {
     const map = mapOf([{ reach: 12, covers: left(128) }])
     const { shadowFactor } = map.disk(x, 128)
     return [shadowFactor, map.texels()]
   }
-  assert.deepEqual(at(145), [1, 32])
-  assert.deepEqual(at(108), [0, 32])
+  assert.deepEqual(at(145), [1, 56])
+  assert.deepEqual(at(108), [0, 56])
   const [share, texels] = at(128)
   assert.ok(share! > 0.3 && share! < 0.7, `${share}`)
   assert.equal(texels, 56)
-  // Every second texel hidden by chance is no wholly hidden receiver: light through a grid of holes is read to the end.
+  // Light through a grid of holes is no wholly hidden receiver.
   const grid = mapOf([
     { reach: 12, covers: (x, y) => Math.floor(x) % 3 > 0 || Math.floor(y) % 3 > 0 },
   ])
@@ -176,8 +176,8 @@ test('no light passes between an occluder and the lower one that goes on under i
     }
 })
 
-// Slats of close heights, light between them: past the fewest half lines, the first round reads every other texel, and what it links
-// over the ones it left would shut that light.
+// Slats of close heights, light between them: a texel is linked to the one before it along its half line, never over one between them
+// that met the light.
 test('the light between the slats of a blind stays, at every count of half lines', () => {
   for (const [reach, climb] of [
     [12, 1.5],
