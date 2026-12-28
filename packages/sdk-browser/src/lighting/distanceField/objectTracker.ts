@@ -86,7 +86,8 @@ function wantedOf(
   }
 }
 
-/** Adds the placement `index` lists at `listed`, of the root of its first rank, where it is measured. */
+/** Adds the placement `index` lists at `listed`, of the root of its first rank, where it is measured; `landed`, where its field
+ *  just did (`addObject`). */
 function addListed(
   table: ObjectTable,
   index: PlacedIndex<MeshField, TrackedRoot>,
@@ -94,12 +95,13 @@ function addListed(
   roots: readonly TrackedRoot[],
   moving: (rank: number) => boolean,
   maxRadius: number,
+  landed: boolean,
 ) {
   const rank = firstRank(index, listed)
   const root = roots[rank]
   const field = index.placed[listed]!
   const box = measure(root, field, maxRadius)
-  if (box) addObject(table, rank, root, field, box, moving(rank))
+  if (box) addObject(table, rank, root, field, box, moving(rank), landed)
 }
 
 /** Reads the roots again as a whole, `listRoot` listing in `index` the fields each is placed as:
@@ -132,7 +134,7 @@ function resync(
       }
     }
     for (let listed = 0; listed < index.count; listed++)
-      if (!index.claimed[listed]) addListed(table, index, listed, roots, moving, maxRadius)
+      if (!index.claimed[listed]) addListed(table, index, listed, roots, moving, maxRadius, false)
   } finally {
     endRead(index)
   }
@@ -245,7 +247,7 @@ function placeEnded(
       if (!roots[rank].retired) listRoot(roots[rank], rank)
     }
     for (let listed = 0; listed < index.count; listed++)
-      addListed(table, index, listed, roots, moving, maxRadius)
+      addListed(table, index, listed, roots, moving, maxRadius, true)
   } finally {
     endRead(index)
   }

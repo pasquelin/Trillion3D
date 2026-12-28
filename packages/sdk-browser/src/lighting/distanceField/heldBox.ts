@@ -1,4 +1,5 @@
 import type { MeshFieldState } from './meshFieldScene.ts'
+import type { RefinedCopies } from './objectTakes.ts'
 
 /**
  * THE BOX OF WHAT THE WORLD FIELD HOLDS, which a march ends past (`globalTraceWgsl.ts`): grown to each region the
@@ -23,6 +24,21 @@ function growTo(held: Float64Array, boxes: ArrayLike<number>, at: number) {
   }
 }
 
+/** Grows `held` to the box at `at` of `boxes`: one the field holds, or is to hold. */
+function growHeld(held: HeldBox, boxes: ArrayLike<number>, at: number) {
+  growTo((held.box ??= Float64Array.from(EMPTY)), boxes, at)
+  held.grew = true
+}
+
+/** `refined`, the copies it hands growing `held`: those of a mesh whose first field landed name no region. */
+export const holdRefined = (held: HeldBox, refined: RefinedCopies | undefined) =>
+  refined &&
+  ((mark: Parameters<RefinedCopies>[0]) =>
+    refined((copy) => {
+      growHeld(held, copy.box, 0)
+      mark(copy)
+    }))
+
 /** Grows `held` to the regions the scene names this frame: a placement names its box as it comes, moves or goes, so none stands
  *  out of it, nor does what the field still holds of one that left. It starts again from a scene that holds nothing. */
 export function holdPlacements(
@@ -35,10 +51,7 @@ export function holdPlacements(
   }
   for (let cache = 0; cache < modified.length; cache++) {
     const boxes = modified[cache]
-    for (let at = 0; at < boxes.length; at += 6) {
-      growTo((held.box ??= Float64Array.from(EMPTY)), boxes, at)
-      held.grew = true
-    }
+    for (let at = 0; at < boxes.length; at += 6) growHeld(held, boxes, at)
   }
 }
 

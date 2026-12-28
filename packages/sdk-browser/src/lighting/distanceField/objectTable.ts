@@ -200,7 +200,8 @@ export function removeObject(table: ObjectTable, at: number) {
 }
 
 /** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
- *  over, added to the table. */
+ *  over, added to the table: its region named, or, where its mesh's first field `landed`, looked at with the copies of the
+ *  meshes that took a mip. */
 export function addObject(
   table: ObjectTable,
   rank: number,
@@ -208,6 +209,7 @@ export function addObject(
   field: MeshField,
   box: Float64Array,
   moving: boolean,
+  landed = false,
 ) {
   const entry: TrackedObject = {
     root,
@@ -226,10 +228,13 @@ export function addObject(
   }
   table.upload.add(table.objects.length)
   table.objects.push(entry)
-  note(table, cacheOf(moving), box)
-  const placed = table.ofAsset.get(entry.asset)
-  if (placed) placed.add(entry)
-  else table.ofAsset.set(entry.asset, new Set([entry]))
+  const { ofAsset, refining } = table
+  const others = ofAsset.get(entry.asset)
+  const placed = others?.add(entry) ?? new Set([entry])
+  ofAsset.set(entry.asset, placed)
+  if (!landed) note(table, cacheOf(moving), box)
+  // The others, where they are being looked at, have this one after them.
+  else if (!others || !refining.has(entry.asset)) refining.set(entry.asset, placed.values())
 }
 
 // The box that holds both a moved placement's places, filled and read within one `updateObject`.

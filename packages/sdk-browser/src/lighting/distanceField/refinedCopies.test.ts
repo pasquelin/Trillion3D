@@ -11,6 +11,8 @@ import {
   minMeshRadius,
   numClipmaps,
 } from '../../../../sdk-core/src/lighting/worldField.ts'
+import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { holdRefined, type HeldBox } from './heldBox.ts'
 import { createObjectTracker } from './objectTracker.ts'
 import { atlas, elementsOf, field, rootAt, type Root } from './objectTracker.fixture.ts'
 import { placedAt, type Vec3 } from './regionBounds.ts'
@@ -218,4 +220,37 @@ test('a small copy that fades is composited again: its bounds are grown about it
   const field = standing([{ ...copyAt(3, 3, 0.1), placement } as unknown as Root])
   field.arrive()
   assert.ok(sum(field.rest().flatMap(regionsOf)) > 0)
+})
+
+test('the first field of a mesh lands as a mip: its copies are composited a few cells an image, and the field grows to them', () => {
+  const tree = {} as RayTracingTree
+  const roots = square(142 ** 2, 40, 0.5).map((root) => ({
+    ...root,
+    runtime: true,
+    rayTracing: tree,
+  }))
+  const landed = { version: 0 }
+  const tracker = createObjectTracker(
+    new Map(),
+    atlas,
+    () => (landed.version ? field : undefined),
+    {
+      get version() {
+        return landed.version
+      },
+      endedSince: () => [tree],
+      readTo: () => undefined,
+    },
+  )
+  tracker.sync(roots, () => false, 0, 1e9, 0)
+  assert.equal(tracker.objects.length, 0)
+  landed.version++
+  tracker.sync(roots, () => false, 0, 1e9, 0)
+  assert.equal(tracker.objects.length, roots.length)
+  assert.deepEqual(tracker.takeModified(), [[], []], 'no region is named at once')
+  const held: HeldBox = { box: undefined, grew: false }
+  let handed = 0
+  while (tracker.refined()) holdRefined(held, tracker.refined())!(() => void handed++)
+  assert.equal(handed, roots.length)
+  assert.deepEqual([...held.box!], [-2050, -50, -2050, 2050, 50, 2050])
 })

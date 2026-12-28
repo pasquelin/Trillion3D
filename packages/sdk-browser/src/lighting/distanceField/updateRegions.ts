@@ -127,7 +127,7 @@ export interface RegionInputs {
   readonly delta: number
   /** The regions changed since the last frame, per cache. */
   readonly modified: ModifiedBoxes
-  /** The copies whose mesh took a mip; none where none did. */
+  /** The copies whose mesh took a mip, its first among them where its field just landed; none where none did. */
   readonly refined?: RefinedCopies
   /** A token that changes when the scene's meshes or their fields were remade. */
   readonly token: unknown
