@@ -30,10 +30,10 @@ export const arrivalShown = (rt: WebgpuPagesRuntime) =>
  * coarser level of its mesh stood for it, a flat cut's page too —, of no HLOD world page (each
  * takes over from actors or from another level), and of no mesh that takes over from its stand-in
  * (`handsOver`). A finer page that lands while its root's dither runs takes the root's stamp
- * (`../../geometry/cluster/clusterResidency.ts`, `arrivalOf`). Any other row that replaces another appears at once: the dither would open a hole where
- * the other stood. A record is shared by every placement of its mesh: the decode drops its stamp
- * for a placement a world's switch draws (`PLACEMENT_WORLD_SWITCHED`), which shows as the switch
- * hides its actor.
+ * (`../../geometry/cluster/clusterResidency.ts`, `arrivalOf`). Any other row that replaces another
+ * appears at once: the dither would open a hole where the other stood. A record is shared by every
+ * placement of its mesh: the decode drops its stamp for a placement a world's switch draws
+ * (`PLACEMENT_WORLD_SWITCHED`), which shows as the switch hides its actor.
  */
 export const stampsArrival = (rt: WebgpuPagesCore, rec: PageRec) =>
   rt.run.delay.put > 0 &&

@@ -357,10 +357,12 @@ const isWritten = (r: Records, target: InfoTarget, rank: number) => {
 
 /** The primitives whose root enters residency stamped (`Records.arrives`), noted before any page is
  *  written: the journal may name a finer page ahead of its root. One that holds a record is none:
- *  another placement, or another root, shows it whole, and a dither would open holes there. */
+ *  another placement, or another root, shows it whole, and a dither would open holes there. No
+ *  record is written meanwhile, so each primitive's are walked once, however many of its pages land. */
 const noteArrived = (r: Records, target: InfoTarget) => {
   const { arrives, arrived, clusters } = r
-  if (!arrives) return
+  if (!arrives || !clusters.touched.count) return
+  const walked = new Set<number>()
   for (let i = 0; i < clusters.touched.count; i++) {
     const page = clusters.touched.pages[i],
       rec = r.recordOf(page)
@@ -370,7 +372,9 @@ const noteArrived = (r: Records, target: InfoTarget) => {
     // A copy of a mesh drawn already is told by its root's own record, before any walk of them all.
     if (rank < 0 || r.slotOf.get(infoOf(target, page)) !== 0) continue
     const base = baseOf(target, rank)
-    if (!arrived.has(base) && !isWritten(r, target, rank)) arrived.set(base, r.clock?.() ?? 0)
+    if (arrived.has(base) || walked.has(base)) continue
+    walked.add(base)
+    if (!isWritten(r, target, rank)) arrived.set(base, r.clock?.() ?? 0)
   }
 }
 
