@@ -14,7 +14,8 @@ import { TEXTURE_PREVIEW_VERSION } from './writtenFormats.ts'
 /**
  * The error the engine throws: a stable `code` a page can test, words for a person, and details.
  * Its `name` holds the code (`EngineError STALE_CACHE`): a console shows an error by its name and
- * its message alone, so one nothing caught still says which it is.
+ * its message alone, so one nothing caught still says which it is. A page tests `code`, never the
+ * name.
  * @errorCodes Every code it may carry is in `ENGINE_ERROR_CODES` (`errorCodes.ts`).
  */
 export class EngineError extends Error {
