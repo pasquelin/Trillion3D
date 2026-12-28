@@ -92,18 +92,18 @@ test('where nothing averages the images, a thin post leaves its faint shadow fro
   }
 })
 
-test('a receiver wholly lit or wholly hidden is told by the first round of texels, one in the penumbra by them all', () => {
+test('a receiver wholly lit, wholly hidden or in the penumbra is told by the same texels, in one round', () => {
   const at = (x: number) => {
     const map = mapOf([{ reach: 12, covers: left(128) }])
     const { shadowFactor } = map.disk(x, 128)
     return [shadowFactor, map.texels()]
   }
-  assert.deepEqual(at(145), [1, 32])
-  assert.deepEqual(at(108), [0, 32])
+  assert.deepEqual(at(145), [1, 56])
+  assert.deepEqual(at(108), [0, 56])
   const [share, texels] = at(128)
   assert.ok(share! > 0.3 && share! < 0.7, `${share}`)
   assert.equal(texels, 56)
-  // Every second texel hidden by chance is no wholly hidden receiver: light through a grid of holes is read to the end.
+  // Light through a grid of holes is no wholly hidden receiver.
   const grid = mapOf([
     { reach: 12, covers: (x, y) => Math.floor(x) % 3 > 0 || Math.floor(y) % 3 > 0 },
   ])
@@ -157,4 +157,53 @@ test('a receiver wholly under an occluder is dark, and told its distance', () =>
   )
   assert.equal(shadowFactor, 0)
   assert.ok(Math.abs(occluderDistance / above(6) - 1) < 1e-2, `${occluderDistance}`)
+})
+
+// The map keeps the higher occluder alone where the two overlap: the lower one seems to end at its edge.
+test('no light passes between an occluder and the lower one that goes on under it', () => {
+  for (const [low, high] of [
+    [8, 12],
+    [5, 10],
+    [12, 28],
+  ] as const)
+    for (const asked of [4, 8]) {
+      const over = { reach: high, covers: (x: number) => x >= 128 }
+      const map = mapOf([{ reach: low, covers: () => true }, over], [0, 0], undefined, asked)
+      let light = 0
+      for (let x = 128 - high; x < 128 + high; x++)
+        for (const n of NOISES) light = Math.max(light, map.disk(x + 0.37, 128, n).shadowFactor)
+      assert.ok(light < 0.02, `${low} under ${high}, ${asked} half lines: ${light}`)
+    }
+})
+
+// Slats of close heights, light between them: a texel is linked to the one before it along its half line, never over one between them
+// that met the light.
+test('the light between the slats of a blind stays, at every count of half lines', () => {
+  for (const [reach, climb] of [
+    [12, 1.5],
+    [20, 2],
+  ] as const) {
+    const slats = Array.from({ length: 9 }, (_, k) => ({
+      reach: reach + climb * (k - 4),
+      covers: between(88 + k * 10, 94 + k * 10),
+    }))
+    for (const asked of [5, 6, 8]) {
+      const { eight } = errorsOf(mapOf(slats, [0, 0], undefined, asked), slats, 108, 148)
+      assert.ok(eight < 9, `${reach} pixels, ${asked} half lines: ${eight}`)
+    }
+  }
+})
+
+test('the light under a higher occluder comes back by degrees as its height parts from the lower one’s', () => {
+  for (const asked of [4, 8]) {
+    const light = Array.from({ length: 28 }, (_, i) => {
+      const reach = 20 + i * 0.5
+      const over = { reach, covers: (x: number) => x >= 128 }
+      const map = mapOf([{ reach: 10, covers: () => true }, over], [0, 0], undefined, asked)
+      const shares = NOISES.map((n) => map.disk(128 + 0.4 * reach, 128, n).shadowFactor)
+      return shares.reduce((a, b) => a + b) / shares.length
+    })
+    const jump = light.slice(1).reduce((most, v, i) => Math.max(most, Math.abs(v - light[i]!)), 0)
+    assert.ok(jump < 0.06, `${asked} half lines: ${jump}`)
+  }
 })
