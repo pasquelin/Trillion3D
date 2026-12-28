@@ -143,3 +143,17 @@ test('a planar mirror in view refuses the reference by name: at the stand before
   assert.throws(() => stand.sampleDrawn(), refused, 'the sample’s own image')
   stand.release()
 })
+
+test('the stand restarts the view’s sequences: its histories dropped and its noise counted from the hold’s first image', () => {
+  // Without it the hold went on from a history as old as the machine's load had made it, and two drawings differed (#1573).
+  const { rt, cuts, restarts } = runtime()
+  const { noise } = rt.run.gate.hold
+  assert.notEqual(noise.anchor, rt.run.viewImages)
+  const stand = standReference(rt, meanOf)
+  assert.equal(cuts.length, 1, 'the view cut, once')
+  assert.equal(noise.anchor, rt.run.viewImages)
+  // Its light too: the pages of the field given anew, the probes' pool emptied at the next image.
+  assert.deepEqual(restarts, ['field'])
+  assert.equal(rt.bounce.anew, true)
+  stand.release()
+})

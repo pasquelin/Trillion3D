@@ -44,6 +44,21 @@ test('a colour changes greatly when it grows or shrinks by more than four times,
   assert.equal(changesTo(0.5, 0), true, 'a light goes')
 })
 
+test('a light begun anew is a great change of it once, whatever the sun and the sky did', () => {
+  // The first image of a reference's hold (`restartLight`), at a light that stands.
+  const bounce = { sunColour: 0, skyColour: 0, historyLost: false, anew: true }
+  let discarded = 0
+  const follow = () =>
+    followGlobalLighting(
+      { bounce, context: {}, lights: { store: storeOf([]), lampsOn: true } } as never,
+      { discard: () => discarded++ },
+    )
+  follow()
+  assert.deepEqual([bounce.historyLost, discarded], [true, 1])
+  follow()
+  assert.deepEqual([bounce.historyLost, discarded], [false, 1], 'the next image reads its history')
+})
+
 test('the sun is the first directional light that gives indirect light: its greatest channel times its intensity, untinted by the air', () => {
   const sun = { kind: 'directional', color: [1, 0.5, 0.25], intensity: 3 }
   const point = { kind: 'point', color: [1, 1, 1], intensity: 50 }

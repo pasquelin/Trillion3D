@@ -118,7 +118,8 @@ const bounded = (mode: ExactMode, now: () => number, started: number, frames: nu
 /**
  * Draws the main view until it holds its image, as a view the page leaves alone does: its lighting
  * histories converged, nothing loading, its shadows at the detail they ask, its exposure brought to
- * its target by the meter's own jump at each image drawn (`settleExposure`). Returns the frames and
+ * its target by the meter's own jump at each image drawn (`settleExposure`). Held at two frames running: the answers of
+ * the first, landed after it, may ask the view drawn again, which the second says (#1573). Returns the frames and
  * seconds it took. Past `holdFrames` or `holdSeconds`, refused by name with the reason the view was
  * still drawn for (`drawnBecause`): coarse shadows as `REFERENCE_SHADOWS_REDUCED`, any other as
  * `REFERENCE_NOT_HELD`.
@@ -127,7 +128,8 @@ async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: Referen
   const started = inputs.now()
   // The clock as last read: the waits for the readbacks read none of their own.
   let frames = 1,
-    now = started
+    now = started,
+    stood = false
   const clock = () => (now = inputs.now())
   const bound = {
     endsAt: started + mode.holdSeconds * 1000,
@@ -138,7 +140,9 @@ async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: Referen
     inputs.render()
     await landedWithin(stand, bound, now)
     const metrics = inputs.metrics()
-    const done = held(metrics)
+    const stands = held(metrics)
+    const done = stands && stood
+    stood = stands
     if (done || bounded(mode, clock, started, frames)) {
       const bias = metrics.shadowResolutionBias ?? 0
       if (bias) throw shadowsReduced(bias)
