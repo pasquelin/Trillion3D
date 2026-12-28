@@ -97,7 +97,7 @@ test('a few texels at the rim of a disk whose other pages are absent hide no mor
   }
 })
 
-test('a narrow occluder low in the tile of a wide penumbra is met by the first round of texels', () => {
+test('a narrow occluder low in the tile of a wide penumbra is met by the first texels', () => {
   for (const [size, own, at] of [
     [1.5, 2, 7 / 8],
     [1, 1.5, 7 / 8],
