@@ -56,10 +56,13 @@ lighting pass (`modules/shadows/pagedShadow/frame/enginePagedShadow.ts`, `pagedS
      (`layerMarksReady`): a layer on screen keeps its pages while they are built again, and no image waits.
    - The pass is drawn one image in `LAYER_MARKS_IMAGES`. In the others, one dispatch over the pool asks again the
      pages the layers asked (`layerMarks/heldPagesWgsl.ts`, the bit `PAGED_SHADOW_PAGE_LAYER`), so none is
-     freed in between. It is drawn at once at the first image, for another view or a cut, a layer more or less, a light
-     new or moved, another resolution bias, and always for throttled maps (`holdsLayerPages`).
-   - Limit: a layer or a camera that moves reads a coarser page where it needs one not asked yet, until the next
-     image that draws the marks.
+     freed in between. It is drawn at once at the first image, once the camera has gone 0.25 m or turned 2 degrees from
+     where it was drawn, for another lens, size or view or a cut, a layer more, less or moved, a light new, moved or back, another
+     resolution bias, the depth of field's included, and always for throttled maps (`holdsLayerPages`).
+   - A view something moved in goes on being drawn until the next image that draws the marks (`layerMarksOwed`): at rest it shows
+     no late page.
+   - Limit: under a camera that goes on moving below those bounds, of an opaque object that goes on moving off a layer, or of a layer its graph's offset moves, a page
+     not asked yet is read coarser until the next image that draws the marks, seven images at most.
    - Limits: a page that only pixels between two strides see is not asked; a page the pool cannot hold
      is read coarser.
    - Asked in excess: pages of a fully clear texel, of a back face the blend then drops, of the water inside an exclusion

@@ -1320,7 +1320,7 @@ export function createPagedShadowMarking(
     encode: (pass, frame) => encodeMarking(state, pass, frame),
     params,
     layerCells: (size) => layerCellsOf(state, size),
-    holdsPages: () => !!heldPagesPipe(device, res.layout).pipeline,
+    holdsPages: () => heldPagesPipe(device, res.layout).prepared.ready,
     atlasBuffer: () => (state.dense.marked ? state.dense.rects : undefined),
     destroy: () => releaseMarking(state),
   }

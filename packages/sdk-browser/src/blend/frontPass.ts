@@ -191,6 +191,13 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
   otherAhead(pipelines, read, true)?.start()
 }
 
+/** What the front pass of the image writes (`frontOutputsOf`), none where nothing reads it: its depth alone, which only the pyramid's fold
+ *  (`hizFoldTransparents`) reads — no sun projects onto the layer in this image. */
+function frontOutputsRead(rt: WebgpuPagesRuntime) {
+  const read = frontOutputsOf(rt)
+  return read && (read.outputs || readHizSetting(rt, 'hizFoldTransparents')) ? read : undefined
+}
+
 /**
  * The stage set a pass writing `read` draws with now (the water's cut one with `cut`): its own (`frontStageSet`) where compiled —
  * swapped in where not (`compiledOrSwapped`) —, else, while it compiles, the other variant of the same outputs where that one is: the
@@ -240,7 +247,7 @@ export function encodeFrontPass(
     hiz = vis.gpuHiz
   if (!hiz || !gpu.depthTexture || !blendState.runCount) return
   if (reflection?.front.drawn === frontStamp(run.frame)) return
-  const read = frontOutputsOf(rt)
+  const read = frontOutputsRead(rt)
   if (!read || !reflection || !vis.blendPipelines) return
   const { outputs, traced, normalsOnly, shaded } = read
   // Started ahead with the scene's transparents (`startFrontStages`); one that still compiles is

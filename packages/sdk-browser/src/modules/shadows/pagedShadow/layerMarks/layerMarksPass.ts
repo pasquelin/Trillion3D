@@ -5,6 +5,12 @@ import type { EnginePagedShadow } from '../frame/enginePagedShadow.ts'
 import { waterShown } from '../../../water/engine.ts'
 import { createCameraReach } from '../../../../camera/cameraJump.ts'
 import type { EngineCamera } from '../../../../camera/engineCamera.ts'
+import { ITEM_DEFORM_WORD, ITEM_PLACEMENT_WORD } from '../../../../blend/items.ts'
+import { imageMovers } from '../../../../post/taa/velocityFrame.ts'
+import {
+  noDofBias,
+  type PagedShadowDofBias,
+} from '../../../../lighting/shadows/pagedShadow/dofBias.ts'
 import { followsLast } from '../../../../frame/loop/imageNumber.ts'
 import { frameRecord } from '../../../../frame/frameRecord.ts'
 import { createWebgpuBindIdentity } from '../../../../gpu/bind/bindIdentity.ts'
@@ -39,9 +45,12 @@ import { LAYER_MARKS_DEPTH_BINDING, LAYER_MARKS_GROUP } from './layerMarksWgsl.t
 /** The images of one drawing of the layers' marks: it, then those that hold the pages it asked. */
 const LAYER_MARKS_IMAGES = 8
 /** How far the camera goes from where the marks were drawn, in metres and in degrees of turn, before they are drawn again: past it the view
- *  shows parts of the layers whose pages no mark asked. */
+ *  shows parts of the layers whose pages no mark asked. Another lens draws them again however little it moved. */
 const LAYER_MARKS_METRES = 0.25
 const LAYER_MARKS_DEGREES = 2
+
+/** The image of marks never drawn: no image follows it by less than any count. */
+const NEVER = -Infinity
 
 /** What the layers' marks keep beside a marking: the view of the frame its lights' group names, that group and the tables' of each frame set. */
 function keep(params: GPUBuffer) {
@@ -50,16 +59,17 @@ function keep(params: GPUBuffer) {
     lights: undefined as GPUBindGroup | undefined,
     bound: createWebgpuBindIdentity(),
     tables: pagedShadowFrameSetHeld<GPUBindGroup>(),
-    /** The last image that asked the layers' pages, the last that drew their marks, and what the first was drawn for. */
+    /** The last image that asked the layers' pages, and what it was drawn for (`followed`). */
     asked: -1,
-    drawn: -1,
-    /** Where the camera was when the marks were last drawn. */
+    seen: [] as unknown[],
+    /** The last image that drew their marks, `NEVER` once an image was to draw them and has not yet. */
+    drawn: NEVER,
+    /** Where the camera was when the marks were last drawn, and its lens. */
     reach: createCameraReach(LAYER_MARKS_METRES, LAYER_MARKS_DEGREES),
-    source: undefined as unknown,
-    viewKey: undefined as unknown,
-    cut: 0,
-    runs: 0,
-    bias: 0,
+    /** The frame's revisions, summed, at the last image that asked the pages. */
+    revision: 0,
+    /** Whether something moved since the marks were last drawn: a revision, or what moves with none (`imageMovers`). */
+    stirred: false,
   }
   state.bound.entries[0] = [
     resourceEntry(LAYER_MARKS_DEPTH_BINDING, () => state.view?.depth),
@@ -137,40 +147,91 @@ function layersAsk(rt: WebgpuPagesRuntime, frame: PagedShadowMarkingFrame) {
   return marksFromView(settings) && marksTranslucentPages(rt) ? settings : undefined
 }
 
+/** Whether `value`, the one of rank `rank` an image is drawn for, is that of the image before; held from then on. */
+function followed(seen: unknown[], rank: number, value: unknown) {
+  const same = seen[rank] === value
+  seen[rank] = value
+  return same
+}
+
+/** What the depth of field's bias is computed from. */
+const DOF_FIELDS = Object.keys(noDofBias()) as (keyof PagedShadowDofBias)[]
+
+/** Whether the image is drawn for what the one before was: the programs, the view, its cuts and its size, the layers, where they stand, the
+ *  pool's resolution bias and the depth of field's. Each is read, so that the next image compares with this one. */
+function followsImage(
+  seen: unknown[],
+  { vis, gpu, run, blendState }: WebgpuPagesRuntime,
+  { view }: PagedShadowMarkingFrame,
+  { cache, maps }: EnginePagedShadow['state'],
+) {
+  let same = followed(seen, 0, vis.blendPipelines!.layerMarks)
+  same = followed(seen, 1, gpu.viewKey) && same
+  same = followed(seen, 2, run.gate.temporalRevision) && same
+  same = followed(seen, 3, blendState.runCount) && same
+  // The image a layer's pose last moved in: compared, never with this one's, which another view may have drawn since.
+  same = followed(seen, 4, blendState.posesMovedAt) && same
+  same = followed(seen, 5, cache.pressureBias) && same
+  same = followed(seen, 6, view!.viewSize[0]) && same
+  same = followed(seen, 7, view!.viewSize[1]) && same
+  for (let i = 0; i < DOF_FIELDS.length; i++)
+    same = followed(seen, 8 + i, maps.dof[DOF_FIELDS[i]]) && same
+  return same
+}
+
+/** Whether a layer's own skeleton, morph targets, waves or soft source moved its vertices in this image: the record its item names
+ *  (`ITEM.deform`) moved, no other object's. A track of an animation bank has none to read. */
+function layersDeform({ vis, blendState }: WebgpuPagesRuntime) {
+  const { blendGpu, itemInts, itemWords } = blendState
+  const moving = blendState.deformed ? vis.deformation?.frame.moving : undefined
+  if (!moving) return false
+  for (let at = 0; at < blendGpu.length * itemWords; at += itemWords)
+    if (itemInts[at + ITEM_DEFORM_WORD] && moving[itemInts[at + ITEM_PLACEMENT_WORD]]) return true
+  return false
+}
+
+/** Whether the view held pages in this image over marks something moved since: it goes on being drawn until they are drawn again, at most
+ *  `LAYER_MARKS_IMAGES` images after the last, so that a door that stops before a pane leaves no page unasked at rest. */
+export function layerMarksOwed({ run }: WebgpuPagesRuntime, marking: PagedShadowMarking) {
+  const state = kept.get(marking)
+  return !!state?.stirred && state.asked === run.viewFrames && state.drawn !== NEVER
+}
+
 /**
  * Whether the image holds the pages its layers asked rather than draw their marks: the marks of one image in `LAYER_MARKS_IMAGES` are drawn,
  * and their pages asked again by a dispatch over the pool in the others (`heldPagesWgsl.ts`). They are drawn at once where the pages held
- * would not be those: the first image, a camera gone from where they were drawn (`LAYER_MARKS_METRES`, `LAYER_MARKS_DEGREES`), another view or a cut of it, a layer more or less, a light new or moved, whose maps begin with no page
- * (`PagedShadowCacheManager.mapsDropped`), and a resolution bias that moved.
+ * would not be those: the first image, a camera gone from where they were drawn (`LAYER_MARKS_METRES`, `LAYER_MARKS_DEGREES`) or of another
+ * lens, another view, a cut of it or another size, a layer more, less or moved (`followsImage`), by its pose or its skeleton (`layersDeform`), a
+ * light new, moved or back, whose maps hold no page of theirs (`PagedShadowCacheManager.mapsDropped`), and a resolution bias that moved. Until they
+ * are drawn after something moved, the view does not rest (`layerMarksOwed`).
  */
 export function holdsLayerPages(
   rt: WebgpuPagesRuntime,
-  { marking, res, state: { cache } }: Pick<EnginePagedShadow, 'marking' | 'res' | 'state'>,
+  { marking, res, state: maps }: Pick<EnginePagedShadow, 'marking' | 'res' | 'state'>,
   frame: PagedShadowMarkingFrame,
-  cam: Pick<EngineCamera, 'world' | 'perspective'>,
+  cam: Pick<EngineCamera, 'world' | 'projection' | 'perspective'>,
 ) {
   const state = kept.get(marking)
   if (!state || !layersAsk(rt, frame)) return false
-  const { asked, source, viewKey, cut, runs, bias } = state
+  const { asked, revision } = state,
+    { revisions } = rt.run.gate
   const image = (state.asked = rt.run.viewFrames)
-  state.source = rt.vis.blendPipelines!.layerMarks
-  state.viewKey = rt.gpu.viewKey
-  state.cut = rt.run.gate.temporalRevision
-  state.runs = rt.blendState.runCount
-  state.bias = cache.pressureBias
-  const moved =
-    !followsLast(asked, image) ||
-    source !== state.source ||
-    viewKey !== state.viewKey ||
-    cut !== state.cut ||
-    runs !== state.runs ||
-    bias !== state.bias ||
-    cache.mapsDropped ||
-    !res.prevFrameKept ||
-    !!frame.throttled ||
-    state.reach.left(cam)
-  const holds = !moved && image - state.drawn < LAYER_MARKS_IMAGES && marking.holdsPages()
-  if (!holds) state.reach.hold(cam)
+  state.revision = revisions.scene + revisions.view + revisions.resources
+  const follows = followsImage(state.seen, rt, frame, maps) && followsLast(asked, image)
+  state.stirred ||= imageMovers(rt, state.revision !== revision)
+  const holds =
+    follows &&
+    !layersDeform(rt) &&
+    !maps.cache.mapsDropped &&
+    !!res.prevFrameKept &&
+    !frame.throttled &&
+    !state.reach.left(cam) &&
+    image - state.drawn < LAYER_MARKS_IMAGES &&
+    marking.holdsPages()
+  if (!holds) {
+    state.reach.hold(cam)
+    state.drawn = NEVER
+  }
   return holds
 }
 
@@ -224,5 +285,6 @@ export function encodeLayerMarks(
   run.gpuDrawCalls += encoded
   run.postDrawCalls += encoded
   state.drawn = run.viewFrames
+  state.stirred = false
   return encoded
 }

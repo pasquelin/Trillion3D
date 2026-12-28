@@ -9,6 +9,7 @@ import { markingView, oneBinFrame, recordingMarking } from '../markingRecorder.f
 import { ASKED } from '../markedMaps.fixture.ts'
 import type { PagedShadowMarkingFrame } from '../markingPass.ts'
 import { encodeLayerMarks } from './layerMarksPass.ts'
+import { createPresentClasses } from '../../../../gpu/core/presentClasses.ts'
 import { startLayerMarks } from './layerMarksStage.ts'
 
 const FLAT_VIEW = Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -41,6 +42,7 @@ export function session({ lights = {}, blend = {}, context = {}, frame = {}, qua
       ...lights,
     },
     vis: {
+      drawnClasses: createPresentClasses(),
       materialTable: { viewFor() {} },
       graphFrame: { bufferOn() {} },
       blendPipelines: {

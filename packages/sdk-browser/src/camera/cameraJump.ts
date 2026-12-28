@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../math/src/constants.ts'
+import { sameElements } from '../../../math/src/matrix/matrixElements.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
 import type { EngineCamera } from './engineCamera.ts'
 
@@ -66,17 +67,21 @@ export function cameraJumped(
   return cameraPast(before, now, orthographic, CAMERA_JUMP_METRES, JUMP_COSINE)
 }
 
-/** Whether a camera has left the place it was last held at by more than `metres`, or `degrees` of turn: what is made for one place of the
- *  camera and kept while it stays near. The first reading has left; nothing is allocated per read. */
+/** Whether a camera has left the place it was last held at by more than `metres`, or `degrees` of turn, or changed its lens (its projection):
+ *  what is made for one place of the camera and kept while it stays near. The first reading has left; nothing is allocated per read. */
 export function createCameraReach(metres: number, degrees: number) {
-  const world = new Float64Array(16)
+  const world = new Float64Array(16),
+    projection = new Float64Array(16)
   const cosine = Math.cos(degrees * DEG2RAD)
   let held = false
   return {
-    left: (cam: Pick<EngineCamera, 'world' | 'perspective'>) =>
-      !held || cameraPast(world, cam.world, cam.perspective === 0, metres, cosine),
-    hold(cam: Pick<EngineCamera, 'world'>) {
+    left: (cam: Pick<EngineCamera, 'world' | 'projection' | 'perspective'>) =>
+      !held ||
+      !sameElements(projection, cam.projection) ||
+      cameraPast(world, cam.world, cam.perspective === 0, metres, cosine),
+    hold(cam: Pick<EngineCamera, 'world' | 'projection'>) {
       world.set(cam.world)
+      projection.set(cam.projection)
       held = true
     },
   }
