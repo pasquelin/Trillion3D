@@ -89,7 +89,7 @@ test("a read's own failure is said as it is; a world disposed refuses it by name
       world.dispose()
       return void session.render()
     }),
-    { name: 'EngineError WORLD_DISPOSED', code: 'WORLD_DISPOSED' },
+    { name: 'EngineError', code: 'WORLD_DISPOSED' },
   )
 })
 

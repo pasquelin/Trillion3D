@@ -83,7 +83,7 @@ test('a world on the wall clock is refused a restart by name, its view left uncu
   let cuts = 0
   ;(rt.run.gate as unknown as { cutView(): void }).cutView = () => cuts++
   assert.throws(() => restartImageSequences(rt), {
-    name: 'EngineError SEQUENCES_NOT_FIXED',
+    name: 'EngineError',
     code: 'SEQUENCES_NOT_FIXED',
   })
   assert.equal(cuts, 0)

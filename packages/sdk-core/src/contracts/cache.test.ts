@@ -106,10 +106,13 @@ test('ready cache counts must be finite numbers and nodes must be safe integers'
 // stack, and a browser's console, which writes an error itself from its name and message (#1850).
 test("an engine's error shows its code wherever it is printed", () => {
   const error = new EngineError('STALE_CACHE', 'Cache error model absent cannot be used')
-  const shown = 'EngineError STALE_CACHE: Cache error model absent cannot be used'
+  const shown = 'EngineError: Cache error model absent cannot be used (STALE_CACHE)'
   assert.equal(String(error), shown)
   assert.equal(error.stack?.split('\n')[0], shown)
-  assert.equal(error.message, 'Cache error model absent cannot be used')
+  assert.equal(error.name, 'EngineError', 'a name a program may test, whatever the code')
+  // Told again by its code and message — a worker's, another copy's —, or of words that hold it.
+  assert.equal(new EngineError(error.code, error.message).message, error.message)
+  assert.equal(new EngineError('CANCELLED', 'CANCELLED').message, 'CANCELLED')
   // The inspector's own words for it: those a console and an uncaught error's report are given.
   const inspector = new Session()
   inspector.connect()

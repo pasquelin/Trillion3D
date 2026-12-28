@@ -71,19 +71,16 @@ test('an object carrying a documented code is under that code first, its message
 })
 
 test('an engine error of another copy of the engine is taken for one, by its name and code', () => {
-  // Under a copy's name with its code, or without it as an earlier one wrote it.
-  for (const name of ['EngineError WEBGPU_LOST', 'EngineError']) {
-    const foreign = Object.assign(new Error('the device is gone'), {
-      name,
-      code: 'WEBGPU_LOST',
-      details: { at: 'render' },
-    })
-    const converted = engineErrorOf(foreign, FALLBACK, 'x')
-    assert.ok(converted instanceof EngineError)
-    assert.equal(converted.code, 'WEBGPU_LOST')
-    assert.equal(converted.message, 'the device is gone')
-    assert.deepEqual(converted.details, { at: 'render', cause: foreign })
-  }
+  const foreign = Object.assign(new Error('the device is gone'), {
+    name: 'EngineError',
+    code: 'WEBGPU_LOST',
+    details: { at: 'render' },
+  })
+  const converted = engineErrorOf(foreign, FALLBACK, 'x')
+  assert.ok(converted instanceof EngineError)
+  assert.equal(converted.code, 'WEBGPU_LOST')
+  assert.equal(converted.message, 'the device is gone')
+  assert.deepEqual(converted.details, { at: 'render', cause: foreign })
   // Of a code no page tests, it is the fallback; its message is prose, never taken for a code.
   const worded = Object.assign(new Error('WEBGPU_LOST'), { name: 'EngineError', code: 'E42' })
   assert.equal(engineErrorOf(worded, FALLBACK, 'x').code, FALLBACK)
@@ -144,7 +141,7 @@ test('host refusals survive a local relay and a JSON transport between engine co
     )
     const received = engineErrorOf(transported, 'SESSION_OPEN_FAILED', 'Opening')
     assert.ok(received instanceof EngineError)
-    assert.equal(received.name, `EngineError ${code}`)
+    assert.equal(received.name, 'EngineError')
     assert.equal(received.code, code)
     assert.equal(received.message, original.message)
     assert.deepEqual(received.details, { node: 7, limit: 10, cause: transported })
