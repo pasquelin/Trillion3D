@@ -245,4 +245,8 @@ test('a barrier draws the one image that composites the copies of a refined fiel
   await view.settleBy(draw)
   await view.settleBy(draw)
   assert.equal(images, 1)
+  scene.refining = true
+  view.rt.views.active = { ...view.rt.views.active }
+  await view.settleBy(draw)
+  assert.equal(images, 1, 'a view aside, which the field does not follow, draws none')
 })
