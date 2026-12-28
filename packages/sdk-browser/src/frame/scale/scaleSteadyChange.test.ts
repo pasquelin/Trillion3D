@@ -130,7 +130,7 @@ test('a load that changes after it settled ends where a fresh start on the new l
   assert.deepEqual(wrong, [])
 })
 
-/** The late frames of the drift and the step laws before the band (7ba9d7c1d5), by load of `NEAR`
+/** The late frames of the drift and the step laws before the band (7dbd1da35f), by load of `NEAR`
  *  over its 12 seeds; the laws allow one more a seed, the margin of a frame the noise makes late. */
 const DRIFT_LATE = [77, 42],
   STEP_LATE = [0, 4]

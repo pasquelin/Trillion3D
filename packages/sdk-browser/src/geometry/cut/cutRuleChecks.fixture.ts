@@ -11,7 +11,7 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { fnv1a } from '../../../../math/src/scalar/textHash.ts'
 
 /** The cut `develop` drew at full residency on `ruleDag(256)` before the view-bounded tables
- *  (b114cd29b): its size and the FNV-1a hash of its sorted page list, per
+ *  (b843fa8d6): its size and the FNV-1a hash of its sorted page list, per
  *  threshold (#483 rule 2). */
 export const DEVELOP_FULL_CUT: Record<number, string> = {
   0.05: '93:35de1ee8',

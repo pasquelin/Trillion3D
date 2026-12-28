@@ -61,11 +61,11 @@ export const TAA_PASS_FETCHES = {
   // and the vector it names; the closest surface's depth only where that vector is the camera's
   // alone), the thin geometry coverage, the image's colour it packs for the history update, the
   // texel's own word of the last image, whose top byte its still witness counts down from
-  // (`stillWitness`, e8014b064a); the 3×3 dilated vectors of the reprojection edge only where the
+  // (`stillWitness`, 0c574936b6); the 3×3 dilated vectors of the reprojection edge only where the
   // texel's velocity is offset (none on a flat surface). Its text also holds the closest surface's
   // depth the resurrection reads (`guide`), the marks of the texel whose surface a texel took, read
   // for its witness where it is no ridge itself (`witnessSighted`, none on a flat surface), and the
-  // four reads of the vector a pixel's history follows (`followedVector`, fb9f11a270): the
+  // four reads of the vector a pixel's history follows (`followedVector`, 70855db787): the
   // distortion's offsets, the layers' motion, the image's colour and the translucency of the
   // layers' share, loaded only on an image whose layers move or refract — none on a still one, nor
   // here.
@@ -101,7 +101,7 @@ export const TAA_PASS_FETCHES = {
   // offset's code in the marks and the vector it names) and the last image's shading history at the
   // point it names, five Catmull-Rom taps (`bicubicRead`'s site besides); a still quad — every quad
   // of a still image (`standsStill`) — the colour history where each of its texels sampled
-  // (`phaseColorAt`, dbc9b49973), a load a render texel, four on the 2×2; the thin geometry mask,
+  // (`phaseColorAt`, 1c20341073), a load a render texel, four on the 2×2; the thin geometry mask,
   // read once for the flicker measure's relaxation and the rejection's, where the detection runs;
   // where the level resurrects, the resurrected frame's shading history at the point the closest
   // surface falls at there (the marks and the depth of that surface, a bilinear read); the flicker
@@ -111,7 +111,7 @@ export const TAA_PASS_FETCHES = {
   // loads, and passes its error and count in registers. Its text also holds both steps' reads, the
   // resurrected pixels' field (on the 2×2 the word of each texel of the quad, then the marks and the
   // depth of those it restarts), the analysis views' reads, and the three reads of the vector a
-  // pixel's history follows past the dilated one's (`followedVector`, fb9f11a270: the distortion's
+  // pixel's history follows past the dilated one's (`followedVector`, 70855db787: the distortion's
   // offsets, the layers' motion and the image's colour beside the translucency), loaded only on an
   // image whose layers move or refract — none on a still one, nor here.
   reject: {
@@ -131,14 +131,14 @@ export const TAA_PASS_FETCHES = {
   antiAlias: { perTexel: 2, sites: 2 },
   // Per history pixel: the vector, the rejection (by the step of its grid: the texel's, or a bilinear
   // tap of the grid, the bits of the grid texel and a gather of the four the tap blends, whether some
-  // are resurrected and some not, 0ce5a59743), the anti-aliaser's offset (the kernel's five colours
+  // are resurrected and some not, f7a8eed9d3), the anti-aliaser's offset (the kernel's five colours
   // and the reprojection's words are words of the scene colour's buffer, `sceneColorAt`,
   // `sceneWordAt`: no fetch); a kept pixel's history, the two loads, colour and validity, of its
   // own texel: a pixel of a still image slides none (`historyAt`, `OWN_TEXEL_SLIDE`); on the field's
   // levels the boundary and the jacobian. Its text also holds the rejection
   // of the texel the field sends the pixel to, read only where that texel is another — on the
   // boundary's texels alone, none on a flat surface —, the vector of a far texel of the kernel's
-  // (`otherSurface`, 65d23f2834), read on an image where surfaces may move apart, none on a still
+  // (`otherSurface`, be02aaf7c6), read on an image where surfaces may move apart, none on a still
   // one, the history's centre tap a colour of negative lobes falls back to, the bits of a grid
   // texel alone (`analysisBitsAt`), which the anti-aliaser reads, and the five Catmull-Rom taps of
   // the colour and of the validity a pixel that slides reads in place of its own texel

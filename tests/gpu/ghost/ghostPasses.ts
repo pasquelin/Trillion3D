@@ -124,7 +124,7 @@ const FIELD_OWED =
  *  follows at the accumulation share of the images it holds, by no stated count: none is allowed
  *  till the engine states how many images a mover's light takes. Its light reaches the room past the mover's boxes — what the
  *  mover bounces —: it spreads. Read beside a twin, the indirect light's chart parted from it in
- *  every case (at d5feb997b7, 30 to 55 % of the pixels its box left differed from the grey twin's
+ *  every case (at 5d0bdc9995, 30 to 55 % of the pixels its box left differed from the grey twin's
  *  at every age, and the twin's mark shown at the stop restarted its noise clock). */
 const BOUNCE: PassLaw = {
   forgets(rt) {
@@ -144,7 +144,7 @@ const BOUNCE: PassLaw = {
  *  imprints and fields (`lighting/reflections/field.ts`), where the mover's light lies, its mark
  *  (`bench/kit/charts/reflection.ts`: the block gives the surface atlas its imprints): it spreads.
  *  Read beside a twin, the reflections' charts parted from it after the stop in most cases (at
- *  8726869d83, plain regime: 70 to 140 images after it, "noise 1 against 100") — the twin's mark,
+ *  4af5e7bc1c, plain regime: 70 to 140 images after it, "noise 1 against 100") — the twin's mark,
  *  shown at the stop, changed its view then, from which its noise clock counts (`noiseFrame`). The
  *  mover reflected is the mover drawn past its own box, on the floor, which a chart boxes beside it
  *  (`mirrored`, a rough lobe's grown by its blur): the pixels its reflection left are pixels the
@@ -167,7 +167,7 @@ const REFLECTIONS: PassLaw = {
  *  dither shows as single levels here and there, which a twin whose mark casts no shadow has none
  *  of: it spreads. Read beside a twin, the shadow cache's chart stood one level apart from it on
  *  some 3800 pixels of the floor all round the present shadow, thinning with the distance to it,
- *  on pixels the mark never covered as on those it left, at every age (at 8726869d83, plain
+ *  on pixels the mark never covered as on those it left, at every age (at 4af5e7bc1c, plain
  *  regime). */
 const SHADOW_MAPS: PassLaw = {
   forgets: () => 0,

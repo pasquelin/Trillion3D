@@ -14,7 +14,7 @@
 // (`showsAt`). At 60 images a second, the car at its default speed and twice it, in both regimes:
 // 6 cases a regime, 6 moved worlds and 12 fresh worlds at the instants read — no two cases read one
 // pose —, the rest's the soundness pair's (where the twin law opened 12 worlds a regime). Red at
-// 973cb7ae0f on the view probes' lag, which the owner saw as smoke round the car. The bounce's
+// d21663cdab on the view probes' lag, which the owner saw as smoke round the car. The bounce's
 // memory is each pixel's history (`lighting/bounce/viewProbes/temporalWgsl.ts`), its images cut by the
 // share of its light whose probes' rays met the car; a pixel whose light the car changed with no ray
 // of its probes meeting the car — the ground its shadow left — follows at the accumulation share of
