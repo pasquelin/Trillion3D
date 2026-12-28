@@ -11,11 +11,14 @@ import type { ReadRange } from '../geometry/cluster/ranged.ts'
 import { readDistanceFields } from './distanceField/fieldsLoad.ts'
 import { readMeshImprints } from './surfaceAtlas/imprintsLoad.ts'
 
-/** A cache whose meshes' distance fields and imprints a session reads: its manifest, the folder its
- *  files are read against, and the first of its block of mesh ranks in the session (`WorldRanks.model`). */
+/** A cache whose meshes' distance fields and imprints a session reads. Its meshes hold a block of
+ *  ranks in the session (`WorldRanks.model`). */
 export interface MeshFile {
+  /** The cache's manifest. */
   readonly metadata: ClusterManifest
+  /** The folder the cache's files are read against. */
   readonly base: string
+  /** The first of the cache's mesh ranks in the session. */
   readonly offset: number
 }
 
