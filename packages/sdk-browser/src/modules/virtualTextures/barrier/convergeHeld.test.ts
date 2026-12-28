@@ -120,6 +120,7 @@ test('a reference capture holds a still view that streams a texture within a few
       const nothing = () => {}
       return {
         ...{ settleExposure: nothing, sample: nothing, sampleDrawn: nothing },
+        landed: async () => {},
         beginSamples: async () => {},
         release() {
           hold.asks = asks

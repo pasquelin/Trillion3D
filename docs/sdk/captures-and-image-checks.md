@@ -87,6 +87,14 @@ past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
 not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
 (`INVALID_REFERENCE`). A reference repeats as well as the held
-view it starts from, no better: two worlds that took different frames to hold one view may differ by
-a display step on some pixels, and so may their references; the bench's `--truth-from` prints the
-spread between its plays, the A/A spread a difference must pass.
+view it starts from, no better. Each of its frames, of the hold or a sample, waits for every
+readback its world has in flight — the exposure meter's, the texture feedback's, the surface
+atlas's requests, the probes', the cut's and the distance field's — before the next is drawn, so
+their answers reach the same frames however loaded the machine is; another world on the same
+device is never waited for, and a play never waits. Readbacks still in flight at the hold's
+`holdSeconds` refuse the capture as `REFERENCE_NOT_HELD`, at the samples' `samplesSeconds` as
+`REFERENCE_SAMPLE_NOT_DRAWN`. Two worlds that took
+different frames to hold one view may still differ by a display step on some pixels, and so may
+their references; the bench's `--truth-from` prints the spread between its plays, the A/A spread a
+difference must pass, and `bench/dawn/truth/repeat.ts` draws one truth again at an idle and a busy
+machine and holds each drawing to the first, to the bit.

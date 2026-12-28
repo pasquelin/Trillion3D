@@ -1,3 +1,4 @@
+import { readbacksLanded } from '../../gpu/core/readbackLandings.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createLentJitter, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { scalesTargets, setMainRenderScale, taaDraws } from '../backend/state/renderScale.ts'
@@ -30,6 +31,11 @@ export interface ReferenceStand {
    *  stand on (`WebgpuTimingState.forced`), so a frame the view would hold still draws its image all the same: the jump
    *  is metered whether the view already held or not, a meter caught mid-adaptation brought to its target. */
   settleExposure(): void
+  /** After each frame the capture draws, and each settle: held once every readback the session had in flight has landed
+   *  — the exposure meter's, the texture feedback's, the surface atlas's requests, the probes', the cut's and the
+   *  distance field's chunks —, another world's on the device never, whatever the machine's load, so the next frame
+   *  reads all their answers and the capture takes the same path each time it is drawn (`readbacksLanded`, #1573). */
+  landed(stop: { readonly aborted: boolean }): Promise<void>
   /** After the hold: the exposure it settled and its pre-exposure are kept for every sample, each forced frame a new
    *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
    *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
@@ -175,6 +181,7 @@ export function standReference(
   let mean: Awaited<ReturnType<typeof meanOf>> | undefined
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
+    landed: (stop) => readbacksLanded(rt.gpu.device, stop),
     async beginSamples() {
       refuseMirror(rt, mirrorInView)
       refuseTemporal(rt)

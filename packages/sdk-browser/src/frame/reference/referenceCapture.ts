@@ -1,4 +1,5 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { CLOCK_ONLY, type DrawnBecause } from '../../diagnostic/why/names.ts'
 import type { ExactModeKeep, ExactMode } from './referenceMode.ts'
@@ -25,7 +26,7 @@ export interface ReferenceInputs {
   metrics(): ReferenceMetrics
   /** The image shown, bottom row first, at the canvas's size. */
   read(): Promise<Uint8Array>
-  /** Lets the work a frame left in flight land: pages, shadows, compiles, readbacks. */
+  /** Lets the work a frame left in flight land: pages, shadows, compiles, the cut's readback. */
   settle(): Promise<void>
   /** Stands the main view for the capture, until its release (`Engine.standReference`). */
   stand(): ReferenceStand
@@ -68,9 +69,51 @@ const shadowsReduced = (bias: number) =>
     { shadowResolutionBias: bias },
   )
 
-/** The hold's bounds, frames and seconds, from `started`; whether either is passed at `frames`. */
-const bounded = (mode: ExactMode, inputs: ReferenceInputs, started: number, frames: number) =>
-  frames >= mode.holdFrames || inputs.now() - started >= mode.holdSeconds * 1000
+/** The longest delay a timer takes (2^31 − 1 ms, about 24.8 days): a longer one fires at once. */
+const LONGEST_TIMER = 2 ** 31 - 1
+
+/** The bound a capture's frames wait for their readbacks within: the time it ends at on the
+ *  capture's clock (`ReferenceInputs.now`), the hold's or the samples', and the refusal past it. */
+type Bound = { endsAt: number; late(): EngineError }
+
+/**
+ * Every readback the frames drawn so far sent home (`ReferenceStand.landed`), within `bound` from
+ * `now`, the capture's clock as last read (no read of its own; the timer held to `LONGEST_TIMER`):
+ * past it, refused by name (`Bound.late`) — a readback that never lands holds no capture — and the
+ * wait stopped, landed or refused, so none goes on past it. Waited for
+ * after each frame the capture draws, of the hold or a sample, and after each settle: the next
+ * frame reads all their answers, whenever the machine's load let them land, so a reference takes
+ * the same path each time it is drawn (#1573).
+ */
+async function landedWithin(stand: ReferenceStand, bound: Bound, now: number) {
+  const stop = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(bound.late()), clamp(bound.endsAt - now, 0, LONGEST_TIMER))
+  })
+  try {
+    await Promise.race([stand.landed(stop.signal), late])
+  } finally {
+    clearTimeout(timer)
+    stop.abort()
+  }
+}
+
+/** The hold's readbacks still in flight at its bound, `holdSeconds`, after `frames` frames and the
+ *  seconds gone since `started`, with the verdict of the last frame drawn. */
+function holdLate(mode: ExactMode, inputs: ReferenceInputs, started: number, frames: number) {
+  const seconds = (inputs.now() - started) / 1000
+  return new EngineError(
+    'REFERENCE_NOT_HELD',
+    `The readbacks the view's frames sent did not land within the hold's ${mode.holdSeconds} s: no reference is drawn`,
+    { frames, seconds, reason: 'readbacksPending', verdict: inputs.metrics().frameVerdict ?? null },
+  )
+}
+
+/** The hold's bounds, frames and seconds, from `started` on the clock `now`; whether either is
+ *  passed at `frames`. */
+const bounded = (mode: ExactMode, now: () => number, started: number, frames: number) =>
+  frames >= mode.holdFrames || now() - started >= mode.holdSeconds * 1000
 
 /**
  * Draws the main view until it holds its image, as a view the page leaves alone does: its lighting
@@ -82,15 +125,24 @@ const bounded = (mode: ExactMode, inputs: ReferenceInputs, started: number, fram
  */
 async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: ReferenceStand) {
   const started = inputs.now()
-  for (let frames = 1; ; frames++) {
+  // The clock as last read: the waits for the readbacks read none of their own.
+  let frames = 1,
+    now = started
+  const clock = () => (now = inputs.now())
+  const bound = {
+    endsAt: started + mode.holdSeconds * 1000,
+    late: () => holdLate(mode, inputs, started, frames),
+  }
+  for (; ; frames++) {
     stand.settleExposure()
     inputs.render()
+    await landedWithin(stand, bound, now)
     const metrics = inputs.metrics()
     const done = held(metrics)
-    if (done || bounded(mode, inputs, started, frames)) {
+    if (done || bounded(mode, clock, started, frames)) {
       const bias = metrics.shadowResolutionBias ?? 0
       if (bias) throw shadowsReduced(bias)
-      const seconds = (inputs.now() - started) / 1000
+      const seconds = (clock() - started) / 1000
       if (done) return { frames, seconds }
       const reason = metrics.drawnBecause ?? metrics.frameVerdict ?? null
       throw new EngineError(
@@ -100,6 +152,7 @@ async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: Referen
       )
     }
     await inputs.settle()
+    await landedWithin(stand, bound, now)
   }
 }
 
@@ -111,20 +164,30 @@ async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: Referen
  * no longer holds, refused by name (`REFERENCE_NOT_HELD`), never drawn again at the same offset.
  * Returns that frame's metrics.
  */
-async function drawSample(mode: ExactMode, inputs: ReferenceInputs, sample: number) {
+async function drawSample(
+  mode: ExactMode,
+  inputs: ReferenceInputs,
+  stand: ReferenceStand,
+  sample: number,
+  bound: Bound,
+) {
   const started = inputs.now()
+  let now = started
+  const clock = () => (now = inputs.now())
   for (let frames = 1; ; frames++) {
     inputs.render()
+    await landedWithin(stand, bound, now)
     const metrics = inputs.metrics()
     if (NEW_IMAGE.has(metrics.frameVerdict)) return metrics
     if (metrics.frameVerdict === 'withheld') throw withheld(sample)
-    if (bounded(mode, inputs, started, frames))
+    if (bounded(mode, clock, started, frames))
       throw new EngineError(
         'REFERENCE_SAMPLE_NOT_DRAWN',
         `Sample ${sample} drew no image within ${frames} frames: no reference is drawn`,
         { sample, frames, verdict: metrics.frameVerdict ?? null },
       )
     await inputs.settle()
+    await landedWithin(stand, bound, now)
   }
 }
 
@@ -163,12 +226,16 @@ async function drawSamples(
   [width, height]: number[],
 ) {
   await stand.beginSamples()
-  const started = inputs.now()
+  const started = inputs.now(),
+    endsAt = started + mode.samplesSeconds * 1000
   for (const [sample, offset] of sampleOffsets(mode.factor).entries()) {
     const seconds = (inputs.now() - started) / 1000
     if (seconds >= mode.samplesSeconds) throw samplesSlow(sample, seconds, mode.samplesSeconds)
     stand.sample(offset)
-    const metrics = await drawSample(mode, inputs, sample)
+    const metrics = await drawSample(mode, inputs, stand, sample, {
+      endsAt,
+      late: () => samplesSlow(sample, (inputs.now() - started) / 1000, mode.samplesSeconds),
+    })
     stand.sampleDrawn()
     if (metrics.shadowResolutionBias) throw shadowsReduced(metrics.shadowResolutionBias)
     const [sampleWidth, sampleHeight] = sizeOf(metrics)
