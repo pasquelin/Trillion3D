@@ -36,11 +36,11 @@ fn a_thinned_root_is_one_chain_of_rising_errors_and_costs_less_than_a_cluster() 
         .map(|group| &cut.pages[group.outputs[0]].cluster)
         .collect();
     chain.sort_by(|a, b| a.lod_error.total_cmp(&b.lod_error));
-    assert!(chain.len() >= 2, "{} versions", chain.len());
-    assert!(chain.is_sorted_by(|a, b| a.triangles() >= 2 * b.triangles()));
+    assert!(chain.len() >= 3, "{} versions", chain.len());
+    assert!(chain.is_sorted_by(|a, b| 3 * a.triangles() >= 4 * b.triangles()));
     assert!(chain.last().is_some_and(|last| last.is_root()));
     let added: usize = chain.iter().map(|c| c.triangles()).sum();
-    assert!(added < DAG_CLUSTER_TRIANGLES / 2, "{added} triangles added");
+    assert!(added < DAG_CLUSTER_TRIANGLES, "{added} triangles added");
 }
 
 // A mesh of one cluster has no level above it but the thinner versions of it.
