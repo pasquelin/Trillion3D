@@ -62,12 +62,15 @@ function growPass(r: RankPass, count: number, records: readonly Ranked[]) {
  *  marks, then their difference with the set held. */
 function markPass(r: RankPass, shown: PackedList, cut: PackedList) {
   const wasm = r.wasm
-  const { cover } = r
-  if (!wasm || !(r.rows.count + cover)) return r.difference.apply(r.marked.view, 0)
+  if (!wasm || !r.catalogue) return r.difference.apply(r.marked.view, 0)
+  // A layout the module refused, whose ranks left the rank table since: asked again, or refused by name.
+  if (r.untabled !== r.closures.untabled) layOut(r)
   // A packed page past those laid out would be read as a row of the root cover: refused by name.
-  const packed = r.catalogue!.pages.length
+  const packed = r.catalogue.pages.length
   if (packed !== r.packed)
     throw new Error(`RANKS_LAYOUT_STALE: ${packed} packed pages, ${r.packed} laid out`)
+  const { cover } = r
+  if (!(r.rows.count + cover)) return r.difference.apply(r.marked.view, 0)
   const pass = (r.pass = nextPass(r.pass, r.passes, r.closed)),
     shownRows = rowList(r, shown, r.shownRows),
     cutRows = rowList(r, cut, r.cutRows)

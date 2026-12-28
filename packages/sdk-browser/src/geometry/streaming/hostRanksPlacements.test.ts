@@ -155,29 +155,60 @@ test('a layout the module refuses room is laid out whole by the next one, and no
   s.release()
 })
 
-test('a cover the module refuses room leaves the tables whole: the passes keep what they kept', () => {
-  const mesh = primitive(7) as Ranked[],
-    roots = [{ pages: mesh as PageRec[] }],
-    pages = createPackedPages(roots, postPackedBases(roots)),
-    ranks = createHostRankDelta(CAPACITY, URLS, mesh),
-    cover: Ranked[] = [{ requestIndex: 3 }, { requestIndex: 5 }],
-    none = arenaList([])
-  const kept = () => {
-    const { held, heldCount } = ranks.retain(none, none)
-    return countedList(held, heldCount)
-  }
-  ranks.place(pages, pages.recordOf, cover)
-  assert.deepEqual(kept(), [3, 5])
-  // The records of another source join the cover, before its roots do (`growCatalogue`).
-  for (let i = 0; i < 500; i++) cover.push({ requestIndex: 7 })
+/** `run`, the module refusing any room. */
+function refused(run: () => void) {
   arena.refuses = true
   try {
-    assert.throws(() => ranks.layOut(), /WASM_INTS_MEMORY/)
+    assert.throws(run, /WASM_INTS_MEMORY/)
   } finally {
     arena.refuses = false
   }
+}
+
+/** The ranks kept of `cover`, a page `shown` or none, over the placements of `mesh`. */
+function keeper(mesh: Ranked[], cover: Ranked[]) {
+  const roots = [{ pages: mesh as PageRec[] }],
+    pages = createPackedPages(roots, postPackedBases(roots)),
+    ranks = createHostRankDelta(CAPACITY, URLS, mesh)
+  const kept = (...cut: number[]) => {
+    const { held, heldCount } = ranks.retain(arenaList([]), arenaList(cut))
+    return countedList(held, heldCount)
+  }
+  return { ranks, kept, place: () => ranks.place(pages, pages.recordOf, cover) }
+}
+
+test('a cover the module refuses room leaves the tables whole: the passes keep what they kept', () => {
+  const cover: Ranked[] = [{ requestIndex: 3 }, { requestIndex: 5 }],
+    { ranks, kept, place } = keeper(primitive(7), cover)
+  place()
+  assert.deepEqual(kept(), [3, 5])
+  // The records of another source join the cover, before its roots do (`growCatalogue`).
+  for (let i = 0; i < 500; i++) cover.push({ requestIndex: 7 })
+  refused(() => ranks.layOut())
   assert.deepEqual(kept(), [3, 5])
   ranks.layOut()
   assert.deepEqual(kept(), [3, 5, 7])
+  ranks.release()
+})
+
+test('a rank that leaves the table as the module refuses a layout keeps its pages’ bundles', () => {
+  const mesh: Ranked[] = [{ requestIndex: 1, dependencies: [{ requestIndex: 2 }] }],
+    cover: Ranked[] = [{ requestIndex: 3 }],
+    { ranks, kept, place } = keeper(mesh, cover)
+  place()
+  assert.deepEqual(kept(0), [3, 1, 2])
+  for (let i = 0; i < 500; i++) cover.push({ requestIndex: 3 })
+  // Another record of rank 1, of other bundles: its pages are closed from their own from then on.
+  refused(() => ranks.grow(CAPACITY, [{ requestIndex: 1, dependencies: [{ requestIndex: 4 }] }]))
+  assert.deepEqual(kept(0), [3, 1, 2])
+  ranks.release()
+})
+
+test('a first layout the module refuses is no empty set: the pass is refused by name', () => {
+  const { ranks, kept, place } = keeper(primitive(900), [])
+  refused(place)
+  assert.throws(() => kept(0), /RANKS_LAYOUT_STALE/)
+  ranks.layOut()
+  assert.ok(kept(0))
   ranks.release()
 })
