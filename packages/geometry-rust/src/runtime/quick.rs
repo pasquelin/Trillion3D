@@ -42,6 +42,7 @@ pub(super) fn cut_quick(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
         grown: None,
         indices: drawn.indices.to_vec(),
         triangle_source: Vec::new(),
+        thinned_from: None,
     };
     let mut grown = Grown {
         positions: drawn.positions.to_vec(),

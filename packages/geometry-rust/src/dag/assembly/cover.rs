@@ -2,7 +2,7 @@
 //! root clusters over the vertices they use, with the attributes its pages carry, the error the
 //! roots were made at and the ball they stand in; and what an instance's transform does to them
 //! (`RootCover::carried_by`) and to a parent's error and ball (`part_space`).
-use crate::dag::{bounds, DagCluster};
+use crate::dag::{bounds, DagBuild, DagCluster};
 use crate::place;
 use crate::Mat4;
 use trillion3d_math::matrix::linear::{determinant, linear_columns};
@@ -48,9 +48,27 @@ impl RootCover {
     /// The cover of the roots of `dag` — the clusters no group replaces —, over the arrays
     /// `positions` and `carried` its clusters index; `None` for a DAG whose roots hold no triangle.
     pub fn of(dag: &[DagCluster], positions: &[f32], carried: &[&Attribute]) -> Option<Self> {
-        let roots: Vec<&DagCluster> = (dag.iter())
-            .filter(|cluster| cluster.is_root() && !cluster.indices.is_empty())
-            .collect();
+        Self::over(dag.iter().filter(|c| c.is_root()), positions, carried)
+    }
+
+    /// The cover of the roots of `build`, as `of`, or of the lone root it thinned as it stood whole
+    /// (`DagBuild::thinned_from`): the levels an assembly lays above it are made of its triangles,
+    /// never of a version made for a few pixels.
+    pub fn whole(build: &DagBuild, positions: &[f32], carried: &[&Attribute]) -> Option<Self> {
+        let Some(from) = build.thinned_from else {
+            return Self::of(&build.clusters, positions, carried);
+        };
+        let thinned = |c: &&DagCluster| c.group.is_some_and(|g| build.groups[g].level == from);
+        Self::over(build.clusters.iter().filter(thinned), positions, carried)
+    }
+
+    /// The cover of the clusters `roots` that hold a triangle.
+    fn over<'a>(
+        roots: impl Iterator<Item = &'a DagCluster>,
+        positions: &[f32],
+        carried: &[&Attribute],
+    ) -> Option<Self> {
+        let roots: Vec<&DagCluster> = roots.filter(|root| !root.indices.is_empty()).collect();
         if roots.is_empty() {
             return None;
         }

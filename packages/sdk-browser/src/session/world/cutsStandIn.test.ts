@@ -8,6 +8,7 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { readingHolds } from './readingHolds.ts'
 import { createWorldCuts, newCutsState, standInFor, type Cut } from './cuts.ts'
 import { flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
+import { handsOver } from '../../geometry/streaming/handOver.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import '../../wasm/sdkWasm.fixture.ts'
@@ -57,6 +58,10 @@ test('a large static surface wears its stand-in first, then its own cut once it 
   assert.ok(own.runtime.flatFaces!.count > 0, 'its own cut brings its flat faces')
   assert.equal(flatFacesOf(own.geometry), own.runtime.flatFaces, 'held: never made again here')
   assert.ok(first.replaced && first.released, 'the stand-in let go')
+  // The dither of a mesh that arrives would open holes in one drawn already (#1859, #1606).
+  const takesOver = (cut: Cut) => cut.runtime.primitive.pages.map(({ url }) => handsOver(url))
+  assert.ok(takesOver(own).every(Boolean), 'no page of its own cut is dithered in')
+  assert.ok(!takesOver(first).some(Boolean), 'the stand-in is, where nothing stood')
   cuts.dispose()
 })
 

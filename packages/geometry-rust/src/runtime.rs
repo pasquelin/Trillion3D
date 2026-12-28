@@ -1,8 +1,8 @@
 //! THE RUN-TIME CUT: the triangles a page draws, made into the pages the engine streams, by the
 //! compiler's own steps — the clusters, the coarser levels a static surface's groups reduce to, the
 //! grid the finest clusters call for, each cluster's page and the culling hierarchy over them. The
-//! browser's kernels run it (`wasm.rs`, `runtime_cut`), so a mesh a page makes is cut as the compiler
-//! would cut it: the same clusters, the same levels, the same bytes a page.
+//! browser's kernels run it (`wasm.rs`, `runtime_cut`): the clusters, levels and bytes a page are the
+//! compiler's, then coarser versions of its last cluster, for a mesh a few pixels wide.
 //!
 //! Every cluster is a page of its own, its rank its index: each is a part of the hierarchy alone
 //! (no streaming page joins two), its group's ball and replacement error its LOD band, its own ball
@@ -12,7 +12,8 @@
 //! they move it and which vertices they leave where they lie (`Reach`), measured over what its
 //! pages decode as the compiler measures it.
 //!
-//! A static surface's cut keeps the triangles its roots draw: an assembly climbs from them.
+//! A static surface's cut keeps its roots' triangles, the last cluster's whole (`RootCover`): what
+//! an assembly of its placements climbs from (`assembly.rs`).
 use crate::dag::assembly::RootCover;
 use crate::dag::bounds::{page_extents, page_grid};
 use crate::dag::{
@@ -88,11 +89,12 @@ pub fn cut(drawn: &Drawn) -> Result<Cut> {
     cut_flat(drawn, &carried)
 }
 
-/// The settings every run-time hierarchy is built under: the compiler's, the frames kept as the
-/// page made them (`InputRules::as_made`).
+/// Every run-time hierarchy's settings: the compiler's, the frames kept as the page made them
+/// (`InputRules::as_made`), the last cluster thinned for a far mesh (`DagSettings::thin_root`).
 fn level_settings() -> DagSettings<'static> {
     DagSettings {
         input: InputRules::as_made(),
+        thin_root: true,
         ..DagSettings::from(DagStrategy::QemEndpoints)
     }
 }
@@ -108,12 +110,8 @@ fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
         level_settings(),
         &|| Ok(()),
     )?;
-    paged(
-        built,
-        (drawn.positions, attributes),
-        drawn.deformation,
-        true,
-    )
+    let source = (drawn.positions, attributes);
+    paged(built, source, drawn.deformation, true)
 }
 
 /// The pages of a built hierarchy: every cluster written over the vertices the build reads — the
@@ -127,7 +125,7 @@ fn paged(
 ) -> Result<Cut> {
     let (positions, carried) = Grown::arrays(&built.grown, source, attributes);
     let cover = if roots {
-        RootCover::of(&built.clusters, positions, &carried)
+        RootCover::whole(&built, positions, &carried)
     } else {
         None
     };
