@@ -17,8 +17,8 @@ import { holdBox, MAX_PARTIAL_REGIONS, reaches, type Placed } from './regionBoun
  */
 
 /** The copies a frame composites again, about, in all the clipmaps, each counted in every cell it marked: a whole one in the finest
- *  clipmap, a quarter in the next and so on, where it reaches fewer pages. As measured, the pass's time follows them: 1 ms for 64
- *  cells of scattered rocks, 3 to 4 for a third of them in thick grass. */
+ *  clipmap, a quarter in the next and so on, where it reaches fewer pages. As measured, the pass's time follows them: 1 to 2 ms for 60
+ *  cells of scattered rocks, 4 for half of them in thick grass. */
 export const MOST_COPIES = 3072
 
 /** What a cell counts for, at least: its pages are composited whatever they hold. */
