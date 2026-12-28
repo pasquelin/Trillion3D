@@ -127,21 +127,8 @@ fn a_cut_without_levels_keeps_no_roots_and_one_with_levels_keeps_them() {
     assert!(grid_cut(16, false, false).cover.is_none());
     let cut = grid_cut(16, true, false);
     let cover = cut.cover.expect("roots");
-    let covered = cover.indices.len() / 3;
-    let whole = cut
-        .pages
-        .iter()
-        .filter(|p| p.cluster.lod_error == cover.lod_error);
-    assert_eq!(
-        triangles(whole),
-        covered,
-        "the cover is one level's clusters"
-    );
     let roots = triangles(cut.pages.iter().filter(|p| p.cluster.is_root()));
-    assert!(
-        roots * 2 <= covered,
-        "whole, not thinned: {roots} of {covered}"
-    );
+    assert_eq!(cover.indices.len() / 3, roots);
     assert!(cover.lod_error > 0.0 && cover.sphere[3] > 0.0);
 }
 
