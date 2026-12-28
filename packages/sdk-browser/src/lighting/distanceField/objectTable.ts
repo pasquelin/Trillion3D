@@ -90,6 +90,12 @@ export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
  *  of a forest names a bounded list, whatever the runs its copies were written in. */
 const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 
+/** The copies of the refined meshes a frame looks at, at most (`takeRefined`). */
+const MOST_LOOKED = 8192
+
+/** The copies of a mesh whose first field lands that name their region at once: the light waits for none of a mesh of few copies. */
+const MOST_AT_ONCE = 16
+
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
@@ -136,6 +142,8 @@ export interface ObjectTable {
   readonly modified: [number[], number[]]
   /** The objects of each asset, whatever their index: a mesh's placements are found without a walk of the table. */
   readonly ofAsset: Map<number, Set<TrackedObject>>
+  /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
+  readonly refining: Map<number, Iterator<TrackedObject, undefined>>
 }
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
@@ -152,6 +160,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   upload: createMarkedList(),
   modified: [noBoxes(), noBoxes()],
   ofAsset: new Map(),
+  refining: new Map(),
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
@@ -185,7 +194,11 @@ export function removeObject(table: ObjectTable, at: number) {
   table.atlas.release(gone.asset)
   const placed = table.ofAsset.get(gone.asset)!
   placed.delete(gone)
-  if (!placed.size) table.ofAsset.delete(gone.asset)
+  if (!placed.size) {
+    table.ofAsset.delete(gone.asset)
+    // Those that come back stand in another set, that a walk of this one would not meet.
+    table.refining.delete(gone.asset)
+  }
   const last = objects.pop()!
   if (last !== gone) {
     objects[at] = last
@@ -194,7 +207,8 @@ export function removeObject(table: ObjectTable, at: number) {
 }
 
 /** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
- *  over, added to the table. */
+ *  over, added to the table: its region named, or, where its mesh's first field `landed` over more than a few copies, looked at
+ *  with those of the meshes that took a mip. */
 export function addObject(
   table: ObjectTable,
   rank: number,
@@ -202,6 +216,7 @@ export function addObject(
   field: MeshField,
   box: Float64Array,
   moving: boolean,
+  landed = false,
 ) {
   const entry: TrackedObject = {
     root,
@@ -216,14 +231,17 @@ export function addObject(
     parked: !!root.parked,
     mark: root.mark ?? 0,
     drawDistance: root.drawDistance,
-    world: Float64Array.from({ length: 16 }, (_, k) => root.world.elements[k]),
+    // Copied whole: a call for each number is five times as long, over the copies of a mesh that lands.
+    world: new Float64Array(root.world.elements),
   }
   table.upload.add(table.objects.length)
   table.objects.push(entry)
-  note(table, cacheOf(moving), box)
-  const placed = table.ofAsset.get(entry.asset)
-  if (placed) placed.add(entry)
-  else table.ofAsset.set(entry.asset, new Set([entry]))
+  const { ofAsset, refining } = table
+  const placed = ofAsset.get(entry.asset)?.add(entry) ?? new Set([entry])
+  ofAsset.set(entry.asset, placed)
+  if (!landed || placed.size <= MOST_AT_ONCE) note(table, cacheOf(moving), box)
+  // The others, where they are being looked at, have this one after them.
+  else if (!refining.has(entry.asset)) refining.set(entry.asset, placed.values())
 }
 
 // The box that holds both a moved placement's places, filled and read within one `updateObject`.
@@ -307,12 +325,33 @@ function ascending(indices: number[]) {
   return at >= length ? indices.reverse() : indices.sort((a, b) => a - b)
 }
 
-/** The regions of the placements of the meshes `refined` names (`AtlasStep.refined`): the field is composited from every mip
- *  a mesh holds, so each shown placement of a mesh that took one names its box, as a change of its shape. */
-export function noteRefined(table: ObjectTable, refined: ReadonlySet<number>) {
-  for (const asset of refined)
-    for (const entry of table.ofAsset.get(asset) ?? [])
-      if (entry.visible) note(table, cacheOf(entry.moving), entry.box)
+/** The meshes `refined` names took a mip (`AtlasStep.refined`): their copies are looked at from the first, those a mip before
+ *  left to look at with them, each once. */
+export function noteRefined({ ofAsset, refining }: ObjectTable, refined: ReadonlySet<number>) {
+  for (const asset of refined) {
+    const placed = ofAsset.get(asset)
+    if (placed) refining.set(asset, placed.values())
+  }
+}
+
+/** Hands `mark` the next shown copies of the meshes that took a mip: the field is composited from every mip a mesh holds. A frame
+ *  looks at `most`, the rest left to the next ones. */
+export function takeRefined(
+  { refining }: ObjectTable,
+  mark: (copy: TrackedObject) => void,
+  most = MOST_LOOKED,
+) {
+  let looked = 0
+  for (const [asset, copies] of refining)
+    for (;;) {
+      if (looked++ === most) return
+      const copy = copies.next().value
+      if (!copy) {
+        refining.delete(asset)
+        break
+      }
+      if (copy.visible) mark(copy)
+    }
 }
 
 /** The record indices to write, ascending; the list is emptied. A still frame takes none and makes nothing. */

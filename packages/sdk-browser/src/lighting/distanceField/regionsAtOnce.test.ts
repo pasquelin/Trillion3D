@@ -7,6 +7,7 @@
 // nothing, and every mip was propagated whole.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import {
@@ -52,6 +53,7 @@ function run() {
       settings,
       clipmaps,
       origin,
+      view: IDENTITY_MATRIX4,
       frame: f,
       delta: 1 / 30,
       modified: [f === SETTLED_FRAME ? SETTLED : [], f > 0 ? moved(f) : []],

@@ -4,6 +4,7 @@
 //! and the border a cut made of the mesh (`border::cut_border`), which every group keeps.
 use super::attributes::{weld_exact, weld_refined};
 use super::clusters::{first_uses, position_key, weld_by};
+use super::levels::Thinner;
 use super::DagAttributes;
 use crate::simplify;
 use trillion3d_page_codec::encode::Attribute;
@@ -25,6 +26,8 @@ pub(super) struct GroupReductionInput<'a> {
     pub weld_seam: &'a [u32],
     /// What every solve keeps beside its target (`SolveRules`).
     pub rules: simplify::SolveRules,
+    /// What a lone root is thinned to (`levels/thin.rs`), none for a group that halves.
+    pub thinner: Option<Thinner>,
     /// The positions of the border a cut made of the mesh, locked in every group
     /// (`border::cut_border`).
     pub cut: &'a WordSet<[u32; 3]>,
@@ -103,6 +106,7 @@ impl Welds {
             exact: &c.exact,
             weld_seam: &c.weld_seam,
             rules,
+            thinner: None,
             cut: &self.cut,
         }
     }
