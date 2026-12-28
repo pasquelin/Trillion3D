@@ -76,3 +76,19 @@ test('imprints set anew have every root read again', () => {
   roots.push(rootAt(200))
   assert.equal(read(), 101)
 })
+
+test('the slots of the placements let go do not add up: a whole read now and then lists them again', () => {
+  const { roots, rootAt, placements, read } = standing(100)
+  roots.push(Object.assign(rootAt(300), { retired: true }))
+  let whole = 0
+  for (let turn = 0; turn < 5000; turn++) {
+    // Two generations at two places take turns: each time one is let go and another held.
+    for (const [at, rank] of [7, 100].entries()) {
+      Object.assign(roots[rank], { retired: turn % 2 === at })
+      rootWritten(rank)
+    }
+    if (read() + read() > 50) whole++
+  }
+  assert.equal(placements.count, 100)
+  assert.ok(whole > 0 && whole < 10, `${whole} whole reads`)
+})
