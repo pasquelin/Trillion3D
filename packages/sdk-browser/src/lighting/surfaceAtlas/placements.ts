@@ -612,7 +612,7 @@ export function createPolls(
       state.holding = false
       if (due === POLL_NONE && !slots.owed.size) return
       if (due === POLL_ALL || !pollWritten(cache, channelsOf)) pollAll(cache, channelsOf)
-      slots.owed.clear()
+      if (slots.owed.size) slots.owed.clear()
       reading.polled(channelsRevision)
     },
   }

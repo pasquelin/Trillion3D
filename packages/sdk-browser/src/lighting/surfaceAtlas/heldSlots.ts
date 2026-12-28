@@ -51,7 +51,7 @@ export function createHeldSlots<E extends Slotted>(held: ReadonlySet<E>, rankOfR
       roots = list
       entries = all
       written.forget()
-      owed.clear()
+      if (owed.size) owed.clear()
     },
     named(from: number, to: number) {
       if (entries.length > 2 * held.size + MOST_LEFT || !listWritten(from, to)) return undefined
