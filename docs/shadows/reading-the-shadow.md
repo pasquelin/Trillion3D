@@ -65,7 +65,7 @@ whose occluder stands `h` above hides the disk at `r / (h · tan a)` of its radi
 union of the texels leaves, never a mean of heights: where two occluders of different heights meet, or
 leave a slit of light between them, each keeps its own penumbra (`trace/traceDisk.test.ts`, against the
 exact integral of the disk). The map keeps the higher of two occluders alone, so a leaf that goes on
-under a slightly higher one would let light pass between their heights: a texel read right after one
-up to 2.4 times as high hides what lies between the two. A penumbra under half a pixel leaves the edge
-as the filter drew it. Without it the jittered pixels read every edge, and a
+under a slightly higher one would let light pass between their heights: a texel next to one up to 2.4
+times as high hides what lies between the two, less and less up to 3 times. A penumbra
+under half a pixel leaves the edge as the filter drew it. Without it the jittered pixels read every edge, and a
 wire's or a branch's thin shadow, as sharp as the geometry's, a step that crawls along them.
