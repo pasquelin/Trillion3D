@@ -94,6 +94,7 @@ export {
 export { CITY_REACH, cityPool, queueFor, simulatedPool } from './pool/pool.fixture.ts'
 export { markedCells } from './pool/poolCells.fixture.ts'
 export { MARK_HAIR_SHADER } from './pool/poolMarkHairWgsl.ts'
+export { POOL_ORDERED_SHADER } from './pool/poolOrderedWgsl.ts'
 export { POOL_FINISH_SHADER, POOL_SHADER } from './pool/poolWgsl.ts'
 export { createGpuBounceProbes } from './probes/probes.ts'
 export { imageProgram } from './resampledGather/imageWgsl.ts'

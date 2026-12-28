@@ -210,6 +210,8 @@ export function createMeshFieldScene(
     get roots() {
       return scene.roots
     },
+    /** Whether the scene is a reference's: what reads its lists reads them in one order (`meshGridOrder`). */
+    ordered,
     /** The placements in the order of the GPU's records: each with the cut's root it places and its record's rank. */
     get placements() {
       return tracker.objects
