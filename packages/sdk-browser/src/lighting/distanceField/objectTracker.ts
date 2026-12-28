@@ -352,6 +352,36 @@ const NOTHING_READ: RootsRead = {
   maxRadius: undefined as unknown as number,
 }
 
+/** What brings the placements of `table` level with the roots between two whole reads, made once: `read` is written over by each
+ *  sync, `of` says the writes it follows, and `done` lets go of what it read. */
+function createLevelling(table: ObjectTable, placeCame: PlacesCame | undefined) {
+  const owners = ownersOf(table.objects)
+  const read: { -readonly [K in keyof RootsRead]: RootsRead[K] } = { ...NOTHING_READ }
+  let from = NaN,
+    to = NaN,
+    named: ((write: number) => number) | undefined
+  const poll = () => polledSince(table, owners, from, to, named, read)
+  return {
+    read,
+    of(since: number, revision: number, writtenRank?: (write: number) => number) {
+      from = since
+      to = revision
+      named = writtenRank
+    },
+    /** The placements held level with the roots, and those of the roots that came placed; false where a whole read is due. */
+    level(shaped: boolean, grown: boolean, count: number) {
+      if (shaped && !grown) return false
+      if (!placeCame || (!grown && !table.idle.size)) return poll()
+      return placeCame(read, rootsToPlace(table, read.roots, count, from, to, named), poll)
+    },
+    done() {
+      read.roots = NOTHING_READ.roots
+      read.moving = NOTHING_READ.moving
+      named = undefined
+    },
+  }
+}
+
 /** @internal The tracker's `sync` of the placements of `table`, `readWhole` reading the roots again
  *  as a whole where a poll cannot bring them level; `ended`, where given, placing the run-time
  *  fields that ended since the last sync, and `placeCame` the roots that came to the list — none of
@@ -365,20 +395,8 @@ export function createSync(
   const last = unread()
   let lastRevision = NaN
   let lastVersion = NaN
-  const { written } = table
-  const owners = ownersOf(table.objects)
-  // What a sync reads, written over by each and let go as it ends; and its poll, made once.
-  const read: { -readonly [K in keyof RootsRead]: RootsRead[K] } = { ...NOTHING_READ }
-  let from = NaN,
-    to = NaN,
-    named: ((write: number) => number) | undefined
-  const poll = () => polledSince(table, owners, from, to, named, read)
-  /** The placements held level with the roots, and those of the roots that came placed; false where a whole read is due. */
-  const levelled = (shaped: boolean, grown: boolean, count: number) => {
-    if (shaped && !grown) return false
-    if (!placeCame || (!grown && !table.idle.size)) return poll()
-    return placeCame(read, rootsToPlace(table, read.roots, count, from, to, named), poll)
-  }
+  const levelling = createLevelling(table, placeCame)
+  const { read } = levelling
   return (
     roots: readonly TrackedRoot[],
     moving: (rank: number) => boolean,
@@ -393,9 +411,7 @@ export function createSync(
     const version = ended ? ended.version() : NaN
     const landed = !!ended && (version !== lastVersion || ended.waiting())
     if (!shaped && !landed && revision === lastRevision) return
-    from = lastRevision
-    to = revision
-    named = writtenRank
+    levelling.of(lastRevision, revision, writtenRank)
     read.roots = roots
     read.moving = moving
     read.maxRadius = maxRadius
@@ -407,19 +423,17 @@ export function createSync(
     // The fields that ended placed where the rest is level; a sync that throws there reads the roots
     // as a whole next, the trees it was handed let go.
     const level =
-      levelled(shaped, grown, grown ? last.count : roots.length) &&
+      levelling.level(shaped, grown, grown ? last.count : roots.length) &&
       (!landed || ended!.place(since, read, all))
     if (!level) {
       hold(last, roots, epoch, ranks)
-      written.forget()
+      table.written.forget()
       readWhole(read)
       ended?.read(version)
     } else if (grown) hold(last, roots, epoch, ranks)
     // No field that landed waits: none can come where a placement of the roots that came stands.
     if (table.came.length && !ended?.waiting()) table.came.length = 0
-    read.roots = NOTHING_READ.roots
-    read.moving = NOTHING_READ.moving
-    named = undefined
+    levelling.done()
     lastVersion = version
     lastRevision = revision
   }

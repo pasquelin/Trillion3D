@@ -116,6 +116,25 @@ function index(chains: Chains, eachOwner: EachOwner) {
   })
 }
 
+/** Lists in `listed` the items of `chains` that the writes `from` to `to`, less one, name, ascending: each once, whichever of
+ *  its owners named it and however many times. */
+function listNamed(
+  { first, next, item }: Chains,
+  listed: ReturnType<typeof createMarkedList>,
+  from: number,
+  to: number,
+  writtenRank: (write: number) => number,
+) {
+  // What a take that threw left listed is no longer the frame's.
+  listed.clear()
+  for (let write = from; write < to; write++) {
+    const rank = writtenRank(write)
+    if (rank < first.length)
+      for (let link = first[rank]; link >= 0; link = next[link]) listed.add(item[link])
+  }
+  sortFirst(listed.list, listed.count)
+}
+
 /** What a reader keeps to list the items its writes name. */
 export function createWrittenItems() {
   const chains = createChains()
@@ -169,16 +188,7 @@ export function createWrittenItems() {
         indexed = count
       }
       if (!fewNamed(chains.sizes, from, to, writtenRank, most)) return false
-      // What a take that threw left listed is no longer the frame's.
-      listed.clear()
-      const { first, next, item } = chains
-      // Each item once, whichever of its owners named it and however many times.
-      for (let write = from; write < to; write++) {
-        const rank = writtenRank(write)
-        if (rank < first.length)
-          for (let link = first[rank]; link >= 0; link = next[link]) listed.add(item[link])
-      }
-      sortFirst(listed.list, listed.count)
+      listNamed(chains, listed, from, to, writtenRank)
       return true
     },
   }

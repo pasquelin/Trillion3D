@@ -12,7 +12,6 @@ export const field = {
 } as unknown as MeshField
 export const atlas = {
   reference: () => 0,
-  assetOf: () => 0,
   release: () => undefined,
 } as unknown as AtlasState
 
