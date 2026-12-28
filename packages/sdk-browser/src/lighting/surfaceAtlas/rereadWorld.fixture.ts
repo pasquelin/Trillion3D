@@ -87,11 +87,12 @@ export function worldOf(seed: number) {
 export type World = ReturnType<typeof worldOf>
 
 /** A stand-in for cell 50 at its actor's root `host`, at rank `rank`: its root's world, flags
- *  and mark read as they stand. */
-const standIn = (host: Root, rank: number, instance: number | undefined): Root => ({
+ *  and mark read as they stand, the stand-in `at` of the list. */
+const standIn = (host: Root, rank: number, instance: number | undefined, at: number): Root => ({
   field: CELL,
   instance,
   standsFor: rank,
+  standIn: at,
   get world() {
     return host.world
   },
@@ -130,7 +131,8 @@ export function join(world: World) {
     const rank = cut.indexOf(host)
     // The first instance names none, as the stand-ins of a lone placement of the world.
     const named = instance || undefined
-    if (rank >= 0 && world.drawn[instance]) standIns.push(standIn(host, rank, named))
+    if (rank >= 0 && world.drawn[instance])
+      standIns.push(standIn(host, rank, named, standIns.length))
   })
   world.list = standIns.length ? [...cut, ...standIns] : cut
 }
