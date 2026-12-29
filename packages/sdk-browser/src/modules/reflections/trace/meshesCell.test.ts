@@ -11,6 +11,7 @@ import { MESH_GRID_SCATTER_WGSL } from '../../../lighting/rays/meshTrace/cullWgs
 import {
   floatOf,
   BAND,
+  BIAS,
   MESHES_PROGRAM,
   MSDF,
   NEAR,
@@ -168,12 +169,13 @@ test('a pane’s ray meets the meshes of its own cell, which the scatter fills f
   const open = paneRay(5)
   assert.equal(open.stores.length, 0)
   assert.ok(Math.abs(floatOf(open.entry[1]!) - 0.02) < 1e-6, `${floatOf(open.entry[1]!)}`)
-  // One that passed 5 cm off a mesh goes on past them all: the field holds that mesh a voxel thicker, and would stop it there.
+  // One that passed 5 cm off a mesh goes on past its box, grown by a voxel: the field holds that mesh that much thicker, and would stop it there.
   const [x, , z] = toward(30)
   const beside = { centre: [40 * x! + 15, 0, 40 * z!], half: 10 }
   const slot = paneRay(5, Infinity, 1, [beside])
   assert.equal(slot.stores.length, 0)
-  assert.ok(Math.abs(floatOf(slot.entry[1]!) - 1.8) < 1e-3, `${floatOf(slot.entry[1]!)}`)
+  const leaves = (40 * x! + 15 + 10 + 250 / 7) / x! / 100 - BIAS
+  assert.ok(Math.abs(floatOf(slot.entry[1]!) - leaves) < 1e-3, `${floatOf(slot.entry[1]!)}`)
 })
 
 // Mutant: the box of a mesh that holds the ray stands for its field.
@@ -195,6 +197,9 @@ test('the mesh that carries the pane, whose box holds the ray’s start, is not 
   // Another part of that mesh the ray comes near of — an overhang 60 cm before the pane — is past it.
   const near = paneRay(5, Infinity, 1, [house(40, 60)])
   assert.ok(Math.abs(floatOf(near.entry[1]!) - 1.8) < 1e-3, `${floatOf(near.entry[1]!)}`)
+  // It starts in that mesh's box: its field is read first, and its surface marched from where it came near alone.
+  assert.equal(near.begins.length, 1)
+  assert.ok(near.begins[0]! > 5 && near.begins[0]! < 60, `${near.begins[0]}`)
 })
 
 /** A ray off the pane `degrees` over the horizontal, straight out of it, and a floor whose top runs `under` centimetres below its start. */
@@ -229,12 +234,11 @@ test('over 10 m, a ray along a mesh just past a voxel off it neared none: the fi
 })
 
 // Mutant: every mesh of the cell marched for its surface, whether or not the ray came near.
-test('a pane’s ray marches the surface of the meshes it came near of alone, from where it did', () => {
+test('a pane’s ray marches the surface of the meshes whose box it goes near alone', () => {
   const at = (cm: number, aside: number) => ({ centre: [aside, 0, cm], half: 10 })
   const ray = paneRay(5, Infinity, 1, [at(60, 90), at(150, 0), at(60, -90)], out(0), 300)
   assert.equal(ray.begins.length, 1, 'one mesh of the three')
-  // Its near face is 140 cm on: its field was read first, not its surface.
-  assert.ok(ray.begins[0]! > 60 && ray.begins[0]! < 140, `${ray.begins[0]}`)
+  assert.equal(ray.fieldReads, 0, 'it starts off that box: no field is read to tell')
 })
 
 test('the scatter fills the slices from the nearest pane of a column to the farthest, those a mesh reaches alone, and none for a column without a pane nor an image that traces none', () => {
