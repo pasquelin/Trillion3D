@@ -236,9 +236,13 @@ test('over 10 m, a ray along a mesh just past a voxel off it neared none: the fi
 // Mutant: every mesh of the cell marched for its surface, whether or not the ray came near.
 test('a pane’s ray marches the surface of the meshes whose box it goes near alone', () => {
   const at = (cm: number, aside: number) => ({ centre: [aside, 0, cm], half: 10 })
-  const ray = paneRay(5, Infinity, 1, [at(60, 90), at(150, 0), at(60, -90)], out(0), 300)
+  const ray = paneRay(5, 140, 1, [at(60, 90), at(150, 0), at(60, -90)], out(0), 300)
   assert.equal(ray.begins.length, 1, 'one mesh of the three')
-  assert.equal(ray.fieldReads, 0, 'it starts off that box: no field is read to tell')
+  assert.equal(
+    ray.fieldReads,
+    0,
+    'it starts off that box and meets the mesh: no field is read to tell',
+  )
 })
 
 test('the scatter fills the slices from the nearest pane of a column to the farthest, those a mesh reaches alone, and none for a column without a pane nor an image that traces none', () => {

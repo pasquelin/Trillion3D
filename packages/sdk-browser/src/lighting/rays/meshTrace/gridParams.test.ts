@@ -79,6 +79,7 @@ test('the uniform holds the grid, the distances and the trace settings', () => {
       traceDistance: 180,
       sceneDetail: 2,
       entries: 777,
+      biasShare: 0.5,
       panes: false,
     },
   })
@@ -91,8 +92,8 @@ test('the uniform holds the grid, the distances and the trace settings', () => {
   assert.deepEqual([...floats.slice(at.distances, at.distances + 3)], [4000, 180, 15])
   assert.ok(Math.abs(floats[at.distances + 3] - 1 / Math.cos(Math.PI / 4)) < 1e-6)
   assert.deepEqual(
-    [...floats.slice(at.trace, at.trace + 3)].map((x) => Math.fround(x)),
-    [0.6, 32, 0.1].map((x) => Math.fround(x)),
+    [...floats.slice(at.trace, at.trace + 4)].map((x) => Math.fround(x)),
+    [0.6, 32, 0.1, 0.5].map((x) => Math.fround(x)),
   )
   assert.equal(gridCellCount(shape.cells), 30 * 17 * 22)
 })

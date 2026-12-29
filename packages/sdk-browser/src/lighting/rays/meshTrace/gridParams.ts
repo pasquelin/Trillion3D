@@ -100,6 +100,8 @@ export interface MeshGridScene {
   sceneDetail: number
   /** The entries the scatter has room for. */
   entries: number
+  /** The share of its voxel a mesh's surface is told off by (`meshFieldSurfaceBiasExpand`). */
+  biasShare: number
   /** The panes' depths of each column are written (`MESH_GRID_FLAG.panes`). */
   panes: boolean
 }
@@ -149,7 +151,7 @@ export function writeMeshGridParams(
     settings.notCoveredExpandSurfaceScale,
     settings.notCoveredMinStepScale,
     settings.ditheredTransparencyStepThreshold,
-    0,
+    scene.biasShare,
   )
   words[at.counts + 1] = scene.objects
   words[at.counts + 2] = scene.sphereIndices

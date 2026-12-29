@@ -97,11 +97,13 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   hit answers the ray. One that came near a mesh and missed it is marched through the global field
   from a voxel past where it leaves the mesh's box, itself grown by a voxel: that field holds the mesh
   a voxel thicker, and its march widens it. A mesh the global field tells as finely
-  (`reflectionPaneFiner`) is left to it. A ray that starts out of a mesh's grown box is near it as
-  soon as it enters that box; one that starts within is near the mesh, by the mesh's own field, where
-  it stands within a voxel of it, and no farther from it than the way it went, while it does not go
-  away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the wall the pane stands
-  on is not, at any angle. Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
+  (`reflectionPaneFiner`) is left to it, but where the ray neared another mesh: it is then marched as
+  far as the field takes the ray up, which would not tell it before. A ray is near a mesh, by the
+  mesh's own field, where it stands within a voxel of it, and no farther from it than the way it went,
+  while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the
+  wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
+  box the ray starts out of is marched first, and its field read only where that march missed.
+  Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
   half a voxel to a voxel off, a byte of the field), the ray may be left to the field. A ray whose
   stretch misses the box of every listed mesh, or leaves it, is told so by the boxes alone
   (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it. The

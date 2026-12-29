@@ -46,6 +46,7 @@ function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {
     endDistance: 1000,
     traceDistance: 100,
     sceneDetail: 1,
+    biasShare: 0.25,
     panes: undefined,
   })
   return { gpu, device, held, inputs }
