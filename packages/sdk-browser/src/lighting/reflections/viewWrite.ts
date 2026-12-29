@@ -330,6 +330,8 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     temporal[3] = stillnessOf(frame)
     stageJitters(staged, frame, held)
     staged[REFLECTION_VIEW_AT.taps + 3] = frame.maxRay ?? 0
+    // None staged yet: 0.
+    words[REFLECTION_VIEW_AT.image] = Number(frame.image)
     staged[REFLECTION_VIEW_AT.imprintLeast] = frame.imprintLeast?.perDistance ?? 0
     staged[REFLECTION_VIEW_AT.imprintLeastSide] =
       (frame.imprintLeast?.side ?? 0) / CENTIMETRES_PER_METRE
