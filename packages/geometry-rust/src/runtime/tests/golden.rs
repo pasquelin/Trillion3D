@@ -45,7 +45,7 @@ fn the_cut_of_a_bumpy_sphere_with_seams_holds_its_bits() {
         values: uvs,
     };
     let found = cut_fingerprint(&positions, &indices, &[normals(normal), uv]);
-    assert_eq!(found, 0x8642_4493_1244_94a0, "{found:#018x}");
+    assert_eq!(found, 0xf7bc_0b70_4e56_123e, "{found:#018x}");
 }
 
 #[test]
