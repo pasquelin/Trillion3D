@@ -80,11 +80,11 @@ function listed(across: number, down: number, wet: readonly (readonly number[])[
             : 0,
     },
   )
-  const held = run.holdsWaterAt as unknown as (at: number[]) => boolean
+  const held = run.holdsWaterAt as unknown as (at: number[], scene: number) => boolean
   // The mark's kernel as its lanes run it: a tile's bit where a pixel of it holds water.
   for (let y = 0; y < size[1]!; y++)
     for (let x = 0; x < size[0]!; x++)
-      if (held([x, y])) {
+      if (held([x, y], 0.25)) {
         const at = (y >> 3) * across + (x >> 3)
         state.tileMask[at >> 5] = (state.tileMask[at >> 5]! | (1 << (at & 31))) >>> 0
       }

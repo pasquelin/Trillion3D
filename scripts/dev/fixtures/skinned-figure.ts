@@ -5,4 +5,4 @@ import { compileCache, sourceOf, TEST_SCENES } from '../../native/scene-caches.t
 const scene = TEST_SCENES['skinned-figure']
 nativeCompiler()
 await writeSkinnedFigure(sourceOf(scene))
-compileCache(scene)
+await compileCache(scene)

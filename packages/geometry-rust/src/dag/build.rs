@@ -7,6 +7,7 @@ use super::clusters::first_uses;
 use super::levels::{Climb, Climber};
 use super::*;
 pub use source::laid_source;
+pub(crate) use source::none_left;
 use source::read_source;
 
 impl DagCluster {
@@ -41,6 +42,8 @@ pub struct DagBuild {
     pub tallies: Vec<GroupTally>,
     pub stalls: Vec<DagStall>,
     pub grown: Option<Grown>,
+    /// The level the lone root was first thinned at (`DagSettings::thin_root`), none when it was not.
+    pub thinned_from: Option<usize>,
     pub indices: Vec<u32>,
     pub triangle_source: Vec<u32>,
 }
@@ -161,6 +164,7 @@ pub(crate) fn begin_levels(
             tallies: Vec::new(),
             stalls: Vec::new(),
             grown,
+            thinned_from: None,
             indices,
             triangle_source,
         })));
@@ -168,12 +172,7 @@ pub(crate) fn begin_levels(
     let read = (&indices[..], &triangle_source[..]);
     let welds = climbing_welds((drawn, &carried), read, (settings.pieces, settings.cell));
     let climb = Climb::above(dag.len());
-    let climber = Climber::new(
-        (welds, grown),
-        (dag, identities, outer),
-        climb,
-        settings.rules,
-    );
+    let climber = Climber::new((welds, grown), (dag, identities, outer), climb, &settings);
     Ok(Begun::Climbing(Box::new(Climbing {
         climber,
         indices,

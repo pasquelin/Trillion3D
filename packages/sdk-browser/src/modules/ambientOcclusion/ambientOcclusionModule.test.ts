@@ -5,7 +5,7 @@
 // the lighting is told none (mode 0, its stand-in bound) and keeps no scene trace for its rays; the
 // stop gives back what the session's views hold of it, through the retire list, destroyed at once
 // outside a frame, and the start draws it again. A turn of the word is told to the world (`turned`,
-// which a world binds to its open session's release and image, `slotTurned`), and a session opened
+// which a world binds to its open session's release and image, `worldSlotLivesOf`), and a session opened
 // while the module is off is told so, as a stop is, and draws none.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'

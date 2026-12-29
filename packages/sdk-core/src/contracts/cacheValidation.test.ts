@@ -109,7 +109,6 @@ test('a host checks a pointer and a cache through the SDK, without naming a sing
         ...slim,
         formatVersion: FORMAT_VERSION,
         clusterStrategy: undefined,
-        errorModel: undefined,
       },
       'full',
     ),
@@ -126,11 +125,11 @@ test('a host checks a pointer and a cache through the SDK, without naming a sing
       { ...slim, formatVersion: v, selectedNodes: [0] },
       'UNSUPPORTED_FORMAT', // formats 5 and 6 carry `selectedNodes` as a list
     ]),
-    ...['bounds-diagonal-boundary-v1', 'dag-group-qem-v1', 'dag-group-qem-v2', undefined].map(
-      (errorModel) => [{ ...slim, errorModel }, 'STALE_CACHE'],
-    ),
   ] as [unknown, string][])
     assert.throws(() => assertCacheReady(metadata, 'full'), coded(code))
+  // Its versions too, by the one rule a load and a freshness check apply (`assertCacheVersions`).
+  for (const errorModel of ['bounds-diagonal-boundary-v1', 'dag-group-qem-v1', undefined])
+    assert.throws(() => assertCacheReady({ ...slim, errorModel }, 'full'), coded('STALE_CACHE'))
 })
 test('a primitive left outside the DAG, no cluster and so no band, is refused by name', () => {
   // A compiler that kept a whole mesh outside the DAG — a transmission, once — left it no page: the

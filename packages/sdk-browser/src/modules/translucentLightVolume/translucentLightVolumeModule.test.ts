@@ -5,7 +5,7 @@
 // samples nothing for it and gives back, retired, the samples of the volume's own cells —; the stop
 // gives back what the session holds of the volume's code, through the retire list, destroyed at
 // once outside a frame, and the start makes it again. A turn of the word is told to the world
-// (`turned`, which a world binds to its open session's release and image, `slotTurned`), and a
+// (`turned`, which a world binds to its open session's release and image, `worldSlotLivesOf`), and a
 // session opened while the module is off is told so, as a stop is, and makes none. Turned on after
 // the session's first image, no frame waits for any compile, the volume built once its programs
 // landed, their landing told once, so that a view at rest draws it.

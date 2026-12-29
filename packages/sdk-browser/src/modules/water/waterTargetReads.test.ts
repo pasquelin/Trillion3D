@@ -14,7 +14,7 @@ import { VIEW_LAYOUT } from '../../lighting/deferred/worldAtWgsl.ts'
 import { encodePreLight } from '../../frame/render/preLight.ts'
 import { viewProj } from '../../frame/backend/helpers.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { fogBehindWaterWgsl } from '../../lighting/fog/fogPassWgsl.ts'
+import { waterFogCopyShader } from './passes/waterFogCopyWgsl.ts'
 import { WATER_COMMON_WGSL } from './waterCommonWgsl.ts'
 import { waterCopyShader, waterMaskShader } from './kit.fixture.ts'
 import { blendShader } from '../../blend/shader.ts'
@@ -170,20 +170,22 @@ for (const factor of [1, 2]) {
       words = {},
       linear = {}
     const enough = new Error('read')
-    const run = shaderRun<{ fogBehindWaterMain: (pixel: number[]) => unknown }>(
-      fogBehindWaterWgsl(false),
-      ['fogBehindWaterMain'],
+    const run = shaderRun<{ fsWaterFogCopy: (pixel: number[]) => unknown }>(
+      waterFogCopyShader(false),
+      ['fsWaterFogCopy'],
       {
-        ...{ words, waterLinearDepth: linear, view: { viewport: [...VIEW, 0, 0] } },
+        ...{ words, sceneLinear: linear, view: { viewport: [...VIEW, 0, 0] } },
+        water: { fogs: [0, 1, 0, 1] },
         textureDimensions: (of: object) => (of === words ? TARGETS : size),
-        textureLoad: (_: object, at: number[]) => {
+        textureLoad: (of: object, at: number[]) => {
+          if (of === linear) return [1]
           read.push(at)
           throw enough
         },
       },
     )
     for (let k = 0; k < copied[0]!; k++)
-      assert.throws(() => run.fogBehindWaterMain([k + 0.5, 0.5, 0, 1]), enough)
+      assert.throws(() => run.fsWaterFogCopy([k + 0.5, 0.5, 0, 1]), enough)
     read.forEach(([x], k) =>
       assert.equal(x, Math.min(k * factor + factor - 1, VIEW[0]! - 1), `the copy's column ${k}`),
     )
@@ -193,11 +195,12 @@ for (const factor of [1, 2]) {
     const words = {},
       view = framedView(),
       laid: number[][] = []
-    const run = shaderRun<{ fogBehindWaterMain: (pixel: number[]) => unknown }>(
-      fogBehindWaterWgsl(false),
-      ['fogBehindWaterMain'],
+    const run = shaderRun<{ fsWaterFogCopy: (pixel: number[]) => unknown }>(
+      waterFogCopyShader(false),
+      ['fsWaterFogCopy'],
       {
-        ...{ words, waterLinearDepth: {}, view, discard: undefined },
+        ...{ words, sceneLinear: {}, view, discard: undefined },
+        water: { fogs: [0, 1, 0, 1] },
         textureDimensions: (of: object) => (of === words ? TARGETS : size),
         // A lit surface, on the floor: the clip w of a point is its depth under the eye.
         textureLoad: (of: object) => (of === words ? [1, 0, 0, 0] : [EYE[1]!, 0, 0, 0]),
@@ -210,7 +213,7 @@ for (const factor of [1, 2]) {
       },
     )
     const [across, down] = copied as [number, number]
-    for (let k = 0; k < across; k++) run.fogBehindWaterMain([k + 0.5, down - 0.5, 0, 1])
+    for (let k = 0; k < across; k++) run.fsWaterFogCopy([k + 0.5, down - 0.5, 0, 1])
     assert.equal(laid.length, across)
     laid.forEach(([x, y, z], k) => {
       const [px, py] = [k, down - 1].map((at, i) => Math.min((at + 1) * factor, VIEW[i]!) - 0.5)
@@ -237,12 +240,8 @@ test("the refraction's mask is read at the pixel's own place, in targets of odd 
   }>(WATER_COMMON_WGSL, ['waterBehind'], {
     water: {
       scene: [...view.map((side) => side / 2), ...halved.map((side) => 1 / side)],
-      ...{
-        modes: [0, 1, 0, 2],
-        eye: [0, 0, 0, 1],
-        refraction: [0, 0, 0, 0],
-        filters: [0, 0, 0, 0],
-      },
+      ...{ modes: [0, 1, 0, 2], eye: [0, 0, 0, 1] },
+      ...{ refraction: [0, 0, 0, 0], filters: [0, 0, 0, 0] },
     },
     ...{ waterDepth: {}, waterMask, waterPoint: null },
     textureDimensions: () => size,

@@ -9,6 +9,7 @@ import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
+import './sessionCode.fixture.ts'
 
 const restoreLocation = pageLocation(new URL('http://engine.test/'))
 Reflect.set(globalThis, 'ProgressEvent', globalThis.ProgressEvent ?? Event)
@@ -125,7 +126,7 @@ export function sessionStandIn() {
     setClearColor() {},
     /** No rectangle's picture to draw, no placed object to draw. */
     syncRectLightPictures() {},
-    syncPlacedObjects() {},
+    syncPlacedObjects: () => false,
     /** No sky to draw. */
     applySky() {},
     render: () => ({}),

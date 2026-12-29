@@ -26,9 +26,28 @@ export interface TilesCase {
   settings?: ThinWaterOptions
   /** The scene's reflections are drawn, which the other cases leave out. */
   reflected?: boolean
+  /** The sky over the scene and what fogs it: none unless said. */
+  sky?: keyof typeof SKIES
+  /** The side of the bed, metres, past which the sky lies behind the water: past the view unless said. */
+  bed?: number
 }
 
+/** Each sky: its air alone, a height fog, and one whose light is drawn into textures of its own. */
+export const SKIES = {
+  air: { heightFog: false },
+  fog: { heightFog: { baseDensity: 0.02 } },
+  scatteredFog: { heightFog: { baseDensity: 0.02, screenSpaceScattering: true } },
+} as const
+
 const LOOK = { eye: [0, 1.6, 4], at: [0, 0, 0] } as const satisfies Partial<TilesCase>
+/** Water past the end of its bed, a post in it: the sky lies behind the far part of it. */
+const OPEN = {
+  waters: [{ size: [14, 12], at: [0.4, 0, -3] }],
+  blocks: [{ size: [0.3, 1.6, 0.3], at: [0.3, 0.1, -3.2], color: [0.8, 0.05, 0.02] }],
+  eye: [0, 1.8, 5],
+  at: [0, 0.2, -2],
+  bed: 7,
+} as const satisfies TilesCase
 const PUDDLE = { size: [1.6, 1], at: [0.13, 0, 0.21] } as const
 const POST: Block = { size: [0.12, 1.4, 0.12], at: [0.13, 0.1, 0.1], color: [0.8, 0.05, 0.02] }
 
@@ -82,6 +101,9 @@ export const CASES: Record<string, TilesCase> = {
     ...LOOK,
     settings: { thinWaterRefractionReads: 2, thinWaterRefractionStride: 40 },
   },
+  'the sky behind the water': { ...OPEN, sky: 'air' },
+  'a fogged sky behind the water': { ...OPEN, sky: 'fog' },
+  'a sky whose fog has textures of its own': { ...OPEN, sky: 'scatteredFog' },
   'the refraction masked': {
     waters: [PUDDLE],
     blocks: [POST],

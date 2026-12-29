@@ -1,6 +1,6 @@
 {
   "scene": "facade-7",
-  "commit": "5b07d815235a7b0add77ead835f01f93f2e3dc2e",
+  "commit": "bce1393ce297682e4ffcfedfc14983fa7c09b38a",
   "dirty": false,
   "from": "folder",
   "command": "node bench/runner/references/reference.ts --scene facade-7",

@@ -43,6 +43,18 @@ test('the mist starts at the nearest box on its way past band one, none when non
   assert.equal(nearestArriving(undefined, eye), Infinity)
 })
 
+test('the world is asked once an image, whatever lies on its way: each question walks it whole', () => {
+  let asked = 0
+  const arriving = arrivingOf([box(800), box(100)])
+  const near = nearestArriving(
+    (holds) => (asked++, arriving(holds)),
+    [0, 0, 0],
+    () => false,
+  )
+  assert.ok(Math.abs(near - 100) / 100 < 1e-3, `${near}`)
+  assert.equal(asked, 1)
+})
+
 test('a box beside or behind the eye never sets the mist: only what the view can show does', () => {
   const eye = [0, 0, 0]
   // Beside the eye, 3 m away, still on its way; ahead, 200 m away.

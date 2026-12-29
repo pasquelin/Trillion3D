@@ -3,6 +3,20 @@ import { MAIN_VIEW, type CutOwner, type CutStamp } from '../owner/cutOwner.ts'
 import type { FlagShape } from '../flagSections.ts'
 import type { CutListCaps } from '../lists/cutListCaps.ts'
 
+/** What the seats ask of the growth of the slots, and hear of it. */
+type SlotNeeds = {
+  /** The slots the loaded cells' actors ask, where more are owed (`CutSeats.owed`); else 0. */
+  readonly owed: number
+  /** `owed`, a growth asking them now: a refusal is told against the memory at this call. */
+  ask(): number
+  /** How many more to make, the most first, each tried where the one before is refused. */
+  more(): number[]
+  /** The packing took more: the actors that wait take them. */
+  grown(): void
+  /** The device or the cut's share refused what `asked` slots owed, or their making failed. */
+  refuse(asked: number): void
+}
+
 /** What a camera cut's dispatches, readbacks and views aside share (`runtime.ts`). */
 export type DagRuntimeState = {
   last: GpuCut | null
@@ -53,9 +67,15 @@ export type DagRuntimeState = {
   /** The records the list of visible clusters is to be made for, as the cut's demand moved its size
    *  (`../visible/visibleGrowth.ts`); 0: none. */
   growVisible: number
+  /** The records a longer list is being made for beside the one in place, till it is in place or
+   *  refused; 0: none. */
+  makingVisible: number
   /** The records the device or the cut's share last refused the visible list at: none asked at or
    *  past them; 0: none. */
   refusedVisible: number
+  /** The slots the world's HLOD actors take in turn (`runtimeSeats.ts`), as their growth reads them
+   *  (`../slotGrowth.ts`); none where the packing keeps none. */
+  slots?: SlotNeeds
   /** Whether the placement tree's last sync left a fit owed (`TreeFollower.stale`): the cuts until
    *  the next sync read none of its cells' boxes (`OCCLUSION_TREE_STALE`). */
   treeStale: boolean
@@ -75,6 +95,7 @@ export const createDagRuntimeState = (): DagRuntimeState => ({
   growList: 0,
   refusedList: 0,
   growVisible: 0,
+  makingVisible: 0,
   refusedVisible: 0,
   treeStale: false,
 })

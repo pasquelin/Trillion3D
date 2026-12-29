@@ -16,6 +16,7 @@ import { REFLECTION_FIELD_STAGE_WGSL } from './wgsl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { REFLECTION_SAMPLE_WGSL } from './sampleWgsl.ts'
 import { SKY_READ_WGSL } from '../atmosphere/skyReadWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../post/exposure/preWgsl.ts'
 
 /** What a surface's lobes reflect: the base lobe's radiance and the clear coat's. */
 const REFLECTED_WGSL = wgslStruct('Reflected', [], 'struct Reflected{base:vec3f,coat:vec3f,}')
@@ -152,7 +153,8 @@ export const reflectionEnvironmentLobesWgsl = (lobes: boolean) =>
 
 /** The layers of the reflection target: the rays' answer with the base lobe's share, and, in its alpha alone, the coat's rough share. */
 export const REFLECTION_TARGET_LAYERS = 2
-/** The reflection target, read by load alone by the opaque resolve, before any weight or look. Its layer 0 holds what the rays answer, the
+/** The reflection target, read by load alone by the opaque resolve, before any weight or look, its light under the image's pre-exposure (every
+ *  writer's \`preExposed\`, the resolve's \`unPreExposed\`). Its layer 0 holds what the rays answer, the
  *  radiance of the lobe the ray serves — a bare pixel's base lobe by its share, a coated pixel's coat whole —, with the base lobe's
  *  share in its alpha; its layer 1 the share of the
  *  coat's lobe the rays leave to the rough light in its alpha, written only where the surface has a coat (the one reader, `resolvedCoatLeft`, reads it under `hasCoat`). The rough light, the environment through the base lobe
@@ -185,6 +187,27 @@ fn reflectionLeftShare(alpha:f32)->f32{
 }`,
 )
 
+/** The reads of the reflection target the opaque resolve makes (`reflectionResolveWgsl`): the rays' answer, its light brought back from the
+ *  image's pre-exposure, and the coat's rough share, of the closure the pass lights where `layered`. */
+const resolvedTexels = (layered: boolean) => `${REFLECTION_TARGET.wgsl}${
+  layered
+    ? `
+/** The closure the pass lights, which the reads take their layers of the target from. */
+var<private> reflectionClosure:u32;`
+    : ''
+}
+fn resolvedReflectionTexel(coord:vec2i)->vec4f{
+ if(!surfaceReflects(surfaceModel)){return vec4f(0.0);}
+ // The target holds its light under the image's pre-exposure; its alpha is a share.
+ let held=textureLoad(reflectionTarget,coord,${layered ? `i32(${REFLECTION_TARGET_LAYERS}u*reflectionClosure)` : '0'});
+ return vec4f(unPreExposed(held.rgb),held.a);
+}
+/** The share of the coat's lobe the rays leave to the rough light: none without a coat. */
+fn resolvedCoatLeft(coord:vec2i)->f32{
+ if(!hasCoat()||!surfaceReflects(surfaceModel)){return 0.0;}
+ return textureLoad(reflectionTarget,coord,${layered ? `i32(${REFLECTION_TARGET_LAYERS}u*reflectionClosure+1u)` : '1'}).a;
+}`
+
 /**
  * THE OPAQUE RESOLVE'S REFLECTION WORDS over the local light a pass reads (`local`, a block that defines
  * `resolvedLocalCover(N, V, rough)`: the local light of a lobe in `rgb`, the share of it the local light leaves in `a`): the environment
@@ -215,24 +238,10 @@ export const reflectionResolveWgsl = (
       REFLECTION_ENVIRONMENT_WGSL,
       AMBIENT_SPECULAR_OCCLUSION_WGSL,
       SURFACE_F0_WGSL,
+      VIEW_PRE_EXPOSED_WGSL,
       local,
     ],
-    `${REFLECTION_TARGET.wgsl}${
-      layered
-        ? `
-/** The closure the pass lights, which the reads take their layers of the target from. */
-var<private> reflectionClosure:u32;`
-        : ''
-    }
-fn resolvedReflectionTexel(coord:vec2i)->vec4f{
- if(!surfaceReflects(surfaceModel)){return vec4f(0.0);}
- return textureLoad(reflectionTarget,coord,${layered ? `i32(${REFLECTION_TARGET_LAYERS}u*reflectionClosure)` : '0'});
-}
-/** The share of the coat's lobe the rays leave to the rough light: none without a coat. */
-fn resolvedCoatLeft(coord:vec2i)->f32{
- if(!hasCoat()||!surfaceReflects(surfaceModel)){return 0.0;}
- return textureLoad(reflectionTarget,coord,${layered ? `i32(${REFLECTION_TARGET_LAYERS}u*reflectionClosure+1u)` : '1'}).a;
-}
+    `${resolvedTexels(layered)}
 /** The environment through the base lobe, the rough light the lobes share: the local light (\`resolvedLocalCover\`) over the sky's cube along the reflection of the view about the normal, at the surface's roughness. */
 fn resolvedReflectionRough(N:vec3f,V:vec3f,rough:f32)->vec3f{
  let local=resolvedLocalCover(N,V,rough);

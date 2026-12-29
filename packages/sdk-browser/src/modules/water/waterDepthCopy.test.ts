@@ -1,11 +1,9 @@
 // The copy of the scene's depth (`holdDepthCopy`): made by the first image that copies the scene, held a pause after the last, and
-// given back then, whether the water is still drawn or left the plan (`settleDepthCopy`).
+// given back then; the water gone from the plan, it goes with the other targets (`followWater`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
 import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
-import type { DirectLightResources } from '../../lighting/deferred/program.ts'
-import { passSlot } from './passes/waterCode.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
 
@@ -56,36 +54,6 @@ test("the copy of the scene's depth is made once for a hundred crossings of the 
     assert.ok(copies().every((copy) => gpu.destroyed.includes(copy as never)))
     images(true)
     assert.equal(copies().length, 2, 'made again by the next copy')
-  } finally {
-    await session.close()
-  }
-})
-
-test("the copy of the scene's depth is given back a pause after the water left the plan", async () => {
-  const session = waterSession({ thinWaterTiledSceneColorCopy: false })
-  try {
-    await session.backend.prepare()
-    await session.draw(3)
-    const { rt } = session,
-      targets = rt.blendState.waterTargets!
-    const copy = targets.sceneDepth!
-    assert.ok(copy)
-    const image = (frame: number) => {
-      rt.run.frame = frame
-      passSlot.resources!(rt, {} as DirectLightResources, true)
-    }
-    const { copiedAt } = targets
-    image(copiedAt + IDLE_KEEP_IMAGES)
-    assert.equal(targets.sceneDepth, copy, 'the water in the plan, its own images say')
-    ;(rt.blendState.waterItems as unknown[]).length = 0
-    image(copiedAt + IDLE_KEEP_IMAGES - 1)
-    assert.equal(targets.sceneDepth, copy, 'held for the pause')
-    image(copiedAt + IDLE_KEEP_IMAGES)
-    assert.equal(targets.sceneDepth, undefined, 'then given back')
-    assert.equal(targets.scene ?? targets.sceneBefore ?? targets.sceneAside, undefined)
-    image(copiedAt + IDLE_KEEP_IMAGES + 1)
-    await session.draw(2)
-    assert.equal(session.gpu.destroyed.filter((gone) => gone === (copy as never)).length, 1)
   } finally {
     await session.close()
   }

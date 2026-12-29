@@ -78,8 +78,10 @@ const accumulationTapsText = (
 ) => `fn dnHistoryTap(origin:DnMeta,texel:vec2i,weight:f32,acc:ptr<function,DnAcc>){
  let size=dnGridSize();
  if(any(texel<vec2i(0))||any(texel>=size)){return;}
- let loaded=dnDecodeHistory(textureLoad(historyA,texel,0),textureLoad(historyB,texel,0),false);
+ var loaded=dnDecodeHistory(textureLoad(historyA,texel,0),textureLoad(historyB,texel,0),false);
  if(loaded.s.n==0.0){return;}
+ // The history's light was kept under the image before's pre-exposure: brought to this one's.
+ loaded.s.c=vec4f(loaded.s.c.rgb*dnParams.previous.z,loaded.s.c.a);
  let near=dnMetaPrev((vec2f(texel)+vec2f(0.5))/vec2f(size));
  let dist=dnAmend(min(dnPixelRadius(near),dnPixelRadius(origin)))*3.0;
  dnAccAdd(acc,loaded.s,loaded.conf,weight*dnBilateral(${mode},dist,origin,near));

@@ -1,7 +1,7 @@
 // A world's modules over one slot module's life (`createSlotLife`) on the module's own gate
 // (`SLOT_MODULES`), for each slot module's tests: the turns it told the world; a world that tells
-// its open session as a world does (`worldParts.ts`) — a row's start and stop (`slotTurned`), or
-// the follow of a module the renderer's own frame fills for (`followTurned`); and the proofs every
+// its open session as a world does (`worldParts.ts`) — a row's start and stop (`worldSlotLivesOf`), or
+// the follow of a module the renderer's own frame fills for (`worldSlotLivesOf`); and the proofs every
 // slot module's word shares — its gate turned and the world told, a session opened while off told
 // too; a stand-in session following the word; and how a row's session is opened: while its module
 // runs, after its stop, served and prepared, turned on after its first image.
@@ -44,7 +44,7 @@ function modulesOver(
 }
 
 /** A world's modules over the life of the slot module `name`: the turns it told the world, each
- *  with the word it took (`turned`, which a world binds to its open session, `slotTurned`). */
+ *  with the word it took (`turned`, which a world binds to its open session, `worldSlotLivesOf`). */
 export function toldWorld(t: TestContext, name: SlotModule) {
   const told: boolean[] = []
   return { ...modulesOver(t, name, (drawn) => void told.push(drawn)), told }
@@ -75,7 +75,7 @@ type RowModule = Exclude<SlotModule, FilledModule>
 
 /** A world over the slot module `name` behind a row of the pass slots, its family `served` by the
  *  test (`servedFamily`, put back after it), its modules over the module's life told as a world
- *  tells its open session (`slotTurned`) — on, its views drawn again; off, all the row's code
+ *  tells its open session (`worldSlotLivesOf`) — on, its views drawn again; off, all the row's code
  *  holds given back (`released`, whether it held any), the views unmarked for a session told as
  *  it opens while off —. `open` opens a session by `make` under the module's gate (the session,
  *  or what holds it as `session`), told it opened (`WorldModules.opened`); closed after the test. */
@@ -187,7 +187,7 @@ export async function turnedOnAfterStop<S extends Parameters<typeof turnedOnLate
 }
 
 /** A world over the slot module `name` the renderer's own frame fills for, its modules over the
- *  module's life told as a world tells its open session (`followTurned`): each turn followed
+ *  module's life told as a world tells its open session (`worldSlotLivesOf`): each turn followed
  *  (`followed`, whether the follow says the image may change). `open` as `slotWorld`'s. */
 export function followedWorld<S extends Opened>(
   t: TestContext,

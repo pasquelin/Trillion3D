@@ -21,9 +21,11 @@ import { probeWorldDevice } from '../../../packages/sdk-browser/src/api/capabili
 import * as played from './playedDisplay.ts'
 // The engine's own source modules: the same instances the measured world runs, so the ledger of compiles in flight is the world's.
 import { heldCompiles } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
-import { playQueue, playRefresh, ruleOf, watchSubmits } from './playedQueue.ts'
+import { playQueue, ruleOf, watchSubmits } from './playedQueue.ts'
+import { playClock, playRefresh } from './playedRefresh.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
 import { driveScene } from './vehicleCadenceScene.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 // Diagnostic, removable: the runtime of the world, read for the device the compiles in flight are kept by.
 const runtime = keepWorldRuntime()
@@ -84,6 +86,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
     // What the run opened, each let go once it is, whichever step of the opening threw.
     const opened: {
       display?: ReturnType<typeof played.playDisplay>
+      clock?: ReturnType<typeof playClock>
       canvas?: HTMLCanvasElement
       world?: ReturnType<typeof sdk.createWorld>
     } = {}
@@ -91,6 +94,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       const display = (opened.display = played.playDisplay())
       const canvas = (opened.canvas = proofCanvas(`vehicle-cadence-${pixelRatio}`))
       const world = (opened.world = sdk.createWorld(canvas, {
+        quality: PROOF_QUALITY,
         physics: true,
         pixelRatio,
         renderScale: 1,
@@ -198,13 +202,14 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
       })
       const refreshes = Math.round((seconds * 1000) / played.REFRESH)
       const images = playQueue<Omit<CadenceFrame, 'shown'>>()
+      const clock = (opened.clock = playClock())
       for (k = 0; k < (first.at ?? 0) + OPENING; k++) {
         const under = (first.at ?? Infinity) + played.UNDER_WAY,
-          judged = images.handedFrom(under, (frame) => frame.timer !== null)
-        if (k - (first.at ?? k) >= refreshes && judged >= played.JUDGED) break
+          placed = images.handedFrom(under, (frame) => frame.timer !== null)
+        if (k - (first.at ?? k) >= refreshes && placed >= played.JUDGED) break
         if (display.waiting && images.free(k)) {
           last.frame = undefined
-          const parts = { display, watch, images, runtime: runtime(), device }
+          const parts = { clock, display, watch, images, runtime: runtime(), device }
           await playRefresh(k, parts, () => last.frame)
         }
         // Answers, physics ticks and pages land between refreshes; opening, the page's own time.
@@ -216,13 +221,17 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         throw new Error(`the world drew no frame in ${OPENING} refreshes of its opening`)
       why.close()
       time.close()
-      // The images begun in the last refreshes may still be owed as the run stops: not judged.
-      result.rule = ruleOf(images.shots, opening + played.UNDER_WAY, k - 8, k)
+      // The images begun in the last refreshes and never put on the canvas may still be owed as the run
+      // stops: not judged. One put there and never shown is dropped wherever it began.
+      const judged = k - 8
+      result.rule = ruleOf(images.shots, opening + played.UNDER_WAY, judged, k)
       result.frames = images.shots.flatMap((shot, i) =>
         Number.isFinite(shot.shown) ? [{ ...images.infos[i], shown: shot.shown - opening }] : [],
       )
       result.dropped = images.shots.flatMap((shot, i) =>
-        Number.isFinite(shot.shown) ? [] : [images.infos[i].drawn],
+        Number.isFinite(shot.shown) || (shot.k >= judged && shot.presents === 0)
+          ? []
+          : [images.infos[i].drawn],
       )
       result.opening = opening
       result.refreshes = k - opening
@@ -244,6 +253,7 @@ export function run({ seconds, pixelRatio }: { seconds: number; pixelRatio: numb
         opened.world?.dispose()
       } finally {
         try {
+          opened.clock?.restore()
           opened.display?.restore()
         } finally {
           try {

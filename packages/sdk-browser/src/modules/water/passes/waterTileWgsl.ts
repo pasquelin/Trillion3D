@@ -18,7 +18,7 @@ import { WATER_MATH_WGSL } from '../waterMathWgsl.ts'
  *
  * - `csWaterMark` (one workgroup a tile, a thread a pixel): the tile holds water where a pixel's
  *   water depth is nearer than the scene's — the water's depth pass has changed it —; it sets the tile's bit
- *   in `tileMask`, a bit a tile.
+ *   in `tileMask`, a bit a tile, and in the mask's second half where a pixel of that tile has no surface: the sky is behind the water there.
  * - `csWaterList` (one workgroup of 8 by 8 threads covers 64 tiles, in Z-order so that the list keeps the
  *   screen's locality): each thread whose tile's bit is set appends the tile's coordinates (x in the low
  *   half, y in the high half of a word) to `tileList` and counts it in the instance count of the indirect
@@ -44,12 +44,12 @@ const TILE_DATA = `@group(0) @binding(${T.params}) var<uniform> water:WaterParam
 @group(0) @binding(${T.dispatch}) var<storage,read_write> tileDispatch:array<u32>;
 @group(0) @binding(${T.grown}) var<storage,read_write> tileGrown:array<u32>;
 @group(0) @binding(${T.draws}) var<storage,read_write> tileDraws:array<u32>;
-var<workgroup> holdsWater:atomic<u32>;
+// What the pixels of the tile hold: 1 water, 2 no surface.
+var<workgroup> tileHolds:atomic<u32>;
 // Water stands at the pixel: nearer than the scene, or where the water's depth was drawn with none of the scene's in it (\`water.filters.w\`),
 // as near, what the shading draws too.
-fn holdsWaterAt(at:vec2i)->bool{
+fn holdsWaterAt(at:vec2i,scene:f32)->bool{
  let z=textureLoad(waterDepthTexture,at,0);
- let scene=textureLoad(opaqueDepth,at,0);
  return z>scene||(water.filters.w!=0u&&z==scene&&z>0.0);
 }
 fn tileMarked(tile:vec2u)->bool{
@@ -64,14 +64,21 @@ fn clearWaterId(pixel:vec2u){
 /** The tiles marked, and the list grown by one tile. */
 const TILE_MARKS = `@compute @workgroup_size(${WATER_TILE_PIXELS},${WATER_TILE_PIXELS})
 fn csWaterMark(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- if(lane==0u){atomicStore(&holdsWater,0u);}
+ if(lane==0u){atomicStore(&tileHolds,0u);}
  workgroupBarrier();
  let size=water.tiles.zw;
- if(all(id.xy<size)&&holdsWaterAt(vec2i(id.xy))){atomicOr(&holdsWater,1u);}
+ if(all(id.xy<size)){
+  let behind=textureLoad(opaqueDepth,vec2i(id.xy),0);
+  let holds=select(0u,1u,holdsWaterAt(vec2i(id.xy),behind))|select(0u,2u,behind<=0.0);
+  if(holds!=0u){atomicOr(&tileHolds,holds);}
+ }
  workgroupBarrier();
- if(lane==0u&&atomicLoad(&holdsWater)!=0u){
+ if(lane!=0u){return;}
+ let held=atomicLoad(&tileHolds);
+ if((held&1u)!=0u){
   let at=group.y*water.tiles.x+group.x;
   atomicOr(&tileMask[at>>5u],1u<<(at&31u));
+  if(held==3u){atomicOr(&tileMask[arrayLength(&tileMask)/2u+(at>>5u)],1u<<(at&31u));}
  }
 }
 @compute @workgroup_size(${WATER_TILE_PIXELS},${WATER_TILE_PIXELS})

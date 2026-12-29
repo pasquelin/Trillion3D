@@ -17,7 +17,10 @@ import type { ReachedBy } from './reach.ts'
 import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 import type { SwappedProgram } from '../lighting/deferred/forwardVariants.ts'
 import type { LandingGate } from '../lighting/deferred/compileLedger.ts'
-import type { TranslucentMaterialShadow } from '../lighting/direct/shadowWgsl.ts'
+import type { TranslucentMaterialShadow, TranslucentShadow } from '../lighting/direct/shadowWgsl.ts'
+import type { Clipping } from '../gpu/core/clipDistances.ts'
+import type { SurfaceProgram } from '../materials/graph/surfaceProgram.ts'
+import type { WpoSet } from '../materials/graph/wpoProgram.ts'
 import { DEPTH_FORMAT } from '../scene/targetFormats.ts'
 import {
   CULL_MODES,
@@ -88,11 +91,18 @@ export interface TransmitPipelines {
   readonly holdout: RankedPipelines
   readonly distortion: RankedPipelines
   readonly apply: PreparedPipeline<GPURenderPipeline>
+  /** The application for an image whose water tells where it read its bed, made at the first that asks it. */
+  applyPlaced(): PreparedPipeline<GPURenderPipeline>
   /** The distortion's whole chain, its accumulation's culls then its application, made once (`listSwapped`). */
   distortionChain(): readonly PreparedPipeline<unknown>[]
   readonly applyEmpty: GPUBindGroup
   distortionGroup(view: GPUBuffer, depth: GPUTextureView): GPUBindGroup
-  applyGroup(view: GPUBuffer, offsets: GPUTextureView, scene: GPUTextureView): GPUBindGroup
+  applyGroup(
+    view: GPUBuffer,
+    offsets: GPUTextureView,
+    scene: GPUTextureView,
+    place: GPUTextureView,
+  ): GPUBindGroup
   precompile(reached: {
     responsive: boolean
     refracts: boolean
@@ -114,6 +124,7 @@ export const DISTORTION_BINDINGS = {
   offsets: 12,
   scene: 13,
   sampler: 14,
+  place: 15,
 } as const
 
 /** Whether `device` was granted dual-source blending (`requestExplorerDevice`): a transmissive
@@ -137,6 +148,16 @@ export type FrontStagePipelines = RankedPipelines & {
    *  `splitStage`): the base colour alone, tested equal over the depth the first wrote; none where
    *  one pass holds the layer. Compiled with the set. */
   readonly base?: FrontStagePipelines
+}
+
+/** What the layers' mark of the shadow pages is made of, the same for every program of a pass
+ *  (`../modules/shadows/pagedShadow/layerMarks/layerMarksStage.ts`, which holds its stages by this record): how the programs cut, the graphs
+ *  their items wear, those that move their vertices, and how they read their shadows. */
+export type LayerMarkSource = {
+  readonly clipping?: Clipping
+  readonly graphs: readonly SurfaceProgram[]
+  readonly offsets: WpoSet
+  readonly translucentShadow: TranslucentShadow
 }
 
 /** What a transparent pass compiles per blend variant (`variantOf`: a blending mode in a lighting program): each
@@ -240,6 +261,8 @@ export interface BlendModePipelines extends RankedPipelines {
   front(outputs: FrontOutputs, cut?: boolean, shaded?: boolean): FrontStagePipelines
   /** The radiance mark stage's, every program's the same (`radianceMark.ts`). */
   readonly radianceMark: FrontStagePipelines
+  /** What the mark of the shadow pages the layers read is made of (`LayerMarkSource`), every program's the same. */
+  readonly layerMarks: LayerMarkSource
   /** The translucent object shadows' depth stage's, every program's the same (`../modules/shadows/perObject/objectShadowDepths.ts`). */
   readonly objectShadow: FrontStagePipelines
   /** Whether that stage is the variant that does not draw the water's surface inside an exclusion volume (its pass binds the volumes' table in the water group). */

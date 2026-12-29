@@ -129,6 +129,7 @@ function writeViewHeader(view: ViewWords, inputs: ViewInputs, count: number, sun
     perspective,
   )
   writeScreenWords(view, inputs, s.viewToClip, perspective)
+  u[PAGED_SHADOW_PROJECTION_VIEW_WORD.integrates] = inputs.integrates ? 1 : 0
   // The rays and steps of a sun's trace, then a local light's.
   const rays = PAGED_SHADOW_PROJECTION_VIEW_WORD.traceRays,
     trace = inputs.trace ?? PAGED_SHADOW_DEFAULT_SHADOWS

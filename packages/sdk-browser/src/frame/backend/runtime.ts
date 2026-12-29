@@ -1,3 +1,4 @@
+import { bindMeshFiles } from '../../lighting/meshLight.ts'
 import { signalWith } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import type { ComposeState } from '../../placement/compose/gpuComposeState.ts'
 import type { RootWorlds } from '../../placement/roots/rootWorlds.ts'
@@ -17,6 +18,7 @@ import { BOUNCE_CAPABILITY } from '../prepare/bounce.ts'
 import type { EngineCapabilities } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { SkyLightState } from '../render/skyLightState.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
+import { followLateActors } from '../prepare/lateActors.ts'
 import { createWebgpuPagesServices, type WebgpuPagesServices } from './services.ts'
 import { createWebgpuDiagnostics } from '../../diagnostic/events/frameEvents.ts'
 import { createWebgpuBlendState, type WebgpuBlendState } from '../../blend/state.ts'
@@ -220,5 +222,8 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
       ...blendState.blendGpu,
     ],
   }
-  return { ...core, services: createWebgpuPagesServices(core) }
+  const rt = { ...core, services: createWebgpuPagesServices(core) }
+  bindMeshFiles(rt)
+  followLateActors(rt)
+  return rt
 }

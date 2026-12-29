@@ -1,5 +1,7 @@
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { createTaaLayout, type UpdateShape } from './bindingsWgsl.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
+import { followLanding, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
+import { createTaaLayout, formOf, type UpdateShape } from './bindingsWgsl.ts'
 import { taaResolveShader } from './resolveWgsl.ts'
 import { FULL_PRECISION, HALF_PRECISION } from './colorSpaceWgsl.ts'
 import { historyFormatsOf, refusePackedFormats, type HistoryFormats } from './historyShape.ts'
@@ -14,12 +16,14 @@ const storageTextures = (filtered: boolean, half: boolean, viewed: boolean) =>
 
 /** A history update compiled with or without the display layers, the half-size image and the
  *  diagnostic view's target, as an execution runs it: its layout, its stage, the tile a workgroup
- *  covers, and whether it stores a view to the view's target (`viewed`, `viewOut`). */
+ *  covers, whether it stores a view to the view's target (`viewed`, `viewOut`) and whether it takes the water's samples
+ *  where they were read (`placed`). */
 export interface Update {
   readonly layout: GPUBindGroupLayout
   readonly stage: ReturnType<typeof preparedComputeStage>
   readonly tile: readonly [number, number]
   readonly viewed: boolean
+  readonly placed: boolean
 }
 
 /** What the updates are made for: `execution`, its 32-bit one where the device refused its 16-bit
@@ -37,11 +41,11 @@ function makeUpdate(
   formats: HistoryFormats,
   layouts: Map<string, GPUBindGroupLayout>,
   key: string,
-  shape: Pick<UpdateShape, 'filtered' | 'half' | 'viewed'>,
+  shape: Pick<UpdateShape, 'filtered' | 'half' | 'viewed' | 'placed'>,
   run: TaaExecution,
 ): Update {
-  const { filtered, half, viewed = false } = shape
-  const layoutKey = `${filtered} ${half}${viewed ? ' viewed' : ''}`
+  const { filtered, half, viewed = false, placed = false } = shape
+  const layoutKey = `${filtered} ${half} ${viewed}`
   let layout = layouts.get(layoutKey)
   if (!layout)
     layouts.set(
@@ -58,6 +62,7 @@ function makeUpdate(
     layout,
     tile: updateTileOf(run.wave),
     viewed,
+    placed,
     stage: preparedComputeStage(
       device,
       device.createPipelineLayout({ bindGroupLayouts: [layout] }),
@@ -67,8 +72,10 @@ function makeUpdate(
           validity: formats.validity,
           half,
           viewed,
+          placed,
           wave: run.wave,
           precision,
+          oneTap: run.oneTap,
         }),
       }),
       'resolve',
@@ -84,22 +91,35 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
   const made = new Map<string, Update>()
   /** The updates whose off-frame compile failed: not asked again. */
   const refused = new Set<string>()
+  let placedRefused: ((filtered: boolean, half: boolean) => void) | undefined
   return {
-    /** The update of layers, half-size image and view's target (`viewed`) as `run` executes it,
-     *  asked (the frames held on it) when it is `state.execution`'s without layers nor view, else
+    /** `told` each update that takes the samples' places the device refused. */
+    onPlacedRefused(told: typeof placedRefused) {
+      placedRefused = told
+    },
+    /** The update of layers, half-size image, view's target (`viewed`) and samples' places (`placed`) as `run` executes it,
+     *  asked (the frames held on it) when it is `state.execution`'s without layers, view nor places, else
      *  compiling off the frame. */
-    variant(filtered: boolean, half: boolean, run: TaaExecution, viewed = false) {
-      const key = `${filtered} ${half} ${run.key}${viewed ? ' viewed' : ''}`
+    variant(filtered: boolean, half: boolean, run: TaaExecution, viewed = false, placed = false) {
+      const key = `${filtered} ${half} ${run.key}${formOf({ viewed, placed })}`
       let held = made.get(key)
       if (held || refused.has(key)) return held
-      held = makeUpdate(device, state.formats, layouts, key, { filtered, half, viewed }, run)
+      held = makeUpdate(
+        device,
+        state.formats,
+        layouts,
+        key,
+        { filtered, half, viewed, placed },
+        run,
+      )
       made.set(key, held)
-      if (run === state.execution && !filtered && !viewed) held.stage.ask()
+      if (run === state.execution && !filtered && !viewed && !placed) held.stage.ask()
       else
         held.stage.prepare().catch(() => {
           // Left without it, never an unhandled rejection.
           refused.add(key)
           made.delete(key)
+          if (placed) placedRefused?.(filtered, half)
         })
       return held
     },
@@ -116,13 +136,46 @@ function createUpdates(device: GPUDevice, state: UpdateState) {
 function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
   if (execution.half)
     return {
-      execution: taaExecutionOf(device, !!execution.wave, execution.wave?.lanes ?? 0, false),
+      execution: taaExecutionOf(
+        device,
+        !!execution.wave,
+        execution.wave?.lanes ?? 0,
+        false,
+        execution.oneTap,
+      ),
       formats,
     }
-  if (execution.wave) return { execution: taaExecutionOf(device, false, 0, false), formats }
+  if (execution.wave)
+    return { execution: taaExecutionOf(device, false, 0, false, execution.oneTap), formats }
   refusePackedFormats(device.features)
   const core = historyFormatsOf(device.features, false)
   return core === formats ? undefined : { execution, formats: core }
+}
+
+/** `update` where its programs are compiled. */
+const readied = (update: Update | undefined) => (update?.stage.ready ? update : undefined)
+
+/** The update `createTaaResolves`' `of` gives, in the form that takes the water's samples where they were read, as the pass executes it
+ *  where the device refused `run`'s; none until it is compiled, `gate` told once it is: a view that stands is drawn again with it. */
+const createPlacedOf = (
+  device: GPUDevice,
+  state: UpdateState,
+  updates: ReturnType<typeof createUpdates>,
+) => {
+  let waiting: LandingGate | undefined
+  const placedOf = (filtered: boolean, half: boolean, run: TaaExecution, gate = waiting) => {
+    const by = (execution: TaaExecution) => updates.variant(filtered, half, execution, false, true)
+    const held = by(run) ?? (run === state.execution ? undefined : by(state.execution))
+    waiting = gate
+    if (held && gate) followLanding(device, held.stage, gate, CAUSE.programLanded)
+    return readied(held)
+  }
+  // A view that stands asks nothing more: the one that stands in for a refused update is asked at its refusal, and draws the view again at
+  // once where it is compiled already (`followLanding` follows a compile alone).
+  updates.onPlacedRefused((filtered, half) => {
+    if (placedOf(filtered, half, state.execution)) waiting?.resourcesChanged(CAUSE.programLanded)
+  })
+  return placedOf
 }
 
 /**
@@ -142,10 +195,8 @@ function fallbackOf(device: GPUDevice, { execution, formats }: UpdateState) {
  * (`refusePackedFormats`).
  */
 export async function createTaaResolves(device: GPUDevice, initial: TaaExecution, packed: boolean) {
-  const state: UpdateState = {
-    execution: initial,
-    formats: historyFormatsOf(device.features, packed),
-  }
+  const formats = historyFormatsOf(device.features, packed)
+  const state: UpdateState = { execution: initial, formats }
   const updates = createUpdates(device, state)
   const fits = (filtered: boolean, half: boolean, viewed = false) =>
     storageTextures(filtered, half, viewed) <=
@@ -185,7 +236,7 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
       return shown && shown.stage.ready ? shown : of(filtered, half, run)
     }
     const held = updates.variant(filtered, half, run)
-    if (held?.stage.ready) return held
+    if (readied(held)) return held
     if (run !== state.execution) return of(filtered, half, state.execution)
     return filtered ? undefined : held
   }
@@ -197,6 +248,7 @@ export async function createTaaResolves(device: GPUDevice, initial: TaaExecution
      *  half-size image) or of a larger one run, compiled off the frame. */
     ask: (half: boolean) => void updates.variant(false, half && halfFits, state.execution),
     of,
+    placedOf: createPlacedOf(device, state, updates),
   }
 }
 

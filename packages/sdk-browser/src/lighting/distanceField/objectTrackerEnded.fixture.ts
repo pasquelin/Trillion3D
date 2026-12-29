@@ -134,6 +134,24 @@ const tableOf = (tracker: ReturnType<typeof createObjectTracker>, roots: readonl
     world: Array.from(entry.world),
   }))
 
+/** The regions of the shown placements a frame has composited again, for each cache, in one order: those `tracker` names, and those
+ *  of the copies it hands over, their mesh's field just landed. */
+function regionsOf(tracker: ReturnType<typeof createObjectTracker>) {
+  const hidden = new Set(
+    tracker.objects.filter((entry) => !entry.visible).map(({ box }) => `${box}`),
+  )
+  const caches = tracker.takeModified().map((boxes) => {
+    const each = Array.from(
+      { length: boxes.length / 6 },
+      (_, k) => `${boxes.slice(6 * k, 6 * k + 6)}`,
+    )
+    return new Set(each.filter((box) => !hidden.has(box)))
+  })
+  while (tracker.refined())
+    tracker.refined()!(({ box, moving }) => void caches[Number(moving)].add(`${box}`))
+  return caches.map((boxes) => [...boxes].sort())
+}
+
 /** Two trackers over `w`: `placed`, told the builds that end, and `whole`, which reads the roots
  *  again as a whole at each one, as the scene did — its epoch the builds' version. */
 export function pair(w: World) {
@@ -150,7 +168,7 @@ export function pair(w: World) {
   }
   const same = (step: string) => {
     assert.deepEqual(tableOf(placed, w.roots), tableOf(whole, w.roots), `${step}: the placements`)
-    assert.deepEqual(placed.takeModified(), whole.takeModified(), `${step}: the regions named`)
+    assert.deepEqual(regionsOf(placed), regionsOf(whole), `${step}: the regions named`)
     const written = new Set(whole.takeUpload())
     for (const at of placed.takeUpload())
       assert.ok(written.has(at), `${step}: record ${at} written where the whole read writes it`)

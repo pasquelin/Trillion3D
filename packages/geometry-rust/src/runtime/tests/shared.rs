@@ -31,6 +31,7 @@ fn alone_as(positions: &[f32], indices: &[u32], attributes: &[Attribute], levels
         deformation: &deformation,
         ordered: false,
         levels,
+        quick: false,
     };
     cut(&drawn).expect("cut")
 }

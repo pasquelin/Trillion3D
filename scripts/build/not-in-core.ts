@@ -41,7 +41,7 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/world/fields/fieldCheck.js',
       'sdk-core/src/world/fields/fieldRanges.js',
       'sdk-core/src/world/fields/fieldTables.js',
-      // Moved out of the fields (416e042fbb), core by nature: the world options each family holds
+      // Moved out of the fields (3dd0c77647), core by nature: the world options each family holds
       // beside its rules (`PLACED_IN`), which every world reads as its rules resolve at
       // `createWorld` (`session/world/ruledSwitches.ts`).
       'sdk-core/src/runtime/placedOptions.js',
@@ -106,7 +106,7 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
       // The engine's one way to say an error it goes on past, on that log and to the page's
       // window (`reportUncaught`), which a world's frame, the interactive loop, the frame
       // scheduler, the session handle and the physics' and terrain's page handlers run: no
-      // instrument, the log's own report. Moved out of the instruments (89fe58e332), core by nature.
+      // instrument, the log's own report. Moved out of the instruments (198300a1ae), core by nature.
       'sdk-browser/src/session/thrown.js',
       // `presentationColorDiagnostic`, which every world runs.
       'sdk-browser/src/diagnostic/events/presentationDiagnostic.js',
@@ -224,6 +224,9 @@ export const NOT_IN_CORE: readonly NotInCore[] = [
     under: [
       'sdk-core/src/bounce/viewProbeResolve.js',
       'sdk-core/src/contracts/reflectionResolve.js',
+      'sdk-core/src/contracts/fieldSkyOcclusionResolve.js',
+      'sdk-core/src/contracts/hitShadingResolve.js',
+      'sdk-core/src/contracts/meshFieldTraceResolve.js',
     ],
     held: [],
   },

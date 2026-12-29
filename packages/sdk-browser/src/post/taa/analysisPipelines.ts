@@ -350,24 +350,10 @@ const shapeStagesOf =
 /** The dispatches that read the translucency, made again for layers drawn smaller (`lazyStagesOf`). */
 type ReducedDispatch = 'reject' | 'relaxation'
 
-/**
- * The programs made at the first ask, off the frame, each held under its key in one map: the nearest velocity that also flattens the
- * motion of a blur of a variant (`fused`, its own module), and the two steps that read the translucency the image was composed with, for
- * layers drawn smaller than the image (`reduced`, `TaaInputs.reducedTranslucency`): their own text, which reads the layers bilinear
- * (`layersRead`) — a share of 100 never builds them, and keeps the programs it had. The shading rejection's is by its variant and whether
- * the history resurrects, the relaxation's alone.
- */
-function lazyStagesOf(
-  device: GPUDevice,
-  layouts: AnalysisLayouts,
-  { guide, measure }: AnalysisFormats,
-  half: boolean,
-  wave: Wave | undefined,
-) {
+/** The programs made at the first dispatch that asks them, one a key. */
+function stageCache(device: GPUDevice) {
   const held = new Map<string, PreparedStage>()
-  // The texels a lane of the shading rejection holds on this device, the same as the main modules'.
-  const rows = laneRowsOf(device.limits)
-  const lazily = (
+  return (
     key: string,
     layout: GPUBindGroupLayout,
     label: string,
@@ -382,6 +368,25 @@ function lazyStagesOf(
     }
     return stage
   }
+}
+
+/**
+ * The programs made at the first ask, off the frame, each held under its key in one map: the nearest velocity that also flattens the
+ * motion of a blur of a variant (`fused`, its own module), and the two steps that read the translucency the image was composed with, for
+ * layers drawn smaller than the image (`reduced`, `TaaInputs.reducedTranslucency`): their own text, which reads the layers bilinear
+ * (`layersRead`) — a share of 100 never builds them, and keeps the programs it had. The shading rejection's is by its variant and whether
+ * the history resurrects, the relaxation's alone; its own too is the rejection that seeks the edges of what moves (`TaaInputs.seeks`).
+ */
+function lazyStagesOf(
+  device: GPUDevice,
+  layouts: AnalysisLayouts,
+  { guide, measure }: AnalysisFormats,
+  half: boolean,
+  wave: Wave | undefined,
+) {
+  // The texels a lane of the shading rejection holds on this device, the same as the main modules'.
+  const rows = laneRowsOf(device.limits)
+  const lazily = stageCache(device)
   return {
     fused: (variant: BlurVariant) =>
       lazily(
@@ -391,7 +396,14 @@ function lazyStagesOf(
         () => velocityShader(variant),
         'nearestVelocity',
       ),
-    reduced: (name: ReducedDispatch, resurrects: boolean, variant: number, step: AnalysisStep) => {
+    reduced: (
+      name: ReducedDispatch,
+      resurrects: boolean,
+      variant: number,
+      step: AnalysisStep,
+      smaller = true,
+      seeks = false,
+    ) => {
       if (name === 'relaxation')
         return lazily(
           'reduced relaxation',
@@ -403,10 +415,10 @@ function lazyStagesOf(
       const precise = half && (variant & 1) !== 0,
         runAs = (variant & 2) !== 0 ? wave : undefined
       return lazily(
-        `reduced reject ${variant} ${resurrects} ${rows} ${step}`,
+        `reject ${smaller} ${seeks} ${variant} ${resurrects} ${rows} ${step}`,
         layouts.rejectShading,
-        'TAA_REJECT_SHADING reduced',
-        () => rejectShadingShader(guide, precise, runAs, true, rows),
+        `TAA_REJECT_SHADING${smaller ? ' reduced' : ''}${seeks ? ' seeking' : ''}`,
+        () => rejectShadingShader(guide, precise, runAs, smaller, rows, seeks),
         'rejectShading',
         rejectionConstants(resurrects, step),
       )

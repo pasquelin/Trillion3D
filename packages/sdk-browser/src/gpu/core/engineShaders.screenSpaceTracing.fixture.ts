@@ -41,6 +41,7 @@ export const SCREEN_SPACE_TRACING_SHADERS: Record<string, string> = {
   SCREEN_SPACE_DENOISE_ACCUMULATION_REFLECTIONS: denoiseAccumulationWgsl('reflections'),
   SCREEN_SPACE_DENOISE_ACCUMULATION_INDIRECT: denoiseAccumulationWgsl('indirect'),
   SCREEN_SPACE_DENOISE_KEEP: keepWgsl(),
+  SCREEN_SPACE_DENOISE_KEEP_DEPTH: keepWgsl(false),
   ...Object.fromEntries(
     [1, 2, 3, 4].map((level) => [`SCREEN_SPACE_DIFFUSE_${level}`, diffuseWgsl(level)]),
   ),

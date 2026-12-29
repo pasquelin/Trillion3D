@@ -37,8 +37,8 @@ import {
  *
  * THE REFRACTION. What lies behind the water is read on a copy of the scene at
  * `thinWaterRefractionDownsample` times fewer pixels a side (1 or 2). The ray the water bends is followed
- * under the surface to the first thing it meets, in at most `thinWaterRefractionReads` reads, `thinWaterRefractionStride` pixels
- * apart (counted in a view 1080 pixels high) where that many allow it; the depth pyramid spares the reads of the way nothing stands near. With
+ * under the surface to the first thing it meets, at `thinWaterRefractionReads` places at most, `thinWaterRefractionStride` pixels
+ * apart (counted in a view 1080 pixels high) where that many allow it, and a few more reads close to an object's edge; the depth pyramid spares the reads of the way nothing stands near. With
  * `thinWaterRefractionCulling`, the pixels where the refraction would show nothing worth the cost are
  * skipped: those farther than `thinWaterRefractionDistanceCulling` metres from the camera, whose Fresnel
  * reflection is above `thinWaterRefractionFresnelCulling`, or where the water is deeper than
@@ -58,11 +58,12 @@ import {
  * THE PASSES. `thinWaterDepthPrepass` draws the water's depth first, `thinWaterTiledComposite`
  * restricts the reflection composite to the 8 by 8 tiles that hold water, and `thinWaterTiledSceneColorCopy`
  * every pass that writes over the scene: the water reads the scene where it was lit, no copy of it is made. The
- * scene is copied whole without the depth prepass, with `thinWaterRefractionDownsample` at 2, with the fog laid
- * behind the water, and for a camera the surface may cross. The image is the same either way. `thinWaterWaveOps`
+ * scene is copied whole without the depth prepass, with `thinWaterRefractionDownsample` at 2, where a fog is laid over
+ * the surfaces behind the water, and for a camera the surface may cross. The image is the same either way. `thinWaterWaveOps`
  * lists those tiles with subgroup operations where the device grants them.
+ * `thinWaterSteadyBed` keeps the edges of the bed steady in an image drawn smaller than its display, for GPU time.
  * `thinWaterUnderwaterFogWhenCameraIsAboveWater` lays the height fog on the scene copy behind the water, at the depths of the copy,
- * even when the camera is above the water.
+ * even when the camera is above the water. The sky seen through the water where no surface lies behind it takes its fog without this.
  *
  * THE CAMERA AND THE WATER. Each image the camera is tested against the water bodies (the surfaces whose material is thin water, a
  * body being the volume under the footprint of the surface, down to its depth (`mesh.waterBody.depth`), up to the surface at rest and its crest, the highest of its waves, `mesh.waves`; only a body with an underwater material, `mesh.waterBody.underwaterPostProcess`, is weighed, ranked by `mesh.waterBody.overlapPriority`, and a body is skipped where the camera stands inside a `WaterExclusionVolume` (`object.waterExclusion()`) that excludes it):
@@ -123,6 +124,9 @@ const REFRACTION_RULES = /* @__PURE__ */ (() =>
       'thinWaterRefractionDepthCullingFadeRange',
       1,
     ),
+    /** Whether the edges of what lies under the water stay steady and unbroken in an image drawn
+     *  smaller than its display; false by default. @defaultValue false */
+    thinWaterSteadyBed: flag('thinWaterSteadyBed', false),
   }))()
 
 /** The water's run-time settings by field, each with its default. */
@@ -223,10 +227,9 @@ export const THIN_WATER_RULES = /* @__PURE__ */ (() =>
     /** Metres of water past which the light pattern of the waves has faded out, from 0; 12 by
      *  default, 0 draws none. Takes a finite number of at least 0. @defaultValue 12 */
     thinWaterCausticsDepth: nonNegative('thinWaterCausticsDepth', 12),
-    /** Whether fine ripples slide over the water its waves carry (a mesh whose `waves` is set,
-     *  waves of its own or none): they turn its surface, for its reflection and its refraction, and
-     *  the light pattern of `thinWaterCaustics` follows them; false by default. @defaultValue
-     *  false */
+    /** Whether fine ripples slide over the thin water, on the waves of a mesh whose `waves` is set,
+     *  flat on one without: they turn its surface, for its reflection and its refraction, and the
+     *  light pattern of `thinWaterCaustics` follows them; false by default. @defaultValue false */
     thinWaterRipples: flag('thinWaterRipples', false),
     /** How steep the fine ripples are: the root mean square of their slope, from 0 (flat) to 1; 0.1
      *  by default. Takes a number from 0 to 1. @defaultValue 0.1 */

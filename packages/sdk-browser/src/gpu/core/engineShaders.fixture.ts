@@ -30,6 +30,7 @@ import { SKY_LIGHT_TRACED_SHADERS } from './engineShaders.skyLightTraced.fixture
 import { SAMPLED_LIGHTS_SHADERS } from './engineShaders.manyLights.fixture.ts'
 import { SCREEN_SPACE_TRACING_SHADERS } from './engineShaders.screenSpaceTracing.fixture.ts'
 import { PLANAR_REFLECTION_SHADERS } from './engineShaders.planarReflection.fixture.ts'
+import { REFLECTION_DEBUG_SHADERS } from './engineShaders.reflectionDebug.fixture.ts'
 import { MARKED_DEPTH_SHADERS } from './engineShaders.markedDepth.fixture.ts'
 import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
@@ -39,11 +40,14 @@ import { BLEND_SHADER } from './shaderTexts.fixture.ts'
 import {
   SUN_SHADOW_WGSL,
   waterCopyShader,
+  waterFogCopyShader,
   waterMaskShader,
   causticDrawShader,
   causticReachShader,
   rippleImageShader,
+  waterBedMotionWgsl,
   waterLevelShader,
+  waterMoversWgsl,
   waterTileKernels,
 } from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -115,10 +119,14 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SHADE_GROUND_COVER: shadeShader({ graph: groundCoverProgram() }),
   BLEND_SHADER,
   WATER_COPY: waterCopyShader(),
+  WATER_FOG_COPY: waterFogCopyShader(true),
+  WATER_FOG_COPY_NO_FOG_SPHERE: waterFogCopyShader(false),
   WATER_MASK: waterMaskShader(),
   WATER_SUN_SHADOW: wgslModule(SUN_SHADOW_WGSL),
   WATER_TILES: waterTileKernels(false),
   WATER_TILES_WAVED: waterTileKernels(true),
+  WATER_BED_MOTION: waterBedMotionWgsl(),
+  WATER_MOVERS: waterMoversWgsl(),
   WATER_CAUSTIC_DRAW: causticDrawShader(),
   WATER_CAUSTIC_DRAW_RIPPLES: causticDrawShader(true),
   WATER_RIPPLE_IMAGE: rippleImageShader(),
@@ -169,6 +177,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SURFACE_REWRITE_CODE: REWRITE_CODE,
   ...SKY_SHADERS,
   ...LIGHTING_SHADERS,
+  ...REFLECTION_DEBUG_SHADERS,
   // The modules the project switch makes (`../clipDistances.ts`): the plane's distance, or the pixel's test.
   VIS_CLIP: visShader({ clipping: 'distance' }),
   VIS_MASKED: visShader({ masks: maskGraphSets().camera }),

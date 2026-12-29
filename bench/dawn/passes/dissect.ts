@@ -10,6 +10,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { measureOutput } from '../../core/paths.ts'
 import { childArgs, withoutOption } from '../runs/childArgs.ts'
+import { cutModule, type SeenModule } from './cutModule.ts'
 import type { DissectSpec } from './dissectHooks.ts'
 import { dissectText, stepsOf, variantLine, type Variant } from './dissectReport.ts'
 import { stamp, type BenchOptions } from '../runs/options.ts'
@@ -182,26 +183,6 @@ function numbersOf(play: BenchPlay, pass: string, cut: string | null): Variant {
   }
 }
 
-/** A module a pass runs, as the listing play saw it: its hash, its cuts, the times it was set. */
-export type SeenModule = { hash: string; cuts: string[]; count: number }
-
-/**
- * The module of `pass` a dissect cuts, among `modules` (those holding cuts, the most set first): the
- * one the pass sets most, the one its segment runs; or, `cut` named (`--dissect-cut`), the one set
- * most whose cuts hold that name — a pass that runs several kernels, each with its own cuts —,
- * refused by name where none does.
- */
-export function cutModule(modules: readonly SeenModule[], pass: string, cut?: string) {
-  const found = cut === undefined ? modules[0] : modules.find(({ cuts }) => cuts.includes(cut))
-  if (!found)
-    throw new Error(
-      `BENCH_DISSECT_CUT: no shader of "${pass}" holds a cut "${cut}" (its modules' cuts: ${modules
-        .map(({ hash, cuts }) => `${hash} ${cuts.join(' ')}`)
-        .join('; ')})`,
-    )
-  return found
-}
-
 /** Dissects `pass` on the first measured segment of the run's scenario, or the one named
  *  `segmentName`. Resolves to the report's path. */
 export async function dissect(options: BenchOptions, pass: string, segmentName?: string) {
@@ -219,13 +200,14 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       quality: {},
       scale: null,
     })
+    const plays = [listing]
     const quality = listedQuality(listing)
     if (quality.BENCH_QUALITY_GROUPS)
       console.error(`dissect: the plays after it at its levels, ${quality.BENCH_QUALITY_GROUPS}`)
     const scale = listedScale(listing, options.scale)
     if (scale !== null) console.error(`dissect: the plays after it at its render scale, ${scale}`)
     // The module the pass sets most is the one the segment runs; the others are variants it met less.
-    const byHash = new Map<string, { hash: string; cuts: string[]; count: number }>()
+    const byHash = new Map<string, SeenModule>()
     for (const m of Object.values(listing.dissect).flat()) {
       const held = byHash.get(m.hash)
       if (held) held.count += m.count
@@ -243,8 +225,8 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       )
     }
     const { hash, cuts } = cutModule(modules, pass, options.dissectCut)
-    const run = (cut: string | null) =>
-      playVariant(
+    const run = async (cut: string | null) => {
+      const play = await playVariant(
         options,
         scenario,
         { pass, hash, cut },
@@ -252,6 +234,9 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
         { listing: false, quality, scale },
         cut === null ? VARIANT_TRIES : CUT_TRIES,
       )
+      plays.push(play)
+      return play
+    }
     const variants: Variant[] = []
     // Each play's numbers said as it ends: a run stopped before its report keeps what it measured.
     const keep = (variant: Variant) => {
@@ -280,16 +265,28 @@ export async function dissect(options: BenchOptions, pass: string, segmentName?:
       throw new Error(`BENCH_DISSECT: no cut of "${pass}" played (${failed.join(', ')})`)
     const result = stepsOf(kept, variants)
     const stem = join(out, `${stamp()}-dissect-${pass.replace(/\W+/g, '-')}`)
-    writeFileSync(`${stem}.md`, dissectText(pass, segment.name, result, variants, failed))
+    // What its plays failed: the times of a scene without its physics are not the scene's.
+    const errors = [...new Set(plays.flatMap((play) => play.errors))]
+    const text = dissectText(pass, segment.name, result, variants, failed, errors)
+    writeFileSync(`${stem}.md`, text)
     writeFileSync(
       `${stem}.json`,
       JSON.stringify(
-        { pass, segment: segment.name, module: hash, cuts: kept, failed, ...result, variants },
+        {
+          pass,
+          segment: segment.name,
+          module: hash,
+          cuts: kept,
+          failed,
+          errors,
+          ...result,
+          variants,
+        },
         null,
         1,
       ),
     )
-    return { stem, text: dissectText(pass, segment.name, result, variants, failed) }
+    return { stem, text, errors }
   } finally {
     rmSync(scenario, { force: true })
   }

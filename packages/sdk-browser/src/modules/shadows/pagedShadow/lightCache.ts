@@ -227,6 +227,8 @@ export class PagedShadowLightCache {
   useCover = false
   seenThisFrame = false
   lastSeenFrame = 0
+  /** Whether no light referenced it in the last frame planned: its pages kept, none asked. */
+  unreferenced = false
   readonly mapCaches: PagedShadowMapCache[]
   /** Whether the light was distant when it was last set up, none before: the part of a local light's
    *  key that is its entry's alone (its pose is the light's, `pagedShadowLightPose`). */
@@ -257,6 +259,14 @@ export class PagedShadowLightCache {
     this.typeTag = typeTag
     this.key = pagedShadowCacheKey(lightId, view, typeTag)
     this.mapCaches = Array.from({ length: mapCount }, () => new PagedShadowMapCache())
+  }
+
+  /** Whether every map of the light, at the id it now has, goes on with the pages it had last frame. */
+  keepsPages() {
+    if (this.prevMapId < 0) return false
+    for (let i = 0; i < this.mapCaches.length; i++)
+      if ((this.mapCaches[i].nextMaps.flags & PAGED_SHADOW_NEXT_KEEPS_PAGES) === 0) return false
+    return true
   }
 
   markRendered(frameIndex: number) {

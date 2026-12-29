@@ -72,6 +72,8 @@ const VIEW = fieldLayout('PagedShadowProjectionView', [
   ['depthFromDeviceZ', 'vec4f'],
   ['screenRayScale', 'vec4f'],
   ['inverseHalfFovTangent', 'f32'],
+  // Whether the images are averaged over time (`PagedShadowProjectionFrame.integrates`), in the header's padding.
+  ['integrates', 'u32'],
   ['viewPixels', 'vec4f'],
   ['projectionRect', 'vec4i'],
   ['traceRays', 'vec4u'],

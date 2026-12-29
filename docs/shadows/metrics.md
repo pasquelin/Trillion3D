@@ -87,14 +87,28 @@ receiver's plane (depth with the normal), the normal, the shadow value. Pixels w
 ## The penumbra of a sun of no ray
 
 Where the suns trace no ray (`shadowRayCountDirectional` 0, every level's default), their filtered read draws an
-edge one to two pixels wide; the penumbra their disk spreads (`angularRadius`) is drawn in the screen once the masks hold
-every shadow laid before the denoise, whatever `shadowDenoise` says (`pagedShadow/denoise/penumbraWgsl.ts`, the pass
-`pagedShadow.denoise` on the tiles of `pagedShadow.denoise.tiles`): its half width across the light the mean occluder distance of the
-shadowed pixels whose penumbra reaches the pixel times the tangent of the sun's angular radius, up to a tile (8
-pixels), hard at the contact. Its price: a 4-byte store a pixel a sun in the projection (the occluder's distance, a
-layer of the suns' mask past theirs: 4 bytes a pixel a sun of memory), the tile pass's read of the shares, and on the
-pixels of the listed tiles 17 shares read, with the distance, depth and normal of the shadowed ones, then 16 shares,
-depths and normals, about 1300 operations; two scratch layers a sun.
+edge one to two pixels wide. Where their disk (`angularRadius`) spreads a penumbra, the share is read again as the part
+of the disk the map hides (`trace/traceDiskWgsl.ts`), whatever `shadowDenoise` says: pass `pagedShadow.projection.disks`,
+on the tiles `pagedShadow.denoise.tiles` lists from the words the projection wrote of them, each with the reach of its
+widest penumbra, 32 pixels at most. Half lines of the disk, as many as `shadowSamplesPerRayDirectional` asks from 4 (the default) to 8,
+of as many texels of the map each, 7 at most: every texel hides the rings
+its own height covers, and the share is what their union leaves. The first texel lies within one of the receiver's own whatever
+the tile's reach, so a contact and a small occluder low over the ground stay sharp beside a wide penumbra; a texel of no page
+is left out of the share. Two occluders of different heights over one pixel so keep
+a penumbra each. The half lines turn with the pixel's blue noise where the temporal antialiasing averages the images,
+and stay still elsewhere. Its price, on the pixels of the listed tiles alone: 16 texels of the pool a sun at the default (at 8, 32, and 24 more where these leave the receiver
+neither wholly lit nor wholly hidden), and a word of the page table where a half line leaves its page; no layer of the mask, no scratch image, no copy. The map keeps the occluder
+nearest the sun: one wholly under another is not seen past it.
+
+A penumbra is held to 32 pixels each side of its edge, along the axes that pass them alone: under a sun low over the ground,
+whose penumbras are long along its light, their width across it stays the disk's. A tile is listed where a penumbra's strip along the
+light, as wide as the lens draws the disk there, reaches it and a lit tile lies within the same reach (`denoise/denoiseTilesWgsl.ts`).
+
+A tile learns of a penumbra from the shadow's own pixels in view. Where the edge that spreads one is out of the screen, or behind
+an object, no pixel tells it, and the filtered read's share stays. The filter over the screen this read replaced learnt of it from the
+same pixels, 8 pixels about: beside an edge 2 pixels out of the screen, both err by 36, 45 and 50 of 255 over penumbras of 8, 16 and
+32 pixels, the same share to the last bit; beside an edge in view, that filter erred by 12, 31 and 43
+(its program run on a flat wall against the exact disk), the disk's read by 1 to 2 (`trace/traceDisk.test.ts`).
 
 ## The prefiltered distant shadow
 
@@ -249,8 +263,8 @@ casters (static and dynamic merged).
 ## Marking off
 
 With `shadowMarkPixelPages` (true) off, the view marks nothing past the coarse
-pages: no pixel or froxel marking (`encodeMarking`, `viewMarking`), no water depth or transparents'
-front pass ahead of it (`pagedShadowFrontLayer.ts`). A profiling and debugging switch.
+pages: no pixel or froxel marking (`encodeMarking`, `viewMarking`), no pass of the blended layers and
+the water (`encodeLayerMarks`). A profiling and debugging switch.
 
 ## Marking from froxels
 
@@ -266,10 +280,8 @@ froxels, not pixel by pixel (`pagedShadow/froxel/`): 8-pixel screen tiles, depth
   grid cell at its centre that it reaches, the face its centre lies in, at the mip it asks.
 
 Froxel marking leaves one-page-map lights to the coarse marking, culls no pixel facing away from a
-light, takes no page dilation and marks no translucent front layer page. With
-`thinWaterDepthPrepass`, a second pass over the water's pixels (`pagedShadowBuildFroxels` over the
-water's depth, own grid and list) marks the suns' pages alone: the water takes no local-light
-shadow. A list takes at most a froxel per view pixel, held to the device's binding.
+light and takes no page dilation. The blended layers and the water are marked fragment by fragment, as
+under the pixel marking (`layerMarks/layerMarksPass.ts`). A list takes at most a froxel per view pixel, held to the device's binding.
 
 ## The projection is two passes
 
@@ -337,7 +349,10 @@ clipmap, levels `shadowFirstPersonClipmapFirstLevel` (8) to `shadowFirstPersonCl
 (`Object3D.firstPersonWorldSpaceRepresentation`, the player's body). Only those objects are drawn
 into it (`pagedShadowRenderCullCandidate`). The sun's trace reads it beside its own for every pixel not a
 first-person object's (`Object3D.firstPerson`, mark `FIRST_PERSON_SURFACE_FLAG`), the more
-shadowed taken (`pagedShadowFirstPersonTrace`). First-person pixels ask the regular clipmap
+shadowed taken (`pagedShadowFirstPersonTrace`). While no sun holds one, that second trace is compiled out
+(`PAGED_SHADOW_FIRST_PERSON`, same shares) of the pass of the suns that trace no ray over the opaque surfaces, and
+of the pass of their disks. Both programs of the disks are compiled
+with the set, so an object that enters in play costs no penumbra. First-person pixels ask the regular clipmap
 `shadowFirstPersonPixelRequestBias` (2) levels coarser, never finer than level
 `shadowFirstPersonRequestMinLevelClamp` (8), and nothing where the bias is negative; a first-person
 object casts no dynamic shadow of its own. The main camera's view does not draw the

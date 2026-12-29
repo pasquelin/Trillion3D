@@ -14,6 +14,7 @@ import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
 import { flatWorld, frame, type World } from '../world/appendProof.ts'
 import type { WorldSettings } from '../world/proofWorld.ts'
+import { STEADY_FILM, sunSteps } from './waterSunSteps.ts'
 import {
   BAR,
   BARS,
@@ -34,20 +35,27 @@ export function flat(width: number, depth: number, [x, y, z]: readonly number[],
   return mesh
 }
 
-/** Pure water of index `index`, absorbing `absorption` per centimetre and nothing else, polished. */
-export function waterMaterial(absorption: readonly [number, number, number], index: number) {
+/** Pure water of index `index`, absorbing `absorption` per centimetre and scattering `scattering`, nothing by default, polished; `specular` 0 mirrors no light either. */
+export function waterMaterial(
+  absorption: readonly [number, number, number],
+  index: number,
+  scattering = 0,
+  specular?: number,
+) {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(0, 0, 0))
   g.output('opacity', g.constant(0))
-  g.output('scatteringCoefficients', g.constant(0, 0, 0))
+  g.output('scatteringCoefficients', g.constant(scattering, scattering, scattering))
   g.output('absorptionCoefficients', g.constant(...absorption))
   g.output('roughness', g.constant(0.05))
   g.output('refraction', g.constant(index))
+  if (specular !== undefined) g.output('specular', g.constant(specular))
   return material.meshStandard({ graph: g })
 }
 
 /** The floor and its bars in `world`, under the water and the fog of `kase`, dry and clear where it is none. */
 function build(world: World, kase: TargetSizeCase | undefined) {
+  world.film = STEADY_FILM
   const bar = material.meshBasic({ color: BAR }),
     middle = BARS.thick / 2
   world.scene.add(
@@ -131,7 +139,7 @@ export async function shown(
   }
 }
 
-/** The dry floor of each display, then each case, one world each. */
+/** The dry floor of each display, then each case, one world each; then the steps of the separated sun and the mask. */
 export async function run() {
   const watch = watchDevices(() => false)
   return {
@@ -139,5 +147,6 @@ export async function run() {
     wet: await inTurn(Object.entries(CASES), ([name, kase]) =>
       show(name, kase.view ?? 'corner', kase, watch),
     ),
+    sun: await sunSteps(watch),
   }
 }

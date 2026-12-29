@@ -7,8 +7,8 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 import { createCoverKeys } from '../../geometry/residency/coverKeys.ts'
 
 /** The slice of the runtime an arrival or a drop touches, with the gate keeping the cause of each
- *  resource revision; `instances` are the packed ranks of the page's placements. */
-function runtime(instances = [7]) {
+ *  resource revision; `primitives` are the ranks that name its page, one a primitive. */
+function runtime(primitives = [7]) {
   const rec = { url: 'p', triangles: 1, indexBytes: 0 } as unknown as PageRec
   const touched: number[] = []
   const causes: number[] = []
@@ -24,10 +24,10 @@ function runtime(instances = [7]) {
     layout: {
       clusters: {
         touchPage: (page: number) => touched.push(page),
-        // Every packed instance of the page's address: one record serves them all.
+        // One rank a primitive at the page's address: its placements share the record.
         instances: {
-          each(key: string, visit: (packed: number) => void) {
-            if (key === 'p') instances.forEach((packed) => visit(packed))
+          eachPrimitive(key: string, visit: (packed: number) => void) {
+            if (key === 'p') primitives.forEach((packed) => visit(packed))
             return key === 'p'
           },
         },
@@ -65,9 +65,8 @@ test('an arrival the image reads, or one with no verdict, invalidates the held f
   }
 })
 
-test("a page arriving or leaving names every placement's instance to the rank journal", () => {
-  // One record serves every placement of its primitive: each placement's cut readiness follows
-  // its own packed rank, not the first placement's.
+test('a page arriving or leaving is named to the rank journal once a primitive that holds it', () => {
+  // Two primitives share an address: each has records of its own, one for all its placements.
   const t = runtime([7, 9])
   acceptPage(t.rt, 'p', new Uint32Array([0, 1, 2]))
   assert.deepEqual(t.touched, [7, 9], 'the arrival')

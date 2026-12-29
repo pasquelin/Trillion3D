@@ -57,6 +57,7 @@ test('a declared dynamic body simulates, and its compiled node is drawn where it
     tiles,
     () => {},
     () => {},
+    scene,
   )(model)
   const moved = writer.take()
   // Commands of 9 words: the kinematic one driven by its model, the dynamic one by its node.

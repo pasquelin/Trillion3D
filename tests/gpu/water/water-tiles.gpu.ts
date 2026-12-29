@@ -1,6 +1,6 @@
 // The thin water's passes over the tiles it covers draw the image its whole copies of the scene draw, as near as two pictures drawn
 // one way are (`waterTilesPage.ts`): a puddle, water past the edge of the image and over all of it, a post at the edge of a tile, a wall
-// that hides part of the water, a quay as high as it, one water over another, and the settings of the bent ray.
+// that hides part of the water, a quay as high as it, one water over another, the sky behind the water under its fogs, and the settings of the bent ray.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -44,10 +44,15 @@ test('thin water drawn over its tiles shows what it shows over whole copies of t
   for (const { name, failed, errors, pictures } of cases) {
     assert.deepEqual([failed ?? null, errors], [null, []], name)
     const [, whole, tiled, wholeAgain, tiledAgain] = pictures as Picture[]
-    // The scene's depth, the water's colour and its depth laid on the tiles; the scene's colour and its depth copied.
-    const copies = pictures.map((picture) => picture.copies)
-    if (copies.join() !== '3,2,3,2,3')
-      failures.push(`${name}: ${copies} passes, not three then two`)
+    // The scene's depth, the water's colour and its depth laid on the tiles, and under a sky the scene kept there and its fog laid; the
+    // scene's colour and its depth copied.
+    const copies = pictures.map((picture) => picture.copies),
+      laid = CASES[name]!.sky ? 5 : 3
+    // The sky lands between two images of the first picture.
+    if (CASES[name]!.sky) copies.shift()
+    else assert.equal(copies.shift(), laid, name)
+    if (copies.join() !== `2,${laid},2,${laid}`)
+      failures.push(`${name}: ${copies} passes, not ${laid} then two`)
     // Each picture against the next, then against the next of its own way.
     const moved = [
         apart(whole!, tiled!),

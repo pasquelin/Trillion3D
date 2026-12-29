@@ -14,6 +14,7 @@
  * larger buffer, which the session grows into in place where its engine can
  * (`../growth/growth.ts`), and waits otherwise, the owner saying it by name.
  */
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { AnimationBanks } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
@@ -33,6 +34,12 @@ export type PlacementRows = {
   readonly sources?: readonly (Mesh<object> | null)[]
   /** Meshes sharing this resource, including those waiting for a placement row. */
   sourceModels?: ReadonlySet<Mesh<object>>
+  /** What placed each row of a loaded model's mesh, whose objects never enter the world: the coplanar layers order the row by
+   *  its placer's number (`../coplanar/placedSerial.ts`). None for a row of no placement. */
+  placed?: (Object3D | undefined)[]
+  /** The rows given another placer since their root last followed them, by index: each is taken out as its root is looked at
+   *  again. The row's object tells nothing, the file's mesh being the same for both placers. */
+  placedAnew?: Set<number>
   /** Sixteen column-major floats per row, written by the owner. */
   readonly matrices: Float64Array
   /** 1 where the row places the resource, 0 where it is parked. */
@@ -81,6 +88,9 @@ export type PlacementRows = {
       }
     | undefined
   )[]
+  /** Per row of a loaded model's mesh, 1 while a placement the scene holds wears that mesh so: a parked row names the file's mesh whether
+   *  its placement is hidden or gone. A column of its own, absent for any other rows; kept by a growth. */
+  taken?: Uint8Array
   /** The rows whose cell moved since a backend last linked them to the HLOD 0 cell they lie in
    *  (`../../geometry/partition/rowCells.ts`, `takeCellsMoved`): one changed list, kept by a growth. */
   cellsMoved?: ChangedRuns
@@ -148,6 +158,7 @@ const ROW_COLUMN_KINDS = {
     make: (length: number) => new Float32Array(length),
   },
   farField: { stride: 1, make: (length: number) => new Uint8Array(length) },
+  taken: { stride: 1, make: (length: number) => new Uint8Array(length) },
   rootParent: { stride: ROOT_PARENT_STRIDE, make: (length: number) => new Float32Array(length) },
   instanceData: {
     stride: INSTANCE_DATA_STRIDE,
@@ -189,6 +200,8 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
   const rows = createPlacementRows(grownLength(before?.capacity ?? 0, needed), before?.sources)
   if (before) {
     rows.sourceModels = before.sourceModels
+    rows.placed = before.placed
+    rows.placedAnew = before.placedAnew
     if (before.local) rows.local = true
     if (before.blended) rows.blended = true
     rows.matrices.set(before.matrices)
@@ -234,6 +247,16 @@ export type PlacementOf = { rows: PlacementRows; index: number }
 /** True when `placement` names a row the owner parked: its draw is skipped, its place kept. */
 export const rowParked = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.live[placement.index] === 0
+
+/** True when `placement` names a parked row nothing holds: what it drew left the scene, or nothing took it yet. Nothing of it shows
+ *  again but by what takes the row next. What is only hidden holds its row still: a cell by `cells`, a loaded model's placement by
+ *  `taken`, a mesh by `sources`. A copy past its mesh's `count` may be told held: the page may raise the count again. */
+export function rowFree(placement: PlacementOf | undefined) {
+  if (!placement || !rowParked(placement)) return false
+  const { rows, index } = placement
+  if (rows.cells) return rows.cells[index] === undefined
+  return rows.taken ? rows.taken[index] === 0 : rows.sources?.[index] === null
+}
 
 /** How `placement`'s row casts, as its mesh says (`nodeCasting`). */
 export const rowCasting = (placement: PlacementOf) => placement.rows.casting[placement.index]

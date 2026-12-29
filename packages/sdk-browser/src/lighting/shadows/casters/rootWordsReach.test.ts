@@ -17,7 +17,7 @@ import {
 import type { PageRec } from '../../../geometry/selection/types.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
 import { A, diffKernel } from './castDiffKernel.fixture.ts'
-import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
+import { MOBILITY_DEFORMS, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
 import { ROOT_WORDS_WGSL } from './rootWordsWgsl.ts'
 import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 
@@ -51,6 +51,22 @@ test('the reach of each root’s deformation is written in the buffer’s fourth
   rt.lights.mobility.touch(1)
   upload()
   assert.equal(writes.length, 0, 'a repeat is not pushed')
+})
+
+test('a placement whose pages all blend casts nothing into the maps: moving, it stales no page of them', () => {
+  const { rt, roots, upload } = rootWordsTwin(ROOTS)
+  const material = {}
+  roots[1]!.pages = [{ material, transparent: true }] // a water
+  roots[2]!.pages = [{ material, transparent: true, frosted: true }]
+  roots[3]!.pages = [{ material, transparent: true }, { material }]
+  upload()
+  const { mobility } = rt.lights
+  for (let rank = 0; rank < ROOTS; rank++) mobility.invalidate(rank)
+  upload()
+  assert.deepEqual(
+    Array.from({ length: ROOTS }, (_, rank) => mobility.words[rank]! & MOBILITY_SHADOWLESS),
+    [0, MOBILITY_SHADOWLESS, 0, 0],
+  )
 })
 
 test('a deformation’s reach marks its placement to be written; the offsets’ and a repeat do not', () => {
@@ -127,4 +143,23 @@ test('the state per view reads and writes the buffer by the room its sections ho
     { offset: 0, disableSq: 9 },
     { offset: 0, disableSq: 9 },
   ])
+})
+
+// Every growth of a world of thousands of placements walked the pages of each (#1606).
+test('the displacement of a primitive’s pages is read once an upload, whatever its placements', () => {
+  const { rt, roots, upload } = rootWordsTwin(ROOTS)
+  let read = 0
+  const pages = [
+    {
+      get material() {
+        return (read++, {})
+      },
+    },
+  ]
+  for (const root of roots) root.pages = pages
+  upload()
+  assert.equal(read, 1, 'one read for four placements')
+  for (const rank of [0, 1, 2, 3]) rt.lights.mobility.touch(rank)
+  upload()
+  assert.equal(read, 2, 'read again at the next upload')
 })

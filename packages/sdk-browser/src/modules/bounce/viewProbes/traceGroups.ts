@@ -15,10 +15,15 @@ import { COMPOSITE_BINDINGS } from './compositeWgsl.ts'
 import { CONVERT_BINDINGS } from './gatherWgsl.ts'
 import { FIXUP_BINDINGS, MIP_BINDINGS } from './gatherMipsWgsl.ts'
 import { buffers, groupOf, type GroupParts } from './groupParts.ts'
+import { headerBinding } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { hitShadedBinder } from './hitShadedStage.ts'
 import type { CastKernels, ViewProbeKernels } from './kernels.ts'
 import { INTEGRATE_BINDINGS, TILE_OVERFLOW_BINDINGS } from './integratePassWgsl.ts'
-import { OCCLUSION_BINDINGS, OCCLUSION_OVERFLOW_BINDING } from './occlusionWgsl.ts'
+import {
+  OCCLUSION_BINDINGS,
+  OCCLUSION_LISTED_BINDING,
+  OCCLUSION_OVERFLOW_BINDING,
+} from './occlusionWgsl.ts'
 import { SPATIAL_BINDINGS } from './spatialWgsl.ts'
 import { STOCHASTIC_BINDINGS } from './stochasticWgsl.ts'
 import { TEMPORAL_BINDINGS } from './temporalWgsl.ts'
@@ -156,6 +161,12 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
         vectors: inputs.vectors,
         flags: inputs.flags,
         blue: inputs.blue,
+        ...(features.amortized && {
+          ...buffers({ disocclusion: r.disocclusion, moving: r.moving }),
+          historyInfo: r.info[last],
+          historyGather: gatheredFirst(g),
+          ...(features.extraAo && { historyOpen: openFirst(g) }),
+        }),
       }),
     ),
     traceScene: groupOf(device, kernels.traceScene, [
@@ -181,8 +192,17 @@ export function traceGroups(g: GroupParts, kernels: CastKernels) {
   }
 }
 
-/** The composite into the octahedron, into the first gathered texture, the spatial passes' first input (the rays read the last
- *  image's final one, `historyGather`, before it is written again). */
+/** The texture the composite writes and the spatial filter's first pass reads: the first of the two that take turns, or, where probes reuse the
+ *  last image's light, one of its own no pass writes. A probe that reuses reads it before the composite writes it again: light read filtered was
+ *  filtered again at each image of the period, and a small lamp's grew with it (#1663). With no pass, the composite's is the final one. */
+const gatheredFirst = ({ r, ranks }: GroupParts) =>
+  (ranks.length ? r.unfiltered : undefined) ?? r.gather[0]
+/** The same of the extra ambient occlusion. */
+const openFirst = ({ r, ranks }: GroupParts) =>
+  (ranks.length ? r.unfilteredAo : undefined) ?? r.extraAo[0]
+
+/** The composite into the octahedron, into the spatial passes' first input (`gatheredFirst`; the rays read the last image's final one,
+ *  `historyGather`, before it is written again). */
 function compositeGroup(g: GroupParts, kernels: CastKernels) {
   const { device, r, inputs, features, common, records } = g
   return groupOf(
@@ -194,9 +214,9 @@ function compositeGroup(g: GroupParts, kernels: CastKernels) {
       ray: r.ray,
       radiance: r.radiance,
       hit: r.hit,
-      gather: r.gather[0],
+      gather: gatheredFirst(g),
       blue: inputs.blue,
-      ...(features.extraAo && { ao: r.extraAo[0] }),
+      ...(features.extraAo && { ao: openFirst(g) }),
       ...buffers({ moving: r.moving, brdf: r.brdf }),
     }),
   )
@@ -214,10 +234,13 @@ function spatialGroups(g: GroupParts, kernels: CastKernels) {
         ...common,
         ...records,
         ...buffers({ disocclusion: r.disocclusion, moving: r.moving, pass: rank }),
-        gatherIn: r.gather[pass % 2],
+        gatherIn: pass ? r.gather[pass % 2] : gatheredFirst(g),
         gatherOut: r.gather[1 - (pass % 2)],
         blue: inputs.blue,
-        ...(extraAo && { aoIn: r.extraAo[pass % 2], aoOut: r.extraAo[1 - (pass % 2)] }),
+        ...(extraAo && {
+          aoIn: pass ? r.extraAo[pass % 2] : openFirst(g),
+          aoOut: r.extraAo[1 - (pass % 2)],
+        }),
       }),
     ),
   )
@@ -259,6 +282,7 @@ function convertGroups(g: GroupParts, kernels: CastKernels) {
           ...common,
           parent: mips.levels[at],
           child: mips.levels[at + 1],
+          ...buffers({ counts: r.counts }),
         }),
       ),
     ),
@@ -293,7 +317,10 @@ function occlusionGroup(g: GroupParts, kernels: ViewProbeKernels) {
         nearBounce: r.nearBounce,
       }),
     }),
-    ...(g.overflow ? [{ binding: OCCLUSION_OVERFLOW_BINDING, resource: g.overflow }] : []),
+    // A closure past the first over its overflow tiles, the first over the tiles of the occlusion the placement listed.
+    g.overflow
+      ? { binding: OCCLUSION_OVERFLOW_BINDING, resource: g.overflow }
+      : { binding: OCCLUSION_LISTED_BINDING, resource: { buffer: r.occlusionList } },
   ])
 }
 
@@ -326,7 +353,12 @@ function integrationGroups(g: GroupParts, kernels: ViewProbeKernels) {
       groupOf(
         device,
         cast.stochastic,
-        namedEntries(STOCHASTIC_BINDINGS.at, { ...common, ...surface, offsets: r.offsets }),
+        namedEntries(STOCHASTIC_BINDINGS.at, {
+          ...common,
+          ...surface,
+          offsets: r.offsets,
+          ...buffers({ pixelTiles: r.pixelList }),
+        }),
       ),
     integrate: integration && integrateGroup(g, integration, tiles),
   }
@@ -358,12 +390,13 @@ function integrateGroup(
       emissiveAo: inputs.emissiveAo,
       ...buffers({
         pixels: r.pixels,
-        header: r.header,
         indices: r.indices,
         moving: r.moving,
         counts: r.counts,
       }),
       ...(tiles && buffers({ tiles: r.tileList, args: r.tileArgs })),
+      // The kept ranks of each tile: the second half of the placement's mask (`spHeaderAt`).
+      header: headerBinding(r),
     }),
   )
 }
@@ -389,7 +422,7 @@ function temporalGroup(g: GroupParts, kernels: ViewProbeKernels) {
       keptDepthOut: r.keptDepth[turn],
       vectors: inputs.vectors,
       blue: inputs.blue,
-      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks }),
+      ...buffers({ youngTiles: r.young, youngMarks: r.youngMarks, pixelTiles: r.pixelList }),
       ...(features.nearBounce && {
         giNew: r.nearBounce,
         giHistory: r.nearBounceHistory[last],

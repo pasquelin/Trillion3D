@@ -23,7 +23,9 @@ import {
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { rangeStores } from '../../geometry/cluster/rangeStore.ts'
-import { createWorldPhysics } from '../../physics/engine.ts'
+import { waterMoves } from '../../modules/water/world/engine.ts'
+import { createWorldPhysics, type WaterSight } from '../../physics/engine.ts'
+import { families } from '../host/families.ts'
 import { worldSwitches, type WorldSwitches } from './switches.ts'
 import { benchmarkLife, worldBenchmark as benchmarkOf } from '../../modules/benchmark/engine.ts'
 import { worldMixerView } from './mixerView.ts'
@@ -34,7 +36,6 @@ import {
   FILLED_MODULE_NAMES,
   SLOT_MODULES,
   SLOT_MODULE_NAMES,
-  type FilledModule,
   type SlotModule,
 } from './slotModules.ts'
 import { createParticleSet } from '../../modules/particles/engine.ts'
@@ -47,7 +48,6 @@ import { createFoliageLife } from '../../modules/foliage/life/engine.ts'
 import { createPartitionLife } from '../../modules/worldGrid/life/engine.ts'
 import { followSettingWord } from './settingWord.ts'
 import { createSlotLife } from './slotLife.ts'
-import type { PassSlotFamily } from '../../frame/slots/passSlot.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 import { followWorldMarks } from '../../modules/marks/world/engine.ts'
 import { whenFirstImageShown, type WorldLoadingState } from './loading/state.ts'
@@ -125,8 +125,9 @@ function diagnosticOf(
     (error) => loading().failed(error),
   )
   if (headless) {
-    const inspect = () => Promise.reject(headless.refusal())
-    diagnostic.handle = joined(diagnostic.handle, { inspect })
+    diagnostic.handle = joined(diagnostic.handle, {
+      inspect: () => Promise.reject(headless.refusal()),
+    })
   }
   return diagnostic
 }
@@ -176,8 +177,15 @@ function worldDrawing(
     () => modules().page.state('benchmark'),
     () => state.disposed,
   )
-  // A preparation's first image, which no one sees: a wait of its run's own, let go with it.
-  const shown = prepares ? () => new Promise<void>(() => {}) : () => whenFirstImageShown(loading())
+  // A preparation's first image, which no one sees: a wait of its run's own, let go with it. Else
+  // the first image shown, then every compile of the device done (`compilesDone`): no measure is
+  // taken beside them. The renderer that drew the image holds them: the core reads it there.
+  const shown = prepares
+    ? () => new Promise<void>(() => {})
+    : () =>
+        whenFirstImageShown(loading()).then(() =>
+          families.webgpu.get()?.compilesDone(device.gpuDevice),
+        )
   return { device, benchmark: { life, quality: benchmarkOf(device, life, shown) } }
 }
 
@@ -235,26 +243,39 @@ const worldControlsOf = (
     diagnostic.report,
   )
 
+/** What the water's sight reads of its world. */
+type SightedWorld = Parameters<
+  NonNullable<ReturnType<typeof families.waterSight.get>>['createWaterSight']
+>[0]
+
+/** Whether a view shows the world's water move: never where nothing moves it (`waterMoves`), which
+ *  leaves the world at rest and fetches nothing; else by the water's sight, fetched by the first ask.
+ *  Until it lands, or while it is refused, water that moves is seen: it moves in every image, the
+ *  first among them, and asks the next frame. */
+function waterSightOf(world: SightedWorld): WaterSight {
+  let sight: WaterSight | undefined
+  return (meshes, surface) => {
+    const moves = waterMoves(meshes, surface.crest, world.switches)
+    if (moves) sight ??= families.waterSight.get()?.createWaterSight(world)
+    return moves && (sight?.(meshes, surface) ?? true)
+  }
+}
+
 /** The world's physics (`createWorldPhysics`) on its scene and camera, a headless world's
  *  simulating nothing; its life bound to its module, its switch the page's word on that module
  *  (`WorldModules.bindPhysics`), written at once where `options.physics` turns it on. */
 const worldPhysicsOf = (
-  {
-    runtime,
-    scene,
-    state,
-    modules,
-    headless,
-  }: Pick<WorldParts, 'runtime' | 'scene' | 'state' | 'modules' | 'headless'>,
+  world: SightedWorld & Pick<WorldParts, 'runtime' | 'scene' | 'state' | 'modules' | 'headless'>,
   options: WorldOptions,
 ) =>
   createWorldPhysics(
-    runtime,
-    scene,
-    () => state.camera,
+    world.runtime,
+    world.scene,
+    () => world.state.camera,
     options.physics,
-    headless,
-    modules.bindPhysics,
+    world.headless,
+    world.modules.bindPhysics,
+    waterSightOf(world),
   )
 
 /** Runs `release` on the engine of the world's open session, which asks that session an image
@@ -337,51 +358,30 @@ const worldDeformationOf = (
   runtime: () => WorldParts['runtime'],
 ) =>
   createDeformationLife(switches.held.deformationGate, () => {
-    if (state.disposed) return true
-    const session = runtime().explorer
-    if (!session) return false
-    if (session.engine.followDeformation()) session.invalidate()
-    return true
+    giveBack(state, runtime, (engine) => engine.followDeformation())
+    return state.disposed || !!runtime().explorer
   })
 
-/** What the life of a module behind a row of the pass slots is told at each turn (`on`): the
- *  world's open session asked an image — on, its views drawn again once first
- *  (`Engine.passSlotStarted`), so a view at rest, whose hold the gate's word does not move, reads
- *  the word again, the row's code asked where the image wants it —, and, off, made first to give
- *  back all that code holds (`Engine.releasePassSlot`), an image asked whether it held some or not:
- *  a still image's predicates read the row's word. A session told as it `opened` while the module
- *  is off read the gate as it was prepared: its views marked and an image asked only where it held
- *  some (`releasePassSlot`'s `mark` false). A world being
- *  disposed releases nothing here: its session's close gives it back. */
-const slotTurned =
-  (state: WorldState, runtime: () => WorldParts['runtime'], family: PassSlotFamily) =>
-  (on: boolean, opened = false) => {
-    if (state.disposed) return
-    const session = runtime().explorer
-    if (on) session?.engine.passSlotStarted()
-    const held = !on && !!session?.engine.releasePassSlot(family, !opened)
-    if (on || held || !opened) session?.invalidate()
-  }
-
-/** What the life of a module the renderer's own frame fills for — the light profiles', the light
- *  patterns', the rect light pictures', the virtual textures' streaming, the baked light's, which draw no row of the pass slots — is told at each turn:
- *  the world's open session follows the word of the module `name` (`Engine.followModule`) — off,
- *  what it holds of the module given back; on, its views drawn again where the module has
- *  something to draw — and is asked an image where the follow says it may change: a stop that held
- *  nothing, a start with nothing to wear, a session told as it `opened` while the module is off
- *  holding nothing ask none. A world being disposed releases nothing here: its session's close
- *  gives it back. */
-const followTurned =
-  (state: WorldState, runtime: () => WorldParts['runtime'], name: FilledModule) => () =>
-    giveBack(state, runtime, (engine) => engine.followModule(name))
-
 /** The lives of the world's slot modules over their gates on its sessions (`createSlotLife`,
- *  `SLOT_MODULES`): those behind a row of the pass slots, each turn told as a slot module's
- *  (`slotTurned`, the instruments' row being the debug views') — off also as a session opens after
- *  the stop (`SlotLife.opened`), the shadows' told to the quality too (`shadowsTurned`) —, and
- *  those the renderer's own frame fills for — the light profiles, the light patterns, the rect light
- *  pictures, the virtual textures' streaming and the baked light —, each turn followed by the open
- *  session (`followTurned`). One for every module of the table, in its order. */
+ *  `SLOT_MODULES`). One for every module of the table, in its order. A world being disposed releases
+ *  nothing here: its session's close gives everything back.
+ *
+ *  Those behind a row of the pass slots, the instruments' row being the debug views': a turn asks the
+ *  world's open session an image — on, its views drawn again once first (`Engine.passSlotStarted`),
+ *  so a view at rest, whose hold the gate's word does not move, reads the word again, the row's code
+ *  asked where the image wants it —, and, off, made first to give back all that code holds
+ *  (`Engine.releasePassSlot`), an image asked whether it held some or not: a still image's predicates
+ *  read the row's word. A session told as it `opened` while the module is off (`SlotLife.opened`)
+ *  read the gate as it was prepared: its views marked and an image asked only where it held some
+ *  (`releasePassSlot`'s `mark` false). The shadows' turn is told to the quality too (`shadowsTurned`).
+ *
+ *  Those the renderer's own frame fills for, which draw no row of the pass slots — the light
+ *  profiles, the light patterns, the rect light pictures, the virtual textures' streaming and the
+ *  baked light —: the world's open session follows the module's word (`Engine.followModule`) — off,
+ *  what it holds of the module given back; on, its views drawn again where the module has something
+ *  to draw — and is asked an image where the follow says it may change: a stop that held nothing, a
+ *  start with nothing to wear, a session told as it `opened` while the module is off holding nothing
+ *  ask none. */
 const worldSlotLivesOf = (
   { switches, state }: Pick<WorldParts, 'switches' | 'state'>,
   runtime: () => WorldParts['runtime'],
@@ -392,14 +392,19 @@ const worldSlotLivesOf = (
   for (const name of SLOT_MODULE_NAMES) {
     const module = SLOT_MODULES[name]
     if (!('family' in module)) continue
-    const turned = slotTurned(state, runtime, module.family)
-    lives[name] = createSlotLife(held[`${name}Gate`], (on, opened) => {
-      turned(on, opened)
+    lives[name] = createSlotLife(held[`${name}Gate`], (on, opened = false) => {
+      giveBack(state, runtime, (engine) => {
+        if (!on) return engine.releasePassSlot(module.family, !opened) || !opened
+        engine.passSlotStarted()
+        return true
+      })
       if (name === 'shadows') switches.shadowsTurned()
     })
   }
   for (const name of FILLED_MODULE_NAMES)
-    lives[name] = createSlotLife(held[`${name}Gate`], followTurned(state, runtime, name))
+    lives[name] = createSlotLife(held[`${name}Gate`], () =>
+      giveBack(state, runtime, (engine) => engine.followModule(name)),
+    )
   return lives
 }
 
@@ -617,7 +622,8 @@ function builtParts(
     headless,
   })
   taken.push(runtime)
-  const physics = worldPhysicsOf({ runtime, scene, state, modules, headless }, options)
+  const simulated = { runtime, scene, state, modules, headless, canvas, views, switches }
+  const physics = worldPhysicsOf(simulated, options)
   followSettings({ switches, modules, scene, frames, vehicleSounds })
   const adopt = viewedCamera(scene, canvas, state, invalidate)
   const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)

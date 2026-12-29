@@ -128,6 +128,14 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Image and time',
     "The image shown: its number in the world, and its time since the world started (minutes:seconds.milliseconds). A screenshot of the page carries it: the image's record in the data is found by it.",
   ),
+  'summary.camera': word(
+    'Camera',
+    "Where the camera the image is seen through stands, x y z in metres, as the page sets it; the panel's JSON and its snaps keep every digit.",
+  ),
+  'summary.rotation': word(
+    'Rotation',
+    "How the camera is turned, x y z in radians, as the page sets it, its order said beside when not XYZ; the panel's JSON and its snaps keep every digit.",
+  ),
   'row.max': word('max', 'The highest value in the last second.'),
   'row.reached': word(
     '{n} ≥ {target} ✓',
@@ -1457,6 +1465,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'temporal spatial anti-aliasing',
     'Smooths the edges of the pixels whose history was dropped; rises with the render size.',
   ),
+  'pass.temporal hold places': word(
+    'temporal hold places',
+    'Finds where the bed seen through water touches an object or a layer, so that its edge stays in place; runs only where such water is drawn, and rises with the render size.',
+  ),
   'pass.temporal update history': word(
     'temporal update history',
     'Blends the image into the history to smooth the edges; rises with the history size.',
@@ -1555,6 +1567,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'paged shadow map page marking',
     'Marks the shadow pages the visible pixels need, light by light; rises with the render size and the shadowed lights.',
   ),
+  'pass.pagedShadow markLayers': word(
+    'paged shadow map page marking, transparent layers',
+    'Marks the shadow pages the transparent surfaces and the thin water need, each layer drawn; one image in eight, the pages it asked held in the others; rises with the render size, the layers over one another and the shadowed lights.',
+  ),
   'pass.pagedShadow pageMapping': word(
     'paged shadow map page mapping',
     'Gives each marked shadow page a place in the page pool, keeping the cached ones; rises with the pages marked.',
@@ -1578,6 +1594,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'pass.pagedShadow projection': word(
     'paged shadow map projection',
     'Projects the shadow pages onto the image: the shadow mask of each light; rises with the render size and the shadowed lights.',
+  ),
+  'pass.pagedShadow projection disks': word(
+    'paged shadow map sun penumbra',
+    "Reads the part of the sun's disk hidden from each pixel, where its shadow is soft and it traces no ray; rises with the penumbras on screen.",
   ),
   'pass.pagedShadow projection hair': word(
     'paged shadow map hair projection',
@@ -1657,7 +1677,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'pass.pagedShadow denoise tiles': word(
     'paged shadow map denoise tiles',
-    'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters; rises with the penumbras on screen.',
+    'Finds the tiles of the image where the shadows are soft, the only ones the denoise filters and the sun penumbra pass reads; rises with the penumbras on screen.',
   ),
   'pass.pagedShadow firstPersonSelfShadow': word(
     'first-person self shadow',
@@ -2584,6 +2604,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'ray query',
     "Answers the page's picking rays on the GPU; rises with the rays asked.",
   ),
+  'pass.ray query growth': word(
+    'ray query growth',
+    'Copies the page records into a larger buffer, or clears those added where the buffer still has room.',
+  ),
   'pass.hair strands': word(
     'hair strands',
     'Any pass of the hair strands: their simulation, shadows, voxels and drawing; rises with the strands.',
@@ -2750,7 +2774,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
   'reason.casterSettling': word(
     'shadow casters settling',
-    'Shadow casters moved recently: their shadows are still settling.',
+    'Something moved recently: its shadows are still settling.',
   ),
   'reason.noisePhase': word(
     'noise phase',
