@@ -1,5 +1,8 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { REFERENCE_DEFAULTS } from '../../../../sdk-core/src/contracts/referenceDefaults.ts'
+import {
+  LEAST_HOLD_FRAMES,
+  REFERENCE_DEFAULTS,
+} from '../../../../sdk-core/src/contracts/referenceDefaults.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
 
@@ -110,7 +113,9 @@ function createExactMode(asked: Exclude<ReferenceOptions, false>): ExactModeKeep
   const mode: ExactMode = Object.freeze({
     factor,
     samples: factor * factor,
-    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames', { least: 2 }),
+    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames', {
+      least: LEAST_HOLD_FRAMES,
+    }),
     holdSeconds: seconds(given.holdSeconds, REFERENCE_DEFAULTS.holdSeconds, 'holdSeconds'),
     samplesSeconds: seconds(
       given.samplesSeconds,
