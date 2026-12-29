@@ -145,7 +145,8 @@ export interface PageTaskRequest {
    *  with them; `cutHelp`: the one port to the worker that leads it. Transferred with the request. */
   share?: HostPort[]
   /** `cut`: the quick cut of the packed triangles made instead (`geometry/work/task.ts`,
-   *  `standInCutOf`), no tree, kept by no store: shown while their own cut is on its way. */
+   *  `standInCutOf`), no tree, kept by no store: shown while their own cut is on its way —,
+   *  or that own cut, where the store kept it: an answer with no `PageCutPayload.standIn`. */
   standIn?: boolean
 }
 /** A sidecar file's fingerprint and format, as its manifest announces them. */
