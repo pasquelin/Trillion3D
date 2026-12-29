@@ -116,6 +116,26 @@ test('a cut a large session makes beside keeps the ranks of the few roots let go
     await world.dispose()
   }
 })
+
+test('one root let go whose pages weigh among those that stay leaves its rank at the next cut', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world,
+      { layout } = rt
+    await world.join(200)
+    await world.join(1)
+    releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    const gone = layout.selectionRoots.find(({ left }) => left)!
+    Object.assign(gone, { pages: Array.from({ length: 50 }, () => gone.pages[0]) })
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.ok(rt.growth!.ready!.map, 'the ranks move')
+  } finally {
+    await world.dispose()
+  }
+})
+
 test('the roots let go outnumbering those that stay, and 64 at least, ask a cut beside, no root joining', async () => {
   const world = await session(1)
   try {
