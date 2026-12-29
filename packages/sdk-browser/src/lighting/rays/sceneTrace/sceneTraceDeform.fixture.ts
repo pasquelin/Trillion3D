@@ -64,7 +64,7 @@ export function cast(
   pose: Pose | undefined,
   origin: number[],
   direction: number[],
-  scope: { stRay?: { tMax: number } } & object = {},
+  scope: { stRay?: { tMax: number } } & Record<string, unknown> = {},
   counted?: string,
 ) {
   const drawn = drawnTriangles(g, 'triangles')!
