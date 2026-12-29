@@ -17,6 +17,7 @@ fn cut_fingerprint(positions: &[f32], indices: &[u32], attributes: &[Attribute])
         deformation: &Deformation::default(),
         ordered: false,
         levels: true,
+        quick: false,
     })
     .expect("cut");
     assert!(!cut.groups.is_empty(), "no coarser level");
