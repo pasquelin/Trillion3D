@@ -94,15 +94,17 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   behind them: a pass over the front layer's flags and depth (`MESH_GRID_PANE_DEPTHS_WGSL`) tells each
   column of the grid its nearest and its farthest pane, and the scatter fills the slices between the two
   beside those of the opaque surface. An image that traces no pane runs no such pass. A
-  hit answers the ray. One that came near a mesh, by the mesh's own field, and missed it is marched through the
-  field from the end of that reach, since the field holds that mesh a voxel thicker. A ray is near a
-  mesh where it stands within a voxel of it, and no farther from it than the way it went, while it
-  does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the wall the
-  pane stands on is not, at any angle. Where the mesh's field cannot tell (a brush shorter than a
+  hit answers the ray. One that came near a mesh and missed it is marched through the global field from
+  where it leaves the mesh's box, grown by a voxel, since that field holds the mesh a voxel thicker. A
+  mesh the global field tells as finely (`reflectionPaneFiner`) is left to it. A ray that starts out of
+  a mesh's grown box is near it as soon as it enters that box; one that starts within is near the
+  mesh, by the mesh's own field, where it stands within a voxel of it, and no farther from it than the
+  way it went, while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is
+  near, the wall the pane stands on is not, at any angle. Where the mesh's field cannot tell (a brush shorter than a
   voxel, a surface half a voxel to a voxel off, a byte of the field), the ray may be left to the field.
   A ray whose stretch misses the box of every listed mesh, or leaves it, is told so by the boxes
   alone (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it.
-  A mesh's surface is marched from where the ray came near it, and no other mesh's. Any other ray, or
+  The surfaces of the meshes a ray is near are marched, and no other mesh's. Any other ray, or
   one of a pane past `meshFieldTraceEndDistance`, is the field's from where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,

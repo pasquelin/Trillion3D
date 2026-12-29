@@ -28,6 +28,8 @@ export type MeshBox = {
   half: number
   /** Its field at a point of the world, centimetres (`fieldDistanceToMesh`): the box's own matter by default. */
   field?: (p: readonly number[]) => number
+  /** How far its surface is told off, centimetres (`surfaceBias`), none by default: the coarser its voxel, the farther. */
+  bias?: number
 }
 
 export const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
@@ -55,6 +57,8 @@ export interface MeshRay {
   told?: number
   met?: boolean
   boxes?: readonly MeshBox[]
+  /** The first mesh of its cell the compaction found for a pane's ray, the first listed by default (`reflectionPaneWanted`). */
+  firstMesh?: number
   /** The image's turn of the reflections' noise (`ReflectionView.temporal.y`). */
   turn?: number
   /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default). */
@@ -79,7 +83,7 @@ function listed(boxes: readonly MeshBox[], read: (cell: number) => void, sampled
       extent: [1, 1, 1],
       volumeScale: boxes[k]!.half,
       toWorldScale: [boxes[k]!.half, boxes[k]!.half, boxes[k]!.half],
-      surfaceBias: 0,
+      surfaceBias: (boxes[k]!.bias ?? 0) / boxes[k]!.half,
       asset: k,
       box: boxes[k],
     }),
@@ -120,7 +124,7 @@ export const NONE = { fieldVoxel: 0, fieldSlope: 0 }
 
 /** What the stage does with the ray `ray`: the reach it is traced to and where its trace begins (centimetres from its start), the cell its
  *  meshes are read from, what it writes in the fresh grid, its entry in the list of the rays missed after it, the reads it takes of the
- *  meshes' fields, and for a pane's ray whether the first compaction lists it (`wanted`, `reflectionPaneWanted`). */
+ *  meshes' fields, and for a pane's ray whether the first compaction lists it (`wanted`) and the rank, from 1, of the first mesh it goes near (`found`, `reflectionPaneWanted`). */
 export function meshRayRun(ray: MeshRay) {
   const reaches: number[] = []
   const begins: number[] = []
@@ -136,12 +140,12 @@ export function meshRayRun(ray: MeshRay) {
   const given = [...entries[0]!]
   const run = shaderRun<{
     traceReflectionMeshes: (thread: number[], groups: number[]) => void
-    reflectionPaneWanted: (entry: number[]) => boolean
+    reflectionPaneWanted: (entry: number[]) => number
   }>(MESHES_PROGRAM, ['traceReflectionMeshes', 'reflectionPaneWanted'], {
     REFLECTION_LAYER: ray.layer ?? 0,
     surfaceDepthAt: () => ray.z ?? NEAR / 10,
     flatIndex: () => 0,
-    meshRaysIn: { count: 1, entries: [0] },
+    meshRaysIn: { count: 1, entries: [(ray.firstMesh ?? 0) << 25] },
     pendingMesh: { entries },
     reflectionPickedPixel: (g: number[]) => g,
     surfaceFlagsAt: () => 0,
@@ -206,5 +210,6 @@ export function meshRayRun(ray: MeshRay) {
     entry: entries[0]!,
     fieldReads,
   }
-  return { ...traced, wanted: ray.layer === 1 && run.reflectionPaneWanted(given) }
+  const found = ray.layer === 1 ? run.reflectionPaneWanted(given) : 0
+  return { ...traced, wanted: found !== 0, found }
 }
