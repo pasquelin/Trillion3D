@@ -31,9 +31,6 @@ export function createGpuPeriodicReadback(
     read(mapped)
     ready = true
   })
-  // Made once: a sampled frame makes no closure.
-  const map = () => ring.submitted(),
-    drop = () => ring.dropped()
 
   return joined({
     /** True once a sample has returned, until dispose. */
@@ -49,7 +46,7 @@ export function createGpuPeriodicReadback(
      *  submitted: it is let go. */
     due(frame: number) {
       if (frame - lastSampledFrame < READ_EVERY_IMAGES) return false
-      drop()
+      ring.dropped()
       return ring.available()
     },
     /** Notes the sampled frame: the interval runs from it. */
@@ -61,22 +58,21 @@ export function createGpuPeriodicReadback(
       return ring.pending() > 0 && frame === lastSampledFrame
     },
     /** Encodes the copy of `size` bytes from `source`, to be mapped once the frame is submitted,
-     *  and whether it did. The copies of one sampled frame follow each other in the sample. */
+     *  and whether it did. The copies of one sampled frame follow each other in the buffer its first took. */
     copy(encoder: GPUCommandEncoder, source: GPUBuffer, offset: number, size: number) {
-      // The copies of one frame follow each other in the buffer its first took.
       const at = ring.pending() > 0 ? bytes : 0
       const target = ring.take()
       if (!target) return false
       encoder.copyBufferToBuffer(source, offset, target, at, size)
       if (!at) {
-        commitOnSubmit(encoder, map)
-        onSettled(encoder, drop)
+        commitOnSubmit(encoder, ring.submitted)
+        onSettled(encoder, ring.dropped)
       }
       bytes = at + size
       return true
     },
     /** Requests mapping of the encoded copy. No effect on a frame that encoded none. */
-    submitted: map,
+    submitted: () => ring.submitted(),
     dispose() {
       ready = false
       ring.destroy()
