@@ -4,6 +4,7 @@
 // and whether this image draws indirect body shadows (`capsuleIndirectPlanned`), which the lit programs' key reads at
 // the frame's entry (`frame/prepare/contractLight.ts`). Settings and the scene read, no pass: the
 // passes are the shadows' code (`../../modules/shadows/bodyShadows/host.ts`).
+import { createLookedRanks } from '../../geometry/selection/lookedRanks.ts'
 import {
   BODY_SHADOW_RULES,
   capsuleIndirectOn,
@@ -28,10 +29,19 @@ import { toHalf } from '../../../../math/src/float/half.ts'
 /** The objects of a runtime's cut that cast body shadows, as last read. */
 interface Scan {
   scanned:
-    { roots: unknown; length: number; epoch: number; switches: number; left: number } | undefined
+    | {
+        roots: unknown
+        length: number
+        epoch: number
+        switches: number
+        left: number
+        seats: number
+      }
+    | undefined
   objects: CapsuleObject[]
-  /** The root each of `objects` was read of. */
-  owners: { readonly left?: boolean }[]
+  /** The object read of each rank whose node casts, and what tells the ranks to read. */
+  readonly casting: Map<number, CapsuleObject>
+  readonly looked: ReturnType<typeof createLookedRanks>
   /** The frame's sources of the passes, written over at each ask (`capsuleSourcesOf`). */
   readonly sources: { -readonly [K in keyof CapsuleSources]: CapsuleSources[K] }
   /** The skeleton and body list the rest bodies were made for, by node. */
@@ -52,7 +62,8 @@ function scanOf(rt: object): Scan {
       (s = {
         scanned: undefined,
         objects: [],
-        owners: [],
+        casting: new Map(),
+        looked: createLookedRanks(),
         sources: { depth: undefined as never, flags: undefined as never, gate: undefined as never },
         bodies: new WeakMap(),
       }),
@@ -60,66 +71,76 @@ function scanOf(rt: object): Scan {
   return s
 }
 
-/** The objects of the cut whose nodes cast a body shadow, read again when the roots — their list, their count, the roots
- *  their ranks name (`ranksEpoch`, which a compaction of the ranks moves), how many were let go for good — or any node's switches moved. */
+/** The objects of the cut whose nodes cast a body shadow, read again where a root joined, was let go for good or re-seated on another
+ *  node (`NodeIndex.revision`) — of the roots written since alone (`createLookedRanks`) —, and of every one where the roots their
+ *  ranks name (`ranksEpoch`) or any node's switches moved. */
 export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readonly CapsuleObject[] {
-  const h = scanOf(rt)
-  const roots = rt.layout.selectionRoots,
-    epoch = rt.layout.ranksEpoch
-  const switches = offsetSwitchEdits()
-  const last = h.scanned
+  const h = scanOf(rt),
+    { selectionRoots: roots, ranksEpoch: epoch, rootsLeft: left } = rt.layout,
+    seats = rt.layout.rootIndex.revision,
+    switches = offsetSwitchEdits(),
+    last = h.scanned
   const stands =
-    last &&
+    !!last &&
     last.roots === roots &&
     last.length <= roots.length &&
     last.epoch === epoch &&
     last.switches === switches
-  // Where roots alone joined, they alone are read.
-  const from = stands ? last.length : 0,
-    left = rt.layout.rootsLeft
-  if (stands && from === roots.length && last.left === left) return h.objects
-  h.scanned = { roots, length: roots.length, epoch, switches, left }
-  const objects: CapsuleObject[] = [],
-    owners: Scan['owners'] = []
-  for (let rank = from; rank < roots.length; rank++) {
-    const node = rootSource(roots[rank])
-    if (!node || roots[rank].left || !objectHoldsSwitches(node)) continue
-    const s = switchesOfObject(node)
-    // An object that casts an indirect shadow needs no capsule when its mesh has a distance field (`capsuleIndirectFactors`).
-    if (!(s.castCapsuleDirectShadow && s.shadowCapsules.length) && !s.castCapsuleIndirectShadow)
-      continue
-    const skeleton = (node as { skeleton?: Skeleton }).skeleton
-    let rest = h.bodies.get(node)
-    if (!rest || rest.list !== s.shadowCapsules || rest.skeleton !== skeleton)
-      h.bodies.set(
-        node,
-        (rest = {
-          list: s.shadowCapsules,
-          skeleton,
-          made: restBodiesOf(s.shadowCapsules, skeleton),
-        }),
-      )
-    owners.push(roots[rank])
-    objects.push({
-      bodies: rest.made,
-      skeleton,
-      world: node.matrixWorld.elements as Float64Array,
-      node,
-      direct: s.castCapsuleDirectShadow,
-      indirect: s.castCapsuleIndirectShadow,
-      minVisibilityHalf: toHalf(minVisibilityOf(s.capsuleIndirectShadowMinVisibility)),
-    })
-  }
-  return listed(h, from > 0, objects, owners)
+  if (stands && last.length === roots.length && last.left === left && last.seats === seats)
+    return h.objects
+  h.scanned = { roots, length: roots.length, epoch, switches, left, seats }
+  return readCasting(h, roots, epoch, !stands)
 }
 
-/** The objects `h` holds — where it is `kept`, but those of the roots let go for good — and `objects` after them, each read of
- *  its root in `owners`: another list where one came or left, its readers tell it by what it is. */
-function listed(h: Scan, kept: boolean, objects: CapsuleObject[], owners: Scan['owners']) {
-  const stay = h.owners.map(({ left }) => kept && !left)
-  if (kept && !objects.length && stay.every(Boolean)) return h.objects
-  h.owners = [...h.owners.filter((_, k) => stay[k]), ...owners]
-  return (h.objects = [...h.objects.filter((_, k) => stay[k]), ...objects])
+/** The roots that may cast otherwise read, every one where `whole`: another list where one came or left, its readers tell it by
+ *  what it is. A function of its own: its closure would make a context at every ask of `capsuleObjectsOf`. */
+function readCasting(
+  h: Scan,
+  roots: WebgpuPagesRuntime['layout']['selectionRoots'],
+  epoch: number,
+  whole: boolean,
+) {
+  let moved = whole
+  if (whole) h.casting.clear()
+  h.looked(roots, roots.length, epoch, whole, (rank) => {
+    const root = roots[rank],
+      node = root.left ? undefined : rootSource(root)
+    if (h.casting.get(rank)?.node === node) return
+    const object = node && castingObject(h, node)
+    if (object) h.casting.set(rank, object)
+    else if (!h.casting.delete(rank)) return
+    moved = true
+  })
+  return moved ? (h.objects = [...h.casting.values()]) : h.objects
+}
+
+/** What `node` casts of a body shadow, none where its switches ask none. */
+function castingObject(h: Scan, node: Object3D): CapsuleObject | undefined {
+  if (!objectHoldsSwitches(node)) return undefined
+  const s = switchesOfObject(node)
+  // An object that casts an indirect shadow needs no capsule when its mesh has a distance field (`capsuleIndirectFactors`).
+  if (!(s.castCapsuleDirectShadow && s.shadowCapsules.length) && !s.castCapsuleIndirectShadow)
+    return undefined
+  const skeleton = (node as { skeleton?: Skeleton }).skeleton
+  let rest = h.bodies.get(node)
+  if (!rest || rest.list !== s.shadowCapsules || rest.skeleton !== skeleton)
+    h.bodies.set(
+      node,
+      (rest = {
+        list: s.shadowCapsules,
+        skeleton,
+        made: restBodiesOf(s.shadowCapsules, skeleton),
+      }),
+    )
+  return {
+    bodies: rest.made,
+    skeleton,
+    world: node.matrixWorld.elements as Float64Array,
+    node,
+    direct: s.castCapsuleDirectShadow,
+    indirect: s.castCapsuleIndirectShadow,
+    minVisibilityHalf: toHalf(minVisibilityOf(s.capsuleIndirectShadowMinVisibility)),
+  }
 }
 
 /** The view's body shadow settings, read for the image: read again only where a setting was
