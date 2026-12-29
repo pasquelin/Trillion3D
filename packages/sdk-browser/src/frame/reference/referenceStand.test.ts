@@ -15,6 +15,7 @@ import {
   UNSETTLED_REASONS,
 } from '../../diagnostic/why/names.ts'
 import { taaRenderJitter, taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'
+import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { standReference } from './referenceStand.ts'
 import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
@@ -88,6 +89,27 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
   )
   stand.release()
   assert.equal(rt.timing.forced.every, NEVER)
+})
+
+test('the samples’ noise counts on from their start, a term unsettled among them settled again', async () => {
+  const { rt } = runtime()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  const { hold } = rt.run.gate
+  const dark = { surfaceAtlas: undefined, lights: { buffer: undefined }, gpu: {} }
+  const gate = { hold: { noise: hold.noise, same: () => true, stable: true } }
+  Object.assign(hold.noise, { lit: true, accumulating: false })
+  const indices: number[] = []
+  // The probes ask the second image again (`quiet` false), then stand.
+  for (const quiet of [true, false, true, true]) {
+    const run = { ...rt.run, gate }
+    beginNoiseImage({ ...dark, run } as never, quiet, false)
+    rt.run.viewImages++
+    indices.push(rt.run.viewImages - hold.noise.anchor)
+    await stand.landed(undefined as never)
+  }
+  assert.deepEqual(indices, [1, 2, 3, 4])
+  stand.release()
 })
 
 test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
