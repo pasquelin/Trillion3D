@@ -85,7 +85,8 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *  - `forgetImages`, the images a history of the setting's images takes to forget a change to under a display's step
  *    (`imagesToForget` of `denoise.x`), which a settled history stands before it grows past them (`temporalPixel`);
  *  - `imprintLeast`, the larger half side of an object over its distance from the eye under which the surface atlas keeps no imprint of it, and
- *    `imprintLeastSide`, the one, metres, under which it keeps none at any distance (`leastImprintSize`): the sun is sought for the hits under it (`reflectionHitInSun`, `../../../modules/reflections/hitSunWgsl.ts`).
+ *    `imprintLeastSide`, the one, metres, under which it keeps none at any distance (`leastImprintSize`): the sun is sought for the hits under it (`reflectionHitInSun`, `../../../modules/reflections/hitSunWgsl.ts`);
+ *  - `image`, how many images the reflections staged (`ReflectionFrame.image`), what the rays to the sun are told apart by (`reflectionSunStamp`).
  */
 const LAYOUT = fieldLayout('ReflectionView', [
   ['viewProj', 'mat4x4f'],
@@ -124,6 +125,7 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['forgetImages', 'f32'],
   ['imprintLeast', 'f32'],
   ['imprintLeastSide', 'f32'],
+  ['image', 'u32'],
 ] as const)
 
 /** Each field's first word in the view. */

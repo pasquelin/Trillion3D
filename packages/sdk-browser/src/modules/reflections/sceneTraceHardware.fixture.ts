@@ -102,7 +102,7 @@ export function stage(
     hardware = HARDWARE,
     sun,
   } = options
-  const temporal = [0, 0, 0, 0]
+  const view = { image: 0 }
   const asked: {
     ray?: Record<string, unknown>
     toSun?: Record<string, unknown>
@@ -150,18 +150,17 @@ fn testWork()->u32{return reflectionWork;}`,
     {
       reflectionGridSize: () => GRID,
       reflectionHits: new Array(GRID[0] * GRID[1] * reflectionHitWords(false)).fill(0),
-      reflectionView: {
+      reflectionView: Object.assign(view, {
         hardware,
         march: [0, 0, 0, longest],
         scene: [0, 0, flags, 0],
-        temporal,
         translucent: [0, 0, 0, 0],
         leak: [0, 0, 0, ALBEDO],
         // The last image's camera held every point at its middle.
         radianceViewProj: new Mat([...new Array(15).fill(0), 1]),
         imprintLeast: 0.02,
         imprintLeastSide: 0,
-      },
+      }),
       directLights: {
         forwardRank: sun ? 1 : 0,
         items: [testLight({ colorIntensity: [1, 0.5, 0.25, 4], params: [sunKind(sun), 0, 0, 0] })],
@@ -227,6 +226,6 @@ fn testWork()->u32{return reflectionWork;}`,
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }
   /** The image the next rays are cast in. */
-  const atImage = (image: number) => (temporal[2] = image)
+  const atImage = (image: number) => (view.image = image)
   return Object.assign(walk, { asked, run, atImage })
 }

@@ -21,7 +21,9 @@ export const REFLECTION_HIT_OWN =
   REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN | (0xffff << COLOUR_SHIFT)
 
 /** The last bits of the distance of a hit that say the image its ray to the sun was cast in (`reflectionSunStamp`). */
-const STAMP_MASK = 0x3f
+const STAMP_MASK = 0xff
+/** How far the answers of the texels that cast are sought, in casts each way (`reflectionHitSunShare`). */
+const FARTHEST_CASTS = 5
 /** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
 const SUN_MARGIN = 2
 
@@ -101,34 +103,39 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  if(reflectionScreenLights(P,hit.normal)){return 0u;}
  return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,REFLECTION_SUN_LIT,reflectionFacesSun(hit.normal));
 }
-/** The distance word of a hit whose ray went to the sun: its last bits, a millimetre at a hundred metres, say the image it was cast in. A texel no ray was asked for
+/** The distance word of a hit whose ray went to the sun: its last bits, millimetres at a hundred metres, say the image it was cast in. A texel no ray was asked for
  *  this image keeps its record of an older one, which its neighbours must not read. */
-fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionView.temporal.z&${STAMP_MASK}u);}
+fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionView.image&${STAMP_MASK}u);}
 /** The share of the sun the hit of the grid texel coord takes, record the first word of its record: what its own ray met; none cast, what those around met this image,
- *  over five texels each way, the nearer their hits to its own the more. Where none was cast around either, a small thing alone on ground that holds its own light,
+ *  the nearest texels first, the nearer their hits to its own the more. Where none was cast around either, a small thing alone on ground that holds its own light,
  *  nothing is known to stand in between: the whole sun. */
 fn reflectionHitSunShare(coord:vec2u,record:u32)->f32{
  if((record&REFLECTION_SUN_KNOWN)!=0u){return select(0.0,1.0,(record&REFLECTION_SUN_LIT)!=0u);}
  if((record&REFLECTION_SUN_LIT)==0u){return 0.0;}
  if(!castsShadow(directLights.items[directLights.forwardRank-1u])){return 1.0;}
  let distance=max(bitcast<f32>(reflectionHits[reflectionHitAt(coord)+1u]),1.0e-6);
- let first=2u*((max(coord,vec2u(2u))-vec2u(1u))/2u);
- let end=min(coord+vec2u(3u),reflectionGridSize());
- var lit=0.0;
- var all=0.0;
- for(var y=first.y;y<end.y;y+=2u){
-  for(var x=first.x;x<end.x;x+=2u){
-   let at=reflectionHitAt(vec2u(x,y));
-   let marks=reflectionHits[at];
-   let far=reflectionHits[at+1u];
-   if((marks&REFLECTION_SUN_KNOWN)==0u||far!=reflectionSunStamp(far)){continue;}
-   let apart=vec2f(vec2u(x,y))-vec2f(coord);
-   let weight=1.0/((0.01+abs(bitcast<f32>(far)/distance-1.0))*(1.0+dot(apart,apart)));
-   all+=weight;
-   if((marks&REFLECTION_SUN_LIT)!=0u){lit+=weight;}
+ // The texels that cast lie at even places: the nearest ones, then, where none of them did, those farther.
+ let near=coord/2u;
+ for(var side=1u;side<=${FARTHEST_CASTS}u;side+=2u){
+  let first=2u*(max(near+(coord&vec2u(1u)),vec2u(side))-vec2u(side));
+  let end=min(2u*(near+vec2u(side))+vec2u(1u),reflectionGridSize());
+  var lit=0.0;
+  var all=0.0;
+  for(var y=first.y;y<end.y;y+=2u){
+   for(var x=first.x;x<end.x;x+=2u){
+    let at=reflectionHitAt(vec2u(x,y));
+    let marks=reflectionHits[at];
+    let far=reflectionHits[at+1u];
+    if((marks&REFLECTION_SUN_KNOWN)==0u||far!=reflectionSunStamp(far)){continue;}
+    let apart=vec2f(vec2u(x,y))-vec2f(coord);
+    let weight=1.0/((0.01+abs(bitcast<f32>(far)/distance-1.0))*(1.0+dot(apart,apart)));
+    all+=weight;
+    if((marks&REFLECTION_SUN_LIT)!=0u){lit+=weight;}
+   }
   }
+  if(all>0.0){return lit/all;}
  }
- return select(1.0,lit/all,all>0.0);
+ return 1.0;
 }
 /** The light the hit at P, its face N, gives where no imprint lights it, coord its record's grid texel: the light every surface takes (reflectionUncardedLight, at the average albedo) and
  *  the sun's where it reaches it, both by its base colour. */

@@ -262,6 +262,9 @@ test('one texel in four seeks the sun, the ones around take what its ray said', 
   // None cast around it: nothing is known to hide the sun; neither does a ray of an older image say it.
   const alone = { cast: false, own: false, red: lit.red }
   assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [[5, 5]]), alone)
+  // The casts farther away answer where the nearest did not.
+  const far = colourAt({ half: 0.01, blocked: true }, [[0, 6]])
+  assert.equal(far.red, UNCARDED[0], 'five texels away')
   const old = colourAt({ half: 0.01, blocked: true }, [CASTS], [5, 6], true)
   assert.equal(old.red, lit.red, 'an old answer')
   // A texel that casts keeps its own answer, whatever its neighbours'.

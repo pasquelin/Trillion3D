@@ -33,6 +33,7 @@ type ReflectionView = {
           | 'forgetImages'
           | 'imprintLeast'
           | 'imprintLeastSide'
+          | 'image'
       ? number
       : number[]
 }
@@ -132,6 +133,7 @@ export function viewOf(
       forgetImages: imagesToForget(trace.historyFrames),
       imprintLeast: 0,
       imprintLeastSide: 0,
+      image: 0,
     },
     view: {
       inverseViewProjection: new Mat([...inverse]),
