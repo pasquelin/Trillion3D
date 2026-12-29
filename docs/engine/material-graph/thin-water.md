@@ -238,7 +238,7 @@ the shadow a water casts through its object's own map is still drawn (`transpare
 
 In the image, a water that alone reads the translucent light volume has only the cells about it made: those of
 the rectangle about the waters, grown by the same eight cells, in whole workgroups (`cellsRead`). The volume's passes
-run over that window alone (`gi.window`), the filter averages no cell outside it, and a cell takes no history
+run over that window alone (`gi.window`), as do the marks of the probes the cells read; the filter averages no cell outside it, and a cell takes no history
 from beyond the window of the image before (`gi.past`). A pane, the fog or a density volume has every cell made.
 The tiles that may hold water are bounded in the same way: the marks run over the rectangle about the waters drawn
 (`waterTileRect`), not over the view.

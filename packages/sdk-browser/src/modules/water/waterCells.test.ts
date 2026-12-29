@@ -5,7 +5,13 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import type { TranslucentBounceGrid } from '../../lighting/translucentBounce/layout.ts'
-import { cellsHeld, cellsRead, filterGiProgram, integrateGiProgram } from '../bounce/kit.fixture.ts'
+import {
+  cellsHeld,
+  cellsRead,
+  filterGiProgram,
+  MARK_GI_PROGRAM,
+  integrateGiProgram,
+} from '../bounce/kit.fixture.ts'
 import { FRONT, over, type Session } from './waterOutOfView.fixture.ts'
 import { pond } from './waterSession.fixture.ts'
 import { waterRect } from './waterShown.ts'
@@ -82,6 +88,27 @@ test('the filter writes the cells made and averages no other', () => {
   assert.deepEqual(written[0], [16, 16, 0])
   assert.deepEqual(written[2], [47, 31, 3])
   for (const [x, y] of read) assert.ok(x! >= 16 && x! < 48 && y! >= 16 && y! < 32, `${x}, ${y}`)
+})
+
+test('the marks are asked at the cells made alone', () => {
+  const marked: number[][] = []
+  const { markCells } = shaderRun<{ markCells: (id: number[]) => void }>(
+    MARK_GI_PROGRAM,
+    ['markCells'],
+    {
+      gi: { ...GI, temporal: [0, 0, 0, 1], jitter: [0, 0, 0, 0] },
+      bounce: { counts: [0, 0, 0, 1] },
+      giVisible: () => true,
+      giCellPoint: (cell: number[]) => cell,
+      markPointBiased: (at: number[]) => void marked.push(at),
+    },
+  )
+  markCells([0, 0, 0])
+  markCells([15, 7, 3])
+  assert.deepEqual(marked, [
+    [8, 8, 0],
+    [23, 15, 3],
+  ])
 })
 
 test('a cell takes no history from beyond the cells the image before made', () => {

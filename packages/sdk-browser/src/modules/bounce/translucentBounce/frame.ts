@@ -163,6 +163,7 @@ function publishCells({ published }: TranslucentBounceState, grid: TranslucentBo
   cells[1] = grid.y
   cells[2] = grid.z
   cells[3] = 1
+  published.shift = grid.shift
 }
 
 /** The state after an image the volume rests in (`volumeRests`): nothing published and no history, but its textures, its cells and the

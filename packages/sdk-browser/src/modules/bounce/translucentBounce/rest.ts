@@ -25,7 +25,11 @@ const RECT = new Float64Array(4)
 
 /** The cells this image makes, into `out`: those that lie less than `REST_CELLS` from the water, in whole workgroups, where the water alone reads them; else
  *  all of `grid`. A cell that comes in takes no history, as one that comes into the image does: the margin is the one a water comes into view by. */
-export function cellsRead(out: CellWindow, rt: WebgpuPagesRuntime, grid: TranslucentBounceGrid) {
+export function cellsRead(
+  out: CellWindow,
+  rt: WebgpuPagesRuntime,
+  grid: Pick<TranslucentBounceGrid, 'x' | 'y' | 'shift'>,
+) {
   const alone = !readBesideBlends(rt) && onlyWater(rt),
     rect = alone ? waterRect(RECT, rt) : undefined,
     cell = 2 ** grid.shift

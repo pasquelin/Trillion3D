@@ -10,7 +10,7 @@ export const MARK_GI_BINDING = { frame: 0, grid: 1, marks: 2 } as const
 const b = MARK_GI_BINDING
 
 /**
- * THE MARK OF THE CELLS THE VOLUME READS, a thread a cell of the grid: a cell that is worth tracing (`giVisible`) marks, at its point
+ * THE MARK OF THE CELLS THE VOLUME READS, a thread a cell the image makes (`gi.window`): a cell that is worth tracing (`giVisible`) marks, at its point
  * — the corner of the cell, or the point the image's jitter picks while the cascades are not asked coarser —, the probes of the cube that
  * covers it, in the cascade `translucentBounceProbeCacheClipmapBias` coarser than the one that does, so that the cells that fill the
  * view take few of the probes the surfaces need (`markPointBiased`, the very bitmap the surfaces' marks fill). The mark is at the cell's own
@@ -22,7 +22,8 @@ export const MARK_GI_PROGRAM = wgslProgram(
   `@group(0) @binding(${b.frame}) var<uniform> gi:TranslucentBounceFrame;
 @group(0) @binding(${b.grid}) var<uniform> bounce:BounceGrid;
 @compute @workgroup_size(${TRANSLUCENT_BOUNCE_GROUP},${TRANSLUCENT_BOUNCE_GROUP},1)
-fn markCells(@builtin(global_invocation_id) id:vec3u){
+fn markCells(@builtin(global_invocation_id) thread:vec3u){
+ let id=thread+vec3u(gi.window.xy,0u);
  if(bounce.counts.w==0u||any(id>=gi.grid.xyz)){return;}
  if(!giVisible(id)){return;}
  let bias=u32(gi.temporal.w);
