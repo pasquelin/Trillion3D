@@ -5,7 +5,7 @@
 // triangles near it — 18 against 128. Mutant, red: every node grown by the pose's whole reach (`stNodeReach` answering `d.reach`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
+import { skinnedGeometry } from '../../../geometry/runtime/skinnedSheet.fixture.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { cast, IDENTITY, shifted } from './sceneTraceDeform.fixture.ts'
 import { POSE_AT, poseWordsOf } from './sceneTracePoseLayout.ts'
@@ -26,12 +26,7 @@ function strip() {
     weights.push(1, 0, 0, 0, 1, 0, 0, 0)
     if (i < SEGMENTS) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
   }
-  const g = new Geometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
-  g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(joints), 4))
-  g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(weights), 4))
-  g.setIndex(index)
-  return g
+  return skinnedGeometry(positions, joints, weights, index)
 }
 
 /** Every joint still but the last, thrown 100 m up: the pose's reach is 100 m. */

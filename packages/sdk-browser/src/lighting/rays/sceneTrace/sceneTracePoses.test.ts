@@ -11,13 +11,8 @@ import { floats } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { NODE_SET_AT } from '../../../../../sdk-core/src/lighting/rayTracingDeformationNodes.ts'
 import { shifted } from './sceneTraceDeform.fixture.ts'
 import { POSE_AT, poseWordsOf } from './sceneTracePoseLayout.ts'
-import {
-  poseRoom,
-  posesWithin,
-  posesWriter,
-  type PosedRoot,
-  type PoseSource,
-} from './sceneTracePoses.ts'
+import { posesWithin, type PosedRoot, type PoseSource } from './poseSource.ts'
+import { posesWriter } from './sceneTracePoses.ts'
 
 const NODES = 3
 /** The words of the one joint's pose. */
@@ -47,7 +42,7 @@ function placement() {
 /** Every placement posed by its one joint moved `pose.x` along x, reaching 10 m as a whole. */
 function sourceOf(pose: { x: number }): PoseSource {
   return {
-    tracksPosed: () => 0,
+    trackOf: () => undefined,
     poseWords: () => WORDS,
     writePose(_rank, _deforms, out, poseFloats, o) {
       out[o + POSE_AT.joints] = 1
@@ -66,7 +61,7 @@ test('a placement at rest reads none of its nodes’ sets and writes nothing; on
     source = sourceOf(pose)
   const still = placement(),
     other = placement()
-  const room = poseRoom([other.root, still.root], [0, 1], source)
+  const room = posesWithin([other.root, still.root], [0, 1], source, Infinity).room
   const table = device.createBuffer({
     size: (placements + room) * 4,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -119,4 +114,39 @@ test('the poses past their share are left out, from the first that does not fit'
     count: 3,
     room: 2 * one,
   })
+})
+
+test('the waves held stay those written last, their reach with them; the world goes on', () => {
+  const { device } = fakeDevice()
+  const words = poseWordsOf(0, 0, 1)
+  let time = 1
+  const source: PoseSource = {
+    trackOf: () => undefined,
+    poseWords: () => words,
+    writePose(_rank, _deforms, out, poseFloats, o) {
+      out.set([0, 0], o)
+      out[o + POSE_AT.waves] = 1
+      poseFloats.fill(time, o + POSE_AT.palette, o + words)
+      poseFloats[o + POSE_AT.waveReach] = time
+      return -1
+    },
+  }
+  const table = device.createBuffer({
+    size: (1 + words) * 4,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  })
+  const writer = posesWriter(device, table, 0, 1, words)
+  const read = (at: number) => floats((table as unknown as { data: Uint8Array }).data)[1 + at]
+  const roots = [{ rayTracing: {} }]
+  writer.write(roots, [0], source)
+  time = 2
+  writer.write(roots, [0], source, true)
+  assert.deepEqual([read(words - 1), read(POSE_AT.waveReach)], [1, 1])
+  assert.equal(read(POSE_AT.palette), 2, 'its world')
+  const held = writer.revision()
+  writer.write(roots, [0], source, true)
+  assert.equal(writer.revision(), held, 'nothing moved')
+  writer.write(roots, [0], source)
+  assert.equal(read(words - 1), 2)
+  assert.notEqual(writer.revision(), held)
 })

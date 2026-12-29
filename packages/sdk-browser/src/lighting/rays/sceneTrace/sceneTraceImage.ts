@@ -11,10 +11,14 @@ import { traceViewOf } from '../../surfaceAtlas/lighting/params.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
-import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
+import { distanceSqVector3 } from '../../../../../math/src/vector/vector.ts'
+import { storageBufferCap } from '../../../session/memory/pools.ts'
+import { rayTracingOf } from './runtimeRays.ts'
+import { ensureSceneTrace, sceneTraceWords, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
-import { posesWithin, type PoseSource } from './sceneTracePoses.ts'
+import { posesWithin, type PoseSource } from './poseSource.ts'
+import { MIB } from '../../../../../math/src/constants.ts'
 import { tracedPoseSource, type SessionDeformation } from '../../../modules/deformation/engine.ts'
 
 /** Where an image's rays leave from and look: the settings of their trace, the eye, the view's direction and the cut's root. */
@@ -95,29 +99,52 @@ export function posedRanks(
 
 /** No placement has a pose. */
 const NO_RANKS: readonly number[] = []
-const NO_POSES: PoseSource = { tracksPosed: () => 0, poseWords: () => 0, writePose: () => -1 }
+const NO_POSES: PoseSource = { trackOf: () => undefined, poseWords: () => 0, writePose: () => -1 }
 
-/** The share of the largest storage binding the poses of a scene take at most, a power of two as their room is. */
-const POSE_SHARE = 1 / 8
-/** Said once a session: the placements past the poses' share, met at rest by the rays. */
-const sharePassed = new WeakSet<WebgpuPagesRuntime>()
+/** The bytes the poses of a scene take at most, whatever the device holds; a power of two, as their room is. */
+const POSE_BYTES_MOST = 64 * MIB
+/** Said once a session: the placements past the poses' room, met at rest by the rays. */
+const roomPassed = new WeakSet<WebgpuPagesRuntime>()
 
-/** The placements of `ranks` whose poses the scene's share of the table holds, and the words they take (`posesWithin`). */
-function sharedPoses(rt: WebgpuPagesRuntime, ranks: readonly number[], source: PoseSource) {
-  // No device yet: no table to share.
-  const limit = rt.gpu.device?.limits.maxStorageBufferBindingSize
-  const budget = limit ? floorPow2(limit * POSE_SHARE) / 4 : Infinity
-  const { count, room } = posesWithin(rt.layout.selectionRoots, ranks, source, budget)
-  if (count === ranks.length) return { ranks, room }
-  if (!sharePassed.has(rt)) {
-    sharePassed.add(rt)
+/** The words the poses of `rt`'s scene may take: what one binding leaves past the rest of the table, so that a crowd's poses never make the device
+ *  refuse the scene's rays. */
+function poseBudget(rt: WebgpuPagesRuntime) {
+  const file = rayTracingOf(rt)
+  const placements = rt.layout.selectionRoots.length
+  const others = file ? sceneTraceWords(file, placements, rt.run.gpuSelection).table * 4 : 0
+  const left = storageBufferCap(rt.gpu.device?.limits) - others
+  return left < 4 ? 0 : floorPow2(Math.min(POSE_BYTES_MOST, left)) / 4
+}
+
+/** The placements of `ranks`, the nearest to the eye first. */
+function nearestFirst(rt: WebgpuPagesRuntime, ranks: readonly number[]) {
+  const roots = rt.layout.selectionRoots,
+    { eye } = rt.run.gate.cam
+  const far = (rank: number) => distanceSqVector3(roots[rank].world.elements, eye, 12)
+  return ranks
+    .map((rank) => ({ rank, far: far(rank) }))
+    .sort((a, b) => a.far - b.far || a.rank - b.rank)
+    .map(({ rank }) => rank)
+}
+
+/** @internal The placements of `ranks` whose poses the table has room for, all of them or the nearest, and the words they take (`posesWithin`). */
+export function roomedPoses(rt: WebgpuPagesRuntime, ranks: readonly number[], source: PoseSource) {
+  if (!ranks.length) return { ranks, room: 0 }
+  const roots = rt.layout.selectionRoots,
+    budget = poseBudget(rt)
+  const all = posesWithin(roots, ranks, source, budget)
+  if (all.count === ranks.length) return { ranks, room: all.room }
+  const near = nearestFirst(rt, ranks)
+  const { count, room } = posesWithin(roots, near, source, budget)
+  if (!roomPassed.has(rt)) {
+    roomPassed.add(rt)
     rt.diag.engineDiagnostic(
-      'traced-poses-share',
-      'The poses of the deformed objects pass their share of the table of the rays: the last ones are met at rest',
+      'traced-poses-room',
+      'The poses of the deformed objects pass their room in the table of the rays: the farthest are met at rest',
       { posed: count, asked: ranks.length },
     )
   }
-  return { ranks: ranks.slice(0, count), room }
+  return { ranks: near.slice(0, count).sort((a, b) => a - b), room }
 }
 
 /** An image's poses: the frame they were read for, their source, the ranks that may have one and the words they take. */
@@ -132,13 +159,13 @@ function imagePoses(rt: WebgpuPagesRuntime) {
   let held = imagePosesHeld.get(rt)
   if (held?.frame !== rt.run.frame) {
     const source = posesOf(rt)!
-    const { ranks, room } = sharedPoses(rt, posedRanks(rt, deformation), source)
+    const { ranks, room } = roomedPoses(rt, posedRanks(rt, deformation), source)
     imagePosesHeld.set(rt, (held = { frame: rt.run.frame, source, ranks, room }))
   }
   return held.ranks.length ? held : undefined
 }
 
-/** The words the poses of `rt`'s deformed placements take in its traces (`poseRoom`): none where the session deforms nothing. */
+/** The words the poses of `rt`'s deformed placements take in its traces (`posesWithin`): none where the session deforms nothing. */
 export const imagePoseRoom = (rt: WebgpuPagesRuntime) => imagePoses(rt)?.room ?? 0
 
 /**
@@ -147,7 +174,7 @@ export const imagePoseRoom = (rt: WebgpuPagesRuntime) => imagePoses(rt)?.room ??
  * graph masks `maskHold` holds — until the atlas and the sampler are named, the stand-ins, and no placement marked masked —, its table
  * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
  * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds —, the poses of its
- * deformed placements written where a run-time tree of the scene deforms (`sceneTracePoses.ts`, the palettes of those that play a bank's
+ * deformed placements written where a run-time tree of the scene deforms (`sceneTracePoses.ts`, their waves as last where `holdWaves`, the palettes of those that play a bank's
  * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. What the surface atlas's lighting
  * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
@@ -158,6 +185,7 @@ export function imageSceneTrace(
   file: RayTracing,
   maskHold: MaskHold,
   eye: SceneTraceEye,
+  holdWaves = false,
 ) {
   const selection = rt.run.gpuSelection
   const roots = rt.layout.selectionRoots
@@ -197,7 +225,7 @@ export function imageSceneTrace(
     rt.layout.ranksEpoch,
   )
   // A trace that held poses an image before holds none once no placement has one: its words taken back.
-  sceneTrace.writePoses(roots, poses?.ranks ?? NO_RANKS, poses?.source ?? NO_POSES)
+  sceneTrace.writePoses(roots, poses?.ranks ?? NO_RANKS, poses?.source ?? NO_POSES, holdWaves)
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {
       scale: viewDistanceFactor(rt),

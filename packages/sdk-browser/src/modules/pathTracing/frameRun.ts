@@ -1,3 +1,4 @@
+import { followOwnWaves } from './ownRays.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
@@ -68,6 +69,7 @@ export function followRun(
   inputs.cutoutRevision = rays.sceneTrace.cutoutRevision()
   inputs.exposure = preExposureOf(rt).now
   const reason = restartReason(state.run, inputs)
+  followOwnWaves(rt, reason)
   if (reason) {
     state.run = runOf(inputs)
     // The denoised history outlives a restart only where the temporal denoiser is set to run at every image, and not a change of the view's size.

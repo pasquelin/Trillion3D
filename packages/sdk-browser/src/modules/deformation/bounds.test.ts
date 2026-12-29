@@ -11,7 +11,6 @@ import { dagFixture } from '../../geometry/selection/dag.fixture.ts'
 import { createEngineCamera } from '../../camera/engineCamera.ts'
 import { readCameraWorld } from '../../camera/world.ts'
 import { createHeldResidency } from '../../geometry/cut/held.fixture.ts'
-import { boundsMove, boundsReach } from './bankScreen.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
@@ -97,14 +96,4 @@ test('the cut keeps a cluster its deformation carries into the view, and culls i
 test('a zero-radius joint ball at the origin retains translated vertices', () => {
   const palette = new Float32Array([1, 0, 0, 3, 0, 1, 0, 4, 0, 0, 1, 0])
   assert.equal(paletteReach(palette, 0, 1, [0, 0, 0, 0]), 5)
-})
-
-test('a track whose pose stays inside the rest box still moves its vertices: arms brought down from the sides', () => {
-  const rest = new Float64Array([-0.9, 0, -0.1, 0.9, 1.8, 0.1])
-  const down = new Float64Array([-0.3, 0, -0.1, 0.3, 1.8, 0.1])
-  assert.equal(boundsReach(down, rest), 0)
-  // The hand at the end of the arm goes from one side to the thigh.
-  const hand = Math.hypot(0.9 - 0.3, 1.4 - 0.7, 0)
-  assert.ok(boundsMove(down, rest) >= hand)
-  assert.equal(boundsMove(down, undefined), 0)
 })

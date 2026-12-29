@@ -27,6 +27,8 @@ interface OwnRays {
   readonly report: (pass: string) => void
   /** Why the device refused the trace, as last said: a refusal is said once, again only once a trace was made since. */
   said?: string
+  /** Whether the waves the rays meet stay those of the image before (`followOwnWaves`). */
+  wavesHeld?: boolean
 }
 
 const owned = new WeakMap<WebgpuPagesRuntime, OwnRays>()
@@ -72,12 +74,28 @@ export function pathTracingRays(
   )
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
-  const { sceneTrace, why } = imageSceneTrace(own.sceneTrace, rt, device, file, own.maskHold, eye)
+  const { sceneTrace, why } = imageSceneTrace(
+    own.sceneTrace,
+    rt,
+    device,
+    file,
+    own.maskHold,
+    eye,
+    own.wavesHeld,
+  )
   own.sceneTrace = sceneTrace
   noteTraceRefusal(rt, why)
   if (!sceneTrace) return undefined
   cullTracedPlacements(rt, encoder, sceneTrace, cut.views)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
+}
+
+/** Holds the waves the tracer's next image meets, or lets them go on: they stand still while the samples add up, as the clouds do, for a wave
+ *  that moved would start the run over at each image. A run that starts over (`reason`) for anything else takes the waves of its next image;
+ *  where a pose moves at each image, every other one does. */
+export function followOwnWaves(rt: WebgpuPagesRuntime, reason: string | undefined) {
+  const own = ownOf(rt)
+  own.wavesHeld = !reason || (reason === 'poses' && !own.wavesHeld)
 }
 
 /** @internal Why the device refused the tracer's own trace at this image (`why`), none where it made one: said once, again only once a
