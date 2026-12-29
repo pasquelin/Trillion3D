@@ -5,6 +5,7 @@ import {
   createObjectTable,
   flagsLevel,
   ownerOf,
+  ownersOf,
   removeObject,
   updateObject,
   type ObjectTable,
@@ -16,6 +17,7 @@ import {
   handOver,
   idleRank,
   placeRoots,
+  shed,
   rootsToPlace,
   takeOut,
   type Landed,
@@ -103,6 +105,7 @@ function resync(placing: Placing, read: RootsRead, landed: Landed) {
   const { table, index, listRoot } = placing,
     { roots, moving, maxRadius } = read
   if (table.idle.size) table.idle.clear()
+  if (table.strayed.size) table.strayed.clear()
   beginRead(index, roots)
   try {
     for (let rank = 0; rank < roots.length; rank++) {
@@ -115,7 +118,7 @@ function resync(placing: Placing, read: RootsRead, landed: Landed) {
     for (let at = objects.length - 1; at >= 0; at--) {
       const entry = objects[at]
       const same = placedAt(index, entry.field, entry.root, entry.world)
-      if (same < 0 || index.placed[same] !== entry.field) removeObject(table, at)
+      if (same < 0 || index.placed[same] !== entry.field) removeObject(table, at, roots)
       else {
         const rank = firstRank(index, same)
         entry.root = roots[rank]
@@ -236,7 +239,7 @@ function placeEnded(placing: Placing, landings: Landings, read: RootsRead, all: 
   beginRead(index, roots)
   try {
     if (!landings.take(roots, all, listRoot)) return false
-    if (table.came.length) claimCame(placing)
+    if (table.came.length) claimCame(placing, read)
     for (let listed = 0; listed < index.count; listed++)
       if (!index.claimed[listed]) addListed(placing, listed, read, true)
   } finally {
@@ -254,7 +257,8 @@ function pollAt(table: ObjectTable, at: number, read: RootsRead) {
   const entry = table.objects[at]
   const root = roots[entry.rank]
   if (root !== entry.root) return false
-  if (root.retired) return handOver(table, entry, at, read)
+  if (root.retired) return (handOver(table, entry, at, read), true)
+  if (entry.others) shed(table, entry, at, read)
   const mv = moving(entry.rank)
   if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
     return true
@@ -306,18 +310,23 @@ function hold(read: LastRead, roots: readonly TrackedRoot[], epoch: number, rank
   read.ranks = ranks
 }
 
-/** Each placement of `objects` reads its root, a stand-in that of the world root it stands for
- *  (`ownerOf`): what `createWrittenItems` names their owners by, made once. */
-const ownersOf =
-  (objects: ObjectTable['objects']) => (visit: (item: number, owner: number) => void) => {
-    for (let at = 0; at < objects.length; at++) visit(at, ownerOf(objects[at]))
+/** Each placement of `objects` reads the roots that place it, a stand-in that of the world root it stands for
+ *  (`ownersOf`): what `createWrittenItems` names their owners by, made once. */
+const visitOwners =
+  (objects: ObjectTable['objects'], read: Pick<RootsRead, 'roots'>) =>
+  (visit: (item: number, owner: number) => void) => {
+    for (let at = 0; at < objects.length; at++) {
+      const entry = objects[at]
+      if (!entry.others) visit(at, ownerOf(entry))
+      else for (const owner of ownersOf(entry, read.roots)) visit(at, owner)
+    }
   }
 
 /** Whether the placements of `table` are level with `roots` by a poll since revision `from`: none
  *  where `to` is the same, those `written` lists where it can, else them all. */
 function polledSince(
   table: ObjectTable,
-  owners: ReturnType<typeof ownersOf>,
+  owners: ReturnType<typeof visitOwners>,
   from: number,
   to: number,
   writtenRank: ((write: number) => number) | undefined,
@@ -355,12 +364,13 @@ const NOTHING_READ: RootsRead = {
 /** What brings the placements of `table` level with the roots between two whole reads, made once: `read` is written over by each
  *  sync, `of` says the writes it follows, and `done` lets go of what it read. */
 function createLevelling(table: ObjectTable, placeCame: PlacesCame | undefined) {
-  const owners = ownersOf(table.objects)
   const read: { -readonly [K in keyof RootsRead]: RootsRead[K] } = { ...NOTHING_READ }
+  const owners = visitOwners(table.objects, read)
   let from = NaN,
     to = NaN,
     named: ((write: number) => number) | undefined
   const poll = () => polledSince(table, owners, from, to, named, read)
+  const polled = () => true
   return {
     read,
     of(since: number, revision: number, writtenRank?: (write: number) => number) {
@@ -371,8 +381,16 @@ function createLevelling(table: ObjectTable, placeCame: PlacesCame | undefined) 
     /** The placements held level with the roots, and those of the roots that came placed; false where a whole read is due. */
     level(shaped: boolean, grown: boolean, count: number) {
       if (shaped && !grown) return false
-      if (!placeCame || (!grown && !table.idle.size)) return poll()
-      return placeCame(read, rootsToPlace(table, read.roots, count, from, to, named), poll)
+      if (!placeCame || (!grown && !table.idle.size)) {
+        if (!poll()) return false
+      } else if (!placeCame(read, rootsToPlace(table, read.roots, count, from, to, named), poll))
+        return false
+      const { strayed } = table
+      if (!strayed.size) return true
+      // The poll found them apart from the placement they shared.
+      const ranks = [...strayed].sort((a, b) => a - b)
+      strayed.clear()
+      return !!placeCame && placeCame(read, ranks, polled)
     },
     done() {
       read.roots = NOTHING_READ.roots
