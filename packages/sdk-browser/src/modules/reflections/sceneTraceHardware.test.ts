@@ -135,6 +135,9 @@ test('a hit no imprint lights is lit all the same, never black, a hit; a trace a
 })
 
 // Mutants: the size test removed or the screen's (such a hit then casts a shadow ray); the sun added whatever its shadow ray meets, or beside an imprint's light.
+/** A grid texel whose hit casts its own ray to the sun: one in four. */
+const CASTS = [4, 6] as const
+
 test('a hit on an object too small to hold an imprint, which the screen does not show, takes the sun’s light beside the sky’s where a ray reaches the sun; the other hits seek no sun', () => {
   const lit = (
     sun: Sun | undefined,
@@ -143,7 +146,7 @@ test('a hit on an object too small to hold an imprint, which the screen does not
     screen = false,
   ) => {
     const ray = stage({ trace: { ...HIT, normal }, light, sun, screen })
-    const { answer, work } = ray(0)
+    const { answer, work } = ray(0, 0.05, [0, 1, 0], false, CASTS)
     return { color: answer.color, toSun: ray.asked.toSun, work }
   }
   const near = (color: Vec3, wanted: number[]) =>
@@ -236,4 +239,27 @@ test('the far trace of a ray that left the scene begins where it leaves the sphe
   assert.equal(run.reflectionDistantStart([10, 0, 0], [1, 0, 0], 10000), 0)
   // A surface outside the sphere starts at itself.
   assert.equal(run.reflectionDistantStart([1000, 0, 0], [1, 0, 0], 2000), 0)
+})
+
+test('one texel in four seeks the sun, the ones around take what its ray said', () => {
+  const colourAt = (sun: Sun, before: readonly (readonly [number, number])[]) => {
+    const ray = stage({ trace: HIT, light: null, sun })
+    const at = (texel: readonly [number, number]) => ray(0, 0.05, [0, 1, 0], false, texel)
+    for (const texel of before) at(texel)
+    const cast = !!ray.asked.toSun
+    ray.asked.toSun = undefined
+    const { answer } = at([5, 6])
+    assert.equal(ray.asked.toSun, undefined, 'it casts none')
+    return { cast, red: answer.color[0]! }
+  }
+  const alone = colourAt({ half: 0.01 }, [[5, 5]])
+  assert.deepEqual(alone, { cast: false, red: UNCARDED[0] }, 'no ray around: the sky alone')
+  const lit = colourAt({ half: 0.01 }, [CASTS])
+  assert.ok(lit.cast && lit.red > UNCARDED[0]! + 0.2)
+  assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [CASTS]), {
+    cast: true,
+    red: UNCARDED[0],
+  })
+  // Every texel says it itself under a sun that casts no shadow.
+  assert.equal(colourAt({ half: 0.01, casts: false }, []).red, lit.red)
 })

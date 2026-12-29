@@ -203,11 +203,25 @@ fn testWork()->u32{return reflectionWork;}`,
       reflectionSeenFrom: (...args: unknown[]) => ((asked.seen = args), args[0]),
     },
   )
-  const walk = (begin = 0, cone = 0.05, normal: Vec3 = [0, 1, 0], firstPerson = false) => {
+  const walk = (
+    begin = 0,
+    cone = 0.05,
+    normal: Vec3 = [0, 1, 0],
+    firstPerson = false,
+    texel: readonly [number, number] = [5, 6],
+  ) => {
     const lobe = run.reflectionLobeOf([1, 0, 0], 0, [0, 0, 0, 0])
     // The trace keeps the triangle its ray meets at the texel, the answer reads it back (the two kernels of the stage).
-    run.reflectionSceneHitStore([11, 2, 3], normal, [1, 0, 0], begin, [5, 6], firstPerson)
-    const out = run.reflectionSceneTrace([11, 2, 3], normal, lobe, begin, [5, 6], cone, firstPerson)
+    run.reflectionSceneHitStore([11, 2, 3], normal, [1, 0, 0], begin, [...texel], firstPerson)
+    const out = run.reflectionSceneTrace(
+      [11, 2, 3],
+      normal,
+      lobe,
+      begin,
+      [...texel],
+      cone,
+      firstPerson,
+    )
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }
   return Object.assign(walk, { asked, run })

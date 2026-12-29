@@ -10,12 +10,15 @@ import {
 import { declaredLightWgsl } from '../../lighting/direct/lightLoopWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
 
-/** The mark of a hit's first word in the hits' buffer that says the sun reaches it (`reflectionHitOwnLight`), under the hit shading's own. */
+/** The marks of a hit's first word in the hits' buffer (`reflectionHitOwnLight`): the sun lights it, under the hit shading's own marks; and it says whether something hides the sun, over
+ *  the steps of the walk. The first alone: the hits around say it (`reflectionHitSunShare`). */
 export const REFLECTION_HIT_SUN = 0x20000000
-/** The shift in that word of the base colour of such a hit, sixteen bits (`reflectionColourPack`), none where the average albedo stands for it: over the steps of the walk. */
+export const REFLECTION_HIT_SUN_KNOWN = 0x1000
+/** The shift in that word of the base colour of such a hit, sixteen bits (`reflectionColourPack`), none where the average albedo stands for it: over the marks. */
 const COLOUR_SHIFT = 13
-/** The bits of that word a hit no imprint lights has written: its base colour and the sun's mark. */
-export const REFLECTION_HIT_OWN = REFLECTION_HIT_SUN | (0xffff << COLOUR_SHIFT)
+/** The bits of that word a hit no imprint lights has written: its base colour and the sun's marks. */
+export const REFLECTION_HIT_OWN =
+  REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN | (0xffff << COLOUR_SHIFT)
 
 /** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
 const SUN_MARGIN = 2
@@ -24,7 +27,7 @@ const SUN_MARGIN = 2
  * THE LIGHT OF ITS OWN OF A HIT NO IMPRINT LIGHTS: an object too small on the screen to hold an imprint — a pebble, a blade of grass far from the eye — would show the sky's light alone
  * (`reflectionUncardedLight`), a sunlit ground covered with them almost black. The trace of the rays (`traceSceneHit`), for the hits on such objects the screen does not show
  * (`reflectionHitOwnLight`), keeps their base colour — none where a map, a graph or the vertices colour them, which no ray reads: the average albedo then stands for it — and whether a shadow ray reaches the forward
- * sun (`directLights.forwardRank`), none cast where the face turns away; the answer (`traceScene`) lights them by both (`reflectionHitOwn`) where no imprint did. The other hits cost
+ * sun (`directLights.forwardRank`), none cast where the face turns away, one grid texel in four casting for those around; the answer (`traceScene`) lights them by both (`reflectionHitOwn`) where no imprint did. The other hits cost
  * the size test. The program that lists it lists the scene trace, the light of a ray (`reflectionOnScreen`), the reflection's view and the lights.
  */
 export const REFLECTION_HIT_SUN_WGSL = wgslBlock(
@@ -38,6 +41,8 @@ export const REFLECTION_HIT_SUN_WGSL = wgslBlock(
     declaredLightWgsl({}, { term: 'bareIrradiance' }),
   ],
   `const REFLECTION_SUN_MARGIN:f32=${SUN_MARGIN}.0;
+const REFLECTION_SUN_LIT:u32=${REFLECTION_HIT_SUN}u;
+const REFLECTION_SUN_KNOWN:u32=${REFLECTION_HIT_SUN_KNOWN}u;
 /** A base colour in sixteen bits, five, six and five of the square roots, never none. */
 fn reflectionColourPack(colour:vec3f)->u32{
  let c=vec3u(sqrt(saturate(colour))*vec3f(31.0,63.0,31.0)+vec3f(0.5));
@@ -73,6 +78,10 @@ fn reflectionFacesSun(N:vec3f)->bool{
  let rank=directLights.forwardRank;
  return rank!=0u&&dot(N,directLights.items[rank-1u].directionCone.xyz)<0.0&&!hasLightPattern(directLights.items[rank-1u]);
 }
+/** Whether the hit of the grid texel coord, own its marks, casts a ray to the sun: one texel in four, both ways, under a sun that casts shadows. */
+fn reflectionCastsToSun(own:u32,coord:vec2u)->bool{
+ return (own&REFLECTION_SUN_LIT)!=0u&&all((coord&vec2u(1u))==vec2u(0u))&&castsShadow(directLights.items[directLights.forwardRank-1u]);
+}
 /** The ray to the forward sun from the point at of normal N, from the eye: it meets the objects the culling leaves out too, for the mirror's ray met this one all the same. */
 fn reflectionSunRay(at:vec3f,N:vec3f)->StRay{
  let toward=-directLights.items[directLights.forwardRank-1u].directionCone.xyz;
@@ -88,11 +97,35 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  let word=stMaterialWordOf(hit.placement,hit.record);
  if(word!=NO_INDEX&&(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.unlit}u)!=0u){return 0u;}
  if(reflectionScreenLights(P,hit.normal)){return 0u;}
- return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,${REFLECTION_HIT_SUN}u,reflectionFacesSun(hit.normal));
+ return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,REFLECTION_SUN_LIT,reflectionFacesSun(hit.normal));
 }
-/** The light the hit at P, its face N, gives where no imprint lights it, record the first word of its record: the light every surface takes (reflectionUncardedLight, at the average albedo) and
+/** The share of the sun the hit of the grid texel coord takes, record the first word of its record: what the rays cast around it met, over five texels each way, its own among
+ *  them, the nearer their hits to its own the more; none where none was cast. */
+fn reflectionHitSunShare(coord:vec2u,record:u32)->f32{
+ if((record&(REFLECTION_SUN_LIT|REFLECTION_SUN_KNOWN))==0u){return 0.0;}
+ if(!castsShadow(directLights.items[directLights.forwardRank-1u])){return 1.0;}
+ let distance=max(bitcast<f32>(reflectionHits[reflectionHitAt(coord)+1u]),1.0e-6);
+ let first=2u*((max(coord,vec2u(2u))-vec2u(1u))/2u);
+ let end=min(coord+vec2u(3u),reflectionGridSize());
+ var lit=0.0;
+ var all=0.0;
+ for(var y=first.y;y<end.y;y+=2u){
+  for(var x=first.x;x<end.x;x+=2u){
+   let at=reflectionHitAt(vec2u(x,y));
+   let marks=reflectionHits[at];
+   if((marks&REFLECTION_SUN_KNOWN)==0u){continue;}
+   let apart=vec2f(vec2u(x,y))-vec2f(coord);
+   let weight=1.0/((0.05+abs(bitcast<f32>(reflectionHits[at+1u])/distance-1.0))*(1.0+dot(apart,apart)));
+   all+=weight;
+   if((marks&REFLECTION_SUN_LIT)!=0u){lit+=weight;}
+  }
+ }
+ return select(0.0,lit/all,all>0.0);
+}
+/** The light the hit at P, its face N, gives where no imprint lights it, coord its record's grid texel: the light every surface takes (reflectionUncardedLight, at the average albedo) and
  *  the sun's where it reaches it, both by its base colour. */
-fn reflectionHitOwn(P:vec3f,N:vec3f,record:u32)->vec3f{
+fn reflectionHitOwn(P:vec3f,N:vec3f,coord:vec2u)->vec3f{
+ let record=reflectionHits[reflectionHitAt(coord)];
  let word=(record>>${COLOUR_SHIFT}u)&0xffffu;
  let average=reflectionView.leak.w;
  var colour=vec3f(average);
@@ -101,7 +134,8 @@ fn reflectionHitOwn(P:vec3f,N:vec3f,record:u32)->vec3f{
   colour=reflectionColourUnpack(word);
   light*=colour/max(average,1.0e-6);
  }
- if((record&${REFLECTION_HIT_SUN}u)!=0u){light+=declaredBareIrradiance(directLights.forwardRank-1u,P,N,0.0)*INVERSE_PI*colour;}
+ let sun=reflectionHitSunShare(coord,record);
+ if(sun>0.0){light+=declaredBareIrradiance(directLights.forwardRank-1u,P,N,0.0)*INVERSE_PI*sun*colour;}
  return light;
 }`,
 )
