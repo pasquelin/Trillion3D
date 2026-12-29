@@ -101,7 +101,7 @@ function stored(steps: number) {
       stParams: { cullRadius: 300, placements: 0 },
       stTrace: () => hit,
       stSteps: steps,
-      directLights: { forwardRank: 0 },
+      directLights: { forwardRank: 0, items: [{ directionCone: [0, -1, 0, 0] }] },
       stComplete: true,
       hitLightOn: () => true,
       hitLightRefractions: () => 0,
