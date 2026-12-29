@@ -136,7 +136,8 @@ test('readbacks that never land refuse the capture by name at the bound of the h
         verdict: 'drawn',
       },
     )
-    assert.ok(typeof seconds === 'number' && seconds >= 0.05, `the time gone, ${seconds} s`)
+    // A timer counts whole milliseconds: it may ring within one of its time by the finer clock.
+    assert.ok(typeof seconds === 'number' && seconds > 0.049, `the time gone, ${seconds} s`)
     return true
   })
   const samples = stuck((sampling) => !sampling)
