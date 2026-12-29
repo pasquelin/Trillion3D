@@ -118,7 +118,8 @@ export function handOver(table: ObjectTable, entry: TrackedObject, at: number, r
   const { roots, moving, maxRadius } = read,
     ranks = [entry.rank, ...(entry.others ?? [])],
     drawn = ranks.filter((rank) => roots[rank] && !roots[rank].retired).sort((a, b) => a - b),
-    [rank, ...others] = drawn.filter((r) => sameWorld(roots[r].world.elements, entry.world))
+    [rank, ...others] = drawn.filter((r) => sameWorld(roots[r].world.elements, entry.world)),
+    standing = new Set(others)
   if (rank === undefined) takeOut(table, at, roots)
   else {
     for (const r of ranks) if (roots[r]?.retired) idleRank(table.idle, r, roots[r])
@@ -126,7 +127,7 @@ export function handOver(table: ObjectTable, entry: TrackedObject, at: number, r
     if (!updateObject(table, entry, at, rank, moving(rank), maxRadius)) takeOut(table, at, roots)
   }
   for (const r of drawn)
-    if (r !== rank && !others.includes(r)) {
+    if (r !== rank && !standing.has(r)) {
       table.idle.delete(r)
       table.strayed.add(r)
     }
@@ -143,12 +144,13 @@ function claim({ table, index }: Placing, entry: TrackedObject, read: RootsRead)
   if (same < 0 || index.placed[same] !== entry.field) return
   index.claimed[same] = 1
   const held = [entry.rank, ...(entry.others ?? [])],
+    known = new Set(held),
     joined = [firstRank(index, same), ...(otherRanks(index, same) ?? [])].filter(
-      (rank) => !held.includes(rank),
+      (rank) => !known.has(rank),
     )
   if (!joined.length) return
-  const known = table.written.itemOf(ownerOf(entry), (item) => table.objects[item] === entry),
-    at = known < 0 ? table.objects.indexOf(entry) : known,
+  const item = table.written.itemOf(ownerOf(entry), (at) => table.objects[at] === entry),
+    at = item < 0 ? table.objects.indexOf(entry) : item,
     ranks = [...held, ...joined].sort((a, b) => a - b),
     // Where its root is retired, the poll that follows hands it over (`handOver`).
     lead = root?.retired ? entry.rank : ranks.find((rank) => roots[rank] && !roots[rank].retired)!

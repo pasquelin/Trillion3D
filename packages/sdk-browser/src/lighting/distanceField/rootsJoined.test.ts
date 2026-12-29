@@ -81,6 +81,26 @@ test('a copy that joins thousands of its mesh is compared with those near its pl
   assert.ok(compared < 20, `${compared} comparisons`)
 })
 
+test('one of thousands of copies that share a place leaves it at the cost of one walk of them', (t) => {
+  const roots = Array.from({ length: 3000 }, () => rootAt(0))
+  const { tracker, sync } = tracking(roots)
+  let walked = 0
+  const { includes } = Array.prototype
+  t.after(() => void (Array.prototype.includes = includes))
+  Array.prototype.includes = function (this: unknown[], ...asked) {
+    walked += this.length
+    return includes.apply(this, asked)
+  }
+  roots[1500].world.elements[12] = 50
+  rootWritten(1500)
+  sync()
+  retire(roots[0], 0)
+  sync()
+  Array.prototype.includes = includes
+  assert.equal(tracker.objects.length, 2)
+  assert.ok(walked < 30_000, `${walked} ranks compared`)
+})
+
 test('the generation a class move brings takes the placement, its mesh never let go', () => {
   const roots = [rootAt(0), rootAt(10)]
   const { tracker, sync } = tracking(roots)
