@@ -69,6 +69,13 @@ function renumberBanked(
   return gone
 }
 
+/** The most a vertex of `banked` moves under the track of `tracks` it plays (`boundsMove`), its reach where it plays none. */
+function moveOf(banked: BankedRoot | undefined, tracks: readonly BankTrack[]) {
+  if (!banked || banked.reads < 0) return banked?.reach ?? 0
+  const { banks, item } = tracks[banked.reads]
+  return boundsMove(banks.items[item].bounds, banked.root.localBox)
+}
+
 /** The banked roots, in the order they joined, and by rank: how one is added, whether it plays
  *  a track, the record its rows name, those a frame plays, and how a class move parks one. */
 export function createBankedRoots(
@@ -122,12 +129,7 @@ export function createBankedRoots(
      *  track. */
     reachOf: (rank: number) => byRank[rank]?.reach ?? 0,
     /** The most a vertex of root `rank` moves under the track it plays this frame (`boundsMove`), its reach where it plays none. */
-    moveOf(rank: number) {
-      const banked = byRank[rank]
-      if (!banked || banked.reads < 0) return banked?.reach ?? 0
-      const { banks, item } = t.tracks[banked.reads]
-      return boundsMove(banks.items[item].bounds, banked.root.localBox)
-    },
+    moveOf: (rank: number) => moveOf(byRank[rank], t.tracks),
     /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
      *  `undefined` for any other root, whose rows name its own. */
     named(rank: number) {

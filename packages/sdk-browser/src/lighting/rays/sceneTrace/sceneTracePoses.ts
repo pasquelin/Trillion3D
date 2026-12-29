@@ -232,6 +232,23 @@ function layPoses(
   return moved
 }
 
+/** Copies on `encoder` the palettes the GPU posed into the float pool `pool` into their poses in `table`, as many as `held` noted last. */
+function copyPalettes(
+  { copies, copied }: PosesHeld,
+  table: GPUBuffer,
+  encoder: GPUCommandEncoder,
+  pool: GPUBuffer,
+) {
+  for (let k = 0; k < copied; k++)
+    encoder.copyBufferToBuffer(
+      pool,
+      copies[3 * k] * 4,
+      table,
+      copies[3 * k + 1] * 4,
+      copies[3 * k + 2] * 4,
+    )
+}
+
 /**
  * The writer of the poses into `table` from the word `at`: `placements` words, then `room` words of poses. `write` brings them level
  * with the roots `ranks` names of `roots` (at most `placements`) and `source`, reading no other — `ranks` the placements that may have
@@ -286,16 +303,6 @@ export function posesWriter(
       // The poses only where one differs from what the table holds: a scene at rest writes none.
       if (held.changed) device.queue.writeBuffer(table, (at + placements) * 4, poses, 0, held.used)
     },
-    copy(encoder: GPUCommandEncoder, pool: GPUBuffer) {
-      const { copies } = held
-      for (let k = 0; k < held.copied; k++)
-        encoder.copyBufferToBuffer(
-          pool,
-          copies[3 * k] * 4,
-          table,
-          copies[3 * k + 1] * 4,
-          copies[3 * k + 2] * 4,
-        )
-    },
+    copy: (encoder: GPUCommandEncoder, pool: GPUBuffer) => copyPalettes(held, table, encoder, pool),
   }
 }
