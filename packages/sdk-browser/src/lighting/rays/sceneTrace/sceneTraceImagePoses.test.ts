@@ -103,9 +103,15 @@ test('the poses past the room of the table are the farthest from the eye, said o
     return roomedPoses(rt, all, source).ranks
   }
   assert.deepEqual(drawnAt(2, main, [0, 0, 0]), [1, 3])
-  const both = drawnAt(3, side, [50, 0, 0])
-  assert.deepEqual(both, drawnAt(4, main, [0, 0, 0]), 'the same for the two while both draw')
-  assert.deepEqual(drawnAt(5, side, [50, 0, 0]), both)
-  assert.deepEqual(drawnAt(10, main, [0, 0, 0]), [1, 3], 'the side view gone')
-  assert.deepEqual(drawnAt(11, main, [50, 0, 0]), [0, 2], 'the jump followed at once')
+  assert.deepEqual(drawnAt(3, side, [50, 0, 0]), [1, 3], 'a capture, once, chooses nothing')
+  assert.deepEqual(drawnAt(4, main, [0, 0, 0]), [1, 3])
+  drawnAt(20, side, [50, 0, 0])
+  const both = drawnAt(30, main, [0, 0, 0])
+  for (let turn = 0; turn < 6; turn++) {
+    assert.deepEqual(drawnAt(40 + 12 * turn, side, [50, 0, 0]), both, 'the same for the two')
+    assert.deepEqual(drawnAt(46 + 12 * turn, main, [0, 0, 0]), both)
+  }
+  assert.deepEqual(drawnAt(170, main, [0, 0, 0]), [1, 3], 'the side view gone')
+  assert.deepEqual(drawnAt(171, main, [50, 0, 0]), [0, 2], 'a jump followed at once')
+  assert.deepEqual(drawnAt(172, main, [49.9, 0, 0]), [0, 2])
 })

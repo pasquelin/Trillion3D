@@ -120,53 +120,75 @@ function poseBudget(rt: WebgpuPagesRuntime) {
   return left < 4 ? 0 : floorPow2(Math.min(POSE_BYTES_MOST, left)) / 4
 }
 
-/** The images a view still counts among a session's after it drew, and those the choice of the poses holds for where no view moves. */
-const VIEW_KEPT = 4
-const CHOICE_AGE = 60
+/** The images of a session a view still counts for after it drew, more than its views take turns by. */
+const VIEW_KEPT = 32
+/** The images the choice of the poses holds for: where an eye moves, and where none does, for what moves before them. */
+const CHOICE_AGE = 8
+const CHOICE_AGE_AT_REST = 60
 
-/** The placements by distance, once a session's poses pass their room: the ranks read, the eye of each view that draws and when it drew last, and when they were chosen. */
+/** A view that draws: its eye, the eye the choice was made by (none: it had no part in it), its last image, and whether it drew more than once — a capture alone chooses nothing. */
+type ChoosingView = { eye: Float64Array; by?: Float64Array; drawn: number; again: boolean }
+/** The placements by distance, once a session's poses pass their room: the ranks read, the views, the square of half the middle one's distance, and when they were chosen. */
 type NearChoice = {
   from: readonly number[]
-  eyes: Map<object, { eye: Float64Array; drawn: number }>
+  views: Map<object, ChoosingView>
+  jump: number
   chosen: number
   near: readonly number[]
 }
 const nearHeld = new WeakMap<WebgpuPagesRuntime, NearChoice>()
 
-/** Notes in `eyes` that the view `rt` draws is at its eye now, and lets go those that draw no more: whether the eyes are others. */
-function eyesMoved({ eyes }: NearChoice, rt: WebgpuPagesRuntime) {
+/** Notes in `held` that the view `rt` draws is at its eye now: the images the choice made by the eyes it holds is good for, none where one of them jumped. */
+function choiceAge({ views, jump }: NearChoice, rt: WebgpuPagesRuntime) {
   const { eye } = rt.run.gate.cam,
     { frame } = rt.run,
     key = viewKey(rt.gpu)
-  const last = eyes.get(key)
-  let moved = !last || distanceSqVector3(last.eye, eye) > 0
-  if (moved) eyes.set(key, { eye: Float64Array.from(eye), drawn: frame })
-  else last!.drawn = frame
-  for (const [of, { drawn }] of eyes) if (frame - drawn > VIEW_KEPT) moved = eyes.delete(of)
-  return moved
+  const view = views.get(key)
+  if (!view) views.set(key, { eye: Float64Array.from(eye), drawn: frame, again: false })
+  else {
+    view.again ||= view.drawn !== frame
+    view.eye.set(eye)
+    view.drawn = frame
+  }
+  let age = CHOICE_AGE_AT_REST
+  for (const [of, { eye, by, drawn, again }] of views) {
+    if (frame - drawn > VIEW_KEPT) {
+      views.delete(of)
+      if (by) age = Math.min(age, CHOICE_AGE)
+    } else if (again || by) {
+      const moved = by ? distanceSqVector3(eye, by) : 1
+      if (moved > 0) age = by && moved > jump ? 0 : Math.min(age, CHOICE_AGE)
+      if (!age) return 0
+    }
+  }
+  return age
 }
 
-/** The placements of `ranks`, the nearest to an eye first: that of any view that draws, for the views of a session share the poses. Chosen again as soon as one
- *  moves, and now and then for what moves before them. */
+/** The placements of `ranks`, the nearest to an eye first: that of any view that draws, for the views of a session share the poses. Chosen again now and then
+ *  while one moves, at once where it jumps. */
 function nearestFirst(rt: WebgpuPagesRuntime, ranks: readonly number[]) {
   const roots = rt.layout.selectionRoots,
     { frame } = rt.run
   let held = nearHeld.get(rt)
-  if (!held) nearHeld.set(rt, (held = { from: ranks, eyes: new Map(), chosen: 0, near: [] }))
-  const moved = eyesMoved(held, rt)
-  if (!moved && held.from === ranks && frame - held.chosen < CHOICE_AGE) return held.near
-  const eyes = [...held.eyes.values()]
+  if (!held) nearHeld.set(rt, (held = { from: [], views: new Map(), jump: 0, chosen: 0, near: [] }))
+  const age = choiceAge(held, rt)
+  if (held.from === ranks && frame - held.chosen < age) return held.near
+  const all = [...held.views.values()],
+    drawing = all.filter((view) => view.again || view.by)
+  const by = drawing.length ? drawing : all
+  for (const view of by) view.by = Float64Array.from(view.eye)
   const far = (rank: number) =>
-    eyes.reduce(
+    by.reduce(
       (least, { eye }) => Math.min(least, distanceSqVector3(roots[rank].world.elements, eye, 12)),
       Infinity,
     )
-  held.from = ranks
-  held.chosen = frame
-  held.near = ranks
+  const sorted = ranks
     .map((rank) => ({ rank, far: far(rank) }))
     .sort((a, b) => a.far - b.far || a.rank - b.rank)
-    .map(({ rank }) => rank)
+  held.from = ranks
+  held.chosen = frame
+  held.jump = sorted[sorted.length >> 1].far / 4
+  held.near = sorted.map(({ rank }) => rank)
   return held.near
 }
 
