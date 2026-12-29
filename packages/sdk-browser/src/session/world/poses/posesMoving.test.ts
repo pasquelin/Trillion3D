@@ -195,3 +195,29 @@ test('a parent composed before its child moves to another row is written whole a
   frame()
   assert.deepEqual(linked, [{ node: parent, links: [], whole: false }], 'then its world alone')
 })
+
+test('an instanced mesh composed keeps its link when another’s seat moves the epoch, and is linked again when a row of its own does', () => {
+  const trees = object.instanced(geometry.box(1, 1, 1), undefined, 2)
+  for (let at = 0; at < 2; at++) trees.setMatrixAt(at, new Matrix4().makeTranslation(at, 0, 0))
+  const drawn = seatOn(2),
+    next = seatOn(2),
+    moves: Seat[] = []
+  const { poses, frame, sends, links, linked, composer } = moving(trees, drawn, moves, true)
+  poses.moved(trees)
+  frame()
+  assert.ok(linked[0]?.whole && links(drawn, 1), 'linked whole')
+  // Another object of the world is added: the seat epoch moves, its rows stand.
+  composer.epoch++
+  frame()
+  assert.deepEqual(linked, [], 'not linked again')
+  assert.ok(!sends(drawn, 0) && !sends(drawn, 1), 'none of its rows written')
+  trees.position.set(4, 0, 0)
+  poses.moved(trees)
+  frame()
+  assert.deepEqual(linked, [{ node: trees, links: [], whole: false }], 'a move: its world alone')
+  moves.push(next)
+  composer.epoch++
+  poses.moved(trees)
+  frame()
+  assert.ok(linked.some(({ whole }) => whole) && links(next, 1), 'a row of its own: linked again')
+})

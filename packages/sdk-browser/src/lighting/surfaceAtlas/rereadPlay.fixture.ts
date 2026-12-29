@@ -6,6 +6,7 @@
 // numbers, with the same roots and ranks, the same changes and versions. Read by
 // `rereadOracle.test.ts` and `rereadTwins.test.ts`.
 import assert from 'node:assert/strict'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { SurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
@@ -71,7 +72,7 @@ const holdsBox = (outer: string, box: string) => {
 const boxAround = (boxes: readonly string[]) => {
   const held = boxes.map((box) => JSON.parse(box) as number[])
   const each = [0, 1, 2, 3, 4, 5].map((k) => held.map((box) => box[k]))
-  return JSON.stringify(each.map((of, k) => (k < 3 ? Math.min(...of) : Math.max(...of))))
+  return JSON.stringify(each.map((of, k) => (k < 3 ? minOf(of) : maxOf(of))))
 }
 
 /** What stands in each box of a tracker's placements that move, or of those that do not: each field once, as it casts. */

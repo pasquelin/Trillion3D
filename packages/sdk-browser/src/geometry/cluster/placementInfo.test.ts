@@ -13,6 +13,7 @@ import {
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_HOLDOUT,
+  PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
   PLACEMENT_LAYER_MASK,
@@ -214,4 +215,41 @@ test('a placement that joins thousands writes its record and its results alone, 
   info.joined(COUNT + 9)
   flush()
   assert.equal(made.length, COUNT + 9)
+})
+
+test('a placement that starts to deform once laid out takes a place for its results, and takes it back after it stopped', () => {
+  const track = [{ table: 7 }] as unknown as ReturnType<PlacementInfoSource['outputs']>
+  let deforms = false
+  const info = createPlacementInfo()
+  info.bind(
+    copySource(() => undefined, {
+      outputs: (rank) => (rank === 1 && deforms ? track : undefined),
+      pageCount: () => 1,
+    }),
+  )
+  const buffer = { size: 1 << 20 } as GPUBuffer
+  const records: Uint32Array[] = []
+  const device = {
+    queue: {
+      writeBuffer: (_: unknown, at: number, data: Uint32Array) =>
+        data.length % PLACEMENT_INFO_WORDS === 0 && records.push(data.slice()),
+    },
+  } as unknown as GPUDevice
+  const base = () => {
+    records.length = 0
+    info.mark(1)
+    info.flush(device, buffer, buffer, false)
+    return records[0].at(PLACEMENT_INFO.at.outputs)
+  }
+  info.layOut(3)
+  const none = base()
+  deforms = true
+  const taken = base()
+  assert.notEqual(taken, none)
+  const words = info.outputWords
+  deforms = false
+  assert.equal(base(), none)
+  deforms = true
+  assert.equal(base(), taken)
+  assert.equal(info.outputWords, words, 'no place more')
 })

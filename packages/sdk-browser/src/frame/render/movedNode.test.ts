@@ -9,7 +9,7 @@ import { followPlacementRows } from '../../placement/update.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { createViewHidden } from './viewHidden.ts'
 
-import { appendRootsUnder, appendUnder, type NodeIndex } from './movedNode.ts'
+import { appendRootsUnder, appendUnder, forgetEntry, type NodeIndex } from './movedNode.ts'
 
 test('a row re-seated on another mesh is named by the new one, never the old', () => {
   const [first, second] = [new Object3D(), new Object3D()]
@@ -166,4 +166,26 @@ test('the entries a list gains are read behind the others’, as a rebuild would
   assert.equal(read, 7, 'none of the others read')
   list.push({ node: a }, { node: made[5] }, { node: a })
   for (const node of made) assert.deepEqual(under(node, index), under(node, { revision: 0 }))
+})
+
+test('an entry forgotten leaves its node’s list wherever it stood in it, the others in order, its source let go', () => {
+  const node = new Object3D(),
+    list = Array.from({ length: 5 }, () => ({ node }))
+  const index: NodeIndex = { revision: 0 }
+  const under = () => {
+    const out: number[] = []
+    appendUnder(list, (entry) => entry.node, node, out, 0, index)
+    return out
+  }
+  under()
+  for (const [gone, left] of [
+    [2, [0, 1, 3, 4]],
+    [0, [1, 3, 4]],
+    [4, [1, 3]],
+    [4, [1, 3]],
+  ] as const) {
+    forgetEntry(index, gone)
+    assert.deepEqual(under(), left)
+    assert.equal(index.held!.nodes[gone], undefined)
+  }
 })
