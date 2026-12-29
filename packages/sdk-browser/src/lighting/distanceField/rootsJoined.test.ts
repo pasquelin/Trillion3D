@@ -91,7 +91,7 @@ test('one of thousands of copies that share a place leaves it at the cost of one
     walked += this.length
     return includes.apply(this, asked)
   }
-  roots[1500].world.elements[12] = 50
+  elementsOf(roots[1500])[12] = 50
   rootWritten(1500)
   sync()
   retire(roots[0], 0)
