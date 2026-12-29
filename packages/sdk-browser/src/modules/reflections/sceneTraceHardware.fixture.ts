@@ -104,7 +104,10 @@ export function stage(
     hardware = HARDWARE,
     sun,
   } = options
-  const view = { image: 0 }
+  const view = { image: 0, temporal: [0, 0, 0, 0] }
+  const sunLight = testLight({ colorIntensity: [1, 0.5, 0.25, 4], params: [sunKind(sun), 0, 0, 0] })
+  /** The box, its two corners, something that moved stands in now, and the one it stood in before. */
+  let mover: readonly (readonly [Vec3, Vec3])[] = []
   const asked: {
     ray?: Record<string, unknown>
     toSun?: Record<string, unknown>
@@ -177,9 +180,14 @@ fn testShare(texel:vec2u)->f32{return reflectionHitSunShare(texel,reflectionHits
       }),
       directLights: {
         forwardRank: sun ? 1 : 0,
-        items: [testLight({ colorIntensity: [1, 0.5, 0.25, 4], params: [sunKind(sun), 0, 0, 0] })],
+        items: [sunLight],
         atmosphere: new Array(32).fill([-1, -1, -1, -1]),
       },
+      moverList: { held: [1, 0, 0, 0] },
+      moverLow: () => mover[0]![0],
+      moverHigh: () => mover[0]![1],
+      moverLowBefore: () => mover[1]![0],
+      moverHighBefore: () => mover[1]![1],
       reflectionDone: (bit: number) =>
         (flags & bit) !== 0 || bit === REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE,
       reflectionFar: () => longest,
@@ -244,9 +252,13 @@ fn testShare(texel:vec2u)->f32{return reflectionHitSunShare(texel,reflectionHits
     )
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }
-  /** The image the next rays are cast in. */
-  const atImage = (image: number) => (view.image = image)
+  /** The image the next rays are cast in, and what moved in it. */
+  const atImage = (image: number, moved: typeof mover = []) => {
+    view.image = image
+    view.temporal[3] = moved.length ? 16 : 0
+    mover = moved
+  }
   /** The share of the sun the record of `texel` takes. */
   const share = (texel: readonly [number, number]) => run.testShare([...texel])
-  return Object.assign(walk, { asked, run, atImage, share })
+  return Object.assign(walk, { asked, run, atImage, share, sunLight })
 }

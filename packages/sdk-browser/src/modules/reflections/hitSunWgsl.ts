@@ -1,4 +1,6 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { segmentBoxSpan } from '../../../../math/src/wgsl/geometry.ts'
+import { REFLECTION_MOVERS_WGSL } from '../../lighting/reflections/moversWgsl.ts'
 import { screenEdgeVignette } from '../../../../math/src/wgsl/projection.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
 import { hasLightPatternWgsl } from '../../lighting/lightPattern/readWgsl.ts'
@@ -56,6 +58,8 @@ export const REFLECTION_HIT_SUN_WGSL = wgslBlock(
     screenEdgeVignette,
     lightStrengthWgsl('reflectionView.radiance.z'),
     declaredLightWgsl({}, { term: 'bareIrradiance' }),
+    REFLECTION_MOVERS_WGSL,
+    segmentBoxSpan,
   ],
   `const REFLECTION_SUN_MARGIN:f32=${SUN_MARGIN}.0;
 const REFLECTION_SUN_LIT:u32=${REFLECTION_HIT_SUN}u;
@@ -141,18 +145,40 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
 }
 /** The distance word of a hit the sun is asked for: its last bits, half a millimetre at a hundred metres, under the margin a mover's box is met with (TRIANGLE_HIT_REACH), say the image it was cast in. A texel no ray was asked for
  *  this image keeps its record of an older one, which its neighbours must not read. */
-fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionView.image&${STAMP_MASK}u);}
-/** Whether the answer the ray of texel coord got at the last image serves this one, far the distance word it was kept with: but at the turn of its cell of texels, when it is cast again. */
-fn reflectionSunServes(far:u32,coord:vec2u)->bool{
- let cell=coord/${CAST_SIDE}u;
- return (cell.x+cell.y+reflectionView.image)%${SUN_IMAGES}u!=0u&&((far+1u)&${STAMP_MASK}u)==(reflectionView.image&${STAMP_MASK}u);
+fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionSunImage()&${STAMP_MASK}u);}
+/** The rank of the image under the sun it has: one more than the last image's where the sun stands as it did, else further by a multiple of four, never the last image's own. A turn under a
+ *  quarter of a degree is none: a sun that goes with the hours is cast again at the cells' turns. */
+fn reflectionSunImage()->u32{
+ let rank=max(directLights.forwardRank,1u);
+ let sun=vec3u(vec3i(round(directLights.items[rank-1u].directionCone.xyz*256.0)));
+ return reflectionView.image+4u*(((sun.x+31u*sun.y+961u*sun.z+rank)*0x9e3779b1u)>>28u);
 }
-/** The marks own of a hit of texel coord, of the distance word distance, put over the texel's record, whose first words are before and far, same where its object is the hit's. The answer about
+/** Whether something that moved this image stands, or stood at the last one, between the point P and the sun: P's own thing too. */
+fn reflectionSunStirred(P:vec3f)->bool{
+ if(!reflectionMoversListed()){return false;}
+ let end=P-directLights.items[directLights.forwardRank-1u].directionCone.xyz*max(reflectionView.march.w,stParams.cullRadius);
+ var held=moverList.held.x;
+ for(var k=0u;k<MOVER_CLUSTERS&&held!=0u;k++){
+  let c=firstTrailingBit(held);
+  held^=1u<<c;
+  let now=segmentBoxSpan(P,end,moverLow(c),moverHigh(c));
+  let before=segmentBoxSpan(P,end,moverLowBefore(c),moverHighBefore(c));
+  if(now.x<now.y||before.x<before.y){return true;}
+ }
+ return false;
+}
+/** Whether the answer the ray of texel coord got at the last image serves this one for its hit at P, far the distance word it was kept with: but at the turn of its cell of texels, when it is
+ *  cast again, and where the sun turned or something moved on the way to it. */
+fn reflectionSunServes(P:vec3f,far:u32,coord:vec2u)->bool{
+ let cell=coord/${CAST_SIDE}u;
+ return (cell.x+cell.y+reflectionView.image)%${SUN_IMAGES}u!=0u&&((far+1u)&${STAMP_MASK}u)==(reflectionSunImage()&${STAMP_MASK}u)&&!reflectionSunStirred(P);
+}
+/** The marks own of a hit at P of texel coord, of the distance word distance, put over the texel's record, whose first words are before and far, same where its object is the hit's. The answer about
  *  the sun this image's ray gave there stays, this hit's where both are as deep, else aside, for the texels around and the hits after: an own ray's round, which casts none, writes so over the
  *  grid's. The last image's stays for the same thing alone (reflectionSunServes): whatever the camera did or the grid became, it is of that thing at that depth. */
-fn reflectionSunKept(own:u32,distance:u32,same:bool,before:u32,far:u32,coord:vec2u)->u32{
+fn reflectionSunKept(P:vec3f,own:u32,distance:u32,same:bool,before:u32,far:u32,coord:vec2u)->u32{
  if((before&REFLECTION_SUN_KNOWN)==0u){return own;}
- if(far!=reflectionSunStamp(far)&&!(same&&(own&REFLECTION_SUN_LIT)!=0u&&(before&REFLECTION_SUN_ASIDE)==0u&&reflectionSunServes(far,coord))){return own;}
+ if(far!=reflectionSunStamp(far)&&!(same&&(own&REFLECTION_SUN_LIT)!=0u&&(before&REFLECTION_SUN_ASIDE)==0u&&reflectionSunServes(P,far,coord))){return own;}
  let answer=REFLECTION_SUN_KNOWN|(before&REFLECTION_SUN_LIT);
  let kept=reflectionSunDistance(before,far);
  if((own&REFLECTION_SUN_LIT)==0u){

@@ -134,7 +134,7 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  let at=reflectionHitAt(coord);
  steps=min(steps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
  let distance=bitcast<u32>(hit.distance);
- own=reflectionSunKept(own,distance,reflectionHits[at+3u]==hit.object,reflectionHits[at],reflectionHits[at+1u],coord);
+ own=reflectionSunKept(ray.origin+R*hit.distance,own,distance,reflectionHits[at+3u]==hit.object,reflectionHits[at],reflectionHits[at+1u],coord);
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|select(steps<<REFLECTION_HIT_STEPS_SHIFT,0u,(own&${REFLECTION_HIT_SUN_ASIDE}u)!=0u);
  // A hit the sun is asked for says the image it is of: its neighbours read it.
  reflectionHits[at+1u]=select(distance,reflectionSunStamp(distance),(own&${REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN}u)!=0u);
