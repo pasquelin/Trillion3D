@@ -146,8 +146,8 @@ fn reflectionSunKept(own:u32,distance:u32,before:u32,far:u32)->u32{
  if((before&REFLECTION_SUN_KNOWN)==0u||far!=reflectionSunStamp(far)){return own;}
  let answer=REFLECTION_SUN_KNOWN|(before&REFLECTION_SUN_LIT);
  if((own&REFLECTION_SUN_LIT)==0u){
-  let of=reflectionSunDistance(before,far);
-  return own|answer|REFLECTION_SUN_ASIDE|(min((max(of,0x38000000u)-0x38000000u)>>20u,1023u)<<1u);
+  let kept=reflectionSunDistance(before,far);
+  return own|answer|REFLECTION_SUN_ASIDE|(min((max(kept,0x38000000u)-0x38000000u)>>20u,1023u)<<1u);
  }
  return select(own,(own&~REFLECTION_SUN_LIT)|answer,reflectionSunBeside(before,far,distance));
 }
