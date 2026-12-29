@@ -8,7 +8,7 @@ import { computeBufferEntry } from '../../gpu/core/computeBindings.ts'
 import { preparedFullscreenCode } from '../deferred/fullscreen.ts'
 import { clearedAttachment } from '../../gpu/core/passTargets.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
+import { canvasFormat } from '../../gpu/core/canvasFormat.ts'
 import type { SurfaceAtlases } from './atlases.ts'
 import { ATLAS_VIEW_UNIFORM, ATLAS_VIEW_WGSL, TILE_LOCKED } from './debugWgsl.ts'
 import { TILE } from './layout.ts'
@@ -64,7 +64,7 @@ function createViewerPipeline(device: GPUDevice) {
     ATLAS_VIEW_WGSL,
     layout,
     'atlas',
-    [{ format: CANVAS_FORMAT }],
+    [{ format: canvasFormat() }],
   ).ask()
   return { layout, pipeline }
 }
