@@ -46,15 +46,17 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
     const page = pages[i],
       rec = layout.recordOf(page)
     if (!rec || !castsIntoMaps(rec) || !wants(rec)) continue
-    const rank = rootOfPacked(layout.placement, page)
-    if (rank < 0) continue
-    let box = perRoot.get(rank)
-    if (!box) {
-      box = new Float64Array(6)
-      boxEmpty(box, 0)
-      perRoot.set(rank, box)
-    }
-    growClusterBox(rec, layout.selectionRoots, box, rank)
+    layout.clusters.instances.placed(page, (packed) => {
+      const rank = rootOfPacked(layout.placement, packed)
+      if (rank < 0) return
+      let box = perRoot.get(rank)
+      if (!box) {
+        box = new Float64Array(6)
+        boxEmpty(box, 0)
+        perRoot.set(rank, box)
+      }
+      growClusterBox(rec, layout.selectionRoots, box, rank)
+    })
   }
   for (const [rank, box] of perRoot) changeBox(lights, box, lights.mobility.cachedDynamic(rank))
   perRoot.clear()

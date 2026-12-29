@@ -41,7 +41,7 @@ test('the packed tables hold one entry per primitive page, whatever the placemen
   assert.equal(many.recordOf(last), many.selectionRoots[0].pages[3])
   assert.equal(many.clusters.pageIndexOf(many.recordOf(last)!), 3)
   const ranks: number[] = []
-  many.clusters.instances.each(many.recordOf(3)!.url, (packed) => ranks.push(packed))
+  many.clusters.instances.placed(last, (packed) => void ranks.push(packed))
   assert.deepEqual(
     ranks,
     Array.from({ length: 40 }, (_, r) => r * pages + 3),

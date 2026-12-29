@@ -2,6 +2,14 @@
 //! welded and its triangles kept, for a build (`read_source`) and for a displacement (`laid_source`).
 use super::*;
 
+/// The refusal of a mesh of which no triangle is left to draw.
+pub(crate) fn none_left() -> CompilerError {
+    CompilerError::new(
+        "INVALID_TRIANGLES",
+        "Every triangle has two corners at one point",
+    )
+}
+
 /// The source `indices` over `positions` and `attributes` as a mesh build reads it under
 /// `settings` (`input.rs`): its vertices built, then its corners welded and its triangles kept — a
 /// mesh with bones within the rules' skinned weld (`input::welded_skinned`), any other as
@@ -24,10 +32,7 @@ pub(super) fn read_source(
         }
     };
     if indices.is_empty() {
-        return Err(CompilerError::new(
-            "INVALID_TRIANGLES",
-            "Every triangle has two corners at one point",
-        ));
+        return Err(none_left());
     }
     Ok((built, indices, triangle_source))
 }

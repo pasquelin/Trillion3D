@@ -32,12 +32,13 @@ function clusterFollower(rt: WebgpuPagesCore) {
   return createResidencyFollower({
     table: clusters,
     getCache: () => gpu.cache,
-    onOffsetChange: (page, words) => (
-      clusters.touchPage(page),
-      updateTransparentSpan(rt, page, words)
-    ),
-    // A ray's record is one a share, a surface its placements wear: each share's named once.
-    onPrimitiveChange: (page) => rt.rays?.moved(page),
+    onOffsetChange(page, words) {
+      clusters.touchPage(page)
+      // A blended page draws from a span of each of its placements.
+      if (rt.layout.recordOf(page)?.transparent)
+        clusters.instances.placed(page, (packed) => updateTransparentSpan(rt, packed, words))
+      rt.rays?.moved(page)
+    },
   })
 }
 
@@ -108,7 +109,7 @@ export function createClusterSyncFor(
  *  rays (`createClusterSyncFor`); the next image reads it. */
 function refusalMoved(rt: WebgpuPagesCore, pages: readonly PageRec[]) {
   const { clusters } = rt.layout
-  for (const page of pages) clusters.instances.each(pageAddress(page), clusters.touchPage)
+  for (const page of pages) clusters.instances.eachPrimitive(pageAddress(page), clusters.touchPage)
   rt.run.gate.resourcesChanged(CAUSE.pageResidence)
 }
 

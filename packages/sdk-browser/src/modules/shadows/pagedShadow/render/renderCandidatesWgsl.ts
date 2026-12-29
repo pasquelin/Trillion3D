@@ -600,6 +600,7 @@ fn pagedShadowRenderCastersHeld()->u32{
  let found=atomicLoad(&counts[0]);
  atomicMax(&pagedShadowStats[PAGED_SHADOW_CASTERS_FOUND],found);
  if(found>params.casterCap){atomicOr(&pagedShadowStats[PAGED_SHADOW_OVERFLOW_FLAGS],PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES);}
+ if(atomicLoad(&counts[PAGED_SHADOW_RENDER_COUNT_LISTED_PAST])>0u){atomicOr(&pagedShadowStats[PAGED_SHADOW_OVERFLOW_FLAGS],PAGED_SHADOW_OVERFLOW_LISTED_PAGES);}
  let total=min(found,params.casterCap);
  atomicStore(&counts[0],total);
  return total;

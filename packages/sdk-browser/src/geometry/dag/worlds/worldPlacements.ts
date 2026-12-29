@@ -169,8 +169,12 @@ function actorLeft(t: Tables, w: number) {
 function residency(t: Tables, next: PageResidency, changes?: ResidencyChanges) {
   t.rows = next
   t.residencies++
-  if (changes) for (let i = 0; i < changes.count; i++) pageMoved(t, changes.pages[i])
-  else for (let page = 0; page < next.length; page++) pageMoved(t, page)
+  const moved = (page: number) => pageMoved(t, page)
+  if (changes)
+    for (let i = 0; i < changes.count; i++)
+      if (next.placed) next.placed(changes.pages[i], moved)
+      else moved(changes.pages[i])
+  else for (let page = 0; page < next.length; page++) moved(page)
 }
 
 /** What placement `w` counted in its cell and its file is taken off; the slot of the file it lies

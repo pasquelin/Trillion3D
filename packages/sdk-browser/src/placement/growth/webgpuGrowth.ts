@@ -27,6 +27,7 @@
  * a device.
  */
 import type { GpuSelection } from '../../gpu/core/selection.ts'
+import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
 import type { RankMap } from '../ranks/rankMap.ts'
@@ -75,6 +76,8 @@ export type GrowthInFlight = {
   copies: BlendCopy[]
   appended: number
   asked: boolean
+  /** The sources let go while roots of theirs waited here (`leavingRoots.ts`). */
+  leaving?: Set<DrawSource>
   /** The running cut could not take a group above an instance's root — no node in its table, or
    *  leaves with no ball (`takesParents`): the cut asked is made over the roots it holds, at a
    *  grown capacity, though no root joins (`askNodeRoom`). */
@@ -93,6 +96,9 @@ export type GrowthInFlight = {
    *  (`makeCut`): none is asked again to let them go until `LEFT_ROOTS_MIN` more are
    *  (`compactionDue`); a cut the device makes since lifts the wait. */
   refusedLeft?: number
+  /** The pages of the smallest room the device refused a cut made beside (`makeCut`), and the bytes
+   *  it held then: no room as large is asked again while it holds about as many. */
+  refusedRoom?: { pages: number; bytes: number }
 }
 /** Whether the session grows the rows in place, asked before any is (`growth.ts`): while it takes
  *  content (`shut`), its first cut on its way included. */

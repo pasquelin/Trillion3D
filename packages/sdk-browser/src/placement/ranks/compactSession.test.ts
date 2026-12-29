@@ -34,7 +34,10 @@ test('the roots that stay take the first ranks, every list by rank following the
     assert.deepEqual(Array.from(layout.placement.baseOfRoot), [0], 'the packed bases posted again')
     assert.equal(layout.packedPages.length, joined.pages.length)
     const named: number[] = []
-    layout.clusters.instances.each(pageAddress(joined.pages[0]), (page) => void named.push(page))
+    layout.clusters.instances.eachPrimitive(
+      pageAddress(joined.pages[0]),
+      (page) => void named.push(page),
+    )
     assert.deepEqual(named, [0], 'the instances indexed again: its page alone, at its new rank')
     assert.deepEqual(Array.from(layout.worldUpdates.subarray(0, 16)), sent, 'its world at its rank')
     assert.ok(!setup.allPages.some((rec) => rec.left), 'the catalogue without the records let go')
