@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { SessionDeformation } from '../../../modules/deformation/engine.ts'
-import { imagePoseRoom, posedRanks } from './sceneTraceImage.ts'
+import { imagePoseRoom, posedRanks, roomedPoses } from './sceneTraceImage.ts'
 
 /** `count` roots, those of `trees` placing a run-time tree, every read of a root's tree counted. */
 function rootsOf(count: number, trees: readonly number[]) {
@@ -58,6 +58,8 @@ test('an image measures the room of its poses once, whatever the traces that rea
   const deformation = deformationOf([1, 2], [])
   const rt = {
     gpu: { device: { limits: { maxStorageBufferBindingSize: 2 ** 27 } } },
+    // Its file still read: no structure takes a part of the table.
+    context: { rayTracingFile: 'read' },
     vis: { deformation },
     run: { frame: 1 },
     layout: { selectionRoots: roots, ranksEpoch: 0 },
@@ -70,4 +72,24 @@ test('an image measures the room of its poses once, whatever the traces that rea
   ;(rt.run as { frame: number }).frame++
   imagePoseRoom(rt)
   assert.equal(reads.count, once + 2, 'the next image reads the two posed roots alone')
+})
+
+test('the poses past the room of the table are the farthest from the eye, said once', () => {
+  const said: unknown[] = []
+  const at = (x: number) => ({
+    rayTracing: {},
+    world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] },
+  })
+  const rt = {
+    gpu: { device: { limits: { maxStorageBufferBindingSize: 256 * 4 } } },
+    context: { rayTracingFile: 'read' },
+    run: { gate: { cam: { eye: [0, 0, 0] } } },
+    layout: { selectionRoots: [at(30), at(10), at(40), at(20)] },
+    diag: { engineDiagnostic: (_code: string, _text: string, more: unknown) => said.push(more) },
+  } as unknown as WebgpuPagesRuntime
+  const source = { trackOf: () => undefined, poseWords: () => 100, writePose: () => -1 }
+  assert.deepEqual(roomedPoses(rt, [0, 1, 2, 3], source), { ranks: [1, 3], room: 200 })
+  assert.deepEqual(roomedPoses(rt, [0, 2], source), { ranks: [0, 2], room: 200 })
+  roomedPoses(rt, [0, 1, 2, 3], source)
+  assert.deepEqual(said, [{ posed: 2, asked: 4 }])
 })

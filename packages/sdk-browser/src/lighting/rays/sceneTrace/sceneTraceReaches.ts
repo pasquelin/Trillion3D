@@ -16,7 +16,7 @@ import { POSE_AT } from './sceneTracePoseLayout.ts'
 
 /** The floats of a joint's reach in `jointReaches`'s answer: how far it carries the vertices of its ball (`reach`), and how far it
  *  stretches a move the targets made (`stretch`). */
-const JOINT_REACH = { reach: 0, stretch: 1, floats: 2 } as const
+export const JOINT_REACH = { reach: 0, stretch: 1, floats: 2 } as const
 
 /** A bound in `f32` rounded up: an `f32` under the bound would let a box fall short of a triangle. */
 const ROUND_UP = 1 + 2 ** -16

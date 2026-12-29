@@ -13,7 +13,7 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
 import { ensureSceneTrace } from './sceneTraceResources.ts'
 import { POSE_AT, POSE_WORLD_FLOATS, poseWavesAt, poseWordsOf } from './sceneTracePoseLayout.ts'
-import { poseRoom, type PoseSource } from './sceneTracePoses.ts'
+import { posesWithin, type PoseSource } from './poseSource.ts'
 import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { CULLING, testHold } from './sceneTraceTable.fixture.ts'
@@ -31,7 +31,7 @@ export type Pose = {
 
 /** The source of the one placement's pose: its nodes' reaches the trace's writer measures (`sceneTraceReaches.ts`). */
 const sourceOf = ({ palette, weights, reach, waves }: Pose): PoseSource => ({
-  tracksPosed: () => 0,
+  trackOf: () => undefined,
   poseWords: () => poseWordsOf(palette.length / 12, weights.length, waves?.terms.length ?? 0),
   writePose(_rank, _deforms, out, floats, o) {
     const joints = palette.length / 12
@@ -83,7 +83,7 @@ export function cast(
     undefined,
     testHold(t),
     false,
-    source ? poseRoom(roots, [0], source) : 0,
+    source ? posesWithin(roots, [0], source, Infinity).room : 0,
   ).sceneTrace!
   trace.syncPlacements(roots)
   if (source) trace.writePoses(roots, [0], source)

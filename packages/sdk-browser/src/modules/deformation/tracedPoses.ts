@@ -8,6 +8,7 @@
  * record the rows read is the root's own (`frameRecords.ts`, written by the CPU) or the track of an animation bank it plays
  * (`bankTracks.ts`): that palette the GPU's bank pass poses into the float pool, so the trace copies it from there on the GPU.
  */
+import type { PlayedTrack } from './bankedRoots.ts'
 import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.ts'
 import {
   POSE_AT,
@@ -26,16 +27,13 @@ import {
 } from './layout.ts'
 
 /** What a traced pose reads of a session's deformation (`SessionDeformation`): its records, the record of each root, the tracks of its
- *  banks — the record a root plays and how far it reaches —, and the block's first float in the float pool. */
+ *  banks — the record a root plays and which track it is —, and the block's first float in the float pool. */
 export interface PosedDeformation {
   readonly frame: Pick<Records, 'block' | 'words' | 'bases' | 'reach' | 'waveReach'>
   entryOf(rank: number): number
   readonly tracks: {
     named(rank: number): number | undefined
-    /** The most a vertex moves under the track the root plays, which its tree's boxes grow by. */
-    moveOf(rank: number): number
-    /** The poses the played tracks took since the session opened: another where one moved. */
-    readonly poses: number
+    trackOf(rank: number): PlayedTrack | undefined
   }
   readonly base: number
 }
@@ -88,7 +86,7 @@ function tracedPoseWords(d: PosedDeformation, rank: number, deforms: boolean) {
 }
 
 /**
- * Writes the traced pose of root `rank` into `words` and `floats` (one buffer) from `o`: its counts, its reach, this frame's weights,
+ * Writes the traced pose of root `rank` into `words` and `floats` (one buffer) from `o`: its counts, its reach (0 for a track's: `trackReaches` knows it), this frame's weights,
  * and, of a record the CPU writes, its palette. Returns the float of the float pool its palette is copied from where the root plays a
  * bank's track — the GPU poses that one alone —, -1 otherwise: a root that can play a track but plays none reads its own record
  * (`bankedRoots.ts`, `named` its own entry), which the CPU wrote.
@@ -123,7 +121,7 @@ function writeTracedPose(
   // Always written: a pose's buffer is reused from one image to the next, and the walk reads it whatever the waves.
   floats[o + POSE_AT.waveReach] = waves ? frame.waveReach[entry] : 0
   if (waves) writeWaves(frame, at, layout, shape, floats, o)
-  floats[o + POSE_AT.reach] = track ? d.tracks.moveOf(rank) : frame.reach[entry]
+  floats[o + POSE_AT.reach] = track ? 0 : frame.reach[entry]
   const palette = at + layout.palette,
     weights = o + POSE_AT.palette + joints * PALETTE_FLOATS
   floats.set(frame.block.subarray(at + layout.weights, at + layout.weights + targets), weights)
@@ -135,7 +133,7 @@ function writeTracedPose(
 /** The traced poses of the roots of `deformation`, by the root's rank in the cut: what the scene trace's table writes
  *  (`sceneTracePoses.ts`). */
 export const tracedPoseSource = (deformation: PosedDeformation) => ({
-  tracksPosed: () => deformation.tracks.poses,
+  trackOf: (rank: number) => deformation.tracks.trackOf(rank),
   poseWords: (rank: number, deforms: boolean) => tracedPoseWords(deformation, rank, deforms),
   writePose: (
     rank: number,

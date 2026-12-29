@@ -120,7 +120,7 @@ test('a trace with room for poses holds them last, a word for each placement the
   const params = words((trace.params as unknown as { data: Uint8Array }).data)
   assert.equal(params[P.poseWord], end)
   const source = {
-    tracksPosed: () => 0,
+    trackOf: () => undefined,
     poseWords: (rank: number) => (rank === 1 ? poseWordsOf(0, 0) : 0),
     writePose: (
       _rank: number,

@@ -16,19 +16,25 @@ import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
 import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { POSE_AT, poseWordsOf } from '../../lighting/rays/sceneTrace/sceneTracePoseLayout.ts'
-import { poseRoom, posesWriter } from '../../lighting/rays/sceneTrace/sceneTracePoses.ts'
+import { posesWriter } from '../../lighting/rays/sceneTrace/sceneTracePoses.ts'
+import { posesWithin } from '../../lighting/rays/sceneTrace/poseSource.ts'
+import { trackOfKeys, type BankKey } from '../../lighting/rays/sceneTrace/bankTrack.fixture.ts'
 
 const SHAPE = { joints: 2, targets: 1, waves: 0 }
 const TRACK = { joints: 3, targets: 0, waves: 0 }
 /** A tree that deforms, of one node whose set names nothing. */
 const deforms = {
   rayTracing: {
-    deformation: { nodes: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(0) },
+    deformation: { nodes: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(12) },
   },
 }
 const rigid = { rayTracing: {} }
 /** Every rank of `roots`: each may have a pose. */
 const every = (roots: readonly unknown[]) => roots.map((_, rank) => rank)
+/** The track root 3 plays: every joint 0.5 m along x, all along. */
+const played = trackOfKeys([
+  Array.from({ length: TRACK.joints }, (): BankKey => [0.5, 0, 0, 0, 0, 0, 1]),
+])
 /** Where the block lies in the float pool. */
 const BASE = 1000
 
@@ -54,7 +60,7 @@ function posed() {
   const source = tracedPoseSource({
     frame: r,
     entryOf: (rank) => (rank === 3 ? -1 : rank),
-    tracks: { named: (rank) => (rank === 3 ? 3 : undefined), moveOf: () => 0.5, poses: 0 },
+    tracks: { named: (rank) => (rank === 3 ? 3 : undefined), trackOf: () => played },
     base: BASE,
   })
   return { source, palette, track: BASE + r.bases[3] - 1 + recordLayout(TRACK).palette }
@@ -85,7 +91,7 @@ function noted(size: number) {
 test("a deformed placement's pose is this frame's palette and weights of its record, a rigid one none", () => {
   const { source, palette } = posed()
   const roots = [rigid, deforms, rigid]
-  const room = poseRoom(roots, every(roots), source)
+  const room = posesWithin(roots, every(roots), source, Infinity).room
   // The pose, then a float a node of its tree: its one node's reach.
   assert.equal(room, poseWordsOf(SHAPE.joints, SHAPE.targets) + 1)
   const at = 4,
@@ -118,7 +124,7 @@ test('placements of rigid trees, or deformed ones with no record, write nothing'
   const { source } = posed()
   const { device, table, writes } = noted(16)
   const write = posesWriter(device, table, 0, 3, 0)
-  assert.equal(poseRoom([rigid, rigid], [0, 1], source), 0)
+  assert.equal(posesWithin([rigid, rigid], [0, 1], source, Infinity).room, 0)
   write.write([rigid, rigid, rigid], [0, 1, 2], source)
   write.write([deforms, rigid, deforms], [0, 1, 2], source)
   assert.deepEqual(writes, [])
@@ -127,18 +133,22 @@ test('placements of rigid trees, or deformed ones with no record, write nothing'
 test("a placement that plays a bank's track has its palette copied from the float pool, where the GPU posed it", () => {
   const { source, track } = posed()
   const roots = [rigid, rigid, rigid, deforms]
-  const room = poseRoom(roots, every(roots), source)
+  const room = posesWithin(roots, every(roots), source, Infinity).room
   assert.equal(room, poseWordsOf(TRACK.joints, 0) + 1)
   const { device, table, read } = noted(4 + room)
   const write = posesWriter(device, table, 0, 4, room)
   write.write(roots, every(roots), source)
   const pose = read().slice(4, 4 + room)
   assert.deepEqual([...pose.slice(0, POSE_AT.reach)], [TRACK.joints, 0])
-  assert.equal(
-    new Float32Array(pose.buffer, pose.byteOffset, 4)[POSE_AT.reach],
-    0.5,
-    "the track's reach",
-  )
+  const { [POSE_AT.reach]: reach } = new Float32Array(pose.buffer, pose.byteOffset, 4)
+  assert.ok(reach >= 0.5 && reach < 0.501, `the track's reach: ${reach}`)
+  // The table holds the same words, but the GPU's palette is another once the track goes on: said so.
+  const before = write.revision()
+  write.write(roots, every(roots), source)
+  assert.equal(write.revision(), before, 'a paused track')
+  played.posed = 1
+  write.write(roots, every(roots), source)
+  assert.notEqual(write.revision(), before, 'a track that goes on')
   const copies: number[][] = []
   const encoder = {
     copyBufferToBuffer: (
@@ -171,11 +181,11 @@ test('an idle bank root with morph targets is posed off its own record by the CP
   const source = tracedPoseSource({
     frame: r,
     entryOf: () => 0,
-    tracks: { named: () => 0, moveOf: () => 9, poses: 0 },
+    tracks: { named: () => 0, trackOf: () => played },
     base: BASE,
   })
   const roots = [deforms]
-  const room = poseRoom(roots, every(roots), source)
+  const room = posesWithin(roots, every(roots), source, Infinity).room
   const { device, table, read } = noted(1 + room)
   const write = posesWriter(device, table, 0, 1, room)
   write.write(roots, every(roots), source)
@@ -221,7 +231,7 @@ test('a pose writes how far its waves reach, 0 without waves, the frame’s own 
   const waved = tracedPoseSource({
     frame,
     entryOf: () => 0,
-    tracks: { named: () => undefined, moveOf: () => 0, poses: 0 },
+    tracks: { named: () => undefined, trackOf: () => undefined },
     base: 0,
   })
   const pose = garbage()

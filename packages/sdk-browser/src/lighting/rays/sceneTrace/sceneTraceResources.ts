@@ -28,7 +28,8 @@ import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { copiesWriter } from './sceneCopyWords.ts'
-import { posesWriter, type PosedRoot, type PoseSource } from './sceneTracePoses.ts'
+import type { PosedRoot, PoseSource } from './poseSource.ts'
+import { posesWriter } from './sceneTracePoses.ts'
 import { SCENE_CULL_WORDS, SCENE_TRACE_CELL_DRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 
 /** The scene trace's label: its buffers. */
@@ -647,8 +648,13 @@ function tracedScene(
   return Object.assign(makeSceneTrace(device, file, buffers, shape, maskHold), {
     /** Writes this image's poses of the roots `ranks` names among `roots` (the cut's, at most `capacity`) from `source`: nothing
      *  where the table holds no poses. */
-    writePoses(roots: readonly PosedRoot[], ranks: readonly number[], source: PoseSource) {
-      poses?.write(roots, ranks, source)
+    writePoses(
+      roots: readonly PosedRoot[],
+      ranks: readonly number[],
+      source: PoseSource,
+      holdWaves?: boolean,
+    ) {
+      poses?.write(roots, ranks, source, holdWaves)
     },
     /** Another number once a pose the rays meet is another, 0 where the table holds none: what an image that adds its samples up starts over at. */
     poseRevision: () => poses?.revision() ?? 0,
@@ -669,7 +675,7 @@ export type SceneTrace = ReturnType<typeof tracedScene> & ReturnType<typeof allo
  * leaves room (`ledgerAdmitted`); none where it does not, nor where a buffer of it would not bind whole on the device
  * (`storageBufferCap`), with the reason. The trace is made over `maskHold`, which its owner keeps from one trace to the next and drops itself (`MaskHold.dispose`): the trace never makes one;
  * with the placements' copy words once the session draws `copies` of models' instances (`sceneCopies.ts`), and room for `poses` words
- * of the deformed placements' poses (`poseRoom`, `writePoses`). Asked at every image: found
+ * of the deformed placements' poses (`posesWithin`, `writePoses`). Asked at every image: found
  * held — the shape asked written in place (`askedShape`), then the file and the shape's parts into the key a trace is asked for
  * (`TRACE_KEY`), compared with its key part by part —, it is answered by the record held for it (`heldTrace`) and its making not
  * asked (`makeTraceSet`), which keeps a copy of that key; the file is let go of the asked key once the ask is answered.

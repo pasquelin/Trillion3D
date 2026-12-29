@@ -6,7 +6,6 @@
  * play, at the time its track's clock stands at then.
  */
 import type { BankTrack } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
-import { boundsMove } from './bankScreen.ts'
 import type { ClusterRoot, DeformationOutput, PageRec } from '../../geometry/selection/types.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import type { DeformedMesh, DeformationFrame } from './frame.ts'
@@ -69,6 +68,9 @@ function renumberBanked(
   return gone
 }
 
+/** A track of the session's banks: its record's entry, and the second it was posed at last. */
+export type PlayedTrack = BankTrack & { readonly entry: number; readonly posed: number }
+
 /** The record the rows of `banked` name now: that of the track of `tracks` it plays, its own, -1 for none; `undefined` for no banked root. */
 function namedOf(banked: BankedRoot | undefined, tracks: readonly { readonly entry: number }[]) {
   if (!banked) return undefined
@@ -76,18 +78,11 @@ function namedOf(banked: BankedRoot | undefined, tracks: readonly { readonly ent
   return banked.reads === OWN ? banked.entry : -1
 }
 
-/** The most a vertex of `banked` moves under the track of `tracks` it plays (`boundsMove`), its reach where it plays none. */
-function moveOf(banked: BankedRoot | undefined, tracks: readonly BankTrack[]) {
-  if (!banked || banked.reads < 0) return banked?.reach ?? 0
-  const { banks, item } = tracks[banked.reads]
-  return boundsMove(banks.items[item].bounds, banked.root.localBox)
-}
-
 /** The banked roots, in the order they joined, and by rank: how one is added, whether it plays
  *  a track, the record its rows name, those a frame plays, and how a class move parks one. */
 export function createBankedRoots(
   frame: DeformationFrame,
-  t: { readonly tracks: readonly (BankTrack & { readonly entry: number })[] },
+  t: { readonly tracks: readonly PlayedTrack[] },
 ) {
   const roots: BankedRoot[] = [],
     byRank: (BankedRoot | undefined)[] = []
@@ -135,8 +130,11 @@ export function createBankedRoots(
     /** How far the pages of root `rank` reach past their rest boxes this frame (`BankedRoot.reach`), 0 for a root that plays no
      *  track. */
     reachOf: (rank: number) => byRank[rank]?.reach ?? 0,
-    /** The most a vertex of root `rank` moves under the track it plays this frame (`boundsMove`), its reach where it plays none. */
-    moveOf: (rank: number) => moveOf(byRank[rank], t.tracks),
+    /** The track root `rank` plays this frame, `posed` the second it was posed at last; none while it plays none. */
+    trackOf(rank: number) {
+      const reads = byRank[rank]?.reads ?? OWN
+      return reads >= 0 ? t.tracks[reads] : undefined
+    },
     /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
      *  `undefined` for any other root, whose rows name its own. */
     named: (rank: number) => namedOf(byRank[rank], t.tracks),

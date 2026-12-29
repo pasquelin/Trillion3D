@@ -5,8 +5,7 @@
 // skeleton is known, every weight is kept, as the compiler keeps a mesh no node skins.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
-import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
+import { skinnedGeometry } from './skinnedSheet.fixture.ts'
 import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
 import { cutRuntimePrimitive } from './runtimePrimitive.ts'
 import { cutDrawnTriangles } from './runtimeCut.ts'
@@ -29,12 +28,7 @@ function sheet() {
       if (x < 3 && z < 3) index.push(v, v + 1, v + 4, v + 1, v + 5, v + 4)
     }
   const weights = joints.map((_, k) => (k % 4 ? 0 : 1))
-  const g = new Geometry()
-  g.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
-  g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(joints), 4))
-  g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(weights), 4))
-  g.setIndex(index)
-  return g
+  return skinnedGeometry(positions, joints, weights, index)
 }
 
 /** The highest joint any page of `cut` weighs a vertex by. */

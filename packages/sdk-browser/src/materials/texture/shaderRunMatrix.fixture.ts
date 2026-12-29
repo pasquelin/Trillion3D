@@ -72,9 +72,8 @@ for (let column = 0; column < 3; column++)
     },
   })
 
-/** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
- *  times a vector of as many components as it has columns. */
-export class Mat2Rows {
+/** The columns of a matrix, read by their index and never written. */
+class ReadColumns {
   readonly columns: number[][];
   [column: number]: readonly number[]
   constructor(columns: readonly (readonly number[])[]) {
@@ -82,7 +81,11 @@ export class Mat2Rows {
     this.columns = own
     own.forEach((_, column) => Object.defineProperty(this, column, { get: () => own[column] }))
   }
+}
 
+/** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
+ *  times a vector of as many components as it has columns. */
+export class Mat2Rows extends ReadColumns {
   /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
   static of(values: Parts, count: number) {
     return new Mat2Rows(columnsOf(values, 2, count))
@@ -91,15 +94,7 @@ export class Mat2Rows {
 
 /** A column-major matrix of four rows and fewer than four columns (`mat3x4f`, a joint of a palette), from its columns: read by its
  *  index, times a vector of as many components as it has columns, or a vector of four times it. */
-export class Mat4Rows {
-  readonly columns: number[][];
-  [column: number]: readonly number[]
-  constructor(columns: readonly (readonly number[])[]) {
-    const own = columns.map((column) => Array.from(column))
-    this.columns = own
-    own.forEach((_, column) => Object.defineProperty(this, column, { get: () => own[column] }))
-  }
-
+export class Mat4Rows extends ReadColumns {
   /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
   static of(values: Parts, count: number) {
     return new Mat4Rows(columnsOf(values, 4, count))
