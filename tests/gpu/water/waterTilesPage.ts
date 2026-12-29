@@ -10,7 +10,7 @@ import { watchDevices } from '../../kit/device/deviceWatch.ts'
 import { onGrantedDevices } from '../../kit/device/grantedDevices.ts'
 import { canvasImage } from '../../kit/device/patternImage.ts'
 import { inTurn } from '../../kit/turns.ts'
-import { frame, HELD_LIGHT, type World } from '../world/appendProof.ts'
+import { HELD_LIGHT, type World } from '../world/appendProof.ts'
 import {
   WATER_COPY_PASS,
   WATER_PASS,
@@ -24,6 +24,7 @@ import {
   type Block,
   type TilesCase,
 } from './waterTilesCases.ts'
+import { rested } from './thinWaterCostPage.ts'
 import { flat, shown } from './waterTargetSizePage.ts'
 
 const block = ({ size, at, color }: Block) => {
@@ -85,7 +86,7 @@ async function picture(world: World, kase: TilesCase, tiled: boolean): Promise<P
     thinWaterTiledSceneColorCopy: tiled,
   }
   const [copied, shaded] = [passesOf(WATER_COPY_PASS), passesOf(WATER_PASS)]
-  await frame(world, { eye: [...kase.eye], at: [...kase.at] })
+  await rested(world, { eye: [...kase.eye], at: [...kase.at] })
   return {
     pixels: [...(await canvasImage(world))],
     copies: (passesOf(WATER_COPY_PASS) - copied) / (passesOf(WATER_PASS) - shaded),
