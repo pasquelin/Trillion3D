@@ -79,10 +79,15 @@ function skyHeld(rt: WebgpuPagesRuntime): Held {
     )
   let moved = at.scene !== scene
   if (at.roots !== roots.length || at.index !== rootIndex.revision || at.records !== records) {
-    at.ranks = []
-    roots.forEach((root, rank) => {
-      if (root.worn?.surface.sky === true) at!.ranks.push(rank)
-    })
+    // Roots that joined alone: the others read as they did.
+    const joined =
+      at.roots >= 0 &&
+      at.roots < roots.length &&
+      at.index === rootIndex.revision &&
+      at.records === records
+    if (!joined) at.ranks = []
+    for (let rank = joined ? at.roots : 0; rank < roots.length; rank++)
+      if (roots[rank].worn?.surface.sky === true) at.ranks.push(rank)
     at.shown = new Uint8Array(at.ranks.length)
     at.roots = roots.length
     at.index = rootIndex.revision

@@ -58,6 +58,10 @@ export class WornSurfaces {
   moved(at: number) {
     return this.#slots[at].moved
   }
+  /** Whether the words of a surface worn moved since they were last written. */
+  anyMoved() {
+    return this.#slots.some(({ moved }) => moved)
+  }
 
   /** Word `k` of slot `at`; `NONE` holds none. */
   #word(at: number, k: number) {

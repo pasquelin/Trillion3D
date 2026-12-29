@@ -84,6 +84,58 @@ test('no list of the layout names an opened root a compaction let go', async () 
   }
 })
 
+test('a cut a large session makes beside keeps the ranks of the few roots let go, and one of the device’s refusal lets them go', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world,
+      { layout } = rt
+    await world.join(200)
+    await world.join(1)
+    releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    const roots = [...layout.selectionRoots]
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.equal(rt.growth!.ready!.map, undefined, 'no rank moves')
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.deepEqual(
+      [layout.selectionRoots.length, layout.rootsLeft, layout.ranksEpoch],
+      [202, 1, 0],
+    )
+    assert.deepEqual(layout.selectionRoots, roots)
+    rt.growth!.refusedRoom = { pages: 1 << 20, bytes: 0 }
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.deepEqual(
+      [layout.selectionRoots.length, layout.rootsLeft, layout.ranksEpoch],
+      [201, 0, 1],
+    )
+  } finally {
+    await world.dispose()
+  }
+})
+
+test('one root let go whose pages weigh among those that stay leaves its rank at the next cut', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world,
+      { layout } = rt
+    await world.join(200)
+    await world.join(1)
+    releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    const gone = layout.selectionRoots.find(({ left }) => left)!
+    Object.assign(gone, { pages: Array.from({ length: 50 }, () => gone.pages[0]) })
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.ok(rt.growth!.ready!.map, 'the ranks move')
+  } finally {
+    await world.dispose()
+  }
+})
+
 test('the roots let go outnumbering those that stay, and 64 at least, ask a cut beside, no root joining', async () => {
   const world = await session(1)
   try {
