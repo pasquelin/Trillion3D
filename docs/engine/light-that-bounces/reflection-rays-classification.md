@@ -102,7 +102,8 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   mesh's own field, where it stands within a voxel of it, and no farther from it than the way it went,
   while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the
   wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
-  box the ray starts out of is marched first, and its field read only where that march missed.
+  box the ray starts out of is marched first, and its field read only where that march missed; a bar
+  thinner than a voxel is near by its box alone.
   Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
   half a voxel to a voxel off, a byte of the field), the ray may be left to the field. A ray whose
   stretch misses the box of every listed mesh, or leaves it, is told so by the boxes alone

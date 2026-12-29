@@ -41,10 +41,8 @@ test('one that goes to a slat among the meshes of its cell is traced, through th
   // The trace starts at the first mesh the compaction found.
   assert.deepEqual([alone.found, both.found], [1, 2])
   assert.deepEqual([alone.begins.length, both.begins.length], [1, 1])
-  // It starts off the slat's box: its surface is marched first, and its field read only where that march missed.
-  assert.ok(alone.fieldReads > 0 && alone.fieldReads <= 16, `${alone.fieldReads} reads`)
-  assert.equal(both.fieldReads, alone.fieldReads)
-  assert.equal(paneRay(90, [WALL, SLAT], 0.02, { meets: 60 }).fieldReads, 0)
+  // It starts off the slat's box, thinner than a voxel: its surface is marched, no field read before nor after.
+  assert.deepEqual([alone.fieldReads, both.fieldReads], [0, 0])
 })
 
 test('one a slat stands beside, farther than a voxel of the field, is not traced', () => {
@@ -104,8 +102,10 @@ test('a wall the global field tells as finely, before a mesh the ray goes to, is
 // Mutant: a mesh's box alone tells the ray came near it.
 test('a ray that crosses the empty part of a mesh’s box is the field’s from where the screen left it: the ground there is in no mesh', () => {
   const arch = { centre: [0, 0, 100], half: 40, field: () => 50 }
-  const { begins, entry } = paneRay(90, [arch])
+  const { begins, entry, fieldReads } = paneRay(90, [arch])
   assert.equal(begins.length, 1, 'its surface is marched')
+  assert.ok(fieldReads > 0 && fieldReads <= 16, `then its field is read: ${fieldReads}`)
+  assert.equal(paneRay(90, [arch], 0.02, { meets: 80 }).fieldReads, 0, 'a hit reads none')
   assert.ok(Math.abs(floatOf(entry[1]!) - 0.02) < 1e-6, `${floatOf(entry[1]!)}`)
 })
 
