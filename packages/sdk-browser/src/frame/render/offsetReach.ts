@@ -1,6 +1,6 @@
 import { followBlendScene } from '../../blend/resources.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
-import { holdOffsetReach } from '../../geometry/dag/placement/rootReach.ts'
+import { holdOffsetReach, holdsOffsetReach } from '../../geometry/dag/placement/rootReach.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import {
   OBJECT_VIEW_BITS,
@@ -8,6 +8,7 @@ import {
   carriedByMovingBody,
   objectHoldsSwitches,
   objectOffsetRow,
+  type RootOffsetRow,
   switchesOfObject,
 } from '../../geometry/rows/page/offsetRow.ts'
 import { ANY_RANK, rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
@@ -84,6 +85,10 @@ function smallestScale({ world: { elements: e } }: ClusterRoot<PageRec>) {
   const axis = (at: number) => length3(e[at]!, e[at + 1]!, e[at + 2]!)
   return Math.max(Math.min(axis(0), axis(4), axis(8)), 1e-6)
 }
+
+/** How far the offsets of `root`, of `most` metres, may move a vertex, in its units: 0 where `row` says they are not evaluated. */
+const reachOf = (root: ClusterRoot<PageRec>, row: RootOffsetRow, most: number) =>
+  row.evaluate || row.always ? most / smallestScale(root) : 0
 
 /** The centre of a root's local bounds, in its primitive's space; the origin for a root with none. */
 function boundsCentre(root: ClusterRoot<PageRec>, into: [number, number, number]) {
@@ -180,7 +185,7 @@ function saysOtherwise(rt: WebgpuPagesRuntime, rank: number, asked: Carried) {
   const root = rt.layout.selectionRoots[rank],
     row = rt.vis.rootOffsets.rowOf(rank)
   if (!root || root.left) return !!row
-  if (row?.most) return true
+  if (row?.worn && !holdsOffsetReach(root, reachOf(root, row, row.most))) return true
   const node = rootSource(root)
   if (node === asked.node) return asked.carried !== !!row?.carried
   asked.node = node
@@ -246,8 +251,7 @@ function readRoot(rt: WebgpuPagesRuntime, rank: number) {
       : undefined
   // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own
   // switch off, no surface always evaluating, they do not.
-  const reaches = !!facts && (row!.evaluate || row!.always)
-  const grew = holdOffsetReach(rt, rank, reaches ? facts.most / smallestScale(root) : 0)
+  const grew = holdOffsetReach(rt, rank, facts ? reachOf(root, row!, facts.most) : 0)
   const changed = held.hold(rank, row)
   // What its views see of it: the roots they may not draw follow it (`hiddenFromViews`); a bit already so changes nothing.
   viewHidden.setViewed(rank, ((row?.bits ?? 0) & OBJECT_VIEW_BITS) !== 0)

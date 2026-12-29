@@ -137,15 +137,17 @@ test('a root that joins has its offsets read alone', () => {
   assert.equal(read, 0, 'the other is not read again')
 })
 
-test('a root that wears an offset and moves, its scale the same, has no transparent record written again', () => {
+test('a root that wears an offset and moves, its scale the same, has no transparent record written again', (t) => {
   const { rt, root } = offsetRoot(sway)
   followOffsets(rt)
   let asked = 0
   Object.defineProperty(rt.blendState, 'blendGpu', { get: () => (asked++, []) })
   root.world.elements[12] += 3
   rootWritten(0)
+  const row = t.mock.method(rt.vis.rootOffsets, 'hold')
   followOffsets(rt)
   assert.equal(asked, 0)
+  assert.equal(row.mock.callCount(), 0, 'nor its row read')
   root.world.elements.set([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5])
   rootWritten(0)
   followOffsets(rt)
