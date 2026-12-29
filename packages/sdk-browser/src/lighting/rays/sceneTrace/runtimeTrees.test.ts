@@ -85,3 +85,24 @@ test('a compaction names a tree again by the first root that still places it', (
   layout.ranksEpoch++
   assert.deepEqual([...rayTracingOf(rt)!.byPrimitive.keys()], [2])
 })
+
+test('a root let go for good asks nothing of its tree, which the next root that places it names', () => {
+  const tree = rayTracingTreeOf([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2])!
+  const pane = (mesh: number): { worn?: object; left?: boolean } => ({
+    ...{ mesh, primitive: 0, rayTracing: tree },
+    worn: { surface: surface('front', true) },
+  })
+  const roots = [pane(1), pane(2)]
+  const rt = sceneOf(roots),
+    layout = rt.layout as { ranksEpoch: number; rootsLeft: number }
+  Object.assign(layout, { ranksEpoch: 0, rootsLeft: 0 })
+  const flags = (mesh: number) => {
+    const { byPrimitive, records } = rayTracingOf(rt)!
+    return records[16 * byPrimitive.get(mesh)!.get(0)! + 2]
+  }
+  const before = flags(1)
+  Object.assign(roots[0], { worn: undefined, left: true })
+  rootWritten(0)
+  layout.rootsLeft++
+  assert.equal(flags(2), before, 'as translucent as it was')
+})
