@@ -55,9 +55,8 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
 const KEPT_PER_LEFT = 128
 
 /** Whether a cut made beside the running one lets the session's ranks go of the roots let go for good: always in a small
- *  session, in a large one once enough of them left (`KEPT_PER_LEFT`).
- *  @internal */
-export const compactionWorth = ({
+ *  session, in a large one once enough of them left (`KEPT_PER_LEFT`). */
+const compactionWorth = ({
   rootsLeft,
   selectionRoots,
 }: Pick<WebgpuPagesRuntime['layout'], 'rootsLeft' | 'selectionRoots'>) =>
