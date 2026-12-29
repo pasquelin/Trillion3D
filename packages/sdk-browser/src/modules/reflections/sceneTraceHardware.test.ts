@@ -10,7 +10,7 @@ import { MISS } from '../../lighting/rays/sceneTrace/sceneTraceHit.fixture.ts'
 import { reflectionHitWords } from '../../lighting/reflections/grids.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 import { reflectionSceneTraceHardwareWgsl } from './sceneTraceHardware.ts'
-import { HIT, UNCARDED, stage } from './sceneTraceHardware.fixture.ts'
+import { ALBEDO, HIT, UNCARDED, stage, type Sun } from './sceneTraceHardware.fixture.ts'
 
 test('the ray goes in the eye’s frame, off the surface by the normal bias as far as it leans on it, passing the translucent but the panes the imprints hold, culling the back faces, meeting the first-person stand-ins and what the image’s culling left out', () => {
   const walk = stage({ trace: HIT })
@@ -132,6 +132,50 @@ test('a hit no imprint lights is lit all the same, never black, a hit; a trace a
     reflectionTraceShader(false, true, 'none', WORD_LIGHT_FORMAT),
     /reflectionWalkStopped/,
   )
+})
+
+// Mutants: the size test removed or the screen's (such a hit then casts a shadow ray); the sun added whatever its shadow ray meets, or beside an imprint's light.
+test('a hit on an object too small to hold an imprint, which the screen does not show, takes the sun’s light beside the sky’s where a ray reaches the sun; the other hits seek no sun', () => {
+  const lit = (
+    sun: Sun | undefined,
+    light: Vec3 | null = null,
+    normal: Vec3 = [0, 1, 0],
+    screen = false,
+  ) => {
+    const ray = stage({ trace: { ...HIT, normal }, light, sun, screen })
+    const { answer, work } = ray(0)
+    return { color: answer.color, toSun: ray.asked.toSun, work }
+  }
+  const near = (color: Vec3, wanted: number[]) =>
+    color.forEach((c, i) =>
+      assert.ok(Math.abs(c - wanted[i]!) < 0.02 * wanted[i]! + 1e-5, `${color} for ${wanted}`),
+    )
+  const share = (4 * ALBEDO) / Math.PI
+  const sunny = UNCARDED.map((c, i) => c + [1, 0.5, 0.25][i]! * share)
+  const small = lit({ half: 0.01 })
+  near(small.color, sunny)
+  assert.deepEqual(small.toSun!.direction, [0, 1, 0])
+  assert.equal(small.toSun!.tMax, 200)
+  assert.equal(small.work, 9, 'the light of its own leaves the steps of the walk alone')
+  near(lit({ half: 0.01, blocked: true }).color, UNCARDED)
+  const bare = lit({ half: 0.01, blocked: true, casts: false })
+  near(bare.color, sunny)
+  assert.equal(bare.toSun, undefined, 'a sun that casts no shadow is sought by no ray')
+  near(lit({ half: 0.01 }, [1, 2, 3]).color, [1, 2, 3])
+  // Its own constant colour, black but for a full red, reflects both lights in place of the average albedo.
+  near(lit({ half: 0.01, colour: [1, 0, 0] }).color, [sunny[0]! / ALBEDO, 0, 0])
+  // The screen shows it: the lit image lights it, no ray is cast.
+  assert.equal(lit({ half: 0.01, shown: true }, null, [0, 1, 0], true).toSun, undefined)
+  for (const [sun, normal] of [
+    [undefined, [0, 1, 0]],
+    [{ half: 5 }, [0, 1, 0]],
+    [{ half: 0 }, [0, 1, 0]],
+    [{ half: 0.01 }, [0, -1, 0]],
+  ] as [Sun | undefined, Vec3][]) {
+    const dark = lit(sun, null, normal)
+    near(dark.color, UNCARDED)
+    assert.equal(dark.toSun, undefined)
+  }
 })
 
 // Mutant: the imprints read before the lit image, as before (a hit the image shows whole then reads them all the same).

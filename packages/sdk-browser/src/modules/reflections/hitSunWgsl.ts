@@ -1,0 +1,95 @@
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
+import { TRACED_MATERIAL_WORD_WGSL } from '../../lighting/rays/sceneTrace/materialWord.ts'
+import {
+  TRACED_MATERIAL_AT,
+  TRACED_MATERIAL_FLAGS,
+} from '../../lighting/rays/sceneTrace/materialWords.ts'
+import { declaredLightWgsl } from '../../lighting/direct/lightLoopWgsl.ts'
+import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
+
+/** The mark of a hit's first word in the hits' buffer that says the sun reaches it (`reflectionHitOwnLight`), under the hit shading's own. */
+export const REFLECTION_HIT_SUN = 0x20000000
+/** The shift in that word of the base colour of such a hit, sixteen bits (`reflectionColourPack`), none where the average albedo stands for it: over the steps of the walk. */
+const COLOUR_SHIFT = 13
+/** The bits of that word a hit no imprint lights has written: its base colour and the sun's mark. */
+export const REFLECTION_HIT_OWN = REFLECTION_HIT_SUN | (0xffff << COLOUR_SHIFT)
+
+/** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
+const SUN_MARGIN = 2
+
+/**
+ * THE LIGHT OF ITS OWN OF A HIT NO IMPRINT LIGHTS: an object too small on the screen to hold an imprint — a pebble, a blade of grass far from the eye — would show the sky's light alone
+ * (`reflectionUncardedLight`), a sunlit ground covered with them almost black. The trace of the rays (`traceSceneHit`), for the hits on such objects the screen does not show
+ * (`reflectionHitOwnLight`), keeps their base colour — none where a map, a graph or the vertices colour them, which no ray reads: the average albedo then stands for it — and whether a shadow ray reaches the forward
+ * sun (`directLights.forwardRank`), none cast where the face turns away; the answer (`traceScene`) lights them by both (`reflectionHitOwn`) where no imprint did. The other hits cost
+ * the size test. The program that lists it lists the scene trace, the light of a ray (`reflectionOnScreen`), the reflection's view and the lights.
+ */
+export const REFLECTION_HIT_SUN_WGSL = wgslBlock(
+  'REFLECTION_HIT_SUN_WGSL',
+  [
+    INVERSE_PI,
+    TRACED_MATERIAL_WORD_WGSL,
+    lightStrengthWgsl('reflectionView.radiance.z'),
+    declaredLightWgsl({}, { term: 'bareIrradiance' }),
+  ],
+  `const REFLECTION_SUN_MARGIN:f32=${SUN_MARGIN}.0;
+/** A base colour in sixteen bits, five, six and five of the square roots, never none. */
+fn reflectionColourPack(colour:vec3f)->u32{
+ let c=vec3u(sqrt(saturate(colour))*vec3f(31.0,63.0,31.0)+vec3f(0.5));
+ return max(c.x|(c.y<<5u)|(c.z<<11u),1u);
+}
+fn reflectionColourUnpack(word:u32)->vec3f{
+ let c=vec3f(vec3u(word&31u,(word>>5u)&63u,(word>>11u)&31u))/vec3f(31.0,63.0,31.0);
+ return c*c;
+}
+/** Whether hit stands on an object under REFLECTION_SUN_MARGIN times the least size an imprint is kept at (ReflectionView.imprintLeast, imprintLeastSide) at distance from the eye, by the
+ *  box the culling wrote of its placement; false for a placement with no box. */
+fn reflectionHitTooSmall(hit:StHit,distance:f32)->bool{
+ if(hit.placement>=stParams.placements){return false;}
+ let at=stParams.cullWord+hit.placement*ST_CULL_WORDS;
+ let side=stVec3(at+ST_CULL_HIGH)-stVec3(at+ST_CULL_LOW);
+ let half=0.5*max(side.x,max(side.y,side.z));
+ return half>0.0&&half<REFLECTION_SUN_MARGIN*max(reflectionView.imprintLeast*distance,reflectionView.imprintLeastSide);
+}
+/** The base colour of hit, packed: its material's constant one, a metal's its specular past a dielectric's 0.04; none, the average albedo's, where another makes it. */
+fn reflectionHitColour(hit:StHit)->u32{
+ let word=stMaterialWordOf(hit.placement,hit.record);
+ if(word==NO_INDEX||(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.plain}u)==0u){return 0u;}
+ return reflectionColourPack(max(stVec3(word+${TRACED_MATERIAL_AT.diffuse}u),stVec3(word+${TRACED_MATERIAL_AT.specular}u)-vec3f(0.04)));
+}
+/** Whether the forward sun reaches the point at of normal N, from the eye. */
+fn reflectionHitInSun(at:vec3f,N:vec3f)->bool{
+ let rank=directLights.forwardRank;
+ if(rank==0u){return false;}
+ let sun=directLights.items[rank-1u];
+ let toward=-sun.directionCone.xyz;
+ if(dot(N,toward)<=0.0){return false;}
+ if(!castsShadow(sun)){return true;}
+ let start=at+N*max(1.0e-3,1.0e-4*length(at));
+ let met=stTrace(StRay(start,toward,0.0,reflectionView.march.w,ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT));
+ return !met.hit&&stComplete;
+}
+/** The bits of the record of hit, met at the world's point P: its base colour and whether the sun reaches it, none for an object that may hold an imprint nor for a point the screen shows. */
+fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
+ if(!hit.hit){return 0u;}
+ let at=P-view.display.yzw;
+ if(!reflectionHitTooSmall(hit,length(at))){return 0u;}
+ if(reflectionDone(REFLECTION_SCREEN_TRACES)&&reflectionOnScreen(P,hit.normal).whole){return 0u;}
+ return (reflectionHitColour(hit)<<${COLOUR_SHIFT}u)|select(0u,${REFLECTION_HIT_SUN}u,reflectionHitInSun(at,hit.normal));
+}
+/** The light the hit at P, its face N, gives where no imprint lights it, record the first word of its record: the light every surface takes (reflectionUncardedLight, at the average albedo) and
+ *  the sun's where it reaches it, both by its base colour. */
+fn reflectionHitOwn(P:vec3f,N:vec3f,record:u32)->vec3f{
+ let word=(record>>${COLOUR_SHIFT}u)&0xffffu;
+ let average=reflectionView.leak.w;
+ var colour=vec3f(average);
+ var light=reflectionUncardedLight(N);
+ if(word!=0u){
+  colour=reflectionColourUnpack(word);
+  light*=colour/max(average,1.0e-6);
+ }
+ if((record&${REFLECTION_HIT_SUN}u)!=0u){light+=declaredBareIrradiance(directLights.forwardRank-1u,P,N,0.0)*INVERSE_PI*colour;}
+ return light;
+}`,
+)

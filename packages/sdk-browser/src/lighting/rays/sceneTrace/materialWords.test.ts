@@ -38,6 +38,22 @@ test('a metal has no diffuse colour and the base colour for its specular', () =>
   assert.ok(Math.abs(words[A.roughness]! - 0.3) < 1e-6)
 })
 
+test('a surface is told of its constant colour, but where a map, the vertices or its graph colour it', () => {
+  const plain = (more: object) => {
+    const surface = { baseColor: [1, 0, 0], metalness: 0, roughness: 1, emissive: [0, 0, 0] }
+    const words = tracedMaterialsOf([{ worn: { surface: { ...surface, opacity: 1, ...more } } }])
+    return (flagsOf(words, 0)! & TRACED_MATERIAL_FLAGS.plain) !== 0
+  }
+  assert.equal(plain({}), true)
+  assert.equal(plain({ graph: { outputs: { roughness: {} } } }), true)
+  for (const coloured of [
+    { map: {} },
+    { vertexColors: true },
+    { graph: { outputs: { baseColor: {} } } },
+  ])
+    assert.equal(plain(coloured), false, JSON.stringify(coloured))
+})
+
 test('a transmissive surface is translucent, bends its rays and lets its attenuation colour through', () => {
   const words = tracedMaterialsOf([
     {
@@ -60,7 +76,10 @@ test('a transmissive surface is translucent, bends its rays and lets its attenua
   // Not blended, it stands in the imprints as well (`showsInImprints`).
   assert.equal(
     flagsOf(words, 0),
-    TRACED_MATERIAL_FLAGS.worn | TRACED_MATERIAL_FLAGS.translucent | TRACED_MATERIAL_FLAGS.carded,
+    TRACED_MATERIAL_FLAGS.worn |
+      TRACED_MATERIAL_FLAGS.translucent |
+      TRACED_MATERIAL_FLAGS.carded |
+      TRACED_MATERIAL_FLAGS.plain,
   )
 })
 

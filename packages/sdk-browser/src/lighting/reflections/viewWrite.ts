@@ -10,6 +10,8 @@ import {
 import { screenTraceable, type HeldImage } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { usedAxis } from './grids.ts'
+import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
+import type { SceneRays } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
@@ -72,6 +74,8 @@ export type ReflectionFrame = {
   /** The centimetres a texel of an imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
   imprintDepthBias?: number
+  /** The least size an object holds an imprint at (`SceneRays.imprintLeast`), centimetres. */
+  imprintLeast?: SceneRays['imprintLeast']
   /** Whether the view of the stages is drawn (`'reflection-stages'`, `REFLECTION_STAGE_VIEW` in both layers' flags, `stageViewWgsl.ts`): each
    *  stage writes its colour in place of its ray's light. Not when absent. */
   stageView?: boolean
@@ -326,6 +330,9 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     temporal[3] = stillnessOf(frame)
     stageJitters(staged, frame, held)
     staged[REFLECTION_VIEW_AT.taps + 3] = frame.maxRay ?? 0
+    staged[REFLECTION_VIEW_AT.imprintLeast] = frame.imprintLeast?.perDistance ?? 0
+    staged[REFLECTION_VIEW_AT.imprintLeastSide] =
+      (frame.imprintLeast?.side ?? 0) / CENTIMETRES_PER_METRE
     const trace = frame.settings ?? defaultReflections()
     const averaged = frame.imageAveraged !== false || trace.temporal || trace.frontTemporal
     temporal[1] = averaged ? (frame.frameIndex ?? 0) % NOISE_FRAMES : 0
