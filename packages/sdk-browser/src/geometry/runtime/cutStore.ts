@@ -80,6 +80,18 @@ function readsAsKept(value: unknown): value is KeptCut {
   )
 }
 
+/** The cut `store` kept under `key`, where it reads as one. */
+async function keptAt(store: CutStore, key: string) {
+  const kept = await store.get(key).catch(() => undefined)
+  return readsAsKept(kept) ? kept.cut : undefined
+}
+
+/** The cut `store` kept of `source` by the task `op`; none where it kept none or cannot be asked. */
+export async function keptCut(op: string, source: ArrayBuffer, store: CutStore | null) {
+  const key = store && (await keyOf(op, source).catch(() => null))
+  return store && key ? keptAt(store, key) : undefined
+}
+
 /**
  * The cut `op` makes of `source`: the one `store` kept under the same key when it reads back whole
  * (`readsAsKept`), else `make`'s, handed to `store` with its digest in place of what was kept —
@@ -95,8 +107,8 @@ export async function keptOrMade(
 ): Promise<PageCutPayload> {
   const key = store && (await keyOf(op, source).catch(() => null))
   if (!store || !key) return make()
-  const kept = await store.get(key).catch(() => undefined)
-  if (readsAsKept(kept)) return kept.cut
+  const kept = await keptAt(store, key)
+  if (kept) return kept
   const cut = await make()
   await store.put(key, { cut, digest: entryDigest(cut) }).catch(() => {})
   return cut

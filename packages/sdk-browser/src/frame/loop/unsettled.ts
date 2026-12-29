@@ -1,4 +1,5 @@
 import { viewKey } from '../backend/state/viewKey.ts'
+import { shownRootWaits } from '../../placement/growth/growthOf.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { shadowsUnsettled } from '../backend/state/lights.ts'
 import { slotsSettling } from '../slots/run.ts'
@@ -199,7 +200,8 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * content the world still has on its way to the session (`EngineContext.arriving`): a scene made
  * while the session opened — a terrain whose material's program compiles seconds — joins the
  * session after its opening, outside the image until its classes compiled (`classGate.ts`), and its
- * first image would show the sky's ground where it stands.
+ * first image would show the sky's ground where it stands —, or what joined in that view and waits for the cut
+ * that takes it (`shownRootWaits`): a dense world's first image showed its sky alone (#1606).
  * What the session's first image waits for (`firstImage.ts`): the streaming of the cells
  * completed and what the scene held joined; then, a bounded time, a part the loaded
  * view would lack (`firstImageWaits.ts`). The fields of the meshes made at run time, textures, shadows, the finer pages and the
@@ -207,12 +209,14 @@ export function unsettledMask(rt: WebgpuPagesRuntime, frame?: number) {
  * fields built (`../../lighting/distanceField/runtime/sessionFields.ts`).
  */
 export function viewLoading(rt: WebgpuPagesRuntime) {
-  const world = rt.run.gpuSelection?.world
+  const world = rt.run.gpuSelection?.world,
+    holds = bandOne(rt)
   return (
     ((runMask(rt) | loadMask(rt)) & LOADING) !== 0 ||
     rt.services.clustersMissing() ||
     (!!world && !world.shown) ||
-    rt.context.arriving?.(bandOne(rt)) === true
+    rt.context.arriving?.(holds) === true ||
+    shownRootWaits(rt.growth, holds)
   )
 }
 

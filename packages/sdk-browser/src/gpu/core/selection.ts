@@ -29,13 +29,16 @@ import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 export type { SelectionUniforms }
 
 /** Each packed page's residency flag as the host's cluster residency sets it, what the cut reads: at
- *  the pages a change names, every page at a rebuild (`../../geometry/cluster/pageState.ts`); and,
+ *  the pages a change names — once for the placements of a primitive (`placed`) —, every page at a rebuild (`../../geometry/cluster/pageState.ts`); and,
  *  beside it, whether the page was given up for good (`refused`): its bytes never come, so a root
  *  among them holds its sibling roots back no longer (`../../geometry/cut/readiness.ts`). */
 export type PageResidency = {
   readonly length: number
   flag(page: number): number
   refused?(page: number): number
+  /** Hands `visit` the page in each placement of its primitive, which one flag serves; none, a page
+   *  is its own. */
+  placed?(page: number, visit: (page: number) => void): void
 }
 /** The cut's requests, `count` of them, one per leaf it keeps and sees, in the order its threads
  *  asked them: the leaf's first packed page, how many pages it names from there — one group's,

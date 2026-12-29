@@ -110,7 +110,8 @@ function homeAt(span: Span, width: number) {
 
 /** `homes` without those of the streaming pages `units` names: each home a hole the next pages
  *  take (`extendHomes`), joined with the holes beside it; the holes at the span's end given back,
- *  the span shrunk to its last home. `homes` is the owner's, written in place. */
+ *  the span shrunk to its last home. `homes` is the owner's, written in place.
+ *  @internal Read by homesFree.test.ts. */
 export function freeHomes(homes: PageHomes, units: Iterable<string>) {
   const held = homes.homes as Map<string, PageHome>
   const holes = (homes.holes ??= [])
@@ -166,9 +167,28 @@ export function joinedSpan(
   return span.bytes
 }
 
-/** A copy of `homes` its owner writes apart: its homes and holes as they stand. */
+/** A copy of `homes` its owner writes apart: its homes and holes as they stand.
+ *  @internal Read by homesFree.test.ts. */
 export const copyHomes = (homes: PageHomes): PageHomes => ({
   homes: new Map(homes.homes),
   bytes: homes.bytes,
   holes: homes.holes?.map((hole) => ({ ...hole })),
 })
+
+/** The pool's `homes` with those of the streaming pages `released` names holes (`freeHomes`) and
+ *  the homes of those `widths` names in them or behind (`extendHomes`), as a copy: `homes` itself is
+ *  the held layout's, handed back as it is where neither changes it. None where they span no byte —
+ *  every page let go —, as `pageHomes` makes none: slots of the widest hold such a catalogue, never
+ *  a buffer of no bytes, which no storage binding takes. */
+export function joinedHomes(
+  homes: PageHomes | undefined,
+  widths: ReadonlyMap<string, number> | undefined,
+  released: ReadonlySet<string>,
+) {
+  if (!widths?.size && !released.size) return homes
+  if (!homes) return widths && pageHomes(widths)
+  const joined = copyHomes(homes)
+  freeHomes(joined, released)
+  if (widths) extendHomes(joined, widths)
+  return joined.bytes > 0 ? joined : undefined
+}

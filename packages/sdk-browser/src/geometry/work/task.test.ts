@@ -16,7 +16,6 @@ import { drawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts
 import { packAssembly, packDrawn } from '../runtime/runtimePack.ts'
 import { flatGridDrawn } from '../runtime/flatGrid.fixture.ts'
 import { memoryCutStore, withCutStore } from '../runtime/cutStore.fixture.ts'
-import { standInOf } from '../runtime/standIn.ts'
 import { flatFaces } from '../../placement/coplanar/flatFaces.ts'
 import { placedWorld, quad, type Placed } from '../../placement/coplanar/coplanar.fixture.ts'
 import '../../wasm/sdkWasm.fixture.ts'
@@ -72,25 +71,35 @@ test("a cut's answer carries the tree of its rays and its flat faces, their buff
   ])
 })
 
-// A stand-in answers in milliseconds: its flat faces are those of its own coarse triangles, never a
+// A stand-in answers in a second: its flat faces are those of its own coarsest triangles, never a
 // pass over every triangle of the mesh, which takes a second and more on a large one (#1677). A
 // ground stays one plane in its stand-in, so a quad lying on it is layered over it from the first
 // image: no fight. Mutants, each red: the mesh's faces made for the stand-in (other planes and masks
 // than its own triangles'); none made (the quad on layer 0, fighting the ground).
-test("a stand-in's flat faces are its own coarse triangles': a quad lying on its ground is layered over it", async () => {
+test("a stand-in's flat faces are its own coarsest triangles': a quad lying on its ground is layered over it", async () => {
   const ground = flatGridDrawn(182)
   const { answer } = await runPageTask(
-    requete({ op: 'cut', source: packDrawn(ground, false, false), standIn: true, transient: true }),
+    requete({ op: 'cut', source: packDrawn(ground, false, true), standIn: true, transient: true }),
   )
-  assert.ok(answer.ok && answer.cut!.standIn !== undefined, 'a stand-in')
+  assert.ok(answer.ok && answer.cut!.standIn === 0, 'a stand-in')
   const faces = answer.ok ? answer.cut!.flatFaces : undefined
   assert.ok(faces && faces.count === 1, 'the ground, one plane')
-  const coarse = standInOf(ground)!.drawn
-  assert.deepEqual(faces, flatFaces(coarse.positions, coarse.indices), 'of its own triangles')
+  assert.notDeepEqual(faces, flatFaces(ground.positions, ground.indices), 'of its own triangles')
   const placed: Placed[] = [{ faces }, { faces: quad(40, 40, 60, 60) }]
   const w = placedWorld(placed)
   placed.forEach((_, r) => w.layers.place(r))
   assert.deepEqual(w.flush(), [0, 1], 'the quad over the ground')
+})
+
+// The roots of a mesh lay a grid of twelve cells over it: a ledge narrower than one had no plane, and
+// a decal on it fought it until the mesh's own cut landed. Mutant, red: the roots' faces.
+test("the flat faces of a small mesh's stand-in are the mesh's own", async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 90, 45), 'triangles')!
+  const { answer } = await runPageTask(
+    requete({ op: 'cut', source: packDrawn(drawn, false, true), standIn: true, transient: true }),
+  )
+  assert.ok(answer.ok)
+  assert.deepEqual(answer.cut!.flatFaces, flatFaces(drawn.positions, drawn.indices))
 })
 
 // A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,
@@ -174,8 +183,8 @@ test('a distance field is built in two worker tasks with the device between them
 
 // A cut of geometry rewritten as it is drawn (`dynamic.ts`) is kept by no store: neither asked
 // nor written, its source not hashed.
-test('a transient cut neither reads nor writes the store; any other is kept', async () => {
-  const drawn = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+test('a transient cut neither reads nor writes the store; any other is kept, a small one aside', async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 48, 24), 'triangles')!
   const store = memoryCutStore()
   await withCutStore(store, async () => {
     const cut = (transient?: boolean) =>
@@ -186,6 +195,10 @@ test('a transient cut neither reads nor writes the store; any other is kept', as
     assert.equal(store.size, 1, 'kept')
     await cut(true)
     assert.deepEqual([store.size, store.gets], [1, 0], 'what is kept is not asked either')
+    // A worker's first ask opens the store: seconds a cut of a few milliseconds waited (#1606).
+    const small = drawnTriangles(geometry.sphere(1, 16, 8), 'triangles')!
+    await runPageTask(requete({ op: 'cut', source: packDrawn(small, false, false) }))
+    assert.equal(store.size, 1, 'a small cut kept nowhere')
   })
 })
 
