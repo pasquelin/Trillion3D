@@ -410,7 +410,7 @@ function refusePast(room: number, placements: number) {
  *  it was last written for. What the rays read beside each placement is written with it (`cutoutWriters`). */
 function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
   const words = tableAt(file, shape)
-  const { placementWord, cellsWord, cullWord, worldWord, blockWord, blocks, materialWord } = words
+  const { placementWord, cellsWord, worldWord } = words
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
   const cutouts = cutoutWriters(device, file, table, shape, words),
     writeCarriers = carriersWriter(device, table, worldWord)
@@ -420,13 +420,6 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
   return {
-    placementWord,
-    cellsWord,
-    cullWord,
-    worldWord,
-    blockWord,
-    blocks,
-    materialWord,
     /** The revision of the cutouts of the placements' and of the actors' materials, and of the placements' copy words: a number no other table has had, taken again when they change or at `moved`. */
     get revision() {
       return cutouts.revision
@@ -542,6 +535,43 @@ function uploadFile(
 }
 
 /**
+ * Chooses on `encoder` the placements the rays of the image can meet (`sceneCullWgsl.ts`), over the cut's tables `views`
+ * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
+ * image, before any ray is cast, each word telling whether its placement moved since the poses the last drawn frame drew
+ * (`previous`, `GpuSelection.previous`; none where no cut keeps them: no placement moved). Until the kernel is compiled none is
+ * left out. `fades`: the session draws copies of models' instances that fade (`WebgpuVisState.fadesCopies`), measured at their
+ * whole copy's centre where the table holds their words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the
+ * words were written.
+ */
+const placementsCulled = (
+  device: GPUDevice,
+  { params, table }: ReturnType<typeof allocate>,
+  placed: ReturnType<typeof placementTable>,
+  shape: TableShape,
+  blocks: number,
+) => {
+  const groups = createCullGroups()
+  return (
+    encoder: GPUCommandEncoder,
+    views: DagReadTables,
+    previous: GPUTextureView | undefined,
+    gate: LandingGate,
+    fades = false,
+  ) =>
+    encodeSceneCull(
+      device,
+      encoder,
+      groups,
+      { params, table, views, previous },
+      placed.placements,
+      blocks,
+      gate,
+      fades && shape.copies > 0,
+      placed.moved,
+    )
+}
+
+/**
  * THE SCENE TRACE'S RESOURCES ON ONE DEVICE (`sceneTraceWgsl.ts` reads them), asked of the device's budget as the
  * lighting's are (`ensureSceneTrace`): the file's nodes, triangles and corners' attributes, uploaded once, and a table buffer — the file's
  * records, then the table from a placement to its record, then a word for each HLOD cell: whether the cut draws its actor, and the object a hit on it is told by,
@@ -570,8 +600,7 @@ function makeSceneTrace(
   const at = tableAt(file, shape)
   uploadFile(device, file, buffers, at)
   const placed = placementTable(device, file, table, shape),
-    write = paramsWriter(device, params, file, { ...at, cells: shape.cells }),
-    cullGroups = createCullGroups()
+    write = paramsWriter(device, params, file, { ...at, cells: shape.cells })
   return {
     /** The placements the table has room for. */
     capacity: shape.placements,
@@ -598,34 +627,7 @@ function makeSceneTrace(
     writeParams(view: SceneTraceView) {
       write(view, placed.placements, placed.worlds)
     },
-    /**
-     * Chooses on `encoder` the placements the rays of the image can meet (`sceneCullWgsl.ts`), over the cut's tables `views`
-     * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
-     * image, before any ray is cast, each word telling whether its placement moved since the poses the last drawn frame drew
-     * (`previous`, `GpuSelection.previous`; none where no cut keeps them: no placement moved). Until the kernel is compiled none is
-     * left out. `fades`: the session draws copies of models' instances that fade (`WebgpuVisState.fadesCopies`), measured at their
-     * whole copy's centre where the table holds their words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the
-     * words were written.
-     */
-    cullPlacements(
-      encoder: GPUCommandEncoder,
-      views: DagReadTables,
-      previous: GPUTextureView | undefined,
-      gate: LandingGate,
-      fades = false,
-    ) {
-      return encodeSceneCull(
-        device,
-        encoder,
-        cullGroups,
-        { params, table, views, previous },
-        placed.placements,
-        placed.blocks,
-        gate,
-        fades && shape.copies > 0,
-        placed.moved,
-      )
-    },
+    cullPlacements: placementsCulled(device, buffers, placed, shape, at.blocks),
   }
 }
 
