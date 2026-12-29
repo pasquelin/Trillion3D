@@ -37,6 +37,13 @@ await compile({
 The world report (`worldRoots` in the compile result) gains `actorFields`, the number of HLOD cells
 that got a field; the cook's step timings (`metrics.hlodStepMs`) gain `distanceField`.
 
+What a cell's field costs: 200 bytes of `distanceFields.bin`, and its bricks, which are files of
+their own, loaded one level of detail at a time. On a district of 67 merged cells, up to 1.9 km
+wide: 13 400 bytes of `distanceFields.bin`, 51 MB of bricks beside the 86 MB of the source meshes',
+and 3 % more processor instructions for the whole compile. On the GPU the bricks share the atlas of
+every field, which `meshFieldBrickAtlasDepth` bounds. A layer pays none of it with
+`allowDistanceField: false`; its cells are then in no reflection once they are off the screen.
+
 A world compiled before this default opens and draws as before: its merged cells hold no field, so
 they stay out of the reflections. Compile it again to give them one. The new compiler reads no cell
 that another one kept ([Incremental builds](incremental-builds.md#incremental-builds)).
