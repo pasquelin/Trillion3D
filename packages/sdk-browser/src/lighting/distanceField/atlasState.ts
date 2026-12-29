@@ -80,14 +80,22 @@ export const brickBytes = (mip: DistanceFieldMip) => mip.brickCount * BRICK_VOXE
 const tableCells = (mip: DistanceFieldMip) =>
   mip.indirectionSize[0] * mip.indirectionSize[1] * mip.indirectionSize[2]
 
-/** The atlas's state: its assets, the requests in flight, the space taken. */
-export function createAtlasState() {
+/** How a reference's atlases read their mips by parts (#1573): the bytes `held` from one to the next, so that fields begun again read
+ *  nothing twice, and who is told of each read `started`, for its frames to wait for. */
+export interface HeldReads {
+  readonly held: Map<DistanceFieldMip, DistanceFieldMipData>
+  started(read: Promise<unknown>): void
+}
+
+/** The atlas's state: its assets, the requests in flight, the space taken; its mips' bytes let go once uploaded, but a reference's
+ *  (`reads`). */
+export function createAtlasState(reads?: HeldReads) {
   const assets: (AssetState | undefined)[] = []
   const free: number[] = []
   const byField = new Map<MeshField, number>()
   // The tables and bricks of the mips read by parts (`DistanceFieldMip.read`), from their reading
   // to their upload: the atlas holds a mip's bytes only that long.
-  const data = new Map<DistanceFieldMip, DistanceFieldMipData>()
+  const data = reads?.held ?? new Map<DistanceFieldMip, DistanceFieldMipData>()
   const reading = new Map<DistanceFieldMip, object>()
   // The reads under way, those of a mip dropped meanwhile among them: they hold the browser's room until they end.
   let underWay = 0
@@ -105,7 +113,7 @@ export function createAtlasState() {
       underWay++
       const read = {}
       reading.set(mip, read)
-      mip.read().then(
+      const landed = mip.read().then(
         (bytes) => {
           underWay--
           if (reading.get(mip) !== read) return
@@ -117,11 +125,12 @@ export function createAtlasState() {
           if (reading.get(mip) === read) this.failure ??= error
         },
       )
+      reads?.started(landed)
     },
     /** The table and bricks of a mip that is `ready`. */
     dataOf: (mip: DistanceFieldMip): DistanceFieldMipData => data.get(mip) ?? mip,
-    /** Lets go of the bytes of a mip read by parts, once uploaded. */
-    forget: (mip: DistanceFieldMip) => void data.delete(mip),
+    /** Lets go of the bytes of a mip read by parts, once uploaded; none held for the next atlas. */
+    forget: (mip: DistanceFieldMip) => void (reads || data.delete(mip)),
     spans: createSpanAllocator(true),
     blocks: createBlockAllocator(),
     /** The mips asked for and not loaded yet. */

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { turns } from '../../../../../tests/kit/turns.ts'
 import type {
   DistanceFieldMip,
   DistanceFieldMipData,
@@ -97,4 +98,31 @@ test('a mip is never read twice', () => {
   state.fetch(mip)
   state.fetch(mip)
   assert.equal(held.begun, 1)
+})
+
+test('a reference’s fields begun again read nothing twice: a network lost since stops neither the capture nor the play (#1573)', async () => {
+  const started: Promise<unknown>[] = []
+  const reads = {
+    held: new Map(),
+    started: (read: Promise<unknown>) => void started.push(read),
+  }
+  const { held, mip } = heldMip()
+  const first = createAtlasState(reads)
+  first.fetch(mip)
+  assert.equal(started.length, 1, 'its frames are told of the read, to wait for it')
+  held.answer!()
+  await started[0]
+  first.forget(mip)
+  const again = createAtlasState(reads)
+  again.fetch(mip)
+  assert.deepEqual([again.ready(mip), held.begun], [true, 1])
+  // A play's bytes go once uploaded.
+  const play = createAtlasState(),
+    other = heldMip()
+  play.fetch(other.mip)
+  other.held.answer!()
+  await turns(1)
+  assert.equal(play.ready(other.mip), true)
+  play.forget(other.mip)
+  assert.equal(play.ready(other.mip), false)
 })

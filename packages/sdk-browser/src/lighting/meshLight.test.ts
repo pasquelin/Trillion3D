@@ -125,7 +125,7 @@ test('the fields begun again take the places a session that opened with them giv
   const layout = ({ rt, roots }: ReturnType<typeof world>) => {
     const { atlas, placements } = rt.distanceFields!.scene.meshes
     return {
-      placed: placements.map(({ root }) => roots.indexOf(root)),
+      placed: placements.map(({ root }) => (roots as readonly unknown[]).indexOf(root)),
       assets: atlas.assets.map((asset) => [asset?.field.mesh, asset?.mips]),
     }
   }
