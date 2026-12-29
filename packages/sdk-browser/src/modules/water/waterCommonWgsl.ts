@@ -57,16 +57,12 @@ const WATER_GATHER=0.5/256.0;
 // Where the four texels about \`uv\` are gathered.
 fn waterGatherAt(uv:vec2f)->vec2f{return (uv*water.scene.xy+WATER_GATHER)*water.scene.zw;}
 // The four depths a gather about \`texel\` read, linear: those of the copy are, those of the scene's own depth (\`water.filters.w\`) are made so
-// at the centres of their texels, by what makes the copy.
+// at the centres of their texels, by what makes the copy, four at once.
 fn waterFourDepths(texel:vec2f,read:vec4f)->vec4f{
  if(water.filters.w==0u){return min(read,vec4f(WATER_FAR));}
  let first=floor(texel-0.5)+0.5;
  let size=vec2f(water.tiles.zw);
- return vec4f(
-  waterLinearDepth(first+vec2f(0.0,1.0),size,read.x),
-  waterLinearDepth(first+vec2f(1.0,1.0),size,read.y),
-  waterLinearDepth(first+vec2f(1.0,0.0),size,read.z),
-  waterLinearDepth(first,size,read.w));
+ return waterLinearDepths(first.x+vec4f(0.0,1.0,1.0,0.0),first.y+vec4f(1.0,1.0,0.0,0.0),size,read);
 }
 // Whether the scene hides the water's fragment at \`position\`: where the water is drawn over a depth that holds the scene's on its tiles
 // alone (\`water.filters.w\`), the depth test does not say it elsewhere.
