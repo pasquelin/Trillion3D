@@ -22,6 +22,7 @@ import { followHeldCells } from '../frame/prepare/worldSeats.ts'
 import { settleLateActors } from '../frame/prepare/lateActors.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
+import { letAdoptedGo } from './growth/leavingRoots.ts'
 import { compactSession } from './ranks/compactSession.ts'
 import type { Renumbering } from './ranks/rankMap.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
@@ -116,6 +117,7 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
       updateWebgpuPlacements(rt, root.placement.rows, root.placement.index, root.placement.index)
   // And the vertices they draw as the host rewrote them meanwhile: bounded where they lie now.
   replayRewrites(rt, added)
+  letAdoptedGo(rt)
   announceGrowth(rt, added, firstRank)
   // A source a material write reached while it joined moves now where the last write asks it.
   askLanded(rt)

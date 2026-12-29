@@ -174,10 +174,17 @@ function cutTransfer({ pages, roots, parents, rayTracing, flatFaces }: PageCutPa
  *  (#1606). */
 const STORED_TRIANGLES = 2048
 
+/** How long a stand-in waits for the store's answer, ms: past it the store is slower than the quick
+ *  cut, which shows the mesh meanwhile. */
+const STORE_WAIT_MS = 250
+
 /** The cut (`cut`) or the assembly (`assemble`) `request` carries, or the one the store kept for
- *  the same source (`cutStore.ts`); a transient one asks no store, nor a small one. */
+ *  the same source (`cutStore.ts`); a transient one asks no store, nor a small one. A stand-in's ask
+ *  is answered by the mesh's own cut where the store kept it: on a second opening, a stand-in and its
+ *  own cut a moment later both sought places for the 48 000 copies of a mesh, past what the device
+ *  holds, and all that joined after them waited for good (#1606). */
 async function runCut(request: PageTaskRequest, started: number) {
-  const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
+  const { keptCut, keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
   const { op, source, transient, share = [], standIn } = request
   const made = () =>
     op === 'assemble'
@@ -186,6 +193,14 @@ async function runCut(request: PageTaskRequest, started: number) {
         ? standInCutOf(source)
         : cutOf(source, transient, share)
   try {
+    const own =
+      standIn && !transient
+        ? await Promise.race([
+            keptCut(op, source, cutStores.thread()),
+            new Promise<void>((late) => setTimeout(late, STORE_WAIT_MS)),
+          ])
+        : undefined
+    if (own) return done(request, started, { cut: own }, cutTransfer(own))
     const { packedTriangles } = await import('../runtime/runtimePack.ts')
     const kept =
       !transient && !standIn && (op !== 'cut' || packedTriangles(source) >= STORED_TRIANGLES)
