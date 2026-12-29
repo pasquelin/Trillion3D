@@ -15,6 +15,7 @@ import {
 import { MISS, type Hit } from '../../../lighting/rays/sceneTrace/sceneTraceHit.fixture.ts'
 import { REFLECTION_COUNTS } from '../../../lighting/reflections/constants.ts'
 import { reflectionHitWords } from '../../../lighting/reflections/grids.ts'
+import { REFLECTION_HIT_OWN } from '../hitSunWgsl.ts'
 import { reflectionSceneTraceHardwareWgsl } from '../sceneTraceHardware.ts'
 import { DIRECT, finished, texel } from '../trace/ownRaysLit.fixture.ts'
 import { reflectionTraceShader } from '../trace/trace.ts'
@@ -96,9 +97,10 @@ function stored(steps: number) {
       reflectionFar: () => 200,
       reflectionOrigin: [0, 0, 0],
       view: { display: [0, 10, 0, 0] },
-      stParams: { cullRadius: 300 },
+      stParams: { cullRadius: 300, placements: 0 },
       stTrace: () => hit,
       stSteps: steps,
+      directLights: { forwardRank: 0 },
       stComplete: true,
       hitLightOn: () => true,
       hitLightRefractions: () => 0,
@@ -111,10 +113,11 @@ function stored(steps: number) {
 
 // Behaviour: the steps a walk took never reach the two marks' bits, however long the walk. Mutant: the steps held under the first mark alone
 // (as before the second) — a walk long enough tells its hit a mover's.
-test('a walk however long sets neither mark of its hit’s record', () => {
+test('a walk however long sets no mark of its hit’s record', () => {
   assert.equal(stored(9), FOUND)
   const long = stored(0xffffffff)
-  assert.equal((long & (REFLECTION_HIT_SHADED | REFLECTION_HIT_MOVER)) >>> 0, 0, `${long}`)
+  const marked = REFLECTION_HIT_SHADED | REFLECTION_HIT_MOVER | REFLECTION_HIT_OWN
+  assert.equal((long & marked) >>> 0, 0, `${long}`)
   assert.equal(long & 1, 1)
 })
 

@@ -154,7 +154,9 @@ function writeFrame(
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
   // The depth bias the hits of rays through the scene's triangles read the imprints with, from the scene trace the lighting made for the image.
-  frame.imprintDepthBias = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)?.depthBias
+  const mirrorRays = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)
+  frame.imprintDepthBias = mirrorRays?.depthBias
+  frame.imprintLeast = mirrorRays?.imprintLeast
   frame.fieldReach = rt.surfaceAtlas ? litFieldReach(rt, rt.surfaceAtlas) / CM : 0
   frame.background = backgroundOf(rt)
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field — every

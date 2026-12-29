@@ -8,6 +8,14 @@ import { REFLECTION_FATES } from '../../lighting/reflections/censusWgsl.ts'
 import { REFLECTION_COUNTS } from '../../lighting/reflections/constants.ts'
 import { reflectionHitWords } from '../../lighting/reflections/grids.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { DIRECT_LIGHT_WGSL } from '../../lighting/direct/lightWgsl.ts'
+import {
+  TRACED_MATERIAL_WORDS,
+  writeTracedMaterial,
+} from '../../lighting/rays/sceneTrace/materialWords.ts'
+import { testLight } from '../../lighting/direct/testLight.fixture.ts'
+import { SCENE_CULL_HIGH, SCENE_CULL_WORDS } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
+import { LIGHT_FLAG, LIGHT_KIND } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { reflectionSceneTraceHardwareWgsl } from './sceneTraceHardware.ts'
 
 /** The grid the hits' buffer is laid over. */
@@ -28,6 +36,45 @@ const HARDWARE = [0.001, 0.001, 0.08, 10]
 /** The light a surface no imprint lights is taken to give, where the stage asks for it (`reflectionUncardedLight`, its own proof `sceneStage.test.ts`'s). */
 export const UNCARDED: Vec3 = [0.1, 0.2, 0.3]
 
+/** The average albedo such a surface reflects the sun by (`ReflectionView.leak.w`). */
+export const ALBEDO = 0.25
+
+/** The sun straight above, its colour [1, 0.5, 0.25] at a strength of 4: `half` the larger half side of the object the ray meets, `blocked` whether
+ *  something stands between them, `casts` whether the sun casts shadows (it does unless said), `colour` the constant base colour of the object, none
+ *  where a map makes it, `shown` whether the screen shows the hit. */
+export interface Sun {
+  half: number
+  blocked?: boolean
+  casts?: boolean
+  colour?: Vec3
+  shown?: boolean
+}
+const sunKind = (sun?: Sun) =>
+  new Float32Array(
+    new Uint32Array([LIGHT_KIND.directional | (sun?.casts === false ? 0 : LIGHT_FLAG.castsShadow)])
+      .buffer,
+  )[0]!
+
+/** Where the fixture's table holds the boxes of the placements and their materials, past its one record of zeros. */
+const CULL_WORD = 1000
+const MATERIAL_WORD = 2000
+/** The scene trace's table of the object `HIT` met: its box and its material's words. */
+function tableOf(sun?: Sun) {
+  const table = new Uint32Array(3000)
+  const floats = new Float32Array(table.buffer)
+  floats[CULL_WORD + HIT.placement * SCENE_CULL_WORDS + SCENE_CULL_HIGH + 1] = (sun?.half ?? 0) * 2
+  const { colour } = sun ?? {}
+  writeTracedMaterial(floats, MATERIAL_WORD + HIT.placement * TRACED_MATERIAL_WORDS, {
+    baseColor: colour ?? [1, 1, 1],
+    map: colour ? undefined : {},
+    metalness: 0,
+    roughness: 1,
+    emissive: [0, 0, 0],
+    opacity: 1,
+  })
+  return table
+}
+
 /** What the stage asks and answers: `trace` the scene trace's answer, `complete` whether it was whole, `light` what the imprints give the hit
  *  (none: no imprint gives any), `screen` whether the screen is traced, `held` the lit image's light of the hit and its weight there. */
 export function stage(
@@ -40,6 +87,7 @@ export function stage(
     held?: number[]
     longest?: number
     hardware?: number[]
+    sun?: Sun
   } = {},
 ) {
   const {
@@ -51,8 +99,15 @@ export function stage(
     held = [0, 0, 0, 0],
     longest = 200,
     hardware = HARDWARE,
+    sun,
   } = options
-  const asked: { ray?: Record<string, unknown>; imprints?: unknown[]; seen?: unknown[] } = {}
+  const asked: {
+    ray?: Record<string, unknown>
+    toSun?: Record<string, unknown>
+    imprints?: unknown[]
+    seen?: unknown[]
+  } = {}
+  const table = tableOf(sun)
   const flags =
     (traces ? REFLECTION_COUNTS.REFLECTION_SCENE_TRACES : 0) |
     (screen ? REFLECTION_COUNTS.REFLECTION_SCREEN_TRACES : 0)
@@ -79,7 +134,7 @@ export function stage(
     testFate: () => number
     testWork: () => number
   }>(
-    `${wgslModule(reflectionSceneTraceHardwareWgsl(WORD_LIGHT_FORMAT))}
+    `${wgslModule(DIRECT_LIGHT_WGSL, reflectionSceneTraceHardwareWgsl(WORD_LIGHT_FORMAT))}
 fn testFate()->u32{return reflectionFate;}
 fn testWork()->u32{return reflectionWork;}`,
     [
@@ -98,6 +153,14 @@ fn testWork()->u32{return reflectionWork;}`,
         march: [0, 0, 0, longest],
         scene: [0, 0, flags, 0],
         translucent: [0, 0, 0, 0],
+        leak: [0, 0, 0, ALBEDO],
+        imprintLeast: 0.02,
+        imprintLeastSide: 0,
+      },
+      directLights: {
+        forwardRank: sun ? 1 : 0,
+        items: [testLight({ colorIntensity: [1, 0.5, 0.25, 4], params: [sunKind(sun), 0, 0, 0] })],
+        atmosphere: new Array(32).fill([-1, -1, -1, -1]),
       },
       reflectionDone: (bit: number) =>
         (flags & bit) !== 0 || bit === REFLECTION_COUNTS.REFLECTION_HI_RES_SURFACE,
@@ -106,8 +169,21 @@ fn testWork()->u32{return reflectionWork;}`,
       reflectionWork: 0,
       reflectionOrigin: [0, 0, 0],
       view: { display: [0, 10, 0, 0] },
-      stParams: { cullRadius: 300 },
-      stTrace: (traced: Record<string, unknown>) => ((asked.ray = traced), trace),
+      stParams: {
+        cullRadius: 300,
+        placements: 8,
+        cullWord: CULL_WORD,
+        materialWord: MATERIAL_WORD,
+      },
+      stTable: table,
+      stVec3: (at: number) => [...new Float32Array(table.buffer, at * 4, 3)],
+      reflectionOnScreen: () => ({ whole: !!sun?.shown }),
+      stTrace: (traced: Record<string, unknown> & { direction: Vec3 }) => {
+        // The ray of the walk goes along x, the one to the sun straight up.
+        if (traced.direction[0] === 1) return ((asked.ray = traced), { ...trace, record: 0 })
+        asked.toSun = traced
+        return { ...MISS, hit: !!sun?.blocked }
+      },
       stSteps: 9,
       stComplete: complete,
       scHitPlacement: (object: number) => object + 100,
