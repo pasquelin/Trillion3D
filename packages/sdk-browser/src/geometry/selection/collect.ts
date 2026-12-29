@@ -92,6 +92,9 @@ export type Collected = {
 export const carriesField = (draw: DrawSource, fielded: boolean) =>
   fielded && !(draw.casting & (SHADOWLESS_ROOT | NO_DISTANCE_FIELD_ROOT))
 
+/** Whether a mesh cut at run time has a tree a field is built from (`fieldTreeOf`). */
+const buildsField = ({ runtime, rayTracing }: Primitive) => !!runtime && !!fieldTreeOf(rayTracing)
+
 /** An empty collection. */
 export const collectedSink = (): Collected => ({
   roots: [],
@@ -147,9 +150,7 @@ export function createCollector(
     const distanceField = carriesField(
       draw,
       !!options.distanceFieldMeshes?.()?.has(primitive.mesh) ||
-        (!!options.runtimeDistanceFields &&
-          !!primitive.runtime &&
-          !!fieldTreeOf(primitive.rayTracing)),
+        (!!options.runtimeDistanceFields && buildsField(primitive)),
     )
     const pages = createPageRecords(
       primitive,
