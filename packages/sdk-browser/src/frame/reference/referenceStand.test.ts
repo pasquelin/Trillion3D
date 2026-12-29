@@ -112,6 +112,19 @@ test('the samples’ noise counts on from their start, a term unsettled among th
   stand.release()
 })
 
+test('a readback that lands after the release leaves the view’s noise alone: the wait a refused capture gave up tells it nothing', async () => {
+  const { rt } = runtime()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  const late = stand.landed({ aborted: false })
+  stand.release()
+  const { noise } = rt.run.gate.hold
+  Object.assign(noise, { anchor: 99, final: false })
+  await late
+  assert.equal(noise.anchor, 99, 'the play’s own anchor')
+  assert.equal(noise.final, false)
+})
+
 test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
   const { rt, main } = runtime()
   const stand = standReference(rt, meanOf)
