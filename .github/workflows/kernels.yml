@@ -1,0 +1,49 @@
+name: Kernels
+
+# The committed `kernels.wasm` is what its sources build: built again here, where the machine, the
+# folder and the compiler are always the same, and held to the committed bytes. A change of the Rust
+# sources whose module was not built again would leave the browser on the code before it, every other
+# test green. Red, the run gives the module it built (artifact `kernels`): commit that one, a module
+# built on another machine orders its functions otherwise. It runs on a pull request that touches
+# what the module is built of (`scripts/build/kernels-workflow.test.ts` holds the paths to it).
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - packages/geometry-rust/**
+      - packages/page-codec-wasm/**
+      - packages/math/rust/**
+      - .cargo/**
+      - scripts/build/build-wasm.ts
+      - packages/sdk-browser/src/wasm/kernels.wasm
+      - .github/workflows/kernels.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  same-bytes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/node
+      # A version, never `stable`: another compiler makes other bytes of the same sources.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          targets: wasm32-unknown-unknown
+          components: llvm-tools
+      - run: node scripts/build/build-wasm.ts
+      - run: git diff --exit-code --stat -- packages/sdk-browser/src/wasm/kernels.wasm
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: kernels
+          path: packages/sdk-browser/src/wasm/kernels.wasm
+          retention-days: 7
