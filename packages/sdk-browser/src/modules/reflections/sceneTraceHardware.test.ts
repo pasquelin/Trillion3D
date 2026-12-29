@@ -155,7 +155,7 @@ test('a hit on an object too small to hold an imprint, which the screen does not
   const small = lit({ half: 0.01 })
   near(small.color, sunny)
   assert.deepEqual(small.toSun!.direction, [0, 1, 0])
-  assert.equal(small.toSun!.tMax, 200)
+  assert.equal(small.toSun!.tMax, 300, 'the scene’s reach, past the longest ray’s')
   assert.equal(small.work, 9, 'the light of its own leaves the steps of the walk alone')
   near(lit({ half: 0.01, blocked: true }).color, UNCARDED)
   const bare = lit({ half: 0.01, blocked: true, casts: false })

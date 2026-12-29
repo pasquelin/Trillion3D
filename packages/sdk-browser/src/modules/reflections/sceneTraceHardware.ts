@@ -194,7 +194,8 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));}
  let at=reflectionHitAt(coord);
  let steps=min(select(0u,stSteps,ray.go),${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
- let own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);
+ var own=0u;
+ ${lit ? 'if(!hitLightOn()){' : '{'}own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|(steps<<REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at+1u]=bitcast<u32>(hit.distance);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
