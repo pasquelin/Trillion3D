@@ -4,17 +4,15 @@ import type { PackedInstances } from '../rows/instances.ts'
 
 type FollowerOptions = {
   /** Packed ranks by pool address: read live, as pages join in place. */
-  table: { readonly instances: Pick<PackedInstances, 'each' | 'eachPrimitive'> }
+  table: { readonly instances: Pick<PackedInstances, 'eachPrimitive'> }
   getCache: () => Pick<GpuPageCache, 'drainResidencyChanges'> | undefined
-  /** Each packed rank at an address that arrived, left or moved, with its slot in words. */
+  /** Each primitive page at an address that arrived, left or moved, with its slot in words: by its
+   *  least packed rank, never once a placement. */
   onOffsetChange?: (page: number, offset: number) => void
-  /** Once per primitive page at that address, by its least packed rank: what a table kept per
-   *  primitive, shared by its placements, follows — never once per placement. */
-  onPrimitiveChange?: (page: number) => void
 }
 
 /**
- * Names the packed ranks whose address arrived, left or moved in the cache — every address,
+ * Names the primitive pages whose address arrived, left or moved in the cache — every address,
  * transparent keys included —, from the cache's residency log alone
  * (`../pages/pool/residencyLog.ts`): one entry a key, its last place. The slot itself is read on
  * the cache, where it is true (`../rows/page/pageState.ts`, `offsetOf`): nothing is mirrored, so nothing
@@ -27,7 +25,6 @@ export function createResidencyFollower(options: FollowerOptions) {
   let dirty = true
   let offset = -1
   const named = (page: number) => options.onOffsetChange?.(page, offset)
-  const { onPrimitiveChange } = options
 
   const sync = () => {
     const cache = getCache()
@@ -38,8 +35,7 @@ export function createResidencyFollower(options: FollowerOptions) {
     if (residencyKeys.length) dirty = true
     for (let c = 0; c < residencyKeys.length; c++) {
       offset = residencySlots[c]
-      table.instances.each(residencyKeys[c], named)
-      if (onPrimitiveChange) table.instances.eachPrimitive(residencyKeys[c], onPrimitiveChange)
+      table.instances.eachPrimitive(residencyKeys[c], named)
     }
   }
 

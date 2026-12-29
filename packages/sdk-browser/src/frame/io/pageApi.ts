@@ -7,12 +7,12 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesCore } from '../backend/runtime.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 
-/** Names to the rank journal every packed instance of `rec`: they all share its pool address. */
+/** Names to the rank journal the primitive pages at `rec`'s pool address. */
 function touchInstances(
   clusters: Pick<WebgpuPagesCore['layout']['clusters'], 'instances' | 'touchPage'>,
   rec: PageRec,
 ) {
-  clusters.instances.each(pageAddress(rec), clusters.touchPage)
+  clusters.instances.eachPrimitive(pageAddress(rec), clusters.touchPage)
 }
 
 /**

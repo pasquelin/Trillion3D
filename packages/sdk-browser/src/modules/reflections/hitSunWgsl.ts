@@ -21,9 +21,11 @@ export const REFLECTION_HIT_OWN =
   REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN | (0xffff << COLOUR_SHIFT)
 
 /** The last bits of the distance of a hit that say the image its ray to the sun was cast in (`reflectionSunStamp`). */
-const STAMP_MASK = 0xff
+const STAMP_MASK = 0x3f
 /** How far the answers of the texels that cast are sought, in casts each way (`reflectionHitSunShare`). */
 const FARTHEST_CASTS = 5
+/** How far from a hit's own distance, over it, an answer's may be. */
+const FARTHEST_DEPTH = 0.2
 /** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
 const SUN_MARGIN = 2
 
@@ -103,7 +105,7 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  if(reflectionScreenLights(P,hit.normal)){return 0u;}
  return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,REFLECTION_SUN_LIT,reflectionFacesSun(hit.normal));
 }
-/** The distance word of a hit whose ray went to the sun: its last bits, millimetres at a hundred metres, say the image it was cast in. A texel no ray was asked for
+/** The distance word of a hit whose ray went to the sun: its last bits, half a millimetre at a hundred metres, under the margin a mover's box is met with (TRIANGLE_HIT_REACH), say the image it was cast in. A texel no ray was asked for
  *  this image keeps its record of an older one, which its neighbours must not read. */
 fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionView.image&${STAMP_MASK}u);}
 /** The share of the sun the hit of the grid texel coord takes, record the first word of its record: what its own ray met; none cast, what those around met this image,
@@ -128,7 +130,10 @@ fn reflectionHitSunShare(coord:vec2u,record:u32)->f32{
     let far=reflectionHits[at+1u];
     if((marks&REFLECTION_SUN_KNOWN)==0u||far!=reflectionSunStamp(far)){continue;}
     let apart=vec2f(vec2u(x,y))-vec2f(coord);
-    let weight=1.0/((0.01+abs(bitcast<f32>(far)/distance-1.0))*(1.0+dot(apart,apart)));
+    // An answer from another depth of the scene says nothing of this hit.
+    let deeper=abs(bitcast<f32>(far)/distance-1.0);
+    if(deeper>${FARTHEST_DEPTH}){continue;}
+    let weight=1.0/((0.01+deeper)*(1.0+dot(apart,apart)));
     all+=weight;
     if((marks&REFLECTION_SUN_LIT)!=0u){lit+=weight;}
    }

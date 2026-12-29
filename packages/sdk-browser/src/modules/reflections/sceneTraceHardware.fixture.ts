@@ -49,6 +49,8 @@ export interface Sun {
   casts?: boolean
   colour?: Vec3
   shown?: boolean
+  /** How far the ray goes, the trace's own distance unless said. */
+  far?: number
 }
 const sunKind = (sun?: Sun) =>
   new Float32Array(
@@ -184,7 +186,11 @@ fn testWork()->u32{return reflectionWork;}`,
       reflectionOnScreen: () => ({ whole: !!sun?.shown }),
       stTrace: (traced: Record<string, unknown> & { direction: Vec3 }) => {
         // The ray of the walk goes along x, the one to the sun straight up.
-        if (traced.direction[0] === 1) return ((asked.ray = traced), { ...trace, record: 0 })
+        if (traced.direction[0] === 1)
+          return (
+            (asked.ray = traced),
+            { ...trace, record: 0, distance: sun?.far ?? trace.distance }
+          )
         asked.toSun = traced
         return { ...MISS, hit: !!sun?.blocked }
       },

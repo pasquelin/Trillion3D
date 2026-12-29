@@ -56,6 +56,7 @@ function forest(casting = true, resident = [0, 1, 2, 3]) {
     layout: {
       clusters: {
         residentPages: () => ({ pages: Int32Array.from(resident), count: resident.length }),
+        instances: { placed: (page: number, visit: (at: number) => void) => (visit(page), 1) },
       },
       recordOf: (page: number) => records[page],
       selectionRoots: roots,
@@ -73,6 +74,13 @@ test('a surface change boxes the clusters of that surface, one box a root', () =
   const first = boxes.find(({ box }) => box[0] <= 0)!.box
   assert.ok(first[0] <= 0 && first[3] >= 21, 'bark and knots in one box of their root')
   assert.ok(boxes.some(({ box }) => box[0] <= 100 && box[3] >= 101 && box[0] > 50))
+})
+
+test('a page named once for its placements is boxed in each', () => {
+  const { rt, boxes } = forest(true, [2])
+  rt.layout.clusters.instances.placed = (_page, visit) => (visit?.(2), visit?.(3), 2)
+  shadowsFollowSurfaces(rt, new Set([knots]))
+  assert.equal(boxes.length, 2, 'the box of each root')
 })
 
 test('a cluster that is not resident is never boxed', () => {

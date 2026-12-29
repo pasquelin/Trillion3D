@@ -18,7 +18,7 @@ const HELD = 256,
   WIDE = 8,
   MOST = 4 * (HELD + JOINS) * WIDE
 
-test('a join that fits the room moves no page and places none held again', async () => {
+test('a join that fits the room moves no page and places none held again', async (t) => {
   const { device, buffers } = fakeDevice({ limits: LIMITS })
   const units = Array.from({ length: HELD }, (_, k) => `u${k}`)
   const homes = pageHomes(new Map(units.map((unit) => [unit, WIDE])))
@@ -43,13 +43,28 @@ test('a join that fits the room moves no page and places none held again', async
   const offsets = new Map(units.map((unit) => [unit, cache.get(unit)!.offset]))
   const buffer = cache.buffer,
     made = buffers.length
+  // The widest table walked whole by a join: every home was copied at each (#1606).
+  const walk = Map.prototype[Symbol.iterator]
+  let walked = 0
+  Map.prototype[Symbol.iterator] = function (this: Map<unknown, unknown>) {
+    walked = Math.max(walked, this.size)
+    return walk.call(this)
+  }
+  t.after(() => void (Map.prototype[Symbol.iterator] = walk))
   for (let k = 1; k < JOINS; k++) {
     asked = 0
     const grown = { pageBytes: WIDE, widths: new Map([[`j${k}`, WIDE]]) }
     assert.deepEqual(await cache.resize(HELD + 1 + k, grown, undefined, MOST), [])
     assert.ok(asked <= JOINS, `join ${k}: ${asked} pages read for one joined, ${HELD} held`)
+    assert.ok(walked <= 1, `join ${k}: a table of ${walked} walked`)
     await cache.load(`j${k}`)
   }
+  // Another placement of a mesh the pool holds brings no page: nothing is placed again either.
+  asked = 0
+  const none = { pageBytes: WIDE, widths: new Map<string, number>() }
+  assert.deepEqual(await cache.resize(HELD + JOINS, none, undefined, MOST), [])
+  assert.ok(asked <= JOINS, `${asked} pages read for none joined`)
+  Map.prototype[Symbol.iterator] = walk
   assert.equal(cache.buffer, buffer, 'the buffer kept')
   assert.equal(buffers.length, made, 'no buffer made')
   for (const [unit, offset] of offsets) assert.equal(cache.get(unit)!.offset, offset, unit)
