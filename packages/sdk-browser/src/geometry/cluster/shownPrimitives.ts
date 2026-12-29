@@ -90,8 +90,8 @@ function regive(
  *
  * The counts follow the roots' one journal (`rootsRevision`): every write of a root's flags calls
  * `rootWritten` beside it, so a root hidden, shown, parked, taken back or set to cast while hidden
- * is read again, it alone. Every root is counted anew where the records' bases moved (a cut made
- * again, `whole`), where the roots grew, or where a write named none or is no longer kept. A frame
+ * is read again, it alone, and roots that joined behind the others are counted beside them. Every root is counted anew where the records' bases moved (a cut made
+ * again, `whole`), where the roots are fewer, or where a write named none or is no longer kept. A frame
  * that wrote no root compares two integers.
  */
 export function createShownPrimitives() {
@@ -105,7 +105,7 @@ export function createShownPrimitives() {
       (c.views.get(base) > 0 ? VIEWS : 0) | (c.maps.get(base) > 0 ? MAPS : 0),
     /**
      * The counts brought level with `roots`, `baseOf` giving each rank's primitive's first record:
-     * the roots written since alone, `crossed` hearing each primitive whose count came to one or to
+     * the roots written since and those that joined alone, `crossed` hearing each primitive whose count came to one or to
      * none, with its pages' count. Returns whether every root was counted anew instead: then
      * `crossed` heard nothing, and every record is to be read again.
      */
@@ -118,7 +118,12 @@ export function createShownPrimitives() {
       const revision = rootsRevision(),
         from = c.revision
       c.revision = revision
-      if (whole || roots.length !== c.count) return (recount(c, roots, baseOf), true)
+      if (whole || c.count < 0 || roots.length < c.count) return (recount(c, roots, baseOf), true)
+      // One that joined showed nothing before.
+      for (; c.count < roots.length; c.count++) {
+        c.gave.set(c.count, 1)
+        regive(c, roots[c.count], c.count, baseOf(c.count), crossed)
+      }
       for (let write = from; write < revision; write++) {
         const rank = writtenRank(write)
         if (rank === ANY_RANK) return (recount(c, roots, baseOf), true)

@@ -4,6 +4,7 @@ import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldF
 import type { AtlasState } from './atlasState.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
+import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { NO_DISTANCE_FIELD_ROOT, NO_INDIRECT_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
@@ -44,6 +45,8 @@ export interface TrackedRoot {
   /** Set on a generation a class move replaced (`ClusterRoot.retired`): parked for good beside the
    *  live one, which places the same mesh at the same world — it places nothing. */
   readonly retired?: boolean
+  /** Whether it is let go for good (`ClusterRoot.left`): retired, and drawn never again. */
+  readonly left?: boolean
   /** The root's mark (`MARK_BITS`): how it casts, whether it is an HLOD actor. */
   readonly mark?: number
   /** The distances it is drawn at, as its records take them (`ObjectSource.drawDistance`). */
@@ -57,6 +60,9 @@ export interface TrackedRoot {
 export interface TrackedObject {
   root: TrackedRoot
   rank: number
+  /** The ranks of the other roots that place the same field at the same world, none where its root is alone: one of them
+   *  places it where its root is retired (`rootsJoined.ts`). */
+  others: readonly number[] | undefined
   /** The instance its records name (`ObjectSource.instance`, `gridInstance`), as they last took it: the
    *  object grid of the global field names the placement by it. */
   instance: number
@@ -142,11 +148,32 @@ export interface ObjectTable {
   readonly modified: [number[], number[]]
   /** The objects of each asset, whatever their index: a mesh's placements are found without a walk of the table. */
   readonly ofAsset: Map<number, Set<TrackedObject>>
+  /** The asset of each field some object places. */
+  readonly assetOf: Map<MeshField, number>
   /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
   readonly refining: Map<number, Iterator<TrackedObject, undefined>>
+  /** The objects by the ranks whose writes can change them (`ownersOf`), kept as they come and go: a frame polls those its
+   *  writes name. */
+  readonly written: ReturnType<typeof createWrittenItems>
+  /** The ranks of the roots that place nothing for now and may again — retired, or left out by their size —: a write of
+   *  one, or a list that grows, reads it again (`rootsJoined.ts`). None let go for good. */
+  readonly idle: Set<number>
+  /** The ranks of the roots that shared a placement and stand elsewhere since: placed alone in the sync that finds them. */
+  readonly strayed: Set<number>
+  /** The placements of the roots that came to the list, till no root whose field landed waits: one of those may stand where one of
+   *  these does (`claimCame`). */
+  readonly came: TrackedObject[]
   /** The copies of a mesh that land a part a frame, not looked at since: `refining` walks them as they come, none before them again. */
   readonly landing: Map<number, TrackedObject[]>
 }
+/** The rank whose writes can change `entry`: its root's, a stand-in's that of the world root it stands for. */
+export const ownerOf = ({ root, rank }: TrackedObject) => root.standsFor ?? rank
+
+/** The ranks whose writes can change `entry`: its root's (`ownerOf`), then those of the others that place it, of `roots`. */
+export const ownersOf = (entry: TrackedObject, roots: readonly TrackedRoot[]) =>
+  entry.others
+    ? [ownerOf(entry), ...entry.others.map((rank) => roots[rank]?.standsFor ?? rank)]
+    : [ownerOf(entry)]
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
  *  turn at its first box, sending every frame's pushes out to the builtin, each number boxed. */
@@ -162,7 +189,12 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   upload: createMarkedList(),
   modified: [noBoxes(), noBoxes()],
   ofAsset: new Map(),
+  assetOf: new Map(),
   refining: new Map(),
+  written: createWrittenItems(),
+  idle: new Set(),
+  strayed: new Set(),
+  came: [],
   landing: new Map(),
 })
 
@@ -190,7 +222,7 @@ export function measure(root: TrackedRoot, field: MeshField, maxRadius: number) 
 /** Object `at` taken out of the table, its asset let go, its region named; the last takes its place.
  *  A record listed past the end stays listed: `takeUpload` leaves it out, and the table reaches that
  *  index again only by an `addObject`, which lists it anyway. */
-export function removeObject(table: ObjectTable, at: number) {
+export function removeObject(table: ObjectTable, at: number, roots: readonly TrackedRoot[]) {
   const { objects, upload } = table
   const gone = objects[at]
   note(table, cacheOf(gone.moving), gone.box)
@@ -199,11 +231,13 @@ export function removeObject(table: ObjectTable, at: number) {
   placed.delete(gone)
   if (!placed.size) {
     table.ofAsset.delete(gone.asset)
+    table.assetOf.delete(gone.field)
     // Those that come back stand in another set, that a walk of this one would not meet.
     table.refining.delete(gone.asset)
     table.landing.delete(gone.asset)
   }
   const last = objects.pop()!
+  table.written.lost(at, ownersOf(gone, roots), objects.length, ownersOf(last, roots))
   if (last !== gone) {
     objects[at] = last
     upload.add(at)
@@ -221,10 +255,12 @@ export function addObject(
   box: Float64Array,
   moving: boolean,
   landed = false,
+  others?: readonly number[],
 ) {
   const entry: TrackedObject = {
     root,
     rank,
+    others,
     instance: gridInstance(root, rank),
     field,
     box,
@@ -239,10 +275,12 @@ export function addObject(
     world: new Float64Array(root.world.elements),
   }
   table.upload.add(table.objects.length)
+  table.written.own(table.objects.length, ownerOf(entry))
   table.objects.push(entry)
   const { ofAsset, refining, landing } = table
   const placed = ofAsset.get(entry.asset)?.add(entry) ?? new Set([entry])
   ofAsset.set(entry.asset, placed)
+  if (placed.size === 1) table.assetOf.set(field, entry.asset)
   if (!landed || placed.size <= MOST_AT_ONCE) note(table, cacheOf(moving), box)
   // The others, where they are being looked at, have this one after them.
   else if (refining.has(entry.asset)) landing.get(entry.asset)?.push(entry)
