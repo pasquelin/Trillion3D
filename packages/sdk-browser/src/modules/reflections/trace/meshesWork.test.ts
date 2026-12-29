@@ -3,15 +3,22 @@
 // its pane only to leave it (0.8 ms an image). A ray that leaves every mesh of its cell is told by their boxes alone, and never listed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BAND, floatOf, meshRayRun, NEAR, toward, type MeshBox } from './meshesRun.fixture.ts'
+import { BAND, floatOf, meshRayRun, MSDF, NEAR, toward, type MeshBox } from './meshesRun.fixture.ts'
 
-/** A ray `degrees` off a pane (the plane z = 0) whose cell lists `boxes`. */
-const paneRay = (degrees: number, boxes: readonly MeshBox[], told = 0.02) =>
+/** A ray `degrees` off a pane (the plane z = 0) whose cell lists `boxes`, told by the screen at `told` metres; the
+ *  meshes marched meet it at `meets` centimetres. */
+const paneRay = (
+  degrees: number,
+  boxes: readonly MeshBox[],
+  told = 0.02,
+  { meets = Infinity, share = 0.25 } = {},
+) =>
   meshRayRun({
     R: toward(degrees),
     field: BAND,
-    meets: Infinity,
+    meets,
     told,
+    msdf: { ...MSDF, trace: [0.6, 1, 1, share] },
     z: NEAR / 5,
     layer: 1,
     boxes,
@@ -34,8 +41,10 @@ test('one that goes to a slat among the meshes of its cell is traced, through th
   // The trace starts at the first mesh the compaction found.
   assert.deepEqual([alone.found, both.found], [1, 2])
   assert.deepEqual([alone.begins.length, both.begins.length], [1, 1])
-  // It starts off the slat's box: that box tells it goes there, no field read before the surface's march.
-  assert.deepEqual([alone.fieldReads, both.fieldReads], [0, 0])
+  // It starts off the slat's box: its surface is marched first, and its field read only where that march missed.
+  assert.ok(alone.fieldReads > 0 && alone.fieldReads <= 16, `${alone.fieldReads} reads`)
+  assert.equal(both.fieldReads, alone.fieldReads)
+  assert.equal(paneRay(90, [WALL, SLAT], 0.02, { meets: 60 }).fieldReads, 0)
 })
 
 test('one a slat stands beside, farther than a voxel of the field, is not traced', () => {
@@ -75,4 +84,35 @@ test('one the screen met a surface with in a mesh listed before the first it goe
     firstMesh: 1,
   })
   assert.equal(entry[1]! & 1, 0, 'the screen’s mark gone with its point')
+})
+
+// Mutant: a mesh left to the field is left to it before a mesh the ray goes to, where the field never takes the ray up.
+test('a wall the global field tells as finely, before a mesh the ray goes to, is marched too: the ray does not see through it', () => {
+  const wall = { centre: [0, 0, 60], half: 10, bias: 10 }
+  const slat = { centre: [0, 0, 150], half: 5 }
+  for (const boxes of [
+    [wall, slat],
+    [slat, wall],
+  ])
+    assert.equal(paneRay(90, boxes).begins.length, 2, 'the slat and the wall before it')
+  // Past where the field takes the ray up, it is that field's.
+  const near = { centre: [0, 0, 20], half: 5 }
+  const far = { centre: [0, 0, 175], half: 10, bias: 10 }
+  assert.equal(paneRay(90, [near, far]).begins.length, 1)
+})
+
+// Mutant: a mesh's box alone tells the ray came near it.
+test('a ray that crosses the empty part of a mesh’s box is the field’s from where the screen left it: the ground there is in no mesh', () => {
+  const arch = { centre: [0, 0, 100], half: 40, field: () => 50 }
+  const { begins, entry } = paneRay(90, [arch])
+  assert.equal(begins.length, 1, 'its surface is marched')
+  assert.ok(Math.abs(floatOf(entry[1]!) - 0.02) < 1e-6, `${floatOf(entry[1]!)}`)
+})
+
+// Mutant: a mesh's voxel read as four times its bias, whatever the share.
+test('a mesh is told finer than the field by its voxel, whatever the share of it its surface is told off by', () => {
+  // The voxel of the field is 36 cm: a surface told 20 cm off by a whole voxel is finer, one told 10 cm off by a tenth is not.
+  const told = (bias: number, share: number) =>
+    paneRay(90, [{ ...SLAT, bias }], 0.02, { share }).wanted
+  assert.deepEqual([told(20, 1), told(10, 0.1), told(0, 0)], [true, false, true])
 })

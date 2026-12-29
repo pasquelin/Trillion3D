@@ -208,11 +208,11 @@ fn reflectionMeshAway(data:DfObjectData,p:vec3f,begun:u32)->ReflectionMeshAway{
  return ReflectionMeshAway(length(vec2f(outside,max(field,0.0))),field+outside,asset.scaleBias.x*data.volumeScale/255.0,mip);
 }
 /** Whether the mesh of \`data\` tells its surface finer than the global field does there, whose voxel is \`near\` centimetres: a surface is told
- *  off by about a quarter of its field's voxel. A coarser mesh is left to that field, which shows it as well. */
-fn reflectionPaneFiner(data:DfObjectData,near:f32)->bool{return 4.0*data.surfaceBias*data.volumeScale<near;}
+ *  off by a share of its field's voxel (\`meshFieldSurfaceBiasExpand\`, \`msdf.trace.w\`). A coarser mesh is left to that field, which shows it as well. */
+fn reflectionPaneFiner(data:DfObjectData,near:f32)->bool{return data.surfaceBias*data.volumeScale<=msdf.trace.w*near;}
 /** Whether a ray came near a mesh, the last point it had not at, centimetres along it, and the farthest it stood from it before. */
 struct ReflectionPaneWay{neared:bool,begin:f32,farthest:f32}
-/** Whether a pane's ray that starts in the box of the mesh of \`data\` comes near that mesh, by its field (\`reflectionPaneTrace\`). */
+/** Whether a pane's ray that starts in the box of the mesh of \`data\` comes near that mesh, or one it starts out of whose surface it missed, by its field (\`reflectionPaneTrace\`). */
 fn reflectionPaneNears(data:DfObjectData,ray:MsdfRay,span:ReflectionPaneSpan,near:f32,bias:f32)->ReflectionPaneWay{
  var way=ReflectionPaneWay(false,span.begin,0.0);
  var time=span.begin;
@@ -245,34 +245,47 @@ fn reflectionPaneNears(data:DfObjectData,ray:MsdfRay,span:ReflectionPaneSpan,nea
  *  its surface (\`ALONG_BYTES\`): it runs along a floor. A way too short to tell, or a march whose steps are spent, leaves the ray to the field.
  *  The surface of that mesh is marched only once the ray came near it — or so near that the march would widen it (\`surfaceBias\`) —, from the
  *  last point it had not: each stretch of the ray is marched once.
- *  A mesh whose box, grown by \`near\`, the ray starts out of cannot be the one its pane stands on: its box alone tells it near, and its surface
- *  is marched at once. A mesh the global field tells as finely is left to it (\`reflectionPaneFiner\`). \`past\` is where the ray leaves the last box
- *  it goes near, \`firstMesh\` the first mesh the compaction found, and \`boxed\` whether a listed box grown by \`grow\`, none under zero, holds the
+ *  A mesh whose box, grown by \`near\`, the ray starts out of cannot be the one its pane stands on: its surface is marched at once, and its field
+ *  tells whether the ray came near it only where that march missed. A mesh the global field tells as finely is left to it
+ *  (\`reflectionPaneFiner\`), but for a ray that neared another: the field takes that ray up past the mesh it neared, so what stands before that
+ *  point is marched here in a second turn, or the ray would see through it. \`past\` is where the ray leaves the last box it goes near,
+ *  \`firstMesh\` the first mesh the compaction found, and \`boxed\` whether a listed box of these grown by \`grow\`, none under zero, holds the
  *  point \`at\` the screen met (\`reflectionMeshBoxMet\`). */
 fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32,firstMesh:u32,at:vec3f,grow:f32)->ReflectionPaneHit{
  var out=ReflectionPaneHit(MsdfHit(ray.maxTrace,0u),false,0.0,false);
  if(cell>=msdf.limits.y){return out;}
  let count=msdfGrid[cell*${CELL_WORDS}u];
  let first=msdfGrid[cell*${CELL_WORDS}u+1u];
- for(var k=select(firstMesh,0u,grow>=0.0);k<count&&first+k<msdf.limits.x;k++){
-  let object=msdfGrid[${MESH_GRID_LISTS_AT}+first+k];
-  let data=loadFieldObjectData(object);
-  if(grow>=0.0&&!out.boxed){out.boxed=all(abs(dfWorldToVolume(data,DfVec3(at,vec3f(0.0))))<=data.extent+vec3f(grow/data.volumeScale));}
-  if(!reflectionPaneFiner(data,near)){continue;}
-  let bias=data.surfaceBias*data.volumeScale;
-  let span=reflectionPaneMayNear(data,ray,min(ray.maxTrace,out.hit.distance+bias),near,bias);
-  if(!span.may){continue;}
-  var part=ray;
-  // A ray that starts in the box may only be leaving the mesh its pane stands on.
-  if(span.begin<=ray.minTrace){
-   let way=reflectionPaneNears(data,ray,span,near,bias);
-   if(!way.neared){continue;}
-   part.minTrace=way.begin;
-   part.initialMax=max(ray.initialMax,way.farthest/data.volumeScale);
+ for(var turn=0u;turn<2u;turn++){
+  let coarse=turn==1u;
+  if(coarse&&!out.neared){break;}
+  let most=select(ray.maxTrace,min(ray.maxTrace,out.past+near),coarse);
+  for(var k=select(firstMesh,0u,coarse||grow>=0.0);k<count&&first+k<msdf.limits.x;k++){
+   let object=msdfGrid[${MESH_GRID_LISTS_AT}+first+k];
+   let data=loadFieldObjectData(object);
+   if(reflectionPaneFiner(data,near)==coarse){continue;}
+   if(grow>=0.0&&!out.boxed){out.boxed=all(abs(dfWorldToVolume(data,DfVec3(at,vec3f(0.0))))<=data.extent+vec3f(grow/data.volumeScale));}
+   let bias=data.surfaceBias*data.volumeScale;
+   let span=reflectionPaneMayNear(data,ray,min(most,out.hit.distance+bias),near,bias);
+   if(!span.may){continue;}
+   var part=ray;
+   part.maxTrace=most;
+   // A ray that starts in the box may only be leaving the mesh its pane stands on.
+   let within=span.begin<=ray.minTrace;
+   if(within){
+    let way=reflectionPaneNears(data,ray,span,near,bias);
+    if(!way.neared){continue;}
+    part.minTrace=way.begin;
+    part.initialMax=max(ray.initialMax,way.farthest/data.volumeScale);
+   }
+   let hit=msdfTraceMesh(part,object,out.hit);
+   let told=within||hit.distance<out.hit.distance;
+   out.hit=hit;
+   // Matter no mesh holds may stand in the empty part of a box: a ray that missed is past the mesh only if it came near it.
+   if(coarse||!(told||reflectionPaneNears(data,ray,span,near,bias).neared)){continue;}
+   out.neared=true;
+   out.past=max(out.past,span.end);
   }
-  out.neared=true;
-  out.past=max(out.past,span.end);
-  out.hit=msdfTraceMesh(part,object,out.hit);
  }
  return out;
 }

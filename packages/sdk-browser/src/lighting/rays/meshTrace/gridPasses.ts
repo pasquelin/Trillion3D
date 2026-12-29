@@ -305,6 +305,8 @@ export interface MeshGridInputs {
   endDistance: number
   traceDistance: number
   sceneDetail: number
+  /** The share of its voxel a mesh's surface is told off by (`meshFieldSurfaceBiasExpand`). */
+  biasShare: number
   /** The depth and the flags of the see-through surfaces whose reflections this image traces (`FrontLayer`), none where it traces none. */
   panes: { depth: GPUTextureView; flags: GPUTextureView } | undefined
 }
@@ -531,6 +533,7 @@ export function encodeMeshGrid(
       traceDistance: inputs.traceDistance,
       sceneDetail: inputs.sceneDetail,
       entries: view.key.entries,
+      biasShare: inputs.biasShare,
       panes: !!panes,
     },
   })

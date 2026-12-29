@@ -174,6 +174,7 @@ const INPUTS: MeshGridInputs = frameRecord({
   traceDistance: 0,
   // The view's scene detail (the radius threshold is divided by it): the full detail.
   sceneDetail: 1,
+  biasShare: 0,
   panes: undefined,
 })
 
@@ -202,6 +203,7 @@ function gridInputsOf(
   inputs.settings = settings
   inputs.endDistance = settings.endDistance
   inputs.traceDistance = settings.traceDistance
+  inputs.biasShare = rt.distanceFields!.settings.meshFieldSurfaceBiasExpand
   // The panes whose rays trace the meshes: this very image's front pass wrote them and holds the list of their rays.
   const front = rt.gpu.reflection?.front
   inputs.panes =

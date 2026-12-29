@@ -18,9 +18,14 @@ export const MESHES_PROGRAM = reflectionTraceShader(
 
 /** The camera's near plane, metres: a perspective's device depth is it over the depth along the view (`viewDepthOfDevice`). */
 export const NEAR = 0.1
-/** The grid's uniform: the farthest a mesh is traced at from the camera and a ray through the meshes (centimetres), and how a device depth turns
- *  back into a depth (a perspective's, `MESH_GRID_PARAMS.depth`). */
-export const MSDF = { distances: [4000, 180, 0, 0], depth: [NEAR, 0, 1, 0], limits: [0, 0, 0, 0] }
+/** The grid's uniform: the farthest a mesh is traced at from the camera and a ray through the meshes (centimetres), how a device depth turns
+ *  back into a depth (a perspective's, `MESH_GRID_PARAMS.depth`), and the share of a voxel a surface is told off by (`trace`). */
+export const MSDF = {
+  distances: [4000, 180, 0, 0],
+  depth: [NEAR, 0, 1, 0],
+  trace: [0.6, 1, 1, 0.25],
+  limits: [0, 0, 0, 0],
+}
 
 /** A mesh the ray's cell lists: the centre of its box and its half side, centimetres of the world (its volume's unit). */
 export type MeshBox = {
@@ -160,7 +165,11 @@ export function meshRayRun(ray: MeshRay) {
       ...ray.field,
     },
     reflectionFar: () => 100,
-    msdf: { ...(ray.msdf ?? MSDF), ...(boxes.length && { limits: [8, CELLS, 0, 0] }) },
+    msdf: {
+      trace: MSDF.trace,
+      ...(ray.msdf ?? MSDF),
+      ...(boxes.length && { limits: [8, CELLS, 0, 0] }),
+    },
     ...(ray.cellIndex && { msdfCellIndex: ray.cellIndex }),
     ...listed(
       boxes,
