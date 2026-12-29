@@ -114,3 +114,41 @@ test('files that land while a capture draws its images light the first image aft
   await image()
   assert.equal(placed().length, 6)
 })
+
+test('the fields begun again take the places a session that opened with them gives, whatever order they landed in (#1573)', async () => {
+  const opened = world(6, 'both'),
+    joined = world(6, 'one')
+  await opened.settled()
+  await joined.settled()
+  landed(joined.rt, { fields: joined.both, imprints: [] })
+  await joined.image()
+  const layout = ({ rt, roots }: ReturnType<typeof world>) => {
+    const { atlas, placements } = rt.distanceFields!.scene.meshes
+    return {
+      placed: placements.map(({ root }) => (roots as readonly unknown[]).indexOf(root)),
+      assets: atlas.assets.map((asset) => [asset?.field.mesh, asset?.mips]),
+    }
+  }
+  assert.notDeepEqual(layout(joined), layout(opened), 'the landing decides the places')
+  const { meshes } = joined.rt.distanceFields!.scene,
+    { generation } = meshes
+  for (const each of [opened, joined]) {
+    each.rt.distanceFields!.scene.restart()
+    await each.image()
+  }
+  assert.deepEqual(layout(joined), layout(opened))
+  assert.equal(meshes.generation, generation + 1, 'what binds them binds them again')
+})
+
+test('fields read by parts are not begun again: a capture asks the network for no mip the play had read (#1573)', async () => {
+  const { rt, settled, image } = world(6, 'both')
+  await settled()
+  const { meshes } = rt.distanceFields!.scene,
+    { atlas } = meshes
+  const [mip] = atlas.assets[0]!.field.mips
+  let asked = 0
+  Object.assign(mip!, { read: () => (asked++, new Promise(() => {})) })
+  rt.distanceFields!.scene.restart()
+  await image()
+  assert.deepEqual([meshes.atlas === atlas, asked], [true, 0])
+})

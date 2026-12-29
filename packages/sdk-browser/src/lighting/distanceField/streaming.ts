@@ -9,6 +9,7 @@ import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
+import { pairsInOrder } from '../../gpu/core/listInOrder.ts'
 import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRing.ts'
 import { MAX_STREAMING_REQUESTS } from './atlasRequests.ts'
 import { STREAM_BLOCK, STREAM_ENTRIES, STREAMING_SHADER } from './streamingWgsl.ts'
@@ -144,16 +145,26 @@ const createStreamingGroup = (
     entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })),
   })
 
-/** The streaming passes' pipelines, buffers and ring. */
-export function createStreaming(device: GPUDevice, sceneLayout: GPUBindGroupLayout) {
+/** The answer `mapped` holds, its requests in one order where `ordered`. */
+function answerOf(mapped: ArrayBuffer, ordered: boolean) {
+  const answer = new Uint32Array(mapped.slice(0, REQUEST_BYTES))
+  if (ordered) pairsInOrder(answer, 1, Math.min(answer[0], MAX_STREAMING_REQUESTS))
+  return answer
+}
+
+/** The streaming passes' pipelines, buffers and ring; `ordered`, a reference's, whose bricks take their places in one order
+ *  (`pairsInOrder`). */
+export function createStreaming(
+  device: GPUDevice,
+  sceneLayout: GPUBindGroupLayout,
+  ordered = false,
+) {
   const { layouts, stages } = streamingStagesOf(device, sceneLayout)
   const { params, requests } = createStreamingBuffers(device)
   let wanted: GPUBuffer | undefined
   let group: GPUBindGroup | undefined
   let answer: Uint32Array | undefined
-  const read = (mapped: ArrayBuffer) => {
-    answer = new Uint32Array(mapped.slice(0, REQUEST_BYTES))
-  }
+  const read = (mapped: ArrayBuffer) => void (answer = answerOf(mapped, ordered))
   // Made whole by the first frame that streams (`eager`): its buffers are what the bound asks,
   // never as many as reads happened to be in flight at once, which the device's pace decides.
   let ring: ReadbackRing | undefined

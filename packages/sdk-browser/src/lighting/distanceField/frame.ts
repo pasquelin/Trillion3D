@@ -92,7 +92,7 @@ export function startDistanceFieldPrograms(
 ) {
   const runtime = buildsRuntimeFields(rt)
   if (!runtime && !rt.context.distanceFields?.length) return
-  const pipelines = globalPipelinesOf(device)
+  const pipelines = globalPipelinesOf(device, !!rt.context.reference)
   streamingStagesOf(device, pipelines.layouts.scene)
   if (holdsImprints(rt)) pipelines.wantObjectGrid()
   if (runtime) startVoxelKernel(device)
@@ -124,6 +124,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       (root) =>
         state.buildsRuntime ? runtimeFieldsOf(rt, device).fields.fieldOf(root) : undefined,
       endedFieldsOf(rt),
+      !!rt.context.reference,
     ),
     settings: {} as WorldFieldSettings,
     buildsRuntime: false,
