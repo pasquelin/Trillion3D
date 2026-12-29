@@ -23,8 +23,8 @@ import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
  *  walked, nothing is made. */
 interface Held {
   readonly file: RayTracing | undefined
-  /** The trees held and the flags each was written with. */
-  readonly trees: readonly Pick<RuntimeTree, 'tree' | 'flags'>[]
+  /** The trees held, each with the numbers and the flags it was written with. */
+  readonly trees: readonly RuntimeTree[]
   readonly made: RayTracing | undefined
   /** What reads the trees of the cut's roots, those that may read otherwise alone. */
   readonly treesOf: ReturnType<typeof createPlacedTrees>
@@ -122,12 +122,21 @@ export const rayTracingHeld = ({
 }: Pick<WebgpuPagesRuntime, 'context' | 'layout'>) =>
   context.rayTracing !== undefined || (!context.rayTracingFile && rootsPlaceTree(layout))
 
-/** Whether `held` holds `trees`, each with its flags. A loop of its own: a closure in `rayTracingOf` that read one of its locals would make
+/** Whether `held` holds `trees`, each with its numbers and its flags. A loop of its own: a closure in `rayTracingOf` that read one of its locals would make
  *  its context at every call, the held path's too. */
 function sameTrees(held: Held['trees'], trees: readonly RuntimeTree[]) {
   if (held.length !== trees.length) return false
-  for (let k = 0; k < trees.length; k++)
-    if (held[k]!.tree !== trees[k]!.tree || held[k]!.flags !== trees[k]!.flags) return false
+  for (let k = 0; k < trees.length; k++) {
+    const { tree, flags, mesh, primitive } = held[k]!,
+      now = trees[k]!
+    if (
+      tree !== now.tree ||
+      flags !== now.flags ||
+      mesh !== now.mesh ||
+      primitive !== now.primitive
+    )
+      return false
+  }
   return true
 }
 
@@ -147,10 +156,9 @@ export function rayTracingOf(
   if (before && before.file === file && sameTrees(before.trees, trees))
     return (noteRead(before, layout), before.made)
   const made = withRuntimeTrees(file, trees)
-  const kept = trees.map(({ tree, flags }) => ({ tree, flags }))
   const record: Held = {
     file,
-    trees: kept,
+    trees,
     treesOf,
     made,
     roots: layout.selectionRoots,

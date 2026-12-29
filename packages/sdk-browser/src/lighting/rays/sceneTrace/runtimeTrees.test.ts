@@ -66,3 +66,22 @@ test('a root that joins thousands, one written and one let go are read alone, an
   rootWritten(12)
   assert.ok(agrees() < 10)
 })
+
+test('a compaction names a tree again by the first root that still places it', () => {
+  const tree = rayTracingTreeOf([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2])!
+  const placing = (mesh: number) => ({
+    mesh,
+    primitive: 0,
+    rayTracing: tree,
+    worn: { surface: surface('front') },
+  })
+  const roots = [placing(1), placing(2)]
+  const rt = sceneOf(roots),
+    layout = rt.layout as { ranksEpoch: number; rootsLeft: number }
+  Object.assign(layout, { ranksEpoch: 0, rootsLeft: 0 })
+  assert.deepEqual([...rayTracingOf(rt)!.byPrimitive.keys()], [1])
+  roots.shift()
+  roots.push(placing(2))
+  layout.ranksEpoch++
+  assert.deepEqual([...rayTracingOf(rt)!.byPrimitive.keys()], [2])
+})
