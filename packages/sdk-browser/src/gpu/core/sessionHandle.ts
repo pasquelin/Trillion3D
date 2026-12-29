@@ -78,14 +78,22 @@ export const sessionReleased = (device: GPUDevice) => releasedHandles.has(device
  *  canvas takes it; `device` itself when it is no handle. */
 export const sharedGpuDevice = (device: GPUDevice) => devices.get(device) ?? device
 
+/** Each face → what it is a face of: a session's handle, or a device no session owns. */
+const facesOf = new WeakMap<object, GPUDevice>()
+
+/** The session's own device behind `device`: its handle for a face of the handle (`deviceFace`),
+ *  `device` itself otherwise — what one session sends, apart from another's on the same device. */
+export const sessionDevice = (device: GPUDevice) => facesOf.get(device) ?? device
+
 /** What a plain face of a device carries of it besides its `create*`. */
 const SCOPES = ['pushErrorScope', 'popErrorScope'] as const
 
 /** `device` as a plain object, as a session's handle is one: each `create*` and error scope the
  *  device's, bound once — but those `own` replaces —, its `limits`, `features`, `lost` and `queue`;
  *  `sharedGpuDevice` answers for it what it answers for `device` — a face of a session's handle
- *  is a face of the device behind it, so what it retires goes where the handle's own does. What a
- *  device's tenure makes its stand-ins through (`deviceTenure.ts`). No call allocates. */
+ *  is a face of the device behind it, so what it retires goes where the handle's own does; and
+ *  `sessionDevice` answers the handle. What a device's tenure makes its stand-ins through
+ *  (`deviceTenure.ts`). No call allocates. */
 export function deviceFace(
   device: GPUDevice,
   own: Partial<Record<(typeof CREATES)[number], (descriptor: never) => unknown>>,
@@ -102,6 +110,7 @@ export function deviceFace(
   for (const name of SCOPES)
     if (typeof target[name] === 'function') face[name] = target[name].bind(device)
   devices.set(face, sharedGpuDevice(device))
+  facesOf.set(face, sessionDevice(device))
   return face as unknown as GPUDevice
 }
 

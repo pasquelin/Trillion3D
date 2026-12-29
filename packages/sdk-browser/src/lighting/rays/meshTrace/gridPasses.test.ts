@@ -125,3 +125,19 @@ test('an image that traces panes writes their depths before the scatter, one tha
   assert.ok(ran().includes('msdfPaneDepths'))
   assert.equal(compiled(), 1)
 })
+
+test("a reference's grid orders its lists after the compaction, a play's has no such pass", async () => {
+  const kernelsOf = async (ordered: boolean) => {
+    const kit = grid()
+    const inputs = () => {
+      const made = kit.inputs()
+      return { ...made, objects: { ...made.objects, ordered } as never }
+    }
+    await encoded({ ...kit, inputs }, kit.device.createCommandEncoder())
+    return { dispatched: kit.gpu.dispatches.length, pipelines: kit.gpu.computePipelines.length }
+  }
+  const play = await kernelsOf(false),
+    reference = await kernelsOf(true)
+  assert.equal(reference.dispatched, play.dispatched + 1)
+  assert.equal(reference.pipelines, play.pipelines + 1, 'not even compiled for a play')
+})
