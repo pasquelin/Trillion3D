@@ -39,6 +39,7 @@ export type { RectAtlasSlot } from '../../sdk-core/src/scene/light/fields.ts'
 export type { LightingCapabilities } from '../../sdk-core/src/scene/light/capabilities.ts'
 export type { LightRangeView } from '../../sdk-core/src/scene/light/drawRange.ts'
 export type { LightShadowView } from '../../sdk-core/src/scene/light/shadowedBits.ts'
+export type { RayTracingDeformation } from '../../sdk-core/src/lighting/rayTracingDeformation.ts'
 export type { RayTracingTree } from '../../sdk-core/src/lighting/rayTracingTree.ts'
 export { SHADOW_PAGE } from '../../sdk-core/src/scene/light/shadow/sunEntries.ts'
 export type {
