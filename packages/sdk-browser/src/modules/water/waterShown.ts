@@ -15,7 +15,7 @@ import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { notDrawn } from '../../placement/hidden.ts'
 import { boxRect } from '../effects/engine.ts'
 import { rowFree } from '../../placement/rows/rows.ts'
-import { waterWanted } from './waterAsked.ts'
+import { waterTilesAllowed, waterWanted } from './waterAsked.ts'
 import { WATER_TILE_PIXELS } from './waterLayout.ts'
 import type { WaterItem } from './waterWaves.ts'
 
@@ -74,6 +74,14 @@ export function waterRectShare(rt: WebgpuPagesRuntime) {
   }
   return covered / (width * height)
 }
+
+/** The share of the image past which the rectangles about the waters (`waterRectShare`) make whole copies the cheaper way: the scene's depths turned at
+ *  each read, the water shaded apart and laid back cost what the copies do at a sixteenth of the view, more at a quarter. */
+const TILED_SHARE = 0.2
+
+/** Whether the settings (`waterTilesAllowed`) and the waters' share of the image (`TILED_SHARE`) let the water be drawn over its tiles alone. */
+export const waterFitsTiles = (rt: WebgpuPagesRuntime) =>
+  waterTilesAllowed(rt) && waterRectShare(rt) <= TILED_SHARE
 
 /** The rectangle about the waters `kept` keeps, into `out`: that of no water ends before it begins. */
 function unionRect(out: Float64Array, rt: WebgpuPagesRuntime, kept: (item: WaterItem) => boolean) {
