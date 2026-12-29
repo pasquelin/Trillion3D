@@ -18,8 +18,7 @@ import { WATER_PARAMS_WGSL } from './waterLayout.ts'
  * - `waterWorldAt` is the world point of the pixel `pixel` of a target of `size` whose linear depth is
  *   `depth`: the pixel's ray through two depths of the inverse projection, the point where `depthRow`
  *   gives the depth. `waterLinearDepth` is that depth for a device depth `z` (metres along the view; far, for the
- *   background's 0). `waterLinearDepths` is the same of four pixels at once, for the reads the bent ray makes at each place: that depth is
- *   the ratio of two sums linear in the pixel and in `z`, whose factors the whole image shares.
+ *   background's 0).
  */
 export const WATER_MATH_WGSL = wgslBlock(
   'WATER_MATH_WGSL',
@@ -50,15 +49,6 @@ fn waterLinearDepth(pixel:vec2f,size:vec2f,z:f32)->f32{
  if(z<=0.0){return WATER_FAR;}
  let p=unprojectPoint(water.inverseViewProjection,vec3f(waterNdc(pixel,size),z));
  return min(dot(water.depthRow,vec4f(p,1.0)),WATER_FAR);
-}
-fn waterLinearDepths(x:vec4f,y:vec4f,size:vec2f,z:vec4f)->vec4f{
- let m=water.inverseViewProjection;
- let row=water.depthRow;
- let over=vec4f(dot(row,m[0]),dot(row,m[1]),dot(row,m[2]),dot(row,m[3]));
- let across=x/size.x*2.0-1.0;
- let up=1.0-y/size.y*2.0;
- let depth=(over.x*across+over.y*up+over.z*z+over.w)/(m[0].w*across+m[1].w*up+m[2].w*z+m[3].w);
- return select(min(depth,vec4f(WATER_FAR)),vec4f(WATER_FAR),z<=vec4f(0.0));
 }
 `,
 )

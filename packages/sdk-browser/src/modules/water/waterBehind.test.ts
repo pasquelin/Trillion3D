@@ -153,22 +153,3 @@ test('the view of the indirect diffuse light, which shows no reflection, keeps w
   assert.ok(Math.abs(light(LIT_VIEW.indirectDiffuse) - 1) < 1e-6)
   assert.ok(Math.abs(light(LIT_VIEW.lighting) - 0.4) < 1e-6, 'the composite adds it to that view')
 })
-
-test('four depths of the scene read at once are each the one the copy keeps', () => {
-  for (const flat of [false, true])
-    for (const high of [2, 3000]) {
-      const { water } = waterWords(waterCamera(40, SIZE, flat, high), SIZE, 1)
-      const run = shaderRun<{
-        waterLinearDepth: (pixel: number[], size: number[], z: number) => number
-        waterLinearDepths: (x: number[], y: number[], size: number[], z: number[]) => number[]
-      }>(WATER_COMMON_WGSL, ['waterLinearDepth', 'waterLinearDepths'], { water })
-      const x = [0.5, 639.5, 320.5, 12.5],
-        y = [0.5, 359.5, 100.5, 200.5],
-        z = [0.2, 1e-4, 0.013, 0],
-        read = run.waterLinearDepths(x, y, [...SIZE], z)
-      x.forEach((column, i) => {
-        const alone = run.waterLinearDepth([column, y[i]!], [...SIZE], z[i]!)
-        assert.ok(Math.abs(read[i]! / alone - 1) < 1e-9, `${read[i]} m, not ${alone}`)
-      })
-    }
-})
