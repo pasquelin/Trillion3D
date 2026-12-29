@@ -44,12 +44,12 @@ const REFLECTION_HIT_STEPS_MASK =
 const walksText = (lit: boolean) =>
   `var steps=0u;
  var own=0u;
- var cast=StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags);
+ var walked=StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags);
  var go=ray.go;
  var toSun=false;
  loop{
   if(!go){break;}
-  let met=stTrace(cast);
+  let met=stTrace(walked);
   go=false;
   if(toSun){
    if(met.hit||!stComplete){own&=~${REFLECTION_HIT_SUN}u;}
@@ -58,7 +58,7 @@ const walksText = (lit: boolean) =>
    steps=stSteps;
    ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
    if((own&${REFLECTION_HIT_SUN}u)!=0u&&castsShadow(directLights.items[directLights.forwardRank-1u])){
-    cast=reflectionSunRay(cast.origin+R*hit.distance,hit.normal);
+    walked=reflectionSunRay(walked.origin+R*hit.distance,hit.normal);
     toSun=true;
     go=true;
    }
