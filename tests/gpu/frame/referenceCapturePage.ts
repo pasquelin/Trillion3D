@@ -72,7 +72,8 @@ const samples = (open: typeof openWorld) =>
     const reference = await image(soft)
     const lent = soft.frames.slice(before).filter((f) => f.lent)
     const drawn = lent.filter((f) => ['drawn', 'noiseFinal', 'swapped'].includes(f.verdict!))
-    const still = soft.frames[before - 1]!
+    // The view held when the samples begin: the hold cut it as it began.
+    const still = soft.frames[soft.frames.indexOf(lent[0]!) - 1]!
     // The penumbra: pixels of the reference neither lit nor shadowed, away from the image's border.
     const band = box(1, 1, W - 1, H - 1).filter(
       (p) => luma(reference, p) > 40 && luma(reference, p) < 150,

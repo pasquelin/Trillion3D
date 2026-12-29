@@ -29,6 +29,7 @@ import {
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
 } from './cullWgsl.ts'
+import { meshGridOrder } from './gridOrder.ts'
 import {
   gridCellCount,
   gridEntryCapacity,
@@ -267,7 +268,7 @@ const asked: { cells: number; entries: number; objects: number; size: [number, n
 }
 
 /** The meshes' fields as the passes bind them (`meshFieldWgsl`, from `B.objects`). */
-type MeshGridObjects = Pick<MeshFieldScene, 'bindEntries' | 'generation' | 'count'>
+type MeshGridObjects = Pick<MeshFieldScene, 'bindEntries' | 'generation' | 'count' | 'ordered'>
 
 /** What an image gives the trace. */
 export interface MeshGridInputs {
@@ -346,7 +347,7 @@ function groupsOf(
   return made
 }
 
-/** The culling, the scatter and the compaction, in order; false while the scatter's pipeline is not compiled. */
+/** The culling, the scatter and the compaction, in order, then the lists put in `order`, a reference's; false while the scatter's pipeline is not compiled. */
 function encodeGridPasses(
   encoder: GPUCommandEncoder,
   programs: MeshGridPrograms,
@@ -354,6 +355,7 @@ function encodeGridPasses(
   view: MeshGridView,
   shape: MeshGridShape,
   objectCount: number,
+  order: ReturnType<typeof meshGridOrder> | undefined,
 ) {
   const cull = encoder.beginComputePass({ label: `${LABEL} cull` })
   dispatchOn(cull, programs.cull, groups.cull, ceilDiv(objectCount, MESH_GRID_GROUP))
@@ -387,6 +389,7 @@ function encodeGridPasses(
     compaction.setBindGroup(0, groups.compact)
     compaction.dispatchWorkgroupsIndirect(view.compactArgs, 0)
   }
+  order?.encode(compaction, view.params, view.cells, gridCellCount(shape.cells))
   compaction.end()
   return true
 }
@@ -459,6 +462,8 @@ export function encodeMeshGrid(
   held.encoded = undefined
   const programs = meshGridPrograms(device)
   if (!meshGridProgramsReady(programs)) return undefined
+  const order = objects.ordered ? meshGridOrder(device) : undefined
+  if (order && !order.stage.ask().ready) return undefined
   const shape = meshGridShape(
     image.view,
     image.near * CENTIMETRES_PER_METRE,
@@ -492,7 +497,8 @@ export function encodeMeshGrid(
   // This image's cells alone: what follows them is the lists, written before they are read.
   encoder.clearBuffer(view.cells, 0, gridCellBytes(gridCellCount(shape.cells)))
   const groups = groupsOf(device, programs, view, inputs)
-  if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count)) return undefined
+  if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count, order))
+    return undefined
   const lists = { params: view.params, cells: view.cells, shape }
   held.encoded = { encoder, key, lists }
   return lists

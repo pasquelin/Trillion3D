@@ -118,7 +118,7 @@ function rig(rt: WebgpuPagesRuntime, device: GPUDevice) {
       { boxes: () => runningBoxes(rt) },
       () => lights.buffer!,
       () => viewProbeSettingsOf(rt),
-      { phase: () => lightingPhase(rt) },
+      { phase: () => lightingPhase(rt), ordered: !!rt.context.reference },
     )
     .then((probes) => {
       // Made for a device that is gone, or for a bounce its module's stop gave back meanwhile (`releaseBounce`): kept by none.

@@ -7,6 +7,7 @@ export const sceneStandIn = (generation = 1) => {
   return {
     generation,
     count: 1,
+    ordered: false,
     bindEntries: (first: number) =>
       fields.map((buffer, k) => ({ binding: first + k, resource: { buffer } })),
   } as unknown as MeshFieldScene

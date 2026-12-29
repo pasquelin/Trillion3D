@@ -75,7 +75,8 @@ export function encodeSeenRead(
 
 /** The buffer of layer `layer`, written for the capture held as `at` seen from `eye`, mapped once the
  *  device is done: its sight handed to `landed` where no later read-back of it was asked since and it
- *  is still held (`held`); the buffer unmapped and free again whatever happens. */
+ *  is still held (`held`); the buffer unmapped and free again whatever happens. Returns the read,
+ *  held once all that is done. */
 export function landSeen(
   buffer: GPUBuffer,
   layer: number,
@@ -87,19 +88,21 @@ export function landSeen(
 ) {
   const asked = ++at.seenAsked
   reads.mapping.add(layer)
-  buffer
-    .mapAsync(GPUMapMode.READ)
-    .then(() => {
-      if (!held() || at.seenAsked !== asked) return
-      const far = seenFromFolded(new Float32Array(buffer.getMappedRange().slice(0)))
-      landed(far && { eye, far })
-    })
-    // Refused — the device lost, the buffer let go —: no sight, the capture's reach standing in.
-    .catch(() => {
-      if (held() && at.seenAsked === asked) landed(undefined)
-    })
-    .finally(() => {
-      buffer.unmap()
-      reads.mapping.delete(layer)
-    })
+  return (
+    buffer
+      .mapAsync(GPUMapMode.READ)
+      .then(() => {
+        if (!held() || at.seenAsked !== asked) return
+        const far = seenFromFolded(new Float32Array(buffer.getMappedRange().slice(0)))
+        landed(far && { eye, far })
+      })
+      // Refused — the device lost, the buffer let go —: no sight, the capture's reach standing in.
+      .catch(() => {
+        if (held() && at.seenAsked === asked) landed(undefined)
+      })
+      .finally(() => {
+        buffer.unmap()
+        reads.mapping.delete(layer)
+      })
+  )
 }

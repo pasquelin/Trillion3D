@@ -72,6 +72,15 @@ test('fresh feedback is served heaviest first, across both atlases, and counted'
   assert.equal(counters.missingAverage, 2, 'each named tile is two levels coarser than asked')
 })
 
+test('tiles of one weight are served in one order, whichever the device listed first: a turn decides a place in the pool', () => {
+  const listed = hits([2, 2, 5, 2])
+  const back = { ...listed, index: listed.index.toReversed(), weight: listed.weight.toReversed() }
+  const order = (feedback: ReturnType<typeof hits>) =>
+    served(requests([feedback], atlas(4)).queue.take(1)).map((r) => r.key.tx)
+  assert.deepEqual(order(listed), order(back))
+  assert.equal(order(back)[0], 2, 'the heaviest first still')
+})
+
 test('the feedbacks of two images heard by one pass are one list: a tile both name is one request with both counts', () => {
   const counters = createTileCounters()
   const queue = createTileRequests({
