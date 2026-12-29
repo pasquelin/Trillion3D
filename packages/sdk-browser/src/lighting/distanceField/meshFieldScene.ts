@@ -61,6 +61,8 @@ export interface MeshFieldFrame {
   /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
    *  switch; on where none. */
   readonly instanceDrawDistances?: boolean
+  /** Whether the image still shows a surface as it was before its last write (the material table's `holds`); none is where none. */
+  readonly held?: (surface: object) => boolean
   /** Whether the image is a barrier's (`textureConverging`): every copy that waits is composited again, none left to the next. */
   readonly barrier?: boolean
 }
@@ -121,7 +123,7 @@ function updateScene(
     frame.epoch + 2 * scene.replaced,
     maxRadius,
     // A surface that began or stopped giving light names no root: every placement is polled.
-    scene.lights.changed() ? NaN : frame.revision,
+    scene.lights.changed(frame.held) ? NaN : frame.revision,
     frame.writtenRank,
     frame.ranksEpoch,
     frame.barrier,
@@ -183,17 +185,18 @@ function createSceneParts(
   const atlas = createAtlasState()
   const meshes = tilesOf(new Map(), fields)
   const objects = createObjectBuffers(device)
+  const lights = createLitSurfaces()
   return {
     atlas,
     meshes,
     replaced: 0,
-    tracker: createObjectTracker(meshes, atlas, runtime, ended),
+    tracker: createObjectTracker(meshes, atlas, runtime, ended, lights.held),
     hlod: createHlodObjects(fields),
     objects,
     streaming: createStreaming(device, sceneLayout),
     budget: createBudget(),
     group: createSceneGroup(device, sceneLayout, objects),
-    lights: createLitSurfaces(),
+    lights,
     revision: 0,
     placed: 0,
   }

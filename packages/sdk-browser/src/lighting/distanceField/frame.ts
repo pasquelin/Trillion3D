@@ -195,6 +195,7 @@ export function encodeDistanceFields(
       view: cam.world,
       gate: rt.run.gate,
       // The objects' draw distances at the view's scale, an instance's while their cull is on: the cut's.
+      held: rt.vis.materialTable.holds,
       drawScale: viewDistanceFactor(rt),
       instanceDrawDistances: readCutSetting(rt, 'cutDrawDistanceCulling'),
       barrier: rt.run.textureConverging,

@@ -166,7 +166,7 @@ function claim({ table, index }: Placing, entry: TrackedObject, read: RootsRead)
     ranks.filter((rank) => rank !== lead),
   )
   // One it is read from now may give light where none of them did.
-  const level = kept && emitsOf(entry.root, entry.others, roots) === entry.emits
+  const level = kept && emitsOf(table, entry, roots) === entry.emits
   if (!level && !updateObject(table, entry, at, lead, moving(lead), maxRadius, roots))
     takeOut(table, at, roots)
 }

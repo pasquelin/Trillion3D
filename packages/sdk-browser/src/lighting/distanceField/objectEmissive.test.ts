@@ -86,7 +86,7 @@ test('the surfaces written tell once where one began or stopped giving light, an
   assert.equal(write(0, 0, 0), false, 'disposed: it hears no write')
 })
 
-test('a lamp switched on while no root is written is flagged at the next image', (t) => {
+test('a lamp switched on while no root is written is flagged at the next image, one switched off once the image shows it so', (t) => {
   const { device } = fakeDevice()
   // Its bytes never land: the placement alone is looked at.
   const cells = {
@@ -108,7 +108,9 @@ test('a lamp switched on while no root is written is flagged at the next image',
     revision: 1,
     origin: [0, 0, 0],
     gate: { resourcesChanged: () => undefined },
+    held: () => held,
   } as unknown as MeshFieldFrame
+  let held = false
   const image = () => {
     meshes.update(device.createCommandEncoder(), frame, resolveSettings(WORLD_FIELD_RULES, {}))
     return (meshes.placements[0] as TrackedObject).emits
@@ -117,4 +119,13 @@ test('a lamp switched on while no root is written is flagged at the next image',
   surface.emissive = [0, 0, 60]
   surfaceWritten(surface as unknown as PageSurface)
   assert.equal(image(), true, 'lit, at the same revision of the roots')
+  // Switched off, its record held until its programs land: the image shows it lit, whatever polls it.
+  held = true
+  surface.emissive = [0, 0, 0]
+  surfaceWritten(surface as unknown as PageSurface)
+  assert.equal(image(), true, 'held: lit still')
+  Object.assign(frame, { revision: 2 })
+  assert.equal(image(), true, 'polled while held: lit still')
+  held = false
+  assert.equal(image(), false, 'shown as written: dark')
 })

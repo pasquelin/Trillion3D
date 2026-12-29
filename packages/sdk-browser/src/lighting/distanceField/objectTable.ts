@@ -131,33 +131,41 @@ const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark:
  *  (`NO_DISTANCE_FIELD_ROOT`). */
 export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
 
-const givesLight = (root: TrackedRoot | undefined) =>
-  !!root?.worn && surfaceEmitsLight(root.worn.surface)
-
-/** Whether one of the roots that place a placement — `root` and those of `roots` at the ranks `others`, the primitives of
- *  one mesh — wears a surface that gives light. */
+/** Whether one of the roots that place `entry` — its root and those of `roots` that share it, the primitives of one mesh —
+ *  wears a surface that gives light; while the image still shows one of them as it was (`ObjectTable.held`), what the record
+ *  last took (`entry.emits`). */
 export function emitsOf(
-  root: TrackedRoot,
-  others: TrackedObject['others'],
+  { held }: Pick<ObjectTable, 'held'>,
+  { root, others, emits }: Pick<TrackedObject, 'root' | 'others' | 'emits'>,
   roots: readonly TrackedRoot[],
 ) {
-  if (givesLight(root)) return true
-  if (others) for (let k = 0; k < others.length; k++) if (givesLight(roots[others[k]])) return true
-  return false
+  let lit = false
+  for (let k = others ? others.length : 0; k >= 0; k--) {
+    const surface = (k ? roots[others![k - 1]] : root)?.worn?.surface
+    if (!surface) continue
+    if (held(surface)) return emits
+    lit ||= surfaceEmitsLight(surface)
+  }
+  return lit
 }
 
 /** Whether the flags, mark and draw distances of `root`, and the light it and the others of `roots` that place `entry` give, are
  *  those `entry` took: each read once, as a
  *  frame's poll of a scene's roots of many shapes pays for each read. A root drawn at other
  *  distances holds another record of them (`followDrawDistance`): it is told apart by identity. */
-export function flagsLevel(root: TrackedRoot, entry: TrackedObject, roots: readonly TrackedRoot[]) {
+export function flagsLevel(
+  table: ObjectTable,
+  root: TrackedRoot,
+  entry: TrackedObject,
+  roots: readonly TrackedRoot[],
+) {
   const { parked } = root
   const mark = root.mark ?? 0
   return (
     !!parked === entry.parked &&
     mark === entry.mark &&
     root.drawDistance === entry.drawDistance &&
-    emitsOf(root, entry.others, roots) === entry.emits &&
+    emitsOf(table, entry, roots) === entry.emits &&
     inScene(parked, root.hidden, mark) === entry.visible
   )
 }
@@ -196,6 +204,8 @@ export interface ObjectTable {
   readonly came: TrackedObject[]
   /** The copies of a mesh that land a part a frame, not looked at since: `refining` walks them as they come, none before them again. */
   readonly landing: Map<number, TrackedObject[]>
+  /** Whether the image still shows a surface as it was before its last write (`litSurfaces.ts`). */
+  readonly held: (surface: object) => boolean
 }
 /** The rank whose writes can change `entry`: its root's, a stand-in's that of the world root it stands for. */
 export const ownerOf = ({ root, rank }: TrackedObject) => root.standsFor ?? rank
@@ -214,7 +224,10 @@ function noBoxes() {
   return boxes
 }
 
-export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
+export const createObjectTable = (
+  atlas: AtlasState,
+  held: ObjectTable['held'] = () => false,
+): ObjectTable => ({
   objects: [],
   atlas,
   upload: createMarkedList(),
@@ -227,6 +240,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   strayed: new Set(),
   came: [],
   landing: new Map(),
+  held,
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
@@ -303,7 +317,7 @@ export function addObject(
     parked: !!root.parked,
     mark: root.mark ?? 0,
     drawDistance: root.drawDistance,
-    emits: emitsOf(root, others, roots),
+    emits: emitsOf(table, { root, others, emits: false }, roots),
     // Copied whole: a call for each number is five times as long, over the copies of a mesh that lands.
     world: new Float64Array(root.world.elements),
   }
@@ -385,7 +399,7 @@ export function updateObject(
   const visible = rootVisible(root)
   const parked = !!root.parked
   const instance = gridInstance(root, rank)
-  const emits = emitsOf(root, entry.others, roots)
+  const emits = emitsOf(table, entry, roots)
   noteChange(table, entry, measured, visible, parked, moving, instance, emits)
   entry.world.set(root.world.elements)
   entry.box.set(measured)
