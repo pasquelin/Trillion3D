@@ -11,7 +11,7 @@ const paneRay = (
   degrees: number,
   boxes: readonly MeshBox[],
   told = 0.02,
-  { meets = Infinity, share = 0.25 } = {},
+  { meets = Infinity, share = 0.25, firstMesh = 0 } = {},
 ) =>
   meshRayRun({
     R: toward(degrees),
@@ -22,6 +22,7 @@ const paneRay = (
     z: NEAR / 5,
     layer: 1,
     boxes,
+    firstMesh,
   })
 /** The wall behind the pane, its face 40 cm from it: a box of 20 m a side. */
 const WALL: MeshBox = { centre: [0, 0, -1040], half: 1000 }
@@ -93,6 +94,13 @@ test('a wall the global field tells as finely, before a mesh the ray goes to, is
     [slat, wall],
   ])
     assert.equal(paneRay(90, boxes).begins.length, 2, 'the slat and the wall before it')
+  // Wherever the cell lists it, before the first mesh the compaction found or past the thirty-second.
+  const aside = Array.from({ length: 33 }, () => ({ centre: [900, 0, 0], half: 5 }))
+  for (const firstMesh of [1, 31, 32, 33]) {
+    const before = [...aside.slice(0, firstMesh - 1), wall, slat]
+    assert.equal(paneRay(90, before, 0.02, { firstMesh }).begins.length, 2, `${firstMesh}`)
+  }
+  assert.equal(paneRay(90, [slat, ...aside, wall]).begins.length, 2)
   // Past where the field takes the ray up, it is that field's.
   const near = { centre: [0, 0, 20], half: 5 }
   const far = { centre: [0, 0, 175], half: 10, bias: 10 }

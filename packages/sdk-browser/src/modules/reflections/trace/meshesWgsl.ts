@@ -262,14 +262,21 @@ fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32,firstMesh:u32,at:vec3f,grow
  if(cell>=msdf.limits.y){return out;}
  let count=msdfGrid[cell*${CELL_WORDS}u];
  let first=msdfGrid[cell*${CELL_WORDS}u+1u];
+ // The meshes of the first 32 the first turn did not see to be finer than the field: the second reads no other of them again.
+ let begin=select(firstMesh,0u,grow>=0.0);
+ var rest=select(0xffffffffu,(1u<<begin)-1u,begin<32u);
  for(var turn=0u;turn<2u;turn++){
   let coarse=turn==1u;
   if(coarse&&!out.neared){break;}
   let most=select(ray.maxTrace,min(ray.maxTrace,out.past+near),coarse);
-  for(var k=select(firstMesh,0u,coarse||grow>=0.0);k<count&&first+k<msdf.limits.x;k++){
+  for(var k=select(begin,0u,coarse);k<count&&first+k<msdf.limits.x;k++){
+   if(coarse&&k<32u&&((rest>>k)&1u)==0u){continue;}
    let object=msdfGrid[${MESH_GRID_LISTS_AT}+first+k];
    let data=loadFieldObjectData(object);
-   if(reflectionPaneFiner(data,near)==coarse){continue;}
+   if(reflectionPaneFiner(data,near)==coarse){
+    if(!coarse&&k<32u){rest|=1u<<k;}
+    continue;
+   }
    if(grow>=0.0&&!out.boxed){out.boxed=all(abs(dfWorldToVolume(data,DfVec3(at,vec3f(0.0))))<=data.extent+vec3f(grow/data.volumeScale));}
    let bias=data.surfaceBias*data.volumeScale;
    // Of a mesh left to the field, its surface alone counts: the field holds it as thick past that point.
