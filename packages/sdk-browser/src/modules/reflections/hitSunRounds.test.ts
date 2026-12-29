@@ -33,7 +33,7 @@ test('the rounds of the own rays, no pass to the sun after them, keep what the r
 })
 
 type Vec3 = [number, number, number]
-type Moved = [Vec3, Vec3][]
+type Moved = readonly (readonly [Vec3, Vec3])[]
 /** A box a metre wide round `at`. */
 const boxAt = (at: Vec3): [Vec3, Vec3] => [
   at.map((v) => v - 0.5) as Vec3,
