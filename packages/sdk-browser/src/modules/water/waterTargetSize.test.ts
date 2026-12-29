@@ -10,8 +10,9 @@ import { waterSession } from './waterSession.fixture.ts'
 import { WATER_AT } from './waterLayout.ts'
 import { watchPasses } from './waterPasses.fixture.ts'
 import { WATER_MASK_PASS, WATER_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { waterFogCopy } from './passes/waterFogCopy.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
-import { encodeCloudsBehindWater, encodeFogBehindWater } from './passes/waterPassPhases.ts'
+import { encodeCloudsBehindWater, encodeColourCopy } from './passes/waterPassPhases.ts'
 import { encodeTileList } from './passes/waterDepthPhases.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
 
@@ -119,7 +120,6 @@ test('what is laid on the copy of the scene, and the tiles, cover the image alon
       (what: string) =>
       (...args: unknown[]) =>
         void (laid[what] = args)
-    Object.assign(rt.gpu.deferred!, { fogBehindWater: note('fog') })
     Object.assign(rt.gpu, {
       fogSphere: { plan: { count: 1 } },
       clouds: { deferred: { stage: 'water', behindWater: note('clouds') }, dispose: () => {} },
@@ -129,8 +129,20 @@ test('what is laid on the copy of the scene, and the tiles, cover the image alon
     view.intersection = 'possibly'
     const frame = openWaterFrame(rt, device, device.createCommandEncoder())!
     assert.deepEqual([frame.targets.width, frame.targets.height], [128, 80])
-    assert.equal(encodeFogBehindWater(frame), 1)
-    assert.deepEqual(laid.fog!.slice(-2), [34, 11], 'the fog')
+    const calls: [string, ...unknown[]][] = []
+    const pass = new Proxy({} as GPURenderPassEncoder, {
+      get:
+        (_, name: string) =>
+        (...args: unknown[]) =>
+          void calls.push([name, ...args]),
+    })
+    const encoder = { beginRenderPass: () => pass } as unknown as GPUCommandEncoder
+    const fogCopy = waterFogCopy(rt, device)
+    assert.ok(fogCopy, 'its programs landed with the water, though the image shows no fog')
+    assert.equal(encodeColourCopy({ ...frame, encoder, fogCopy }), 2)
+    const viewports = calls.filter(([name]) => name === 'setViewport')
+    assert.deepEqual(viewports, [['setViewport', 0, 0, 34, 11, 0, 1]], 'the scene, then its fog')
+    assert.equal(calls.filter(([name]) => name === 'end').length, 1, 'in one pass')
     assert.equal(encodeCloudsBehindWater(frame), 1)
     assert.deepEqual(laid.clouds!.slice(-3), [34, 11, 2], 'the clouds')
     delete dispatched[WATER_TILES_PASS]

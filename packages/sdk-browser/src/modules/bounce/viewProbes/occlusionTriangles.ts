@@ -22,6 +22,7 @@ import { kernelShapeOf } from './kernels.ts'
 import {
   OCCLUSION_TRIANGLES_BINDINGS,
   OCCLUSION_TRIANGLES_ENTRY,
+  OCCLUSION_TRIANGLES_LISTED_BINDING,
   OCCLUSION_TRIANGLES_OVERFLOW_BINDING,
   OCCLUSION_TRIANGLES_SCENE,
   occlusionTrianglesEntries,
@@ -116,9 +117,13 @@ export function occlusionTrianglesBinder(g: GroupParts) {
             occlusion: r.occlusion,
             blue: inputs.blue,
           }),
-          ...(g.overflow
-            ? [{ binding: OCCLUSION_TRIANGLES_OVERFLOW_BINDING, resource: g.overflow }]
-            : []),
+          // A closure past the first over its overflow tiles, the first over the tiles of the occlusion the placement listed.
+          g.overflow
+            ? { binding: OCCLUSION_TRIANGLES_OVERFLOW_BINDING, resource: g.overflow }
+            : {
+                binding: OCCLUSION_TRIANGLES_LISTED_BINDING,
+                resource: { buffer: r.occlusionList },
+              },
           ...dagReadGroupEntries(views),
         ],
       })

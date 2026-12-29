@@ -25,6 +25,7 @@ import { FLAG_MASK } from './types.ts'
 import type { PageRec } from '../geometry/selection/types.ts'
 import { createClusterState } from '../geometry/cluster/clusterState.ts'
 import { residencyOf } from '../geometry/cluster/clusterResidency.fixture.ts'
+import { infoTarget, page } from './arrival.fixture.ts'
 import { stampsArrival } from '../frame/render/arrivalDither.ts'
 import { handOver } from '../geometry/streaming/handOver.ts'
 import type { WebgpuPagesCore } from '../frame/backend/runtime.ts'
@@ -54,22 +55,6 @@ test('the share shown grows from none to whole over the dither’s time, through
   }
 })
 
-/** The words a fake device's info buffer holds, as the sync writes them. */
-function infoTarget(records: number) {
-  const words = new Uint32Array(records * CLUSTER_INFO_WORDS)
-  const device = {
-    queue: {
-      writeBuffer(_: GPUBuffer, offset: number, data: Uint32Array, from = 0, size?: number) {
-        words.set(data.subarray(from, from + (size ?? data.length - from)), offset / 4)
-      },
-    },
-  } as unknown as GPUDevice
-  return { words, device }
-}
-
-const page = (url: string, more: Partial<PageRec>) =>
-  ({ url, geometryPage: { url }, attributes: {}, material: {}, ...more }) as unknown as PageRec
-
 test('a root entering residency is stamped where the session asks it, its stamp cleared once its dither ran', () => {
   const pages = [page('root', { parentError: null }), page('leaf', { parentError: 0.1 })]
   let slot = 0,
@@ -77,6 +62,8 @@ test('a root entering residency is stamped where the session asks it, its stamp 
     armed = false
   const clusters = createClusterState(pages, undefined, () => slot)
   const { words, device } = infoTarget(pages.length)
+  // One packing's shifts: others would say the cut was made again, its records written unstamped.
+  const infoShift = new Uint32Array(1)
   // One buffer for every sync: another is a cut made again, every record written anew unstamped.
   const buffer = { size: words.byteLength } as GPUBuffer
   // The leaf's surface is a cutout one.
@@ -89,7 +76,7 @@ test('a root entering residency is stamped where the session asks it, its stamp 
     target: () => ({
       device,
       buffer,
-      infoShift: new Uint32Array(1),
+      infoShift,
       placement: { baseOfRoot: new Int32Array([0]), packedCount: pages.length },
       measure() {},
     }),
@@ -109,7 +96,7 @@ test('a root entering residency is stamped where the session asks it, its stamp 
   slot = 0
   sync()
   assert.equal(arrival(0), arrivalWord(10, false), 'the root stamped, opaque')
-  assert.equal(arrival(1), 0, 'a finer level is never stamped')
+  assert.equal(arrival(1), arrivalWord(10, true), 'a finer level that lands with its root too')
   assert.equal(residency.arriving, true)
   // Named again in its slot: not arriving, its stamp kept.
   sync()
@@ -128,6 +115,8 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
     clock = 10
   const clusters = createClusterState(pages, undefined, () => slot)
   const { words, device } = infoTarget(pages.length)
+  // One packing's shifts: others would say the cut was made again, its records written unstamped.
+  const infoShift = new Uint32Array(1)
   const buffer = { size: words.byteLength } as GPUBuffer
   const residency = residencyOf(
     pages,
@@ -137,7 +126,7 @@ test('a root moved in its slot while its dither runs keeps its stamp, its time u
       target: () => ({
         device,
         buffer,
-        infoShift: new Uint32Array(1),
+        infoShift,
         placement: { baseOfRoot: new Int32Array([0]), packedCount: pages.length },
         measure() {},
       }),

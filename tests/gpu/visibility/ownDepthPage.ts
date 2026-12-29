@@ -28,6 +28,7 @@ import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { openedSession, settleBy } from '../world/proofWorld.ts'
 import { populate, type OwnDepthScene } from './ownDepthScene.ts'
 import { inTurn } from '../../kit/turns.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** The longest a world's cut is given to come to rest (`cutAtRest`), in milliseconds. */
 const REST_MS = 120_000
@@ -158,6 +159,7 @@ export async function inWorld<T>(
   const canvas = document.createElement('canvas')
   document.body.append(canvas)
   const world = createWorld(canvas, {
+    quality: PROOF_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,

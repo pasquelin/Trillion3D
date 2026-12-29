@@ -69,7 +69,7 @@ export const retriableError = (error: unknown) =>
  *  timeout, a rate limit, a server error —, its quick tries spent: never a reason to give a read
  *  up for good. */
 export const transientError = (error: unknown) => isRefusal(error) && retriableError(error)
-export { letGo }
+export { ABSENT, letGo, transient }
 /** What an optional file's absence answers: a 404, or the 403 of a store that hides what it lacks. */
 const ABSENT = new Set([403, 404])
 

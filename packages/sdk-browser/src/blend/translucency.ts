@@ -210,6 +210,12 @@ export function createTranslucency(
 export const shownTranslucency = (gpu: { translucency?: TranslucencyTargets }) =>
   gpu.translucency?.phase === 'shown' ? gpu.translucency.colorView : undefined
 
+/** What the layers of that translucency multiplied the scene by, `undefined` where none did (`TranslucencyTargets.modulated`). */
+export const shownModulation = ({ translucency }: { translucency?: TranslucencyTargets }) =>
+  translucency?.phase === 'shown' && translucency.modulated
+    ? translucency.modulationView
+    : undefined
+
 /** Whether the translucency `shownTranslucency` returns was drawn at a size other than the image's (`TranslucencyTargets.reduced`). */
 export const shownTranslucencyScaled = (gpu: { translucency?: TranslucencyTargets }) =>
   gpu.translucency?.phase === 'shown' && layersApart(gpu.translucency)

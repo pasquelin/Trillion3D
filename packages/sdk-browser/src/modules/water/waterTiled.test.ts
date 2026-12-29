@@ -1,13 +1,14 @@
 // An image of thin water on the kit's device: with the depth pass and a scene the water sees as it was lit, no pass of the water copies
 // the scene, each that draws over it runs on the lists of its tiles, and nothing is made from one image to the next; what
-// asks a whole copy — the setting off, a copy at half its size, the fog behind the water, a camera that may cross the
+// asks a whole copy — the setting off, a copy at half its size, a camera that may cross the
 // surface — still has it; the tiles' buffers go with the water's other targets, and a scene without water holds none.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
 import { waterBytes } from './waterBytes.ts'
 import { WATER_AT } from './waterLayout.ts'
-import { releaseWaterTargets, waterTileVelocityWanted } from './waterTargets.ts'
+import { waterTileVelocityWanted } from './waterAsked.ts'
+import { releaseWaterTargets } from './waterTargets.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
 import { WATER_PASS, VELOCITY_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -100,17 +101,14 @@ test('from one image to the next, over the two colour targets that trade places,
       other = rt.gpu.hdrTexture!.createView(),
       own = rt.gpu.hdrView!
     const opened = () => openWaterFrame(rt, device, {} as GPUCommandEncoder)!
-    const first = opened(),
-      { scene } = first
+    const { scene } = opened()
     rt.gpu.hdrView = other
     const second = opened().scene
     assert.notEqual(second, scene)
     const { made } = seen
     for (let image = 0; image < 4; image++) {
       rt.gpu.hdrView = image & 1 ? other : own
-      const frame = opened()
-      assert.equal(frame, first, 'one record for the images')
-      assert.equal(frame.scene, image & 1 ? second : scene)
+      assert.equal(opened().scene, image & 1 ? second : scene)
     }
     assert.equal(seen.made, made)
     rt.gpu.hdrView = own
@@ -146,7 +144,6 @@ test('the scene is copied whole where the water does not see it as it was lit, a
   for (const settings of [
     { thinWaterTiledSceneColorCopy: false },
     { thinWaterRefractionDownsample: 2 },
-    { thinWaterUnderwaterFogWhenCameraIsAboveWater: true },
   ]) {
     const session = waterSession(settings)
     const seen = watchWater(session.gpu.device)
@@ -205,19 +202,17 @@ test("the tiles' buffers are counted, and given back with the water's other targ
     assert.ok(owned.every((buffer) => named.includes(buffer)))
     const textures = [
       ...[targets.sceneColor, targets.waterDepth, targets.mask],
-      ...[targets.normals, targets.specular, ...(targets.sun ? [targets.sun] : [])],
-    ]
+      ...[targets.normals, targets.specular, targets.sun],
+    ].filter((held) => held !== undefined)
     const texels: Record<string, number> = { rgba16float: 8, r32float: 4, depth32float: 4 }
-    // The copy of the scene's depth, counted ahead: these images copy nothing.
+    // The copy of the scene's depth: these images copy nothing.
     assert.equal(targets.sceneDepth, undefined)
     const bytes =
-      targets.sceneColor.width * targets.sceneColor.height * texels.r32float! +
       textures.reduce(
         (sum, t) =>
           sum + t.width * t.height * (texels[t.format] ?? (t.format === 'r8unorm' ? 1 : 4)),
         0,
-      ) +
-      named.reduce((sum, buffer) => sum + buffer.size, 0)
+      ) + named.reduce((sum, buffer) => sum + buffer.size, 0)
     // A buffer a program binds is made a multiple of 16 bytes: the most each can pass its count.
     const past = bytes - waterBytes(rt, width, height)
     assert.ok(

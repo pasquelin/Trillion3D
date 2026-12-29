@@ -8,12 +8,25 @@ import {
   type ThinWaterValues,
 } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { settingsWatch } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { zeroImage } from '../../gpu/core/standIns.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { WATER_BINDINGS, WATER_PARAMS_WORDS, WATER_TILE_PIXELS } from './waterLayout.ts'
+import {
+  WATER_BINDINGS,
+  WATER_NORMALS_FORMAT,
+  WATER_PARAMS_WORDS,
+  WATER_TILE_PIXELS,
+} from './waterLayout.ts'
 import { waterGroupLayout } from './waterPipelines.ts'
 import { WATER_EXCLUSION_BINDING, type WaterSessionTable } from './waterExclusionTable.ts'
-import { waterTextures, waterTileBuffers, waterViews } from './waterTargetResources.ts'
-import { waterRuns } from './waterRuns.ts'
+import {
+  waterTextures,
+  waterTileBuffers,
+  waterViews,
+  type WaterExtraTextures,
+} from './waterTargetResources.ts'
+import { waterKeepsSun, waterMasks } from './waterAsked.ts'
+import type { WaterBed } from './passes/waterBedMotion.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
 /** The settings the water reads each image, as a snapshot: read into one object, which says whether any moved. */
@@ -24,11 +37,11 @@ export type WaterSettings = ThinWaterValues
  * corner at its own size (`targetSize`): the passes set their viewport to it, and what reads a texture by a
  * fraction of its size aims at it, never at the margin (`writeWaterParams`). They hold the copy of the scene without the
  * water at `1 / factor` of it (its colour, and its depth in metres along the view), the depth the water is drawn
- * into before it is shaded (`waterDepthMarked` says what it holds), the
- * mask of the refraction, the water's surface (its normal and roughness, its reflectance and its flag),
- * the separated sun where the programs keep it apart, the tiles that hold water (a bit a tile, the
- * list, the indirect draw's arguments), the uniform and the groups that name them. Remade when the size
- * or the factor changes, the old ones retired after the image. A pass's group names what it reads alone,
+ * into before it is shaded (over a copy of the scene's, or alone, the scene's laid under it on its tiles, `encodeDepthPrepass`), the
+ * water's surface (its normal and roughness, its reflectance and its flag), the mask of the refraction where a culling
+ * asks it (`waterMasks`) and the separated sun where a filter shadows it (`waterKeepsSun`), neither made else, the tiles that hold water (two bits a tile, the
+ * list, the indirect draw's arguments), the uniform and the groups that name them. Remade when the size,
+ * the factor or what reads one of those two changes, the old ones retired after the image. A pass's group names what it reads alone,
  * never a texture it draws into (`waterGroupEntries`).
  */
 export interface WaterTargets {
@@ -41,7 +54,7 @@ export interface WaterTargets {
   /** The copy of the scene's depth, held while the images copy the scene and a pause after (`holdDepthCopy`). */
   sceneDepth: GPUTexture | undefined
   waterDepth: GPUTexture
-  mask: GPUTexture
+  mask: GPUTexture | undefined
   normals: GPUTexture
   specular: GPUTexture
   sun: GPUTexture | undefined
@@ -49,7 +62,7 @@ export interface WaterTargets {
     sceneColor: GPUTextureView
     sceneDepth: GPUTextureView | undefined
     waterDepth: GPUTextureView
-    mask: GPUTextureView
+    mask: GPUTextureView | undefined
     normals: GPUTextureView
     specular: GPUTextureView
     sun: GPUTextureView | undefined
@@ -66,12 +79,11 @@ export interface WaterTargets {
   params: GPUBuffer
   paramWords: Float32Array<ArrayBuffer>
   paramInts: Uint32Array<ArrayBuffer>
-  /** The image (`WebgpuRun.frame`) the water's depth was drawn ahead of the lights for, or 0 (`encodeWaterDepth` notes it). */
-  depthAheadFor: number
+  /** Whether the last image that drew water in them is a view's beside the main one. */
+  besideMain: boolean
   /** Whether the words the settings give the uniform were written, and for which separation. */
   written: boolean
   separate: boolean
-  masked: boolean
   /** The settings this image reads, and whether any moved. */
   watch: ReturnType<typeof settingsWatch<typeof THIN_WATER_RULES>>
   /** The groups of the sun's shadow draw, one for each mask it was made for (the projection's and the distance-field one both draw). */
@@ -82,6 +94,8 @@ export interface WaterTargets {
   sceneBefore?: WaterSceneGroups
   /** Those of the other way to read the scene (`WaterSceneGroups.tiled`), kept while the depth copy is (`holdDepthCopy`). */
   sceneAside?: { scene?: WaterSceneGroups; sceneBefore?: WaterSceneGroups }
+  /** What the bed's motion keeps (`encodeBedMotion`), once an image asked it. */
+  bed?: WaterBed
   /** The last image (`WebgpuRun.frame`) that copied the scene. */
   copiedAt: number
 }
@@ -110,14 +124,19 @@ export interface WaterSceneGroups {
   ids?: { view: GPUTextureView; group: GPUBindGroup }
 }
 
+/** What the programs bind where the mask or the separated sun is not made, and read none of (`water.modes.y`, `water.filters.y`). */
+export const noWaterImage = oncePerDevice((device) =>
+  zeroImage(device, WATER_NORMALS_FORMAT).createView(),
+)
+
 function createTargets(
   device: GPUDevice,
   width: number,
   height: number,
   factor: number,
-  separate: boolean,
+  extra: WaterExtraTextures,
 ) {
-  const textures = waterTextures(device, width, height, factor, separate)
+  const textures = waterTextures(device, width, height, factor, extra)
   const tiles = waterTileBuffers(
     device,
     ceilDiv(width, WATER_TILE_PIXELS),
@@ -138,11 +157,10 @@ function createTargets(
     params,
     paramWords,
     paramInts: new Uint32Array(paramWords.buffer),
-    depthAheadFor: NEVER_SEEN,
+    besideMain: false,
     copiedAt: NEVER_SEEN,
     written: false,
     separate: false,
-    masked: false,
     watch: settingsWatch(THIN_WATER_RULES),
   } as WaterTargets
 }
@@ -154,7 +172,7 @@ export const behindWater = (
 ) => (tiled ? { color: hdr, depth } : { color: views.sceneColor, depth: views.sceneDepth! })
 
 /** The shading's water group (`WATER_GROUP`, `waterGroupEntries`) of `targets` over `scene`: the scene behind the water (`behindWater`), its
- *  depth and the refraction mask, and with `exclusions` the volumes' table. */
+ *  depth and the refraction mask (a zero image where none is made), and with `exclusions` the volumes' table. */
 export const waterShadeGroup = (
   device: GPUDevice,
   targets: WaterTargets,
@@ -169,7 +187,7 @@ export const waterShadeGroup = (
       { binding: WATER_BINDINGS.params, resource: { buffer: targets.params } },
       { binding: WATER_BINDINGS.color, resource: color },
       { binding: WATER_BINDINGS.depth, resource: depth },
-      { binding: WATER_BINDINGS.mask, resource: targets.views.mask },
+      { binding: WATER_BINDINGS.mask, resource: targets.views.mask ?? noWaterImage(device) },
       { binding: WATER_BINDINGS.point, resource: postSamplers(device).point },
       ...(exclusions ? [{ binding: WATER_EXCLUSION_BINDING, resource: exclusions }] : []),
     ],
@@ -181,6 +199,9 @@ const freeTargets = (targets: WaterTargets, free: (resource: { destroy(): void }
   const { sceneColor, sceneDepth, waterDepth, mask, normals, specular, sun } = targets
   for (const resource of [sceneColor, sceneDepth, waterDepth, mask, normals, specular, sun])
     if (resource) free(resource)
+  if (targets.bed)
+    for (const held of [...targets.bed.textures, targets.bed.movers.texture, targets.bed.since])
+      free(held)
   for (const resource of [
     targets.tileMask,
     targets.tileList,
@@ -221,67 +242,30 @@ export function disposeWaterTargets(blendState: {
   blendState.waterTable = undefined
 }
 
-/** Whether the image draws thin water as far as the scene, the module's word and the settings
- *  go: the plan holds a water item, the water module runs and `thinWater` is on
- *  (`waterRuns`). */
-export const waterWanted = (rt: WebgpuPagesRuntime) =>
-  rt.blendState.waterItems.length > 0 && waterRuns(rt)
-
-/** Whether the water's depth is drawn ahead of the lights: the water is drawn (`waterWanted`) with its
- *  depth pass (`thinWaterDepthPrepass`). */
-export const waterDepthPrepassWanted = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) && readThinWaterSetting(rt, 'thinWaterDepthPrepass')
-
-/** Whether the settings let the water's passes run over its tiles alone (`WaterFrame.tiled`), whatever the camera:
- *  `thinWaterTiledSceneColorCopy` asks it, with the depth pass that says where the water is. The scene is copied whole where the water does
- *  not see it as it was lit: a copy at half its size (`thinWaterRefractionDownsample`), or the fog laid behind the water
- *  (`thinWaterUnderwaterFogWhenCameraIsAboveWater`). */
-export const waterTilesAllowed = (rt: Parameters<typeof readThinWaterSetting>[0]) =>
-  readThinWaterSetting(rt, 'thinWaterDepthPrepass') &&
-  readThinWaterSetting(rt, 'thinWaterTiledSceneColorCopy') &&
-  readThinWaterSetting(rt, 'thinWaterRefractionDownsample') === 1 &&
-  !readThinWaterSetting(rt, 'thinWaterUnderwaterFogWhenCameraIsAboveWater')
-
-/** Whether an image may write the water's vectors over its tiles: water is drawn, its velocity asked, over the tiles alone. */
-export const waterTileVelocityWanted = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) &&
-  readThinWaterSetting(rt, 'thinWaterVelocityOutputPass') !== 'none' &&
-  waterTilesAllowed(rt)
-
-/** Whether the programs keep the sun apart from the rest of the water's light: either project switch that
- *  asks for the separated term (`thinWaterShadersSupportFieldShadow`,
- *  `thinWaterShadersSupportPagedShadowFiltering`), read when the session opens, a later write refused by name. */
-export const waterSeparates = (rt: {
-  context: Parameters<typeof readThinWaterSetting>[0]['context']
-}) =>
-  readThinWaterSetting(rt, 'thinWaterShadersSupportFieldShadow') ||
-  readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering')
-
 /** The water targets of the image, at the size of the scene's depth — the render targets' own, which the
  *  water's passes attach beside theirs and whose whole extent the water's depth copies (`copySceneDepth`) —,
- *  made or remade when it moves or the setting's factor does (`thinWaterRefractionDownsample`). */
+ *  made or remade when it moves, the setting's factor does (`thinWaterRefractionDownsample`) or a setting brings or drops
+ *  what reads the mask or the separated sun. */
 export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): WaterTargets {
   const { width, height } = rt.gpu.depthTexture!,
-    factor = readThinWaterSetting(rt, 'thinWaterRefractionDownsample')
+    factor = readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
+    masked = waterMasks(rt),
+    separate = waterKeepsSun(rt)
   const held = rt.blendState.waterTargets
-  if (held && held.width === width && held.height === height && held.factor === factor) return held
-  // The targets of another size or factor given back as the module's stop gives them back.
+  if (
+    held &&
+    held.width === width &&
+    held.height === height &&
+    held.factor === factor &&
+    !!held.mask === masked &&
+    !!held.sun === separate &&
+    !(held.bed && !readThinWaterSetting(rt, 'thinWaterSteadyBed'))
+  )
+    return held
+  // The targets of another size, factor or set given back as the module's stop gives them back.
   releaseWaterTargets(rt.blendState, device)
-  return (rt.blendState.waterTargets = createTargets(
-    device,
-    width,
-    height,
-    factor,
-    waterSeparates(rt),
-  ))
-}
-
-/** The water's depth, where its depth pass was drawn ahead of this image's lights, so that the sun's page marking reads it
- *  (`pagedShadowPixelPageMarkingWgsl` `water`). Targets remade since hold none. On the tiles that hold water and those beside them it is
- *  the nearer of the scene and the water. Elsewhere, where the water's passes run over its tiles alone (`WaterFrame.tiled`), it holds none
- *  of the scene: the far plane, or water the scene hides. A reader takes water for what is NEARER than the scene's depth, never for
- *  what differs from it. */
-export function waterDepthMarked(rt: WebgpuPagesRuntime) {
-  const targets = rt.blendState.waterTargets
-  return targets?.depthAheadFor === rt.run.frame ? targets.views.waterDepth : undefined
+  return (rt.blendState.waterTargets = createTargets(device, width, height, factor, {
+    masked,
+    separate,
+  }))
 }

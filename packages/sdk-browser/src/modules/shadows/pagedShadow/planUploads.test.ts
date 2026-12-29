@@ -99,6 +99,8 @@
 // 0 here, which no pyramid is kept for), and every other buffer — the plan, the marking, the projections, the lights, the render
 // parameters, the next maps — kept, word for word, every frame.
 // Retaken when `shadowInvalidateOnLodDelta` came on by default (#1728): the uniforms' word for it is 1; with the setting off, the digests of before.
+// Retaken when the marking's parameters lost the previous view and the front layer's words, which the layers' mark pass does without, and took
+// the eye, its direction, its projection and whether the water's sun is projected (#1411): 192 bytes for 240. Each buffer hashed alone, every other one is the same bit for bit in both seeds and all three frames.
 // Nothing else moves them: the throttle is off here.
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import test from 'node:test'
@@ -107,14 +109,14 @@ import { planFrames, randomWorld } from './planFrames.fixture.ts'
 
 const DIGESTS: Record<number, string[]> = {
   1: [
-    '2f491f784568b82123b641397ca2ab8d1d3cd87d775118610eea3e503bee5930',
-    '619eeb8f4aff66f7adf1c3337f1146dd937bfe91e145775321f3fcb270f989a2',
-    'cd812f011f1c99df47767e9510da4e4c2660ed95bb4c83393c8d0907b64c138c',
+    'c983d0526d756e453694334fac39d53515d2df68458a0e42474ca354113bb559',
+    '0e5e23850ae4877dd3b1d280a486643ad27b60820b6b2e35dd9a2b9149a04beb',
+    'f09df0060e1ce03f6f7e0918a4ccc6597b51826c9a48a64de099e56db63f14c2',
   ],
   2: [
-    'd7e4f6c885a38d4231b090c6d06e751619d8f4b5e1341949d659a8b03da4cd0e',
-    'decee71213844a31e9a5c62934a9057f55979732703b080f81b49870756f1dea',
-    'd07e8454ce3528f984ec5ff78581fbe9ff6799b2d9b5884811344a183c410200',
+    '62ae8dec86fae54ee9dc9be49345055a98ee767eef5173128b3c6c6a7e6cac7d',
+    'fc7f8a9823a4543b0cf813b4c6d37378b5eeeeb8d818e4514e4d2788a83f3ca8',
+    '98ec4d1c5414f4c744a9c4df318d36b995b51f9221c5b0e9d033c8b37510813f',
   ],
 }
 

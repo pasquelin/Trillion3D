@@ -1,3 +1,4 @@
+import { onlyWater } from '../modules/water/engine.ts'
 import { clearedAttachment } from '../gpu/core/passTargets.ts'
 import { skyLightReadOf } from '../frame/render/skyLightState.ts'
 import { bindForwardReflection } from '../lighting/reflections/group.ts'
@@ -194,6 +195,12 @@ export type BlendRuns = {
   waiting?: { slots: number }
 }
 
+/** Whether the water's own passes draw all there is: with no layer beside it, the layers' pass would clear its targets, compose nothing, and
+ *  have the temporal pass read them at every pixel. Not where something else reads what it clears: the alpha holdout, the responsiveness of
+ *  the temporal pass, nor, as the caller asks, the display's layers. */
+const drawnByWater = (rt: WebgpuPagesRuntime) =>
+  onlyWater(rt) && !holdoutPassOn(rt) && !activeResponsive(rt)
+
 /**
  * Encodes the forward transparent pass into the translucency target (`translucency.ts`), every
  * translucent layer lit in forward and composed in paint order over the depth of the opaque scene,
@@ -223,6 +230,7 @@ export function drawBlendPass(
     filter = gpu.displayFilter?.active ? gpu.displayFilter : undefined
   // Nothing to encode without runs, or without the arguments the GPU wrote for them.
   if (!blendState.runCount || !blendState.argsBuffer || !gpu.translucency?.active) return false
+  if (!filter && drawnByWater(rt)) return false
   // The smaller layers wait for their depth, made here (`layersReady`).
   if (!layersReady(gpu, device, rt.run.gate, encoder)) return false
   // Lit with the code the frame's lights need, on the opaque resolve's key (`pipelines.ts`), and
@@ -246,13 +254,8 @@ export function drawBlendPass(
   overdraw?.begin(pass)
   allRuns.filter = filter
   allRuns.view = views.colour
-  let encoded = drawBlendRuns(
-    rt,
-    device,
-    pass,
-    sorted ? sorted.pipelines.apart(blended) : blended,
-    allRuns,
-  )
+  const apart = sorted ? sorted.pipelines.apart(blended) : blended
+  let encoded = drawBlendRuns(rt, device, pass, apart, allRuns)
   overdraw?.end(pass)
   pass.end()
   overdraw?.after(encoder)

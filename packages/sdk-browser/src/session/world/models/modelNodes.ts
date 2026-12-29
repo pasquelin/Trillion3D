@@ -1,7 +1,7 @@
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { copyOffsetSwitches } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { LoadedModel } from './loadedModel.ts'
-import { posePlacement } from './placementPose.ts'
+import { posePlacement, poseStands, poseWaits } from './placementPose.ts'
 import { sphereFromBoundsBatch } from '../../../../../math/src/batch/culling.ts'
 import { emptyWorldBox, hostWorldBounds } from '../../../scene/host/world/bounds.ts'
 import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
@@ -23,7 +23,10 @@ const shownRevisions = new WeakMap<object, number>()
  *  once it enters one (`writeModelNode`), before the world reads the placement. */
 class ModelNode extends Object3D {
   protected override linked(inWorld: boolean) {
-    if (inWorld) writeModelNode(this)
+    const graph = sources.get(this),
+      owner = owners.get(this)
+    if (inWorld && graph && owner && !poseStands(owner, this, graph, movedFromFile))
+      writeModelNode(this)
   }
   override get visible() {
     return super.visible
@@ -136,6 +139,13 @@ export function writeModelNode(node: Object3D) {
   const graph = sources.get(node),
     owner = owners.get(node)
   if (graph && owner) posePlacement(owner, owner.record, node, graph, movedFromFile)
+}
+
+/** Whether `node` is a node a loaded model built, a pose of its placement still to compose: written,
+ *  or entered at another pose than its rows were last composed at. */
+export function pieceWaits(node: Object3D) {
+  const owner = owners.get(node)
+  return !!owner && poseWaits(owner)
 }
 
 /** The graph node the scene node `node` of a loaded model stands for (`modelNode`); none for any

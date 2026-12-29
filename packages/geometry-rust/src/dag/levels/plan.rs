@@ -1,15 +1,16 @@
 //! The plan of a level (`levels.rs`): its clusters' boxes grown into the box every level has
-//! reached, then joined by their external edges and grouped.
+//! reached, then joined by their external edges and grouped; and its groups' reductions.
 use super::*;
 use trillion3d_math::geometry::aabb::extend_aabb_f32;
 
 /// The groups of the level a climb stands at, planned (`Climber::plan`): each one's slots among
 /// the level's clusters, and the level's vertex count, which the vertices its reductions place
-/// follow.
+/// follow; and what the level thins a lone root to (`thin.rs`), none for any other level.
 pub(super) struct Planned {
     pub(super) groups: Vec<Vec<usize>>,
     pub(super) base: u32,
     pub(super) one_group: bool,
+    pub(super) thinner: Option<Thinner>,
 }
 
 /// A level's groups, planned over the clusters `current` names among `dag` and their external
@@ -53,6 +54,7 @@ pub(super) fn plan_level(
         groups,
         base: (positions.len() / 3) as u32,
         one_group,
+        thinner: None,
     })
 }
 
@@ -71,4 +73,26 @@ fn reach(
         extend_aabb_f32(&mut reached.0, &mut reached.1, high);
     }
     boxes
+}
+
+/// The reductions of `groups` of a level on the pool, each over `input`: per group, the slots of
+/// its clusters among those `current` names in `dag`, with their `identities` and their external
+/// edges `outer`.
+pub(super) fn reduce_groups(
+    input: &GroupReductionInput,
+    (dag, identities, current): (&[DagCluster], &[u64], &[usize]),
+    (groups, outer): (&[&[usize]], &[Vec<u8>]),
+    checkpoint: &(dyn Fn() -> Result<()> + Sync),
+) -> Result<Vec<GroupReduction>> {
+    groups
+        .par_iter()
+        .map(|group| -> Result<GroupReduction> {
+            checkpoint()?;
+            let children: Vec<&DagCluster> =
+                group.iter().map(|&slot| &dag[current[slot]]).collect();
+            let edges: Vec<&[u8]> = group.iter().map(|&slot| &outer[slot][..]).collect();
+            let identity = identity::of_group(group.iter().map(|&slot| identities[current[slot]]));
+            reduce_group(input, &children, &edges, identity)
+        })
+        .collect()
 }

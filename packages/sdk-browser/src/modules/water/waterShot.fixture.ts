@@ -1,6 +1,6 @@
-// What a test asks of the thin water's volume run over a bed (`waterRefraction.fixture.ts`).
 import type { ThinWaterOptions } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 
+/** One reading of the bed through the water (`waterRefraction.fixture.ts`): the camera, the water, the bed and what stands before it. */
 export interface Shot {
   depth: number
   /** How far down the camera looks, in degrees. */
@@ -23,6 +23,8 @@ export interface Shot {
   hiddenFrom?: number
   /** Another one hides it before this column. */
   hiddenBefore?: number
+  /** What the water absorbs, the same of each colour; none by default. */
+  absorbs?: number
   /** A pole standing through the water, facing the camera: its place on the bed (x, z), how much farther right each metre up takes it,
    *  its half width and how high above the water it ends, metres, and half its depth away from the camera: a flat one unless said. */
   pole?: { x: number; z: number; lean: number; half: number; top: number; deep?: number }
@@ -30,6 +32,8 @@ export interface Shot {
   eye?: number
   /** The share of the light the surface reflects, and the water's reflection technique (`WATER_REFLECTION_CODE`). */
   fresnel?: number
+  /** The image holds a refraction mask, all of it refracted. */
+  masked?: boolean
   /** How high the bumps of the bed rise, metres: a level bed unless said. */
   rough?: number
   /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
@@ -41,4 +45,10 @@ export interface Shot {
   reflection?: number
   /** The view of the lit image shown (`LIT_VIEW`), the image itself unless said. */
   view?: number
+  /** How far right and down the image is shifted, in its pixels. */
+  jitter?: readonly number[]
+  /** How much the normal turns a metre, where the temporal pass takes the sample where the bed was read. */
+  nearest?: number
+  /** Whether the shading is the one that tells of the bed (`WATER_STEADY_BED`), unless said. */
+  steady?: boolean
 }

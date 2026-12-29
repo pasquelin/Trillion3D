@@ -52,6 +52,10 @@ const givesLight = (light: Light) =>
     ? Number.isFinite(light.intensity)
     : light.intensity > 0
 
+/** Whether `light` is a lamp that casts shadows. */
+export const lampCasts = (light: Light) =>
+  LAMPS.has(light.kind) && light.castShadow && givesLight(light)
+
 /**
  * A lamp as the engine's store holds it (`scene/light/contracts.ts`), placed by its world matrix,
  * or null for a kind the store does not hold or a light giving nothing. Whether it is shown — it
@@ -132,7 +136,8 @@ function recordFacing(
 
 /** What only a directional light records: its angular radius, its atmosphere sun and its priority. */
 function recordSun(light: Light, record: SceneLight) {
-  if (light.angularRadius > 0) record.angularRadius = light.angularRadius
+  // 0 too: a record without one takes the setting's disk.
+  record.angularRadius = light.angularRadius
   if (light.softAngle > 0) record.softAngle = light.softAngle
   if (!light.atmosphereSun) record.atmosphereSun = false
   if (light.atmosphereSunIndex !== 0) record.atmosphereSunIndex = light.atmosphereSunIndex

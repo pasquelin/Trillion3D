@@ -1,22 +1,19 @@
 // THE WATER PASSES' GROUPS AND UNIFORM over its targets (`WaterTargets`, `./waterTargets.ts`): the
-// composite's group, the sun's shadow draw's and the identifiers' kernel's (those of the scene are
-// `./waterSceneGroups.ts`), each made on the views it reads; and the view uniform written each image,
+// composite's group, the sun's shadow draw's and
+// the identifiers' kernel's, each made on the views it reads; and the view uniform written each image,
 // with the words the settings give it when they moved. The water family's code.
 import { writeImageRipples } from '../ripples/ripples.ts'
 import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { length3 } from '../../../../../math/src/vector/vector.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
-import { retire } from '../../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../../gpu/core/postSamplers.ts'
-import { standInTexture } from '../../../gpu/core/standIns.ts'
 import { viewProj } from '../../../frame/backend/helpers.ts'
+import { taaRenderJitter } from '../../../post/taa/frame.ts'
 import { writeDepthRow } from '../../../camera/depthRow.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import {
   WATER_AT,
   WATER_BINDINGS,
-  WATER_NORMALS_FORMAT,
   WATER_REFLECTION_CODE,
   WATER_SHADOW_BINDINGS as H,
   WATER_TILE_BINDINGS as T,
@@ -24,7 +21,12 @@ import {
 } from '../waterLayout.ts'
 import { waterGroupLayout } from '../waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { behindWater, type WaterSettings, type WaterTargets } from '../waterTargets.ts'
+import {
+  behindWater,
+  noWaterImage,
+  type WaterSettings,
+  type WaterTargets,
+} from '../waterTargets.ts'
 
 /** The guard band, in texels of the copy, the safe range of texture coordinates leaves at the view's
  *  edge so that a gather never reads past it: a little over half a texel. */
@@ -34,25 +36,8 @@ const STRIDE_ROWS = 1080
 /** The least fade range of a culling: a smoothstep needs two ends. */
 const LEAST_FADE = 0.01
 
-/** The one-texel separated sun the composite reads where the programs keep no sun apart, one a device. */
-const noSun = oncePerDevice((device) => {
-  const texture = standInTexture(device, 'Trillion3D water stand-in', WATER_NORMALS_FORMAT)
-  return { texture, view: texture.createView() }
-})
-
-/** The water module stopped: the stand-in of the separated sun made on `device` — the session's
- *  handle — let go, retired with the image that may still name it; made again by the next
- *  composite. Whether one was made. */
-export function forgetWaterStandIn(device: GPUDevice) {
-  const made = noSun.known(device)
-  if (!made) return false
-  noSun.forget(device)
-  retire(device, made.texture)
-  return true
-}
-
 /** The composite's water group of `targets` over the image's `scene`, made once for them: the depth and mask behind the water, the surface and the separated sun the
- *  shading wrote (a one-texel stand-in where the programs keep no sun apart), the water's depth and the tiles' list. */
+ *  shading wrote (a zero image for the mask or the sun that is not made), the water's depth and the tiles' list. */
 export function waterCompositeGroup(device: GPUDevice, targets: WaterTargets) {
   const { views } = targets,
     scene = targets.scene!
@@ -62,13 +47,13 @@ export function waterCompositeGroup(device: GPUDevice, targets: WaterTargets) {
     entries: [
       { binding: WATER_BINDINGS.params, resource: { buffer: targets.params } },
       { binding: WATER_BINDINGS.depth, resource: behindWater(targets, scene).depth },
-      { binding: WATER_BINDINGS.mask, resource: views.mask },
+      { binding: WATER_BINDINGS.mask, resource: views.mask ?? noWaterImage(device) },
       { binding: WATER_BINDINGS.point, resource: postSamplers(device).point },
       { binding: WATER_BINDINGS.normals, resource: views.normals },
       { binding: WATER_BINDINGS.specular, resource: views.specular },
       { binding: WATER_BINDINGS.waterDepth, resource: views.waterDepth },
       { binding: WATER_BINDINGS.tiles, resource: { buffer: targets.tileList } },
-      { binding: WATER_BINDINGS.sun, resource: views.sun ?? noSun(device).view },
+      { binding: WATER_BINDINGS.sun, resource: views.sun ?? noWaterImage(device) },
     ],
   }))
 }
@@ -120,6 +105,7 @@ export function waterIdsGroup(
   return group
 }
 
+const drawnJitter: [number, number] = [0, 0]
 const invertTo = new Float64Array(16)
 /** Writes a culling's range at word `at`: its two ends and whether it is on. */
 function putRange(words: Float32Array, at: number, begin: number, end: number, on: boolean) {
@@ -141,8 +127,7 @@ function putStrands(words: Float32Array, rect: ArrayLike<number> | undefined) {
 }
 
 /** The words the settings give the uniform, written when they moved (`watch`): the reflection technique, the
- *  mask, the clouds' shade, the copy's factor, how the bent ray is followed, the cullings' ranges and the sun's switches. Returns
- *  whether the refraction mask is made. */
+ *  mask, the clouds' shade, the copy's factor, how the bent ray is followed, the cullings' ranges and the sun's switches. */
 function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean) {
   const { paramWords: words, paramInts: ints } = targets
   const fade = (value: number) => Math.max(value, LEAST_FADE)
@@ -173,34 +158,18 @@ function putSettings(targets: WaterTargets, v: WaterSettings, separate: boolean)
   )
   words[WATER_AT.refraction] = v.thinWaterRefractionStride / STRIDE_ROWS
   words[WATER_AT.refraction + 1] = v.thinWaterRefractionReads
-  const masked = culling && (distance > 0 || fresnel > 0 || depth > 0)
   ints[WATER_AT.modes] = WATER_REFLECTION_CODE[v.thinWaterReflection]
-  ints[WATER_AT.modes + 1] = masked ? 1 : 0
+  ints[WATER_AT.modes + 1] = targets.mask ? 1 : 0
   ints[WATER_AT.modes + 2] = v.thinWaterCloudShadow ? 1 : 0
   ints[WATER_AT.modes + 3] = targets.factor
   ints[WATER_AT.filters + 1] = separate ? 1 : 0
-  return masked
 }
-
-/** Whether the sun's shadow on the water is the projection's (`thinWaterPagedShadowFiltering`, with the programs that
- *  support it): the sun is kept apart and its tiles known from the water's depth pass. */
-export const waterFiltersSun = (v: WaterSettings) =>
-  v.thinWaterShadersSupportPagedShadowFiltering && v.thinWaterPagedShadowFiltering
-
-/** Whether the sun's shadow on the water is the classic distance-field cascade's (`thinWaterFieldShadow`, with the programs that
- *  support it and a scene whose meshes have fields). */
-export const waterFiltersField = (v: WaterSettings, distanceFields: boolean) =>
-  v.thinWaterShadersSupportFieldShadow && v.thinWaterFieldShadow && distanceFields
-
-/** Whether the water keeps its sun apart this image (the separated sun): the programs hold the term and the
- *  field shadow (support, switch, and a scene whose meshes have fields) or the filtering is on. */
-export const waterSeparated = (v: WaterSettings, distanceFields: boolean) =>
-  waterFiltersField(v, distanceFields) || waterFiltersSun(v)
 
 /** Writes the water's view uniform for this image (`WaterParams`): the inverse of the render matrix and
  *  its depth's row, the eye, the image's size in the copy, its safe range and its tiles, each image, and the words the
  *  settings give it when they moved, and the forward sun's layer of the masks (`sun.layer`) with whether the water's own shadow of that sun is
- *  left to the projection (`sun.projected`); `tiled` whether the scene is read where it was lit (`WaterFrame.tiled`). Returns whether the refraction mask is made this image. */
+ *  left to the projection (`sun.projected`), the fog laid on the scene's copy (`fogs`), and what is told of the bed (`placed`, `waterPlaced`);
+ *  `tiled` whether the scene is read where it was lit (`WaterFrame.tiled`). */
 export function writeWaterParams(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -208,6 +177,8 @@ export function writeWaterParams(
   v: WaterSettings,
   separate: boolean,
   sun: { readonly layer: number; readonly projected: boolean },
+  fogs: ArrayLike<number>,
+  placed: number,
   tiled: boolean,
 ) {
   const { paramWords: words, paramInts: ints } = targets
@@ -231,6 +202,10 @@ export function writeWaterParams(
   // The projection's own scale down the image, whatever way the camera looks: the image is two of its units high.
   const down = length3(viewProj[1]!, viewProj[5]!, viewProj[9]!)
   words[WATER_AT.refraction + 2] = 2 / (down * downInCopy)
+  words[WATER_AT.refraction + 3] = placed
+  const jitter = taaRenderJitter(rt, drawnJitter)
+  words[WATER_AT.jitter] = jitter[0]
+  words[WATER_AT.jitter + 1] = -jitter[1]
   putStrands(words, rt.gpu.hair?.depthRect)
   ints[WATER_AT.tiles] = ceilDiv(width, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)
@@ -241,13 +216,13 @@ export function writeWaterParams(
   ints[WATER_AT.filters] = sun.projected ? 1 : 0
   ints[WATER_AT.filters + 2] = Math.max(sun.layer, 0)
   ints[WATER_AT.filters + 3] = tiled ? 1 : 0
+  words.set(fogs, WATER_AT.fogs)
   // The settings' words are written once, then when a setting or the separation moved.
   if (targets.watch.moved || !targets.written || targets.separate !== separate) {
-    targets.masked = putSettings(targets, v, separate)
+    putSettings(targets, v, separate)
     targets.written = true
     targets.separate = separate
   }
   if (rt.vis.blendPipelines?.world.ripples) writeImageRipples(rt, device, words, WATER_AT)
   device.queue.writeBuffer(targets.params, 0, words)
-  return targets.masked
 }

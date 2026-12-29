@@ -19,9 +19,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname } from 'node:path'
 import { readCacheManifest } from '../../../bench/runner/assets/cacheManifest.ts'
-import { ASSETS, sceneDerived } from '../../../bench/runner/assets/scene.ts'
+import { ASSETS, missingCache, sceneManifest } from '../../../bench/runner/assets/scene.ts'
 
 /**
  * The compile report a primitive carries beside the runtime contract: the engine consumes its
@@ -46,13 +46,13 @@ function facadeScenes() {
 }
 
 async function openScene(scene: string) {
-  const full = join(sceneDerived(scene), 'native/full')
+  const manifest = sceneManifest(scene)
   assert.ok(
-    existsSync(join(full, 'manifest.json')),
-    `no cache for ${scene}: run \`node bench/runner/assets/assets.ts --only ${scene}\`` +
+    existsSync(manifest),
+    missingCache(scene) +
       ' (a facade is written first by `node bench/runner/scenes/facade.ts --seed <n>`)',
   )
-  return (await readCacheManifest(full)).manifest
+  return (await readCacheManifest(dirname(manifest))).manifest
 }
 
 const MIRROR = 'normal-tangent-mirror-test'

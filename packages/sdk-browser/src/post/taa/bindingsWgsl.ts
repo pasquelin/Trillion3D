@@ -34,15 +34,21 @@ export const TAA_BINDINGS = {
 
 /** What a history update is made for: whether it resolves the display layers too (`filtered`),
  *  whether it writes the half-size image beside the colour (`half`), whether it stores a diagnostic
- *  view to the view's own target (`viewed`, none said none), and the formats of the colour and the
+ *  view to the view's own target (`viewed`, none said none), whether it reads where the water's texels
+ *  sampled their colour (`placed`, none said none), and the formats of the colour and the
  *  validity it stores to. */
 export interface UpdateShape {
   readonly filtered: boolean
   readonly half: boolean
   readonly viewed?: boolean
+  readonly placed?: boolean
   readonly color: GPUTextureFormat
   readonly validity: GPUTextureFormat
 }
+
+/** What tells the update of `shape` apart by name, beside its first words: `viewed`, `placed`. */
+export const formOf = ({ viewed, placed }: Pick<UpdateShape, 'viewed' | 'placed'>) =>
+  `${viewed ? ' viewed' : ''}${placed ? ' placed' : ''}`
 
 /** The history update's bind group layout, seen by the compute stage: one entry per binding above.
  *  A `filtered` one binds the layers'; one that writes the half-size image binds it; a `viewed`
@@ -231,7 +237,7 @@ export const packedStorageWgsl = (...formats: GPUTextureFormat[]) =>
  *  formats of `shape`, the half-size image's where it writes one, the view's where `viewed`. */
 export const bindingsWgsl = (shape: Pick<UpdateShape, 'color' | 'validity' | 'half' | 'viewed'>) =>
   wgslBlock(
-    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${shape.viewed ? ', viewed' : ''})`,
+    `bindingsWgsl(${shape.color}, ${shape.validity}, ${shape.half}${formOf(shape)})`,
     [TAA_VIEW_WGSL, ...packedStorageWgsl(shape.color, shape.validity)],
     `
 @group(0) @binding(${TAA_BINDINGS.sceneColor}) var<storage,read> sceneColor:array<u32>;

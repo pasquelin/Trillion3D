@@ -53,13 +53,14 @@ type FusedDispatch = { pipeline: GPUComputePipeline; group: GPUBindGroup }
  *  the shading rejection and the anti-aliaser where it asks them and the device has them, the
  *  rejection's wave ones where the wave is the tile's width; the shading rejection's on the grid of
  *  the work's step (`analysisStepOf`: `fine` on the render texels); the translucency's steps are those of `reduced` where the layers were
- *  drawn smaller than the image. */
+ *  drawn smaller than the image, the rejection's the one that `seeks` the edges of what moves where the image asks it. */
 function* stagesOf(
   programs: Pipelines,
   work: AnalysisWork,
   resurrects: boolean,
   run: TaaExecution,
   reduced: boolean,
+  seeks: boolean,
 ) {
   const step = analysisStepOf(work),
     asked = variantOf(run)
@@ -69,10 +70,10 @@ function* stagesOf(
     // A twin whose pipeline a driver refused runs the one that does what it does with less, as a
     // family's twin left out does (`variants`): the chain never waits for one that does not land.
     let variant = asked,
-      stage = stageAt(programs, at, resurrects, variant, step, reduced)
+      stage = stageAt(programs, at, resurrects, variant, step, reduced, seeks)
     while (variant && stage.refused) {
       variant = LESSER[variant]!
-      stage = stageAt(programs, at, resurrects, variant, step, reduced)
+      stage = stageAt(programs, at, resurrects, variant, step, reduced, seeks)
     }
     yield { at, dispatch, stage }
   }
@@ -81,7 +82,7 @@ function* stagesOf(
 /** The program of the dispatch `at` of `DISPATCHES` (`stagesOf`) of the `variant` for a history that
  *  `resurrects` or not, the shading rejection's on the grid of `step`: the steps that read the
  *  translucency read the smaller layers through their own programs where `reduced`
- *  (`reducedStagesOf`), the shading rejection on the render texels its own (`fine`). */
+ *  (`reducedStagesOf`), the shading rejection on the render texels its own (`fine`), and the one that `seeks`. */
 function stageAt(
   { stages, reduced: reducedStage, fine }: Pipelines,
   at: number,
@@ -89,10 +90,11 @@ function stageAt(
   variant: number,
   step: AnalysisStep,
   reduced: boolean,
+  seeks: boolean,
 ) {
   const { name } = DISPATCHES[at]!
-  return reduced && (name === 'reject' || name === 'relaxation')
-    ? reducedStage(name, resurrects, variant, step)
+  return (reduced && name === 'relaxation') || ((reduced || seeks) && name === 'reject')
+    ? reducedStage(name, resurrects, variant, step, reduced, seeks)
     : name === 'reject' && step === 1
       ? fine.of(resurrects, variant)
       : stages[at]![Number(resurrects)][variant]!
@@ -111,9 +113,10 @@ function dispatchAnalysis(
   resurrects: boolean,
   run: TaaExecution,
   reduced: boolean,
+  seeks: boolean,
   fused?: FusedDispatch,
 ) {
-  for (const { at, dispatch, stage } of stagesOf(programs, work, resurrects, run, reduced)) {
+  for (const { at, dispatch, stage } of stagesOf(programs, work, resurrects, run, reduced, seeks)) {
     const { name, pass: descriptor, tile } = dispatch
     const pipeline = fused && name === 'nearest' ? fused.pipeline : stage.get()
     if (!pipeline) continue
@@ -353,6 +356,7 @@ function createAnalysisEncoding(
       resurrects,
       run,
       !!inputs.reducedTranslucency,
+      !!inputs.seeks,
       fused,
     )
   }
@@ -507,8 +511,14 @@ export async function createTaaAnalysis(
     shapeStages: programs.shapeStages,
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
-    stages: (work: AnalysisWork, resurrects: boolean, run: TaaExecution, reduced: boolean) =>
-      Array.from(stagesOf(programs, work, resurrects, run, reduced), ({ stage }) => stage),
+    stages: (
+      work: AnalysisWork,
+      resurrects: boolean,
+      run: TaaExecution,
+      reduced: boolean,
+      seeks = false,
+    ) =>
+      Array.from(stagesOf(programs, work, resurrects, run, reduced, seeks), ({ stage }) => stage),
     /** Encodes the measures taken before the translucency is composed onto `image` (`measures`). */
     measure: createMeasureEncoding(targets, measures),
     encode: createAnalysisEncoding(device, programs, fusedOf, groups, targets),

@@ -23,8 +23,9 @@ const sampleLevelText = /* wgsl */ `/** The biased level of a distance at a view
  *  depth) and the bias of the clipmap map that level falls in (\`pagedShadowClipmapLevelBias\`). Without the compute
  *  throttle every map of a clipmap carries the one resolution bias (\`pagedShadowClipmapProjectionData\`). */
 fn pagedShadowSampledLevel(base:PagedShadowProjectionData,distSqToOrigin:f32,sceneDepth:f32)->f32{
- var level=pagedShadowLevelOfDistanceSq(distSqToOrigin);
- if(sceneDepth>=0.0){level+=pagedShadowDofResolutionBias(sceneDepth);}
+ var extraBias=0.0;
+ if(sceneDepth>=0.0){extraBias=pagedShadowDofResolutionBias(sceneDepth);}
+ let level=pagedShadowStartLevel(distSqToOrigin,extraBias);
  return level+pagedShadowClipmapLevelBias(base,level);
 }
 struct PagedShadowMapRead{

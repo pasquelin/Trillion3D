@@ -23,6 +23,7 @@ test('the bundled raster draws the image its commands draw', async () => {
   assertSoundProof(reading)
   assert.equal(reading.steps.length, 3)
   for (const [at, { x, executed, recordedAfterFirst, gap }] of reading.steps.entries()) {
+    assert.notEqual(gap, null, `at x=${x}, the bundled or the direct engine did not hold its image`)
     assert.equal(gap, 0, `at x=${x}, the held image differs from the direct one on ${gap} pixels`)
     assert.ok(executed > 0, `at x=${x}, no bundle was executed`)
     // The first pose's first images meet each input once — the tested half compacted or not.

@@ -19,8 +19,8 @@ const B = SCREEN_SPACE_BINDINGS
 /**
  * THE LAST LIT IMAGE, REDUCED TO A CHAIN OF FIVE LEVELS FOR THE INDIRECT LIGHT, leak-free: no light of a surface leaks onto a surface
  * of another depth. The first pass (reduceFirst) takes each pixel's colour from where the last image stood (`surfaceStood`: the camera's motion, or the
- * pixel's own vector; none for a still point behind the last eye), weights it by how near the world point the last depth puts there lies to the pixel's own (within a hundred pixels' radius
- * at the pixel's depth), zeroes the sky past the sky distance, corrects the exposure, fades it at the borders of both images, and
+ * pixel's own vector; none for a still point behind the last eye), weights it by how near the world point the last depth puts there lies to where the pixel's surface stood then (`reductionStoodAt`,
+ * within a hundred pixels' radius at the pixel's depth), zeroes the sky past the sky distance, corrects the exposure, fades it at the borders of both images, and
  * averages it by groups of 2 by 2 and 4 by 4 into the chain's first two levels (alpha the sum of the weights). The second pass (reduceLower)
  * reduces the second level with the furthest depth of the pyramid into the last three. The chain is rgba16f, the alpha in the colour's fourth
  * channel (one texture and not two, as the storage textures of a stage are four) and the workgroup memory holds floats, not halves.
@@ -39,6 +39,13 @@ fn reductionRadius(depth:f32)->f32{
 
 /** The first pass's pixel colour: the last image's colour at pixel, corrected, weighted and faded. */
 const FIRST_PIXEL = `
+// The world point, in this image's frame, where the surface seen at screen and deviceZ stood in the last image: a still surface stands
+// there yet; one that moves by itself (its vector's own bit) stood at past, at its depth less its depth step.
+fn reductionStoodAt(screen:vec2f,deviceZ:f32,past:vec2f,words:vec2u)->vec3f{
+ if(!hasOwnMotion(words.r)){return ssWorldAt(screen,deviceZ);}
+ let at=ssView.prevClipToWorld*vec4f(past,deviceZ-depthStepOf(words.g),1.0);
+ return at.xyz/at.w;
+}
 fn reductionFirstColor(pixel:vec2u)->Reduced{
  let min_=vec2f(0.5)*ssView.size.zw;
  let uv=clamp((vec2f(pixel)+vec2f(0.5))*ssView.size.zw,min_,vec2f(1.0)-min_);
@@ -58,8 +65,7 @@ fn reductionFirstColor(pixel:vec2u)->Reduced{
  let sampleTexel=clampToExtent(vec2i(floor(sampleUV*vec2f(depthSize))),depthSize);
  let prevDeviceZ=textureLoad(prevDepth,sampleTexel,0).r;
  let prevWorld=ssView.prevClipToWorld*vec4f(prevScreen,prevDeviceZ,1.0);
- let referenceWorld=ssWorldAt(screen,deviceZ);
- let d=referenceWorld-prevWorld.xyz/prevWorld.w;
+ let d=reductionStoodAt(screen,deviceZ,prevScreen,words.rg)-prevWorld.xyz/prevWorld.w;
  // A still point behind the last eye stood nowhere in the last image: none of its light is taken.
  let weight=select(0.0,saturate(1.0-dot(d,d)*reductionRadius(depth)),stood.placed);
  let rgb=textureLoad(colorImage,vec2i(floor(sampleUV*colorSize)),0).rgb;

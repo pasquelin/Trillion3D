@@ -4,7 +4,7 @@ import {
   CAST_ARGS_WGSL,
   castInvalidationWgsl,
   FROXEL_ARGS_WGSL,
-  froxelBuildWgsl,
+  FROXEL_BUILD_WGSL,
   PAGED_SHADOW_RENDER_ARGS_WGSL,
   PAGED_SHADOW_THROTTLE_CLEAR_WGSL,
   PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
@@ -24,7 +24,6 @@ import {
   pagedShadowFroxelPageMarkingWgsl,
   pagedShadowLocalsProjectionWgsl,
   pagedShadowPageManagementKernels,
-  pagedShadowPenumbraWgsl,
   pagedShadowPerLightProjectionWgsl,
   pagedShadowPoolPageKernels,
   pagedShadowRenderBinWgsl,
@@ -38,6 +37,7 @@ import {
   pagedShadowSelectPyramidWgsl,
   pagedShadowSunsProjectionWgsl,
   frontShadowPackWgsl,
+  pagedShadowHeldPagesWgsl,
   pagedShadowVisualizeLocalsWgsl,
   pagedShadowVisualizePerLightWgsl,
   pagedShadowVisualizeSunsWgsl,
@@ -61,6 +61,7 @@ import {
 } from '../../modules/displacement/kit.fixture.ts'
 import { pagedShadowPruneLightGridWgsl } from '../../lighting/shadows/pagedShadow/projection/lightGridWgsl.ts'
 import { pagedShadowLayout } from '../../lighting/shadows/pagedShadow/layout.ts'
+import { layerMarkVariants } from './engineShaders.layerMarks.fixture.ts'
 import { CAST_DIFF_WGSL } from '../../lighting/shadows/casters/castDiffWgsl.ts'
 
 /** Every paged shadow map module, for the layout the engine makes for one sun
@@ -76,26 +77,20 @@ export function pagedShadowVariants() {
     PAGED_SHADOW_PRUNE_LIGHT_GRID: pagedShadowPruneLightGridWgsl(),
     PAGED_SHADOW_MARKING_RECTS: pagedShadowPageRectInitWgsl(layout),
     PAGED_SHADOW_MARKING_COARSE: pagedShadowCoarseMarkingWgsl(layout),
+    PAGED_SHADOW_MARKING_HELD: pagedShadowHeldPagesWgsl(layout),
     PAGED_SHADOW_MARKING_DENSE: pagedShadowDenseMarkingWgsl(layout),
     PAGED_SHADOW_MARKING_PIXELS: pagedShadowPixelPageMarkingWgsl(layout),
-    PAGED_SHADOW_MARKING_PIXELS_FRONT: pagedShadowPixelPageMarkingWgsl(layout, true),
-    PAGED_SHADOW_MARKING_PIXELS_WATER: pagedShadowPixelPageMarkingWgsl(layout, false, true),
-    PAGED_SHADOW_MARKING_PIXELS_FRONT_WATER: pagedShadowPixelPageMarkingWgsl(layout, true, true),
-    FROXEL_BUILD_WGSL: froxelBuildWgsl(false),
-    FROXEL_WATER_BUILD_WGSL: froxelBuildWgsl(true),
+    FROXEL_BUILD_WGSL,
     FROXEL_ARGS_WGSL,
     PAGED_SHADOW_MARKING_FROXELS: pagedShadowFroxelPageMarkingWgsl(layout),
     // The compute throttle's programs: the marking reading each map's own bias, the cull counting the
     // clusters in each map, and the two kernels.
-    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(
-      layout,
-      false,
-      false,
-      true,
-    ),
+    PAGED_SHADOW_MARKING_PIXELS_THROTTLED: pagedShadowPixelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_MARKING_FROXELS_THROTTLED: pagedShadowFroxelPageMarkingWgsl(layout, true),
     PAGED_SHADOW_THROTTLE_PROCESS: PAGED_SHADOW_THROTTLE_PROCESS_WGSL,
     PAGED_SHADOW_THROTTLE_UPDATE: PAGED_SHADOW_THROTTLE_UPDATE_WGSL,
+    // The mark of the blended layers' pages.
+    ...layerMarkVariants(layout, pagedShadowLayout({ ...layoutOptions, prefilteredDistant: true })),
     PAGED_SHADOW_INVALIDATION: castInvalidationWgsl(layout),
     CAST_ARGS_WGSL,
     PAGED_SHADOW_RENDER_CANDIDATES: pagedShadowRenderCandidatesWgsl(),
@@ -182,6 +177,9 @@ export function pagedShadowVariants() {
   }
   // The projection's two passes: the suns', and the local lights' for each format of its mask.
   variants.PAGED_SHADOW_PROJECTION_SUNS = pagedShadowSunsProjectionWgsl(layout)
+  // The disks of the suns of no ray, over the tiles their penumbra reaches; under the strands' shadow.
+  const disks = pagedShadowSunsProjectionWgsl(layout, 'gbuffer', false, true)
+  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS = disks
   // The nearest translucent layer's suns' shares packed into the band its fragments read.
   variants.PAGED_SHADOW_FRONT_SHADOW_PACK = frontShadowPackWgsl()
   for (const format of ['r32uint', 'rg32uint', 'rgba32uint'] as const)
@@ -210,6 +208,12 @@ export function pagedShadowVariants() {
   for (const [name, kernel] of Object.entries(pagedShadowFilterableKernels(prefiltered)))
     variants[`PAGED_SHADOW_PM_${upper(name)}`] = kernel.code
   variants.PAGED_SHADOW_PROJECTION_SUNS_PREFILTERED = pagedShadowSunsProjectionWgsl(prefiltered)
+  variants.PAGED_SHADOW_PROJECTION_SUN_DISKS_PREFILTERED = pagedShadowSunsProjectionWgsl(
+    prefiltered,
+    'gbuffer',
+    false,
+    true,
+  )
   // The classic shadows (`shadowVirtualEnable` off): the projections that filter the dense maps in place of the soft rays.
   const classic = pagedShadowLayout({ ...layoutOptions, classic: true })
   variants.PAGED_SHADOW_ATLAS_RASTER = pagedShadowAtlasRasterWgsl(classic)
@@ -227,8 +231,6 @@ export function pagedShadowVariants() {
   for (const kind of ['sun', 'light', 'r32uint', 'rg32uint', 'rgba32uint'] as const)
     variants[`PAGED_SHADOW_DENOISE_TILES_${kind.toUpperCase()}`] = pagedShadowDenoiseTilesWgsl(kind)
   variants.PAGED_SHADOW_DENOISE_MARK = pagedShadowDenoiseMarkWgsl()
-  // The penumbra of the suns of no ray, on the suns' denoise bindings.
-  variants.PAGED_SHADOW_PENUMBRA = pagedShadowPenumbraWgsl()
   variants.PAGED_SHADOW_VISUALIZE_SUNS = pagedShadowVisualizeSunsWgsl(layout)
   variants.PAGED_SHADOW_VISUALIZE_LOCALS = pagedShadowVisualizeLocalsWgsl(layout)
   variants.PAGED_SHADOW_VISUALIZE_PER_LIGHT = pagedShadowVisualizePerLightWgsl(layout)
@@ -272,6 +274,7 @@ export function pagedShadowVariants() {
   variants.PAGED_SHADOW_RENDER_CULL_PREFILTERED = pagedShadowRenderCullWgsl(prefiltered)
   variants.PAGED_SHADOW_DESCENT_PREFILTERED = pagedShadowDescentWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_COARSE_PREFILTERED = pagedShadowCoarseMarkingWgsl(prefiltered)
+  variants.PAGED_SHADOW_MARKING_HELD_PREFILTERED = pagedShadowHeldPagesWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_DENSE_PREFILTERED = pagedShadowDenseMarkingWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_PIXELS_PREFILTERED = pagedShadowPixelPageMarkingWgsl(prefiltered)
   variants.PAGED_SHADOW_MARKING_FROXELS_PREFILTERED = pagedShadowFroxelPageMarkingWgsl(prefiltered)

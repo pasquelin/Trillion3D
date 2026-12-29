@@ -1,7 +1,6 @@
 // THE THIN WATER'S CODE, the `water` family (`session/host/families.ts`): its passes,
-// encoded at the pass slots' points — its depth among the layers the sun's page marking reads
-// (`markedLayers`), then its copies, tiles, shading, sun and composite within the transparents,
-// before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the
+// encoded at the pass slots' point — its depth, copies, tiles, shading, sun and composite within the
+// transparents, before the layers drawn over it (`inTransparents`) —, the draws they encode counted with the
 // transparents', the surface they shaded handed to what the image held back for it on the pass
 // frame (`PassFrame.water`), and their own programs asked for the image that binds them, as the
 // pass slots call them once the family arrived (`frame/slots/run.ts`), and what they hold given
@@ -11,14 +10,19 @@
 import type { PassSlotCode } from '../../../frame/slots/passSlot.ts'
 import { heldDirectLightResources, pickKeyOf } from '../../../frame/prepare/contractLight.ts'
 import { countBlendDraws, litBlendPipelines } from '../../../blend/draw.ts'
-import { encodeWater, encodeWaterDepth } from './waterPass.ts'
-import { drawsWater, startWaterWaved } from './waterFrame.ts'
-import { settleDepthCopy } from './waterSceneGroups.ts'
+import { encodeWater } from './waterPass.ts'
+import { startWaterWaved } from './waterFrame.ts'
 import { askWaterVelocity } from '../../../post/taa/velocityFrame.ts'
 import { waterProgramsLanded } from './waterProgramSet.ts'
-import { waterTargetsOf, waterWanted } from '../waterTargets.ts'
-import { releaseWater } from './waterRelease.ts'
-import { ripplesFrontGroup, ripplesMoving, settleRipples } from '../ripples/ripples.ts'
+import { waterWanted } from '../waterAsked.ts'
+import { waterTargetsOf } from '../waterTargets.ts'
+import { followWater, releaseWater } from './waterRelease.ts'
+import {
+  readyRipples,
+  ripplesFrontGroup,
+  ripplesMoving,
+  settleRipples,
+} from '../ripples/ripples.ts'
 import { lendWaterRipples } from '../ripples/ripplesLent.ts'
 import { lendWaterCaustics } from '../caustics/causticsLent.ts'
 import {
@@ -35,23 +39,20 @@ export const passSlot: PassSlotCode = {
   encode(rt, point, frame) {
     const { device, encoder } = frame
     if (point === 'litPass') return encodeCaustics(rt, encoder)
-    // The lights' key the transparents are lit with, as the frame resolved it just before either
-    // point: ahead of the marking (`encodeMarkedLayers`), or bound for the layers (`bindBlend`).
+    // The lights' key the transparents are lit with, as the frame resolved it bound for the layers (`bindBlend`).
     const key = heldDirectLightResources()
-    if (point === 'markedLayers') {
-      countBlendDraws(rt, encodeWaterDepth(rt, device, encoder, key))
-      return
-    }
     const drawn = encodeWater(rt, device, encoder, key)
     countBlendDraws(rt, drawn)
     if (drawn) frame.water = waterTargetsOf(rt, device).views.specular
   },
   drawsAgain: ripplesMoving,
-  // Read each image, water in the plan or not: what a setting turned off left held goes here.
+  // Read each image, water in the plan or not: what a setting turned off left held goes here, and all of it once no water is
+  // left (`followWater`).
   resources(rt, into, lit) {
-    settleCaustics(rt)
-    settleRipples(rt)
-    if (!drawsWater(rt)) settleDepthCopy(rt)
+    if (followWater(rt)) {
+      settleCaustics(rt)
+      settleRipples(rt)
+    }
     into.waterCaustics = lit ? imageCaustics(rt) : undefined
   },
   // Where the scene may draw water with the programs that cut it, the water's programs made as one
@@ -68,6 +69,7 @@ export const passSlot: PassSlotCode = {
     askWaterVelocity(rt, device)
     const water = litBlendPipelines(rt, device, pickKeyOf(rt)).water
     if (water && waterProgramsLanded(device, water, rt.run.gate)) startWaterWaved(rt, device)
+    readyRipples(rt, device)
   },
   // The module stopped, or the session closing: all the passes hold of the session given back
   // (`releaseWater`). What a view keeps of its own goes with it: the field shadow's mask by the

@@ -1,5 +1,5 @@
 // Generated scenes under the shadows' filtered read (no ray, the default), side by side in one world, drawn in three fresh
-// worlds, a device each: with the edge test (`'test'`, the engine's), with the sixteen taps alone
+// worlds: with the edge test (`'test'`, the engine's), with the sixteen taps alone
 // (`'taps'`) and with the test's answers swapped (`'flip'`). Each world frames the scenes in turn, settles, and its
 // suns' and local lights' masks are read back word for word. The test's masks against the taps': every word the same.
 // Against the swapped answers': the pixels whose window the test answered, without a tap — the suns' alone, the local
@@ -38,8 +38,9 @@ const block = (w: number, h: number, d: number, at: [number, number, number]) =>
   mesh.position.set(...at)
   return mesh
 }
+/** A sun of no disk: the disks' pass (`sunDisksProjection.ts`) would write its own share over the window's, which is what is compared. */
 const sun = (at: [number, number, number]) => {
-  const made = light.directional({ intensity: 3, castShadow: true })
+  const made = light.directional({ intensity: 3, castShadow: true, angularRadius: 0 })
   made.position.set(...at)
   return made
 }
@@ -128,11 +129,14 @@ type Masks = { suns: number[]; locals: number[]; channels: number }
 
 /** The masks of every scene, framed in turn and settled, drawn in a fresh world under the switch `mode`. */
 async function masksOf(mode: EdgeProof) {
-  // The shaders the world's device makes take the proof's edge test (`edgeProof.fixture.ts`).
+  // The shaders the world's device makes take the proof's edge test (`edgeProof.fixture.ts`), written into the descriptor the engine
+  // notes, never a copy: the device keeps its pipelines across the worlds it serves, keyed by their modules' text
+  // (`pipelineCache.ts`), and a switched module noted by the shipped text would be served the first world's pipelines.
   const device = GPUDevice.prototype
   const made = device.createShaderModule
   device.createShaderModule = function (descriptor) {
-    return made.call(this, { ...descriptor, code: edgeProofText(descriptor.code, mode) })
+    descriptor.code = edgeProofText(descriptor.code, mode)
+    return made.call(this, descriptor)
   }
   const { world, close } = proofWorld(
     {

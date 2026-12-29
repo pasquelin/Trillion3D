@@ -234,7 +234,7 @@ export function createTransmitPipelines(
           ...reachedSets(stages, dual, reached, false, feedback),
         ]),
     }
-  const { apply, distortionGroup, applyGroup } = distortionApply(
+  const { apply, applyPlaced, distortionGroup, applyGroup } = distortionApply(
     device,
     module,
     feedbackConstants(feedback),
@@ -250,6 +250,7 @@ export function createTransmitPipelines(
     holdout: ranked(stages.holdoutOf),
     distortion: ranked(distortionOf, refractsRank),
     apply,
+    applyPlaced,
     // Made once, then the same list at each image (`listSwapped`).
     distortionChain: lazy(() => [...distortionOf(), apply]),
     applyEmpty: emptyGroup(device),

@@ -21,6 +21,7 @@ import {
 } from '../waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterIdsGroup } from './waterGroups.ts'
+import { encodeWaterMovers } from './waterMovers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { depthOnlyPass } from '../../../gpu/core/passTargets.ts'
 
@@ -69,6 +70,7 @@ export function encodeVelocity(f: WaterFrame) {
   if (!velocity || !rt.vis.visView || !ids) return 0
   // The vectors and the identifiers follow one another: one compute pass, but on a frame timed per pass.
   const steps = velocityRun.begin(encoder)
+  encodeWaterMovers(f, steps)
   velocity.encodeWater(steps, targets.views.waterDepth, targets, tiled)
   const pass = steps.pass(WATER_VELOCITY_PASS_DESCRIPTOR)
   pass.setPipeline(ids)
@@ -88,9 +90,10 @@ export const velocityInPrepass = (f: WaterFrame) =>
   f.prepass && f.settings.thinWaterVelocityOutputPass === 'depthPrepass'
 
 /** The water's depth. Over the tiles (`tiled`): the water drawn alone, its tiles listed, then the scene's depth put under it on them and
- *  about them. Else the scene's copied whole, the water drawn into the copy. Returns the draws encoded. */
+ *  about them. Else the scene's copied whole, the water drawn into the copy. Without the
+ *  depth pass, only where the fog behind the water is laid, which reads it before the shading writes it. Returns the draws encoded. */
 export function encodeDepthPrepass(f: WaterFrame) {
-  if (!f.prepass) return 0
+  if (!f.prepass && !f.fogCopy) return 0
   const { encoder, rt, device, width, height } = f
   if (!f.tiled) copySceneDepth(f)
   const descriptor = f.tiled ? DEPTH_ALONE : DEPTH_PREPASS

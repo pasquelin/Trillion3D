@@ -6,6 +6,7 @@ import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/c
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
 import { halfExtent } from './objectBoxes.ts'
+import { rowFadeGroup, type PlacementOf } from '../../placement/rows/rows.ts'
 
 /**
  * A PLACEMENT OF A MESH THAT HAS A DISTANCE FIELD, as the GPU's two records of it: its bounds — its
@@ -111,6 +112,13 @@ function centreOn(box: Float64Array, centre: ArrayLike<number>) {
     box[3 + k] = at + reach
   }
 }
+
+/** The radius the bounds hold for a placement of world box `box`, as the GPU reads it, or more: a copy that fades, whose bounds
+ *  are grown about another centre (`ObjectSource.cullCentre`), is taken as larger than any. */
+export const placedRadius = (box: Float64Array, placement: PlacementOf | undefined) =>
+  rowFadeGroup(placement)
+    ? Infinity
+    : Math.fround(length3(halfExtent(box, 0), halfExtent(box, 1), halfExtent(box, 2)))
 
 /** Its bounds at word `b`: the centre of its world box as a pair of floats, the high part first, the
  *  radius of its sphere, the half-extent of its box, its flags; for a copy that fades, centred on

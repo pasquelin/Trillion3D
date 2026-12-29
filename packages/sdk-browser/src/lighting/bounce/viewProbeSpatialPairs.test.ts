@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { groupSpan, spatialFilterShader } from '../../modules/bounce/kit.fixture.ts'
 
-/** The neighbour's light for a texel as the filter made it at the texel, every term of the pair with it (`60e411b69c`). */
+/** The neighbour's light for a texel as the filter made it at the texel, every term of the pair with it (`9f9e7de658`). */
 const AT_THE_TEXEL = `
 fn spGatherNeighbourAtTexel(tile:vec2i,t:vec2u,own:SpProbe,pixel:vec2u,direction:vec3f,hit:f32,relax:bool,surface:bool)->SpNeighbour{
  let none=SpNeighbour(vec4f(0.0),0.0);
@@ -90,6 +90,9 @@ test('each texel reads from its pair what the filter made at the texel, bit for 
                 size: [80, 80, 16, 0],
               },
               spProbeOrDead: (atlas: number[]) => probeOf(atlas, foliage),
+              // The list of the probes on a lit surface holds each at its own place (`spListedAtlas`).
+              spListed: () => true,
+              spListedAtlas: (place: number[]) => place,
               spReadProbe: (atlas: number[]) => probeOf(atlas, foliage),
               spProbeTile: (index: number) => [index % 4, Math.floor(index / 4)],
               probePixels: pixels,

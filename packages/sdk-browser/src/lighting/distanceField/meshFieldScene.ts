@@ -13,10 +13,12 @@ import {
   type RuntimeField,
   type TrackedRoot,
 } from './objectTracker.ts'
+import type { RefinedCopies } from './objectTakes.ts'
 import { sceneBindEntries } from './sceneBindings.ts'
 import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
 import type { Vec3 } from './regionBounds.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
  * THE MESHES' DISTANCE FIELDS IN THE SCENE: the placements that have one (`createObjectTracker`) — a
@@ -58,19 +60,28 @@ export interface MeshFieldFrame {
   /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
    *  switch; on where none. */
   readonly instanceDrawDistances?: boolean
+  /** Whether the image is a barrier's (`textureConverging`): every copy that waits is composited again, none left to the next. */
+  readonly barrier?: boolean
 }
 
 /** What a frame leaves for the global field. */
 export interface MeshFieldState {
   readonly group: GPUBindGroup
   readonly objects: number
+  /** The placements, `objects` of them, each with its world box: read within the frame, never kept. */
+  readonly placements: readonly { readonly box: Float64Array }[]
   readonly modified: ModifiedBoxes
+  /** The copies whose mesh took a mip, for the field to mark where it holds them (`refinedCells.ts`); none where none did. */
+  readonly refined?: RefinedCopies
   /** Whether a buffer or the atlas was made anew: the bind group is not the one before. */
   readonly remade: boolean
 }
 
 /** What a scene is made of: the placements and their atlas, the records and the GPU's asks. */
 type SceneParts = {
+  /** The compiled meshes' fields the tracker places, and how many times they were replaced. */
+  readonly meshes: Map<number, MeshField[]>
+  replaced: number
   atlas: ReturnType<typeof createAtlasState>
   tracker: ReturnType<typeof createObjectTracker>
   hlod: ReturnType<typeof createHlodObjects>
@@ -103,16 +114,18 @@ function updateScene(
   tracker.sync(
     roots,
     scene.hlod.movingOf(frame.roots, roots, frame.moving),
-    frame.epoch,
+    // Fields replaced are another shape of the scene: its roots are read again as a whole, once.
+    frame.epoch + 2 * scene.replaced,
     maxRadius,
     frame.revision,
     frame.writtenRank,
     frame.ranksEpoch,
+    frame.barrier,
   )
   const budget = scene.budget(settings)
   const gpu = (scene.gpu ??= createAtlasGpu(device, budget.sizeXY))
   const step = stepAtlas(atlas, budget, streaming.takeAnswer())
-  // A placement composited from fewer mips than its mesh now holds has another shape: its region is composited again.
+  // A copy composited from fewer mips than its mesh now holds has another shape: its region is composited again where the field holds it.
   if (step.refined.size && settings.worldFieldRecacheOnStreaming) tracker.noteRefined(step.refined)
   const count = tracker.objects.length
   gpu.apply(atlas, step, budget, count)
@@ -138,9 +151,21 @@ function updateScene(
   return {
     group,
     objects: count,
+    placements: tracker.objects,
     modified: tracker.takeModified(),
+    refined: tracker.refined(frame.barrier),
     remade,
   }
+}
+
+const noTiles = (): MeshField[] => []
+
+/** `meshes` made the fields of `fields` by compiled mesh: a mesh's tiles, in the file's order, a root
+ *  placing each of them. */
+function tilesOf(meshes: Map<number, MeshField[]>, fields: readonly MeshField[]) {
+  meshes.clear()
+  for (const field of fields) if (!field.hlodCell) entryOf(meshes, field.mesh, noTiles).push(field)
+  return meshes
 }
 
 /** The parts of the scene `createMeshFieldScene` makes, none of them read yet. */
@@ -152,13 +177,12 @@ function createSceneParts(
   ended: EndedFields | undefined,
 ): SceneParts {
   const atlas = createAtlasState()
-  // A mesh's tiles, in the file's order: a root places each of them.
-  const meshes = new Map<number, MeshField[]>()
-  for (const field of fields)
-    if (!field.hlodCell) meshes.set(field.mesh, [...(meshes.get(field.mesh) ?? []), field])
+  const meshes = tilesOf(new Map(), fields)
   const objects = createObjectBuffers(device)
   return {
     atlas,
+    meshes,
+    replaced: 0,
     tracker: createObjectTracker(meshes, atlas, runtime, ended),
     hlod: createHlodObjects(fields),
     objects,
@@ -203,6 +227,10 @@ export function createMeshFieldScene(
     get revision() {
       return scene.revision
     },
+    /** Whether copies of a mesh that took a mip still wait for the field to composite them again, or those whose field landed to be placed. */
+    get refining() {
+      return !!tracker.refined() || tracker.landing()
+    },
     /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */
     bindEntries: (first: number) => sceneBindEntries(first, scene.gpu!, objects),
@@ -212,6 +240,13 @@ export function createMeshFieldScene(
     /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
     update: (encoder: GPUCommandEncoder, frame: MeshFieldFrame, settings: WorldFieldSettings) =>
       updateScene(device, scene, encoder, frame, settings),
+    /** The compiled meshes' fields are `fields` from the next frame on: a placement that keeps its
+     *  field stays as it stands, one that gains or loses its own is placed or let go. */
+    setFields(fields: readonly MeshField[]) {
+      tilesOf(scene.meshes, fields)
+      scene.hlod.setFields(fields)
+      scene.replaced++
+    },
     submitted: () => streaming.submitted(),
     dispose() {
       streaming.dispose()

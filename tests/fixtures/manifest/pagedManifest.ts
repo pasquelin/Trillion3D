@@ -49,3 +49,13 @@ export async function writePagedManifest(dir: string, m: ClusterManifest, file =
   await writeFile(join(dir, file), JSON.stringify(root))
   for (const [name, bytes] of files) await writeFile(join(dir, name), bytes)
 }
+
+/** Writes `m` as a compiled cache of its scope under `cache`, as the compiler lays one out: the
+ *  pointer `native/<scope>/manifest.json`, the paged manifest in a key's folder beside it. */
+export async function writeCompiledCache(cache: string, m: ClusterManifest) {
+  const folder = join(cache, 'native', m.scope)
+  await writePagedManifest(join(folder, 'key'), m)
+  const { scope, formatVersion } = m
+  const pointer = { status: 'ready', scope, formatVersion, url: 'key/clusters.json' }
+  await writeFile(join(folder, 'manifest.json'), JSON.stringify(pointer))
+}

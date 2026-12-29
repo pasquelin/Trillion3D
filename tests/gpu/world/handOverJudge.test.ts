@@ -3,7 +3,7 @@
 // within a ring of pixels of one another, never a mesh lost — and every frame between two hand-overs
 // draws what the last of them draws, the rows drawn last the settled image; a mesh ends the play on
 // the row the settled world draws it from, one cut with its levels where its geometry has some.
-// Sequences shaped as the device printed them at f6a21ef420, when a static mesh was cut on one level
+// Sequences shaped as the device printed them at 026f200575, when a static mesh was cut on one level
 // first, then refined (before #1606).
 import test from 'node:test'
 import assert from 'node:assert/strict'

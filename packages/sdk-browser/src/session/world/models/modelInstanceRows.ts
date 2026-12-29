@@ -58,13 +58,13 @@ const copy = new Float64Array(MATRIX_VALUES),
 const drawnEnds = new WeakMap<ModelInstances, number>()
 
 /** What every row `model` writes in `source` carries, read once for the run: `hides` the graph
- *  objects it hides, `shown` whether it is, `live` whether its dress shows `source`. */
+ *  objects it hides, `shown` whether it is, `worn` whether its dress shows `source`. */
 function sourceRows(
   source: ModelMeshSource,
   model: ModelInstances,
   hides: ReadonlySet<Object3D>,
   shown: boolean,
-  live: boolean,
+  worn: boolean,
 ) {
   const { object, local, shown: meshShown, casting, distance } = source.copied(model, hides)
   const own = model.maxDrawDistance
@@ -73,7 +73,8 @@ function sourceRows(
     object,
     rows: source.rows,
     local,
-    live: shown && live && meshShown,
+    worn,
+    live: shown && worn && meshShown,
     casting: model.castShadow ? casting : casting | SHADOWLESS_ROOT,
     max: own > 0 ? own : distance,
   }
@@ -145,7 +146,7 @@ export function instanceRowsWriter(
         multiplyMatrix4(local, copy, source.local as Float64Array)
         if (links) links.push({ rows: source.rows, index: row, local })
         const matrix = links ? null : multiplyMatrix4(composed, world, local)
-        source.source.draw(row, source.object)
+        source.source.draw(row, source.object, model)
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
         if (data) data.seat(source.rows, row, at, centres![s]!)
@@ -156,6 +157,7 @@ export function instanceRowsWriter(
       if (links) links.push({ rows: pose.rows, index: row, local: own })
       pose.write(row, links ? null : placed, shown && drawn, !links)
     }
+    for (const { source, worn } of sources) source.hold(first + from, first + last + 1, worn)
     drawnEnds.set(model, drawnEndAfter(end, count, from, last))
     return last
   }

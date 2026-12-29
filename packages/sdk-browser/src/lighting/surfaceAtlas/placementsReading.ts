@@ -38,6 +38,9 @@ export function createReading() {
       shape = epoch
       return true
     },
+    /** Whether `roots` at `epoch` is the list last read, grown: its first roots stand, others follow them. */
+    grown: (roots: readonly TrackedRoot[], epoch: number) =>
+      roots === list && roots.length > count && epoch === shape,
     /** What must be polled: all where `reread`, the list was read again, or where the surfaces, the
      *  channels or the rays moved; the placements of the roots written alone where only they moved. */
     due(reread: boolean, channels: number) {

@@ -15,7 +15,15 @@ import {
   WATER_COPY_PASS,
   WATER_PASS,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
-import { CANVAS, CASES, DEPTH, FIELD, type Block, type TilesCase } from './waterTilesCases.ts'
+import {
+  CANVAS,
+  CASES,
+  DEPTH,
+  FIELD,
+  SKIES,
+  type Block,
+  type TilesCase,
+} from './waterTilesCases.ts'
 import { flat, shown } from './waterTargetSizePage.ts'
 
 const block = ({ size, at, color }: Block) => {
@@ -51,8 +59,10 @@ function build(world: World, kase: TilesCase) {
   world.camera = camera.perspective({ fov: FIELD })
   world.camera.position.set(...kase.eye)
   world.scene.add(light.directional({ intensity: 2, position: [6, 6, 2] }))
-  world.scene.add(flat(60, 60, [0, -DEPTH, 0], material.meshBasic({ color: [0.3, 0.28, 0.2] })))
-  for (const mesh of stripes()) world.scene.add(mesh)
+  const side = kase.bed ?? 60
+  world.scene.add(flat(side, side, [0, -DEPTH, 0], material.meshBasic({ color: [0.3, 0.28, 0.2] })))
+  if (kase.bed === undefined) for (const mesh of stripes()) world.scene.add(mesh)
+  if (kase.sky) world.scene.sky = { sun: { intensity: 4 }, clouds: false, ...SKIES[kase.sky] }
   for (const standing of kase.blocks ?? []) world.scene.add(block(standing))
   for (const { size, at, rough } of kase.waters) world.scene.add(flat(...size, at, water(rough)))
 }

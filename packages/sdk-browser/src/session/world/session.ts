@@ -6,6 +6,7 @@ import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { ViewRect, ViewSight } from './views.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
+import { pause } from '../../geometry/cluster/checked.ts'
 import { namedPageFailure } from './pageFailure.ts'
 import type { ImageWait } from './readiness.ts'
 import type { HeadlessParts, WorldParts } from './worldParts.ts'
@@ -238,13 +239,118 @@ export async function awaitViewPages(
     await runtime.drawable()
     const current = session()
     if (!current) return
-    const pages = current.awaitPages({ image: false, onProgress })
-    pages.catch(() => {}) // a session closed first: what it says then is no one's to hear
-    try {
-      await runtime.untilEnded(current, pages)
-    } catch (error) {
-      if (session() === current) throw namedPageFailure(error, runtime.models)
-    }
+    await throughSession(
+      runtime,
+      session,
+      current,
+      current.awaitPages({ image: false, onProgress }),
+    )
     if (session() === current && !runtime.handing(wait)) return
+  }
+}
+
+/** `waited`, a wait on `current`, through or its session closed (`untilEnded`): what it fails with thrown by
+ *  its page's name while the session stands. */
+async function throughSession(
+  runtime: Pick<Parameters<typeof awaitViewPages>[0], 'untilEnded' | 'models'>,
+  session: () => MeasuredWorld | null,
+  current: MeasuredWorld,
+  waited: Promise<unknown>,
+) {
+  waited.catch(() => {}) // a session closed first: what it says then is no one's to hear
+  try {
+    await runtime.untilEnded(current, waited)
+  } catch (error) {
+    if (session() === current) throw namedPageFailure(error, runtime.models)
+  }
+}
+
+/** The milliseconds between two looks at whether the page draws (`imagesUntil`). */
+const LOOK_MS = 16
+
+/** What a recapture asks of a world's runtime. */
+type LedRuntime = Omit<Parameters<typeof awaitViewPages>[0], 'handing'> & {
+  /** Whether the page leads the frames. */
+  readonly led: boolean
+  /** Whether the page asks no frame any more, `since` the start of the wait at the earliest (`frames/pageFrames.ts`). */
+  pageIdle(since: number): boolean
+  /** `wait`, whose time is not the page's pace. */
+  waited(wait: () => Promise<void>): Promise<void>
+}
+
+/** The promises the images drawn for a session are to keep, and the loop that draws them: one a session, whatever waits on it. */
+const LOOPS = new WeakMap<MeasuredWorld, { left: Set<Promise<void>>; drawn: Promise<void> }>()
+
+/** Draws the view for a page that does not, until `shown` is kept or `current` is the world's session no more. */
+function imagesUntil(
+  runtime: Pick<LedRuntime, 'drawable' | 'pageIdle'>,
+  session: () => MeasuredWorld | null,
+  current: MeasuredWorld,
+  shown: Promise<void>,
+) {
+  let loop = LOOPS.get(current)
+  const left = loop?.left ?? new Set()
+  left.add(shown)
+  void shown.then(() => left.delete(shown))
+  if (!loop) {
+    const drawn = imagesDrawn(runtime, () => session() === current, current, left)
+    LOOPS.set(current, (loop = { left, drawn }))
+  }
+  return Promise.race([shown, loop.drawn])
+}
+
+/** The loop of `imagesUntil`, while a promise is `left` to keep and the session `stands`: no image while the page asks its own
+ *  (`pageFrames`), and nothing holds the page's own images meanwhile. A page of the geometry that never lands fails its images no more than
+ *  the session's loop's. */
+async function imagesDrawn(
+  runtime: Pick<LedRuntime, 'drawable' | 'pageIdle'>,
+  stands: () => boolean,
+  current: MeasuredWorld,
+  left: Set<Promise<void>>,
+) {
+  const since = performance.now()
+  try {
+    for (;;) {
+      await Promise.race([...left, pause(LOOK_MS)])
+      // The code the image draws with on its way: waited for, no image drawn meanwhile.
+      if (left.size) await runtime.drawable()
+      if (!left.size || !stands()) return
+      if (runtime.pageIdle(since) && !current.frameWaits()) current.render()
+    }
+  } finally {
+    LOOPS.delete(current)
+  }
+}
+
+/**
+ * Asks the world's cube captures again (`recaptureCubeCaptures`) and waits for the image drawn with
+ * them all, on the session that reflects every change made so far (`drawableOf`), a capture just
+ * placed in the scene among them. A session that closes for another captures its scene anew: the ask
+ * is made of the next one, as `awaitViewPages` waits. A world disposed ends it, as one that opens none. A
+ * world its page leads (`led`) may draw no frame while its page awaits: the wait draws them then (`imagesUntil`).
+ */
+export async function recaptureWorldCubes(
+  runtime: LedRuntime,
+  session: () => MeasuredWorld | null,
+  invalidate: () => void,
+) {
+  await runtime.waited(() => recaptured(runtime, session, invalidate))
+}
+
+/** The wait of `recaptureWorldCubes`. */
+async function recaptured(
+  runtime: LedRuntime,
+  session: () => MeasuredWorld | null,
+  invalidate: () => void,
+) {
+  for (;;) {
+    await runtime.drawable()
+    const current = session()
+    if (!current) return
+    const shown = current.recaptureCubeCaptures()
+    invalidate()
+    const waited = runtime.led ? imagesUntil(runtime, session, current, shown) : shown
+    await throughSession(runtime, session, current, waited)
+    if (session() === current) return
   }
 }

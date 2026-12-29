@@ -30,8 +30,14 @@ type Field = {
   coverage?: (p: Vec3) => number
   simple?: boolean
   steps?: number
+  /** The box that holds the field's surfaces, low then high corner: unknown by default. */
+  held?: readonly [Vec3, Vec3]
+  /** The expand scales of a page the meshes cover and of one only two-sided meshes reach: the settings' defaults by default. */
+  expand?: readonly [number, number]
   /** The thresholds of the dithered transparency: a step's and a trace's. */
   dither?: [number, number]
+  /** Told each read of the page table. */
+  pageRead?: () => void
 }
 
 const byte = (unit: number) => Math.round(Math.min(Math.max(unit, 0), 1) * 255)
@@ -49,6 +55,8 @@ export function fieldArrays({
   simple = false,
   steps = 256,
   dither = [0.5, 0.9],
+  held,
+  expand = [1, 0.6],
 }: Field) {
   const count = extents.length
   const side = 7 * pages
@@ -120,12 +128,14 @@ export function fieldArrays({
     traceSteps: steps,
     flags: simple ? 2 : 0,
     coverageBase: pageWords,
-    expandCovered: 1,
-    expandNotCovered: 0.6,
+    expandCovered: expand[0],
+    expandNotCovered: expand[1],
     minStepNotCovered: 4,
     ditherStep: dither[0],
     ditherTrace: dither[1],
     translation: [0, 0, 0],
+    heldLow: held ? [...held[0], 1] : [0, 0, 0, 0],
+    heldHigh: held ? [...held[1], 0] : [0, 0, 0, 0],
   }
   return { view, table, atlas, mip, mipSide, pages, count }
 }
@@ -151,6 +161,8 @@ export function gdfViewWords(view: ReturnType<typeof fieldArrays>['view']) {
   words[at.ditherStep] = view.ditherStep
   words[at.ditherTrace] = view.ditherTrace
   words.set(view.translation, at.translation)
+  words.set(view.heldLow, at.heldLow)
+  words.set(view.heldHigh, at.heldHigh)
   return words
 }
 
@@ -167,7 +179,7 @@ function scopeOf(field: Field, cells: Uint32Array = new Uint32Array(4)) {
     gdfMip: {},
     textureLoad: (t: object, c: number[]) =>
       t === tableToken
-        ? [table[(c[2] * pages + c[1]) * pages + c[0]], 0, 0, 0]
+        ? (field.pageRead?.(), [table[(c[2] * pages + c[1]) * pages + c[0]], 0, 0, 0])
         : [mip[(c[2] * mipSide + c[1]) * mipSide + c[0]], 0, 0, 0],
     textureDimensions: () => [mipSide, mipSide, mipSide * count],
   }
@@ -184,6 +196,17 @@ export function build(field: Field, near = false) {
       expand: number
       nearTime: number
     }
+    gdfTraceRay: (
+      start: Vec3,
+      dir: Vec3,
+      begin: number,
+      end: number,
+      stepFactor: number,
+      expandByTime: boolean,
+      dithered: boolean,
+      coord: [number, number],
+      turn: number,
+    ) => { hitTime: number; clipmap: number; steps: number }
     gdfNormal: (p: Vec3, clipmap: number, fallback: Vec3) => Vec3
     gdfClipmapAt: (p: Vec3) => number
     gdfClipRayOutside: (
@@ -198,6 +221,7 @@ export function build(field: Field, near = false) {
     [
       'gdfTraceInput',
       'gdfTrace',
+      'gdfTraceRay',
       'gdfNormal',
       'gdfClipmapAt',
       'gdfClipRayOutside',

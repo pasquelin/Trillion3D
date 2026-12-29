@@ -256,7 +256,7 @@ export async function readViewProbes(
         { binding: B.history, resource: view.indirect! },
         { binding: B.pixels, resource: { buffer: r.pixels } },
         { binding: B.moving, resource: { buffer: r.moving } },
-        { binding: B.header, resource: { buffer: r.header } },
+        { binding: B.header, resource: engine.screen.headerBinding(r) },
         { binding: B.indices, resource: { buffer: r.indices } },
       ],
     })

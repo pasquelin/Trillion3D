@@ -23,9 +23,10 @@ export const DENOISE_BINDINGS = {
  *  - `spread`: the most samples the pass reads `x`, the samples the passes before it widened the kernel with `y` (1 for the reconstruction, the
  *    most samples to the power of the pass's rank plus one for the pre-convolutions), the spread of the kernel `z`, and, for the diffuse denoiser
  *    (`../../denoise/`), the image's turn in the cells of the rays' grid `w` (which pixel of its cell the rays were cast from);
- *  - `time`: the frame index modulo 8 `x`, the exposure the signal's brightness is weighted with `y` (its pre-exposure), and, for the shadow denoiser
+ *  - `time`: the frame index modulo 8 `x`, the scale the signal's brightness is weighted with `y` (1 where it is pre-exposed; the diffuse denoiser's, its history's change of pre-exposure), and, for the shadow denoiser
  *    (`../../denoise/`), the rank of the light in the light buffer `z` and the layer of the suns' mask it is taken into `w`;
- *  - `previous`: the extent in texels of the image before `xy` (the grid's where the size did not change), the history is read over;
+ *  - `previous`: the extent in texels of the image before `xy` (the grid's where the size did not change), the history is read over, and what the
+ *    history's light is multiplied by to be under this image's pre-exposure `z` (1 where the signal is not pre-exposed);
  *  - `rect`: the texels the pass works over, first column and row then one past the last (the grid whole by default; the shadow denoiser's, a light's screen rect), `lastRect` the rect the history was written over.
  */
 const LAYOUT = fieldLayout('DenoiseParams', [
@@ -52,6 +53,7 @@ export interface DenoiseParamsFields {
   spread: number
   frame: number
   exposure: number
+  historyExposure?: number
   light?: number
   slot?: number
   turn?: number
@@ -71,7 +73,12 @@ export function writeDenoiseParams(words: Float32Array, fields: DenoiseParamsFie
   )
   words.set([fields.frame, fields.exposure, fields.light ?? 0, fields.slot ?? 0], at.time)
   words.set(
-    [fields.previousWidth ?? fields.width, fields.previousHeight ?? fields.height, 0, 0],
+    [
+      fields.previousWidth ?? fields.width,
+      fields.previousHeight ?? fields.height,
+      fields.historyExposure ?? 1,
+      0,
+    ],
     at.previous,
   )
   words.set(fields.rect ?? [0, 0, fields.width, fields.height], at.rect)

@@ -29,6 +29,7 @@ import type { Worst } from './playWalk.ts'
 import { lawOf } from './ghostPasses.ts'
 import { blackByPlace } from './mirrorBlack.ts'
 import type { Sheets } from './ghostSheet.ts'
+import { askedCases } from './caseNames.ts'
 
 /** The shares of a motion's path it is read at in motion, each taken to a whole twelfth of a
  *  second — an image at 12, 60 and 120 a second, at 30 where it is a sixth. */
@@ -158,13 +159,15 @@ async function beforePlays(
   return { law, signature, black, quality, presence }
 }
 
-/** What a run asks: its chart by its id, its regime, the quality preset its worlds open at, and
- *  the contact sheets written as each case ends (`sheets`, none: none built). */
+/** What a run asks: its chart by its id, its regime, the quality preset its worlds open at, the
+ *  contact sheets written as each case ends (`sheets`, none: none built), and the cases it plays
+ *  alone (`only`, `askedCases`). */
 type RunAsk = {
   id: string
   regime: Regime
   preset: QualityPreset
   sheets: Sheets | null
+  only: readonly string[] | null
 }
 
 /** The proof's reading of a chart in a regime (`readChart`), the runtime of the world opened last
@@ -181,7 +184,7 @@ export async function run(ask: RunAsk) {
 /** The reading of chart `id` in `regime` at `preset`, `runtime` the runtime of the world opened
  *  last. */
 async function readChart(
-  { id, regime, preset, sheets }: RunAsk,
+  { id, regime, preset, sheets, only }: RunAsk,
   runtime: () => WebgpuPagesRuntime | undefined,
 ) {
   const { plan, size, scaleStep } = regime
@@ -193,7 +196,7 @@ async function readChart(
   const normal = dressed.motions[MOTIONS[0]]!
   const final = normal.at(normal.seconds)
   const rest = { size, final, step: 1000 / plan[0]!.cadence, preset }
-  const cases = casesOf(plan, dressed)
+  const cases = askedCases(casesOf(plan, dressed), only, regime.name)
   const { law, signature, black, quality, presence } = await beforePlays(
     chart,
     dressed,

@@ -26,7 +26,8 @@ import { encodeWaterLevels, waterLevelGroups } from '../levels.ts'
 import { imageRipples } from '../ripples/ripples.ts'
 import { causticKit, type CausticKit } from './causticKit.ts'
 import { waterCausticsOn } from './causticsLent.ts'
-import { planCaustics, type CausticPlan, type CausticView } from './causticPlan.ts'
+import { planCaustics, type CausticPlan } from './causticPlan.ts'
+import { noFeet, type CausticView } from './causticBasins.ts'
 import {
   CAUSTIC_DRAW_BINDINGS as D,
   CAUSTIC_MAP_FLOATS,
@@ -185,6 +186,7 @@ function makeHeld(device: GPUDevice, kit: CausticKit): Held {
     view: planned,
     waves: new Float32Array(0),
     origin: new Float64Array(2),
+    feet: noFeet(),
     sent: {
       map: new Float32Array(CAUSTIC_MAP_FLOATS),
       view: new Float32Array(CAUSTIC_VIEW_FLOATS),
@@ -358,7 +360,10 @@ export function planImageCaustics(
   image.height = rt.gpu.targetSize[1]
   image.fadeDepth = readThinWaterSetting(rt, 'thinWaterCausticsDepth')
   image.depth = depth
-  if (!planCaustics(held, image)) return
+  const planned = planCaustics(held, image)
+  // The plan alone reads the scene's items: none is held past it, by a view that plans no other.
+  image.items = NO_IMAGE.items
+  if (!planned) return
   sendPlan(held)
   held.planned = rt.run.frame
 }
@@ -381,8 +386,9 @@ export function encodeCaustics(rt: WebgpuPagesRuntime, encoder: GPUCommandEncode
 /** The caustics a view holds given back. Whether it held any. */
 export const releaseCaustics = views.release
 
-/** Gives back what every view of `rt` holds of the caustics once they are off or the world holds no water: read each
- *  image, whether it plans any or not. Water out of the image, or a sun not projected, keeps them for its return. */
+/** Gives back what every view of `rt` holds of the caustics once they are off: read each image of a world that holds water,
+ *  whether it plans any or not. Water out of the image, or a sun not projected, keeps them for its return; those of a water that left go with
+ *  the rest it held (`followWater`). */
 export function settleCaustics(rt: WebgpuPagesRuntime) {
   if (!holding.has(rt) || waterCausticsOn(rt)) return
   holding.delete(rt)

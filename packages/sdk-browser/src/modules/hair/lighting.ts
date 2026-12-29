@@ -5,6 +5,7 @@ import { ensureSet, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { HairVelocityInputs } from '../../post/taa/velocity.ts'
+import { laidOverWater } from '../../post/taa/frameState.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -661,6 +662,58 @@ const PLACES: Record<string, HairCompositionPlace> = {
   afterTranslucentBeforeDepthOfField: 'afterTranslucent',
 }
 
+/** The strands' velocity, where the image measures one: the camera's alone at the depth of the samples the setting takes it from. The forward
+ *  raster keeps no list of samples a pixel for it to take its pick from: the strands keep the surfaces' velocity there. */
+function writeStrandsVelocity(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  { nodes, targets }: NonNullable<NonNullable<WebgpuPagesRuntime['gpu']['hair']>['record']>,
+) {
+  const { velocity } = rt.gpu
+  if (!velocity?.measured) return
+  const steps = velocityRun.begin(encoder)
+  const strands = velocityInputs
+  strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
+  strands.coverageThreshold = readHairStrandsSetting(
+    rt,
+    'hairVisibilityWriteVelocityCoverageThreshold',
+  )
+  strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
+  strands.depth = targets.hairOnlyDepthView
+  strands.coverageMap = targets.coverageView
+  strands.nodeIndex = targets.nodeIndexView
+  strands.nodes = nodes.nodeData
+  velocity.encodeHair(steps, strands)
+  steps.end()
+}
+
+/** What the composition reads of the strands (`LightingExtra.sources`), made again where a view it names moved. */
+function followSources(
+  set: Pick<LightingExtra, 'sources'> & { readonly image: GPUBuffer },
+  targets: {
+    readonly nodeIndexView: GPUTextureView
+    readonly coverageView: GPUTextureView
+    readonly hairOnlyDepthView: GPUTextureView
+  },
+  light: GPUTextureView,
+) {
+  const { sources } = set
+  if (
+    sources?.nodeIndexView === targets.nodeIndexView &&
+    sources.coverageView === targets.coverageView &&
+    sources.nearestDepth === targets.hairOnlyDepthView &&
+    sources.light === light
+  )
+    return sources
+  return (set.sources = {
+    image: set.image,
+    nodeIndexView: targets.nodeIndexView,
+    coverageView: targets.coverageView,
+    nearestDepth: targets.hairOnlyDepthView,
+    light,
+  })
+}
+
 /**
  * Lays the lit strands on `gpu.hdrView` where the setting `hairStrandsComposition` puts them, when `at` is that place, the fog
  * along the way to the strands taken in (the fog pass's own code) and the strands' velocity written where the temporal
@@ -683,25 +736,7 @@ export function composeHairStrands(
   const pipeline = fog && hairComposePipeline(device, fog.layout, fog.fogSphere, forward).get()
   if (!fog || !pipeline) return
   const { nodes, targets } = record
-  // The strands' velocity: the camera's alone at the depth of the samples the setting takes it from.
-  // The forward raster keeps no list of samples a pixel for the velocity to take its pick from: the strands keep the surfaces' velocity.
-  const velocity = gpu.velocity?.measured && !forward ? gpu.velocity : undefined
-  if (velocity) {
-    const steps = velocityRun.begin(encoder)
-    const strands = velocityInputs
-    strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
-    strands.coverageThreshold = readHairStrandsSetting(
-      rt,
-      'hairVisibilityWriteVelocityCoverageThreshold',
-    )
-    strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
-    strands.depth = targets.hairOnlyDepthView
-    strands.coverageMap = targets.coverageView
-    strands.nodeIndex = targets.nodeIndexView
-    strands.nodes = nodes.nodeData
-    velocity.encodeHair(steps, strands)
-    steps.end()
-  }
+  if (!forward) writeStrandsVelocity(rt, encoder, record)
   const size = view.inputs.size
   set.imageWords.u[0] = size[0]
   set.imageWords.u[1] = size[1]
@@ -712,19 +747,7 @@ export function composeHairStrands(
   // Lit only once the light is there: a forward raster still compiling leaves the strands to the next call.
   if (!light) return
   set.lit = false
-  if (
-    set.sources?.nodeIndexView !== targets.nodeIndexView ||
-    set.sources.coverageView !== targets.coverageView ||
-    set.sources.nearestDepth !== targets.hairOnlyDepthView ||
-    set.sources.light !== light
-  )
-    set.sources = {
-      image: set.image,
-      nodeIndexView: targets.nodeIndexView,
-      coverageView: targets.coverageView,
-      nearestDepth: targets.hairOnlyDepthView,
-      light,
-    }
+  const sources = followSources(set, targets, light)
   encodeHairComposition(
     device,
     encoder,
@@ -733,10 +756,11 @@ export function composeHairStrands(
     set.composeBinds,
     record.buffers.tiles,
     nodes,
-    set.sources,
+    sources,
     gpu.hdrView,
     size,
   )
+  laidOverWater(rt)
   // The strands written into the surfaces, for the passes that read them next.
   encodeHairGbufferOverride(
     device,

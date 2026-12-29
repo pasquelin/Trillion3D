@@ -3,7 +3,7 @@
  * group of `TREE_SPAN` member slots holds the rows of one cell.
  *
  * The tree has one member per row of each mesh's primitive (`../../../placement/roots/roots.ts`),
- * seated once, in the order of the full build (`placementOrder`), and appended in new groups by a
+ * seated once, in the order of the full build (`orderSteps`), and appended in new groups by a
  * growth. A partition's rows are seated parked, before any cell places them (`../../partition/rows.ts`),
  * and the cells that stream in take rows from each mesh's free list in any order. A row's place in
  * its mesh's numbering says nothing of where it lies, and no numbering of a mesh's rows can make a
@@ -259,7 +259,7 @@ export class TreeSeats {
 
   /** The members of slots `from` to `to` weighed together, before any is seated: a group they
    *  give one key wholly is that key's, its drawn rows counted in it; the drawn rows of a key left
-   *  among other rows listed in `left`. The build's members (`placementOrder`) and a growth's,
+   *  among other rows listed in `left`. The build's members (`orderSteps`) and a growth's,
    *  appended in new groups of their own (`joinPlacementTree`): weighed one by one as followed, a
    *  growth's first row would make its group its key's where it stands while the members after it,
    *  a loaded model's among them, pinned it unseen. */

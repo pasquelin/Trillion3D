@@ -12,6 +12,12 @@ import {
 import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 import { bindableBuffer } from '../../gpu/core/storageBuffer.ts'
 
+/** The textures made only where a pass reads them: the refraction mask, and the sun apart from the rest of the light. */
+export interface WaterExtraTextures {
+  masked: boolean
+  separate: boolean
+}
+
 /** A texture of the water pass, drawn into then read. */
 const waterTexture = (
   device: GPUDevice,
@@ -29,13 +35,14 @@ export const waterDepthCopy = (device: GPUDevice, width: number, height: number,
   })
 
 /** The textures of the water pass at the size of the render targets, which the passes attach beside them: the scene's
- *  colour at `1 / factor`, the water's depth, the mask, the water's surface, and the separated sun when `separate`. */
+ *  colour at `1 / factor`, the water's depth, the water's surface, and the mask and the separated sun
+ *  where a pass reads them (`masked`, `separate`). */
 export function waterTextures(
   device: GPUDevice,
   width: number,
   height: number,
   factor: number,
-  separate: boolean,
+  { masked, separate }: WaterExtraTextures,
 ) {
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
     full = { width, height }
@@ -49,7 +56,7 @@ export function waterTextures(
       full,
       attachmentUsage() | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
     ),
-    mask: texture('refraction mask', WATER_MASK_FORMAT),
+    mask: masked ? texture('refraction mask', WATER_MASK_FORMAT) : undefined,
     normals: texture('normals', WATER_NORMALS_FORMAT),
     specular: texture('specular', WATER_SPECULAR_FORMAT),
     sun: separate ? texture('sun', WATER_SUN_FORMAT) : undefined,
@@ -60,13 +67,13 @@ export function waterTextures(
 export const waterViews = (textures: ReturnType<typeof waterTextures>) => ({
   sceneColor: textures.sceneColor.createView(),
   waterDepth: textures.waterDepth.createView({ aspect: 'depth-only' }),
-  mask: textures.mask.createView(),
+  mask: textures.mask?.createView(),
   normals: textures.normals.createView(),
   specular: textures.specular.createView(),
   sun: textures.sun?.createView(),
 })
 
-/** The tiles' buffers: a bit a tile, the list and the grown one, the draws of both (`tileDraws`), the indirect draw's arguments (six vertices a tile), the arguments of
+/** The tiles' buffers: two bits a tile (it holds water; the sky is behind that water), the list and the grown one, the draws of both (`tileDraws`), the indirect draw's arguments (six vertices a tile), the arguments of
  *  the indirect dispatch a workgroup a listed tile (`csWaterDispatch`) and the count of the list as a uniform. */
 export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDown: number) {
   const buffer = (label: string, bytes: number, usage: number) =>
@@ -74,7 +81,7 @@ export function waterTileBuffers(device: GPUDevice, tilesAcross: number, tilesDo
   const tiles = tilesAcross * tilesDown
   const tileMask = buffer(
     'tile mask',
-    ceilDiv(tiles, 32) * 4,
+    ceilDiv(tiles, 32) * 8,
     GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   )
   const tileList = buffer('tile list', tiles * 4, GPUBufferUsage.STORAGE)

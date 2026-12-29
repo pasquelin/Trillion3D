@@ -74,6 +74,8 @@ export const WATER_WHOLE_QUARTERS = 3
 export const WATER_TILE_PIXELS = 8
 export const WATER_NORMALS_FORMAT: GPUTextureFormat = 'rgba16float'
 export const WATER_SPECULAR_FORMAT: GPUTextureFormat = 'rgba8uint'
+/** The format the water's normal is kept in for the next image: `x` and `z`, 16 bits each. */
+export const WATER_BED_FORMAT: GPUTextureFormat = 'r32uint'
 
 /** The reflection techniques as the fragment reads them (`thinWaterReflection`'s names). */
 export const WATER_REFLECTION_CODE = {
@@ -99,8 +101,12 @@ export const WATER_REFLECTION_CODE = {
  * layer of the projection's and the distance-field mask the forward sun is (`z`), and whether the scene is read where it was lit, with no copy
  * of it (`w`, `WaterFrame.tiled`): the depth read behind the water is then the scene's own, not yet linear; `refraction` how the bent ray is followed (`waterMet`): the way across the
  * image from one place it reads to the next, a share of the view's height (`x`), and the most places it reads (`y`);
- * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`); `strands` the pixels
- * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there.
+ * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`), what is told of the bed: 1 read at the nearest texel
+ * and its place told, 2 that it is shown alone (`w`, `waterPlaced`); `strands` the pixels
+ * (`xy` to `zw`, none where the end lies before the start) in which hair strands wrote the scene's depth after its pyramid was built, which bounds nothing there;
+ * `fogs` the fog laid on the scene's copy (`waterFogCopyWgsl.ts`): under the sky (`x`: 1 whole, 2 its light left to the fog's own textures, 0 none),
+ * over the surfaces (`y`), and the scale and the power of the share of the image those textures scatter (`zw`);
+ * `jitter` how far right and down the image is shifted, in its pixels (`xy`).
  */
 const FIELDS = [
   ['inverseViewProjection', 'mat4x4f'],
@@ -116,6 +122,8 @@ const FIELDS = [
   ['filters', 'vec4u'],
   ['refraction', 'vec4f'],
   ['strands', 'vec4f'],
+  ['fogs', 'vec4f'],
+  ['jitter', 'vec4f'],
   ...RIPPLE_FIELDS,
 ] as const
 const WATER_LAYOUT = fieldLayout('WaterParams', FIELDS)

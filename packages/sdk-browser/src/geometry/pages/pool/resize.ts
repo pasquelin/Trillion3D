@@ -3,14 +3,7 @@ import { ledgerReplacing } from '../../../gpu/core/deviceLedger.ts'
 import { grownByCopy } from '../../../gpu/core/tableGrowth.ts'
 import { evictResident } from './commit.ts'
 import { checkBudget, storageBufferCap } from '../../../session/memory/pools.ts'
-import {
-  copyHomes,
-  extendHomes,
-  freeHomes,
-  joinedSpan,
-  pageHomes,
-  type PageHomes,
-} from './homes.ts'
+import { extendHomes, joinedHomes, joinedSpan } from './homes.ts'
 import { createPlacement, poolBytes, type Placement, type RootSlots } from './placement.ts'
 import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
@@ -208,15 +201,14 @@ export function resizeGpuPages(
   const { device, resident } = context
   // The pages staged are installed into the pool as it is, before it is copied.
   context.install.flush()
-  // The homes as a copy: a buffer the device refuses leaves the pool's homes as they were.
-  const homes = joinedHomes(context.homes, grown?.widths, context.released)
-  const { pageBytes, bytes } = layoutOf(context, slots, grown, roots, most, homes?.bytes)
-  if (joinsInPlace(context, homes, pageBytes, bytes)) {
-    context.homes = homes
+  if (joinsInPlace(context, slots, grown, roots, most)) {
     context.slots = slots
     context.roots = roots
     return []
   }
+  // The homes as a copy: a buffer the device refuses leaves the pool's homes as they were.
+  const homes = joinedHomes(context.homes, grown?.widths, context.released)
+  const { pageBytes, bytes } = layoutOf(context, slots, grown, roots, most, homes?.bytes)
   const old = context.placement
   const { units, rootUrls } = context
   const placement = createPlacement({
@@ -253,39 +245,27 @@ export function resizeGpuPages(
   return evicted
 }
 
-/** Whether a layout in `bytes` of the widest page `pageBytes` only joins the pages `homes` adds to
- *  the pool's (`joinedHomes`, none let go): the buffer and the widest page kept, the catalogue held
- *  before and after, so every streaming page keeps its home and none moves. The allocator then takes
- *  `homes` in place (`Placement.grow`): a scene whose meshes land one after the other — a terrain's
- *  ~1800 levels (#1677) — never places every page held again at each join. */
-const joinsInPlace = (
+/** Whether the layout asked only joins the pages of `grown` to the pool's — none, where the pool
+ *  houses them already: another placement of a mesh it holds —, and it is done: the buffer
+ *  and the widest page kept, the catalogue held before and after, no streaming page moves. The new
+ *  homes join the pool's own once they are known to fit: a scene whose meshes land one after the
+ *  other (#1677) neither places every page held again at each join, nor copies every home (#1606). */
+function joinsInPlace(
   context: GpuPageContext,
-  homes: PageHomes | undefined,
-  pageBytes: number,
-  bytes: number,
-): homes is PageHomes =>
-  !!homes &&
-  !context.released.size &&
-  bytes === context.buffer.size &&
-  pageBytes === context.pageBytes &&
-  context.placement.grow(homes)
-
-/** The pool's `homes` with those of the streaming pages `released` names holes (`freeHomes`) and
- *  the homes of those `widths` names in them or behind (`extendHomes`), as a copy: `homes` itself is
- *  the held layout's, handed back as it is where neither changes it. None where they span no byte —
- *  every page let go —, as `pageHomes` makes none: slots of the widest hold such a catalogue, never
- *  a buffer of no bytes, which no storage binding takes. */
-function joinedHomes(
-  homes: PageHomes | undefined,
-  widths: ReadonlyMap<string, number> | undefined,
-  released: ReadonlySet<string>,
+  slots: number,
+  grown: GrownPages | undefined,
+  roots: RootSlots,
+  most: number | undefined,
 ) {
-  if (!widths?.size && !released.size) return homes
-  if (!homes) return widths && pageHomes(widths)
-  const joined = copyHomes(homes)
-  freeHomes(joined, released)
-  if (widths) extendHomes(joined, widths)
-  return joined.bytes > 0 ? joined : undefined
+  const { homes, buffer, placement } = context,
+    widths = grown?.widths
+  if (!homes || context.released.size) return false
+  const span = joinedHomeBytes(context, widths),
+    { pageBytes, bytes } = layoutOf(context, slots, grown, roots, most, span)
+  if (span === undefined || span > buffer.size || bytes !== buffer.size) return false
+  if (pageBytes !== context.pageBytes || !placement.grow(homes)) return false
+  if (widths?.size) extendHomes(homes, widths)
+  return true
 }
 
 /** The bytes the homes of the pool `context` holds would span with those `widths` names joined, the

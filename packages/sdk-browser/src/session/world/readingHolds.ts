@@ -3,14 +3,16 @@
  * by one, by the box each draws in the world and the stand-in shown for it (`MeshStandIn`): a mesh
  * whose box the view's test `holds` keeps — ahead and bare, or ahead nearer than its stand-in
  * strays by a pixel (`veilHoldsBox`, `viewBand.ts`) — holds it, one whose box is not known holds it
- * too, the others land after the first image, which shows their stand-ins or none of them yet.
+ * too, the others land after the first image, which shows their stand-ins or none of them yet. One
+ * whose stand-in strays by nothing (0), drawn under the pixel error of the mesh's own cut, holds
+ * nothing, however near (#1606).
  *
  * Cost: O(placements) per mesh read, no allocation.
  */
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { geometryBox } from './meshRecords.ts'
-import { instanceWorld } from './poses/poseSeat.ts'
+import { instanceWorld } from './poses/instanceWorld.ts'
 import { loadPriorityOf } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { LOAD_PRIORITY } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts'
@@ -21,8 +23,8 @@ import { maxStretch } from '../../../../math/src/projection/projectionOracles.ts
 export type BoxHolds = (box: ArrayLike<number>, standIn?: number) => boolean
 
 /** A mesh's stand-in: the geometric error, in the mesh's own units, of the simplified version of
- *  `mesh` shown while its own cut is on its way — a coarse version cut at once —; undefined while
- *  none is shown. `readingHolds` scales it by the largest placement, read with the box. */
+ *  `mesh` shown while its own cut is on its way, 0 for one whose levels the pixel error picks as it
+ *  does the cut's (`cuts.ts`, `standInFor`); undefined while none is shown. `readingHolds` scales it by the largest placement, read with the box. */
 export type MeshStandIn = (mesh: Mesh) => number | undefined
 
 /** No mesh has a stand-in shown: each one ahead holds the first image till its cut lands. */
@@ -99,10 +101,11 @@ export function readingHolds(
     if (mesh._alive === false) continue
     if (only && !only(mesh)) continue
     if (!holds) return true
+    const error = standIn(mesh)
+    if (error === 0) continue
     const priority = loadPriorityOf(mesh)
     if (priority <= LOAD_PRIORITY.critical) return true
     if (priority >= LOAD_PRIORITY.deferred) continue
-    const error = standIn(mesh)
     if (error === undefined) {
       if (!meshWorldBox(mesh, box) || holds(box)) return true
     } else if (!meshWorldBox(mesh, box, stretch) || holds(box, error * stretch[0])) return true
