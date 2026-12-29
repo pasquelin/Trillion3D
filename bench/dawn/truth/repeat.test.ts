@@ -3,7 +3,15 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
-import { busyOf, camerasOf, drawArgs, processesBusy, repeatOptions, spreadOf } from './repeat.ts'
+import {
+  busyOf,
+  camerasOf,
+  drawArgs,
+  folderOf,
+  processesBusy,
+  repeatOptions,
+  spreadOf,
+} from './repeat.ts'
 
 const image = (rgba: number[], width = rgba.length / 4) => ({
   width,
@@ -87,4 +95,9 @@ test('run.ts is handed an absolute truth folder: it runs from the repository roo
   assert.equal(dir, resolve('out', 'idle-1'))
   assert.deepEqual(args.slice(1, 4), ['page', '--scenario', 's'])
   assert.equal(args.at(-1), '--dirty')
+})
+
+test('a scenario given as a file names its folder by its own name, never by its path', () => {
+  assert.equal(folderOf({ page: 'a-page', scenario: 'orbit' }), 'a-page-orbit')
+  assert.equal(folderOf({ page: 'a-page', scenario: '/some/where/views.json' }), 'a-page-views')
 })
