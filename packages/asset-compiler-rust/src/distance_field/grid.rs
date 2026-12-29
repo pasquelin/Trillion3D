@@ -66,6 +66,25 @@ fn mip0_bricks(size: Vec3, settings: &DistanceFieldSettings) -> [usize; 3] {
     size.map(|s| round(s * per_unit / unique).clamp(1, most) as usize)
 }
 
+/// `settings` with the density the longest axis of the box `low, high` (centimetres) is held to by the
+/// most bricks the resolution allows: the same voxel on every axis. At the density asked, an HLOD
+/// cell — hundreds of metres wide — is held to the most bricks on each axis apart: a district's cell
+/// 1.9 km wide and 18 m high had voxels 15 m long and 14 cm high, eighteen bricks where one holds its height.
+pub(super) fn even_settings(
+    low: Vec3,
+    high: Vec3,
+    settings: &DistanceFieldSettings,
+) -> DistanceFieldSettings {
+    let longest = size(low, high).into_iter().fold(0.0, f64::max);
+    let voxels = (most_bricks(settings) * DISTANCE_FIELD_UNIQUE_BRICK) as f64;
+    let mut even = *settings;
+    // Two centimetres at least, as the field's box: a flat cell divides by no zero.
+    even.density = settings
+        .density
+        .min(voxels / (longest.max(2.0 * LEAST_HALF_EXTENT) * settings.scale));
+    even
+}
+
 /// The tiles a mesh's field is built as, each a box `low, high` (centimetres) and the settings it
 /// is built at, ordered `x` fastest, then `y`, then `z`; one tile, the mesh's box and settings
 /// unchanged, when no axis of the field it would have is coarser than `DISTANCE_FIELD_TILE_VOXEL`.
