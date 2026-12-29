@@ -176,21 +176,21 @@ const ordered = (node: Object3D | undefined) => (node?.renderOrder ?? 0) !== 0
 
 /** Whether root `rank`, written, may say otherwise of its offsets: its reach follows its scale, and a body that moves carries it
  *  or no more (`carriedByMovingBody`). */
-function saysOtherwise(rt: WebgpuPagesRuntime, rank: number) {
+function saysOtherwise(rt: WebgpuPagesRuntime, rank: number, asked: Carried) {
   const root = rt.layout.selectionRoots[rank],
     row = rt.vis.rootOffsets.rowOf(rank)
   if (!root || root.left) return !!row
   if (row?.most) return true
   const node = rootSource(root)
-  if (node === carriedNode.node) return carriedNode.carried !== !!row?.carried
-  carriedNode.node = node
-  carriedNode.carried = carriedByMovingBody(node)
-  return carriedNode.carried !== !!row?.carried
+  if (node === asked.node) return asked.carried !== !!row?.carried
+  asked.node = node
+  asked.carried = carriedByMovingBody(node)
+  return asked.carried !== !!row?.carried
 }
-/** The last node `saysOtherwise` asked of: an instanced mesh's roots, written together, ask once. */
-const carriedNode: { node: Object3D | undefined; carried: boolean } = {
-  node: undefined,
-  carried: false,
+/** The last node asked for what carries it: an instanced mesh's roots, written together, ask once. */
+interface Carried {
+  node: Object3D | undefined
+  carried: boolean
 }
 
 /** The roots written since the last image that may say otherwise of their offsets, read again. */
@@ -198,9 +198,10 @@ function followWritten(rt: WebgpuPagesRuntime) {
   const last = scanned.get(rt.vis.rootOffsets)!,
     to = rootsRevision()
   if (last.writes === to) return
+  const asked: Carried = { node: undefined, carried: false }
   let read = false
   const look = (rank: number) => {
-    if (!saysOtherwise(rt, rank)) return
+    if (!saysOtherwise(rt, rank, asked)) return
     readRoot(rt, rank)
     read = true
   }
@@ -214,7 +215,6 @@ function followWritten(rt: WebgpuPagesRuntime) {
     for (let each = 0; each < rt.layout.selectionRoots.length; each++) look(each)
     break
   }
-  carriedNode.node = undefined
   if (read) followBlendRecords(rt)
 }
 
