@@ -6,7 +6,7 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { SURFACE_ATLAS_RULES } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { createSurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { restartSurfaceAtlas, type SurfaceAtlasFrameState } from './frame.ts'
+import { demandSurfaceAtlas, restartSurfaceAtlas, type SurfaceAtlasFrameState } from './frame.ts'
 import { createLandingFollow } from './landingFollow.ts'
 import { createSurfaceFeedback } from './feedbackBuffer.ts'
 import { createSurfaceLighting } from './lighting/surfaceLighting.ts'
@@ -80,4 +80,21 @@ test('a list the rays wrote for the cache before the restart is dropped as it la
   await image(after)
   assert.ok(feedback.take(), 'the new cache’s own')
   feedback.dispose()
+})
+
+test('the first capture of a reference follows what lands from its first image, as each one after it does', () => {
+  const waiting = (reference: object | undefined) => {
+    const rt = {
+      ...arrived(7),
+      context: { reference, meshImprints: [{}] },
+      gpu: { device: fakeDevice().device },
+      layout: { ranksEpoch: 0 },
+      bounce: {},
+      run: { gate: NO_GATE },
+    } as never as WebgpuPagesRuntime
+    demandSurfaceAtlas(rt)
+    rt.surfaceAtlas!.landings.settled(7, false)
+    return rt.surfaceAtlas!.landings.waiting
+  }
+  assert.deepEqual([waiting({}), waiting(undefined)], [false, true])
 })
