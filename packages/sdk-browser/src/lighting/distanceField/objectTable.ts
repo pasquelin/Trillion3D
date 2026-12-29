@@ -132,21 +132,18 @@ const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark:
 export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
 
 /** Whether one of the roots that place `entry` — its root and those of `roots` that share it, the primitives of one mesh —
- *  wears a surface that gives light; while the image still shows one of them as it was (`ObjectTable.held`), what the record
- *  last took (`entry.emits`). */
+ *  wears a surface that gives light, as the image shows it: one it still shows as it was (`ObjectTable.held`) gives what the
+ *  record last took (`entry.emits`), whatever it is written to. */
 export function emitsOf(
   { held }: Pick<ObjectTable, 'held'>,
   { root, others, emits }: Pick<TrackedObject, 'root' | 'others' | 'emits'>,
   roots: readonly TrackedRoot[],
 ) {
-  let lit = false
   for (let k = others ? others.length : 0; k >= 0; k--) {
     const surface = (k ? roots[others![k - 1]] : root)?.worn?.surface
-    if (!surface) continue
-    if (held(surface)) return emits
-    lit ||= surfaceEmitsLight(surface)
+    if (surface && (held(surface) ? emits : surfaceEmitsLight(surface))) return true
   }
-  return lit
+  return false
 }
 
 /** Whether the flags, mark and draw distances of `root`, and the light it and the others of `roots` that place `entry` give, are
