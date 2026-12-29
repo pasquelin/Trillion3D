@@ -28,7 +28,7 @@ import {
   REFLECTION_HIT_MATERIAL_WORD,
   REFLECTION_HIT_MOVER,
 } from '../../lighting/rays/hit/constants.ts'
-import { REFLECTION_HIT_OWN, REFLECTION_HIT_SUN_WGSL } from './hitSunWgsl.ts'
+import { REFLECTION_HIT_OWN, REFLECTION_HIT_SUN, REFLECTION_HIT_SUN_WGSL } from './hitSunWgsl.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
 
 /** The bit of a hit's first word in the hits' buffer that says the trace met a triangle. */
@@ -39,10 +39,31 @@ const REFLECTION_HIT_STEPS_SHIFT = 1
  *  `../../lighting/rays/hit/constants.ts`) and the light of its own of one no imprint lights (`REFLECTION_HIT_OWN`), which a walk however long never sets. */
 const REFLECTION_HIT_STEPS_MASK =
   ~(REFLECTION_HIT_SHADED | REFLECTION_HIT_MOVER | REFLECTION_HIT_OWN) >>> 0
-/** The bits of the light of its own of the hit just met (`reflectionHitOwnLight`), into `own`: none where the hit shading lights such a hit instead. */
-const ownLightText = (lit: boolean) =>
-  `var own=0u;
- ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}`
+/** The walks of a ray and of the one its hit sends to the sun (`reflectionHitOwnLight`), `lit` where the hit shading may light such a hit instead: one place calls the walk,
+ *  for a program that holds it twice walks slower. Into `hit`, `steps` and `own`. */
+const walksText = (lit: boolean) =>
+  `var steps=0u;
+ var own=0u;
+ var cast=StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags);
+ var go=ray.go;
+ var toSun=false;
+ loop{
+  if(!go){break;}
+  let met=stTrace(cast);
+  go=false;
+  if(toSun){
+   if(met.hit||!stComplete){own&=~${REFLECTION_HIT_SUN}u;}
+  }else{
+   hit=met;
+   steps=stSteps;
+   ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
+   if((own&${REFLECTION_HIT_SUN}u)!=0u&&castsShadow(directLights.items[directLights.forwardRank-1u])){
+    cast=reflectionSunRay(cast.origin+R*hit.distance,hit.normal);
+    toSun=true;
+    go=true;
+   }
+  }
+ }`
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the imprints hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
@@ -195,10 +216,9 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  var hit:StHit;
  hit.normal=vec3f(0.0);
  hit.object=0xffffffffu;
- if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));}
+ ${walksText(lit)}
  let at=reflectionHitAt(coord);
- let steps=min(select(0u,stSteps,ray.go),${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
- ${ownLightText(lit)}
+ steps=min(steps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|(steps<<REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at+1u]=bitcast<u32>(hit.distance);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
