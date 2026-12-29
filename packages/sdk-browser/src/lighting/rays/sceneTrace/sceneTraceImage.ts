@@ -111,20 +111,47 @@ const roomPassed = new WeakSet<WebgpuPagesRuntime>()
 function poseBudget(rt: WebgpuPagesRuntime) {
   const file = rayTracingOf(rt)
   const placements = rt.layout.selectionRoots.length
-  const others = file ? sceneTraceWords(file, placements, rt.run.gpuSelection).table * 4 : 0
+  // The table with the least room for poses, so that their index is counted, and with the copy words where the session draws copies.
+  const others = file
+    ? sceneTraceWords(file, placements, rt.run.gpuSelection, 1, rt.vis.drawsCopies).table * 4
+    : 0
   const left = storageBufferCap(rt.gpu.device?.limits) - others
   return left < 4 ? 0 : floorPow2(Math.min(POSE_BYTES_MOST, left)) / 4
 }
 
-/** The placements of `ranks`, the nearest to the eye first. */
+/** The images a view keeps the choice of the poses for once it stops drawing, and those it chooses again after. */
+const CHOICE_KEPT = 4
+const CHOICE_AGE = 60
+
+/** The placements by distance, once a session's poses pass their room: the ranks read, the eye that chose, when, and when that eye drew last. */
+type NearChoice = {
+  from: readonly number[]
+  eye: Float64Array
+  chosen: number
+  drawn: number
+  near: readonly number[]
+}
+const nearHeld = new WeakMap<WebgpuPagesRuntime, NearChoice>()
+
+/** The placements of `ranks`, the nearest to the eye first. The views of a session share the poses, so that one eye alone chooses for all: that of a view
+ *  that stands still keeps the choice while it draws, chosen again now and then for what moves before it. */
 function nearestFirst(rt: WebgpuPagesRuntime, ranks: readonly number[]) {
   const roots = rt.layout.selectionRoots,
-    { eye } = rt.run.gate.cam
+    { eye } = rt.run.gate.cam,
+    { frame } = rt.run
+  const held = nearHeld.get(rt)
+  if (held?.from === ranks) {
+    const own = distanceSqVector3(held.eye, eye) === 0
+    if (own) held.drawn = frame
+    if (own ? frame - held.chosen < CHOICE_AGE : frame - held.drawn <= CHOICE_KEPT) return held.near
+  }
   const far = (rank: number) => distanceSqVector3(roots[rank].world.elements, eye, 12)
-  return ranks
+  const near = ranks
     .map((rank) => ({ rank, far: far(rank) }))
     .sort((a, b) => a.far - b.far || a.rank - b.rank)
     .map(({ rank }) => rank)
+  nearHeld.set(rt, { from: ranks, eye: Float64Array.from(eye), chosen: frame, drawn: frame, near })
+  return near
 }
 
 /** @internal The placements of `ranks` whose poses the table has room for, all of them or the nearest, and the words they take (`posesWithin`). */

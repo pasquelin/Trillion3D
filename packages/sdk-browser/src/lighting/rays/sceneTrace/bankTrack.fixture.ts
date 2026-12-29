@@ -19,5 +19,5 @@ export function trackOfKeys(keys: readonly (readonly BankKey[])[]) {
     pool: new Float32Array([...inverse, ...keys.flat(2)]),
   }
   const banks: AnimationBanks = { ...decoded, clock: createBankClock(decoded) }
-  return { banks, item: 0, entry: 0, posed: 0 }
+  return { banks, item: 0, entry: 0, mark: 0 }
 }

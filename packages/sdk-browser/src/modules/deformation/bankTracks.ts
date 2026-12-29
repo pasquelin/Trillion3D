@@ -82,7 +82,7 @@ const trackRecord = (banks: AnimationBanks, item: number): Deformed => ({
  *  floats start among all of them, and each item's track; the table the bank pass reads; whether
  *  the last image blended the keys. */
 type TrackTable = {
-  tracks: { banks: AnimationBanks; item: number; entry: number; posed: number }[]
+  tracks: { banks: AnimationBanks; item: number; entry: number; posed: number; mark: number }[]
   joined: AnimationBanks[]
   starts: number[]
   firsts: Map<AnimationBanks, number[]>
@@ -122,7 +122,7 @@ function joinBanks(t: TrackTable, frame: DeformationFrame, banks: AnimationBanks
     table[row + BANK_TRACK.keys] = t.floats + keysAt
     tableFloats[row + BANK_TRACK.rate] = rate
     ranks[item] = tracks.length
-    tracks.push({ banks, item, entry: first + item, posed: Number.NaN })
+    tracks.push({ banks, item, entry: first + item, posed: Number.NaN, mark: 0 })
   }
   t.joined.push(banks)
   t.starts.push(t.floats)
@@ -184,13 +184,15 @@ function posedOtherwise(t: TrackTable, rank: number) {
   return t.interpolate !== t.blendPosed || banks.clock.time[item] !== posed
 }
 
-/** This image's blend and each track's second kept as those it was posed at, once every root has
- *  played (`posedOtherwise` reads the last image's). */
+/** This image's blend and each track's second kept as those it was posed at, its mark another where
+ *  they are, once every root has played (`posedOtherwise` reads the last image's). */
 function keepPoses(t: TrackTable) {
   const { tracks } = t
-  t.blendPosed = t.interpolate
-  for (let i = 0; i < tracks.length; i++)
+  for (let i = 0; i < tracks.length; i++) {
+    if (posedOtherwise(t, i)) tracks[i].mark++
     tracks[i].posed = tracks[i].banks.clock.time[tracks[i].item]
+  }
+  t.blendPosed = t.interpolate
 }
 
 /** A view a banked root's state is decided for (`play`): its eye, the square of its projection's

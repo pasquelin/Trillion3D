@@ -25,9 +25,9 @@ import { jointReaches, writeNodeReaches } from './sceneTraceReaches.ts'
 type KeptPose = {
   sets: Uint32Array | undefined
   gpu: boolean
-  /** How far the track it plays carries each joint, and the second it was posed at. */
+  /** How far the track it plays carries each joint, and the mark it was posed at. */
   track: TrackReaches | undefined
-  posed: number
+  mark: number
   at: number
   words: Uint32Array
   image: number
@@ -109,7 +109,7 @@ function keepReaches(
         sets,
         gpu,
         track,
-        posed: Number.NaN,
+        mark: Number.NaN,
         at: -1,
         words: new Uint32Array(words + nodes),
         image: 0,
@@ -166,9 +166,9 @@ function poseOf(
   if (held.holdWaves) keepWaves(held, rank, used)
   keepReaches(held, rank, deformation, { used, words, nodes, gpu }, track)
   const kept = held.kept.get(rank)!
-  if (played && kept.posed !== played.posed) {
+  if (played && kept.mark !== played.mark) {
     held.played = true
-    kept.posed = played.posed
+    kept.mark = played.mark
   }
   if (gpu) {
     const k = 3 * held.copied++

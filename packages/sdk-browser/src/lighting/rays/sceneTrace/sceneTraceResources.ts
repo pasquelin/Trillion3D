@@ -160,8 +160,9 @@ function shapeOf(
   out.cells = cells
   out.instances = kept?.cells === cells ? Math.max(kept.instances, instances) : instances
   out.copies = copies || !!kept?.copies ? room : 0
-  // The poses' room grows by powers of two, as the placements': a pose that grows a little makes nothing again.
-  out.poses = Math.max(kept?.poses ?? 0, poses ? nextPow2(poses) : 0)
+  // The poses' room grows by powers of two, as the placements': a pose that grows a little makes nothing again. A table made again for more
+  // placements takes the poses it is asked alone: what the binding leaves them is less.
+  out.poses = Math.max(kept?.placements === room ? kept.poses : 0, poses ? nextPow2(poses) : 0)
   return out
 }
 
@@ -175,7 +176,8 @@ export const sceneTraceWords = (
   placements: number,
   world?: TracedWorld,
   poses = 0,
-): SceneTraceWords => tableWords(file, shapeOf(file, placements, world, undefined, false, poses))
+  copies = false,
+): SceneTraceWords => tableWords(file, shapeOf(file, placements, world, undefined, copies, poses))
 
 const tableWords = (file: RayTracing, shape: TableShape): SceneTraceWords => ({
   geometry: geometryBases(file).vectors * 4,
