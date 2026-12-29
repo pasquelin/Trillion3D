@@ -72,11 +72,12 @@ function sameWords(poses: Uint32Array, at: number, kept: Uint32Array, count: num
   return true
 }
 
-/** Whether the pose of `words` words of `poses` at `at` differs from `last` past its waves and their reach. */
+/** Whether the pose of `words` words of `poses` at `at` differs from `last` past its waves and how far it
+ *  reaches, which they are a part of: what else it reaches by, its palette and its weights, is among the words compared. */
 function stirs(poses: Uint32Array, at: number, last: Uint32Array, words: number) {
   const waves = words - poses[at + POSE_AT.waves] * WAVE_FLOATS
   for (let k = 0; k < waves; k++)
-    if (k !== POSE_AT.waveReach && poses[at + k] !== last[k]) return true
+    if (k !== POSE_AT.waveReach && k !== POSE_AT.reach && poses[at + k] !== last[k]) return true
   return false
 }
 
@@ -146,6 +147,8 @@ function keepWaves({ kept, poses }: PosesHeld, rank: number, used: number) {
   const from = poseWavesAt(last[joints], last[targets]) + POSE_WORLD_FLOATS
   poses.set(last.subarray(from, from + last[waves] * WAVE_FLOATS), used + from)
   poses[used + POSE_AT.waveReach] = last[POSE_AT.waveReach]
+  // Its whole reach holds theirs, never less than where they were held: positive floats, in the order of their words.
+  poses[used + POSE_AT.reach] = Math.max(poses[used + POSE_AT.reach], last[POSE_AT.reach])
 }
 
 /** The pose of the placement `rank`, whose run-time tree is `tree`, written after the poses `held` holds, its palette's copy noted
