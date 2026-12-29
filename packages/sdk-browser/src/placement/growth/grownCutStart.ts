@@ -7,6 +7,7 @@ import {
 } from '../../geometry/dag/pack/packCapacity.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
 import { seatSteps } from '../../frame/prepare/worldSeats.ts'
 import { runInSlices } from '../../frame/scheduling.ts'
@@ -164,6 +165,9 @@ const ROOMS = [
   { times: 1, ahead: false },
 ]
 
+/** The share of the bytes held at a refusal under which the device is asked the room again. */
+const FREED = 3 / 4
+
 /** The capacity a cut over `roots` is packed at in the room `times`, `ahead` (`ROOMS`): so many
  *  times the pages and placements of the session's roots it keeps, `kept`, and those of `roots` at
  *  least — a root let go for good holds no room —, nodes in the pages' proportion, and room for the
@@ -223,14 +227,18 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
     createSessionCut(rt, rt.gpu.device!, roots, capacity)
       .then((result) => ({ ...result, error: undefined as unknown }))
       .catch((failure: unknown) => ({ cut: undefined, refused: 'creation failed', error: failure }))
+  const bytesHeld = () => gpuDeviceLedgerOf(rt.gpu.device)?.bytes ?? 0
+  // Refused for good, a room would leave every later join a whole cut of its own.
+  if (growth.refusedRoom && bytesHeld() < growth.refusedRoom.bytes * FREED)
+    growth.refusedRoom = undefined
   let attempt: Partial<Awaited<ReturnType<typeof make>>> = {}
   for (const [k, room] of ROOMS.entries()) {
     const capacity = grownCutCapacity(kept, roots, room)
     // A room the device refused is not asked again; the last, the roots' own, always is.
-    if (k < ROOMS.length - 1 && capacity.pages >= (growth.refusedPages ?? Infinity)) continue
+    if (k < ROOMS.length - 1 && capacity.pages >= (growth.refusedRoom?.pages ?? Infinity)) continue
     attempt = await make(capacity)
     if (attempt.cut || stopped(rt)) break
-    if (!room.ahead) growth.refusedPages = capacity.pages
+    if (!room.ahead) growth.refusedRoom = { pages: capacity.pages, bytes: bytesHeld() }
   }
   const { cut, refused, error } = attempt
   // The loaded cells' actors take its slots before it takes its place, between the images the running

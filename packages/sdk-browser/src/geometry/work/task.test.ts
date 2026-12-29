@@ -91,6 +91,17 @@ test("a stand-in's flat faces are its own coarsest triangles': a quad lying on i
   assert.deepEqual(w.flush(), [0, 1], 'the quad over the ground')
 })
 
+// The roots of a mesh lay a grid of twelve cells over it: a ledge narrower than one had no plane, and
+// a decal on it fought it until the mesh's own cut landed. Mutant, red: the roots' faces.
+test("the flat faces of a small mesh's stand-in are the mesh's own", async () => {
+  const drawn = drawnTriangles(geometry.sphere(1, 90, 45), 'triangles')!
+  const { answer } = await runPageTask(
+    requete({ op: 'cut', source: packDrawn(drawn, false, true), standIn: true, transient: true }),
+  )
+  assert.ok(answer.ok)
+  assert.deepEqual(answer.cut!.flatFaces, flatFaces(drawn.positions, drawn.indices))
+})
+
 // A static surface is cut once, with its levels (`session/world/cuts.ts`): that cut makes its tree,
 // where it was left to a first cut on one level that no longer comes (#1606). Mutant: the tree
 // skipped for a cut with levels — the mesh never met by a ray.

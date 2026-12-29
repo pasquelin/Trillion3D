@@ -59,6 +59,11 @@ test('a join that fits the room moves no page and places none held again', async
     assert.ok(walked <= 1, `join ${k}: a table of ${walked} walked`)
     await cache.load(`j${k}`)
   }
+  // Another placement of a mesh the pool holds brings no page: nothing is placed again either.
+  asked = 0
+  const none = { pageBytes: WIDE, widths: new Map<string, number>() }
+  assert.deepEqual(await cache.resize(HELD + JOINS, none, undefined, MOST), [])
+  assert.ok(asked <= JOINS, `${asked} pages read for none joined`)
   Map.prototype[Symbol.iterator] = walk
   assert.equal(cache.buffer, buffer, 'the buffer kept')
   assert.equal(buffers.length, made, 'no buffer made')
