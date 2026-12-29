@@ -102,6 +102,8 @@ export type PoseState = {
   drawnFrom: WeakMap<Object3D, DrawnFrom>
   /** Where each composed parent stood as its children's rows were written, while it stands there. */
   linkedAt: WeakMap<Object3D, Float64Array>
+  /** The rows each composed instanced mesh was linked at (`poseInstances.ts`, `linkStands`). */
+  linkedRows: WeakMap<Object3D, readonly unknown[]>
   /** The meshes whose rows a composed parent left behind the image, till they are written. */
   stale: WeakSet<Object3D>
   /** The nodes written hidden whatever their chain: a copy the change set that brought it took
