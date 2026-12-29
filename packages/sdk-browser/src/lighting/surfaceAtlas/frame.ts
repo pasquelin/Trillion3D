@@ -593,12 +593,12 @@ function forgetCache(state: SurfaceAtlasFrameState) {
 
 /** The surface atlas of `rt` begun again as its first image finds it, its atlases and its kernels kept: no page captured, no light
  *  begun, every clock at its start (`restartLight`). */
-export function restartSurfaceAtlas(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas'>) {
+export function restartSurfaceAtlas(rt: WebgpuPagesRuntime) {
   const state = rt.surfaceAtlas
   if (!state?.atlases) return
   state.gpuDriven?.reset()
   state.atlases.cleared = false
-  state.landings = createLandingFollow()
+  state.landings = createLandingFollow(landedSoFar(rt))
   forgetCache(state)
   if (state.lighting) restartLighting(state.lighting)
 }

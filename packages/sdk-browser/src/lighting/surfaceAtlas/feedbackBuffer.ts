@@ -275,6 +275,18 @@ function createFeedbackBuffer(device: GPUDevice) {
 /** What a copy of the list was taken for: its buffer's elements, and the cache's number then (`generation`). */
 type FeedbackTaken = { readonly bufferSize: number; readonly generation: number }
 
+/** The copies' tags of one feedback: the one of a copy of `bufferSize` elements (`of`), made again only where it changed — an image
+ *  allocates none —, and the caches counted by the resets (`now`): the imprints a list taken before one names are another cache's. */
+function feedbackTaken() {
+  let tag: FeedbackTaken = { bufferSize: 0, generation: 0 }
+  return {
+    now: () => tag.generation,
+    of: (bufferSize: number) =>
+      bufferSize === tag.bufferSize ? tag : (tag = { ...tag, bufferSize }),
+    reset: () => void (tag = { ...tag, generation: tag.generation + 1 }),
+  }
+}
+
 /** The ring the compacted list is read back through, handing each list that came back to `received`, in the order of its values where
  *  `ordered`; one taken for a cache made again since (`now`) is dropped as it lands. */
 function createFeedbackRing(
@@ -302,13 +314,8 @@ export function createSurfaceFeedback(device: GPUDevice, ordered = false) {
   const rays = createFeedbackBuffer(device)
   let latest: Feedback | undefined
   let active = false
-  /** Counts the resets: the imprints a list taken before one names are another cache's. */
-  let taken: FeedbackTaken = { bufferSize: 0, generation: 0 }
-  const now = () => taken.generation
-  const ring = createFeedbackRing(device, ordered, now, (feedback) => (latest = feedback))
-  /** What a copy of `bufferSize` elements is taken for, made again only where it changed: an image allocates none. */
-  const takenFor = (bufferSize: number) =>
-    bufferSize === taken.bufferSize ? taken : (taken = { ...taken, bufferSize })
+  const taken = feedbackTaken()
+  const ring = createFeedbackRing(device, ordered, taken.now, (feedback) => (latest = feedback))
   return joined({
     /** The buffer of the image `begin` made ready, none where the image writes no feedback. */
     get buffer() {
@@ -334,7 +341,7 @@ export function createSurfaceFeedback(device: GPUDevice, ordered = false) {
      *  feedback clock moved on. */
     end(encoder: GPUCommandEncoder, cache: SurfaceAtlas) {
       const now = rays.held
-      const staging = active && now && ring.take(takenFor(now.elements), compaction.bytes)
+      const staging = active && now && ring.take(taken.of(now.elements), compaction.bytes)
       if (!staging) return
       compaction.encode(encoder, staging)
       advanceFeedbackFrame(cache)
@@ -349,7 +356,7 @@ export function createSurfaceFeedback(device: GPUDevice, ordered = false) {
     reset() {
       rays.reset()
       compaction.reset()
-      taken = { ...taken, generation: taken.generation + 1 }
+      taken.reset()
       latest = undefined
       active = false
     },
