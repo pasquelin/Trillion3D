@@ -23,7 +23,9 @@ export const REFLECTION_HIT_OWN =
 /** The last bits of the distance of a hit that say the image its ray to the sun was cast in (`reflectionSunStamp`). */
 const STAMP_MASK = 0x3f
 /** How far the answers of the texels that cast are sought, in casts each way (`reflectionHitSunShare`). */
-const FARTHEST_CASTS = 5
+const FARTHEST_CASTS = 3
+/** The grid texels from one that casts a ray to the sun to the next, each way: the walk of such a ray costs a mirror ray's. */
+const CAST_SIDE = 4
 /** How far from a hit's own distance, over it, an answer's may be. */
 const FARTHEST_DEPTH = 0.2
 /** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
@@ -33,7 +35,7 @@ const SUN_MARGIN = 2
  * THE LIGHT OF ITS OWN OF A HIT NO IMPRINT LIGHTS: an object too small on the screen to hold an imprint — a pebble, a blade of grass far from the eye — would show the sky's light alone
  * (`reflectionUncardedLight`), a sunlit ground covered with them almost black. The trace of the rays (`traceSceneHit`), for the hits on such objects the screen does not show
  * (`reflectionHitOwnLight`), keeps their base colour — none where a map, a graph or the vertices colour them, which no ray reads: the average albedo then stands for it — and whether a shadow ray reaches the forward
- * sun (`directLights.forwardRank`), none cast where the face turns away, one grid texel in four casting for those around; the answer (`traceScene`) lights them by both (`reflectionHitOwn`) where no imprint did. The other hits cost
+ * sun (`directLights.forwardRank`), none cast where the face turns away, one grid texel in sixteen casting for those around; the answer (`traceScene`) lights them by both (`reflectionHitOwn`) where no imprint did. The other hits cost
  * the size test. The program that lists it lists the scene trace, the light of a ray (`reflectionOnScreen`), the reflection's view and the lights.
  */
 export const REFLECTION_HIT_SUN_WGSL = wgslBlock(
@@ -84,9 +86,9 @@ fn reflectionFacesSun(N:vec3f)->bool{
  let rank=directLights.forwardRank;
  return rank!=0u&&dot(N,directLights.items[rank-1u].directionCone.xyz)<0.0&&!hasLightPattern(directLights.items[rank-1u]);
 }
-/** Whether the hit of the grid texel coord, own its marks, casts a ray to the sun: one texel in four, both ways, under a sun that casts shadows. */
+/** Whether the hit of the grid texel coord, own its marks, casts a ray to the sun: one texel in ${CAST_SIDE} each way, under a sun that casts shadows. */
 fn reflectionCastsToSun(own:u32,coord:vec2u)->bool{
- return (own&(REFLECTION_SUN_LIT|REFLECTION_SUN_KNOWN))==REFLECTION_SUN_LIT&&all((coord&vec2u(1u))==vec2u(0u))&&castsShadow(directLights.items[directLights.forwardRank-1u]);
+ return (own&(REFLECTION_SUN_LIT|REFLECTION_SUN_KNOWN))==REFLECTION_SUN_LIT&&all(coord%${CAST_SIDE}u==vec2u(0u))&&castsShadow(directLights.items[directLights.forwardRank-1u]);
 }
 /** The ray to the forward sun from the point at of normal N, from the eye: it meets the objects the culling leaves out too, for the mirror's ray met this one all the same. */
 fn reflectionSunRay(at:vec3f,N:vec3f)->StRay{
@@ -116,15 +118,16 @@ fn reflectionHitSunShare(coord:vec2u,record:u32)->f32{
  if((record&REFLECTION_SUN_LIT)==0u){return 0.0;}
  if(!castsShadow(directLights.items[directLights.forwardRank-1u])){return 1.0;}
  let distance=max(bitcast<f32>(reflectionHits[reflectionHitAt(coord)+1u]),1.0e-6);
- // The texels that cast lie at even places: the nearest ones, then, where none of them did, those farther.
- let near=coord/2u;
+ // The texels that cast lie at the multiples of ${CAST_SIDE}: the nearest ones, then, where none of them did, those farther.
+ let near=coord/${CAST_SIDE}u;
+ let after=min(coord%${CAST_SIDE}u,vec2u(1u));
  for(var side=1u;side<=${FARTHEST_CASTS}u;side+=2u){
-  let first=2u*(max(near+(coord&vec2u(1u)),vec2u(side))-vec2u(side));
-  let end=min(2u*(near+vec2u(side))+vec2u(1u),reflectionGridSize());
+  let first=${CAST_SIDE}u*(max(near+after,vec2u(side))-vec2u(side));
+  let end=min(${CAST_SIDE}u*(near+vec2u(side))+vec2u(1u),reflectionGridSize());
   var lit=0.0;
   var all=0.0;
-  for(var y=first.y;y<end.y;y+=2u){
-   for(var x=first.x;x<end.x;x+=2u){
+  for(var y=first.y;y<end.y;y+=${CAST_SIDE}u){
+   for(var x=first.x;x<end.x;x+=${CAST_SIDE}u){
     let at=reflectionHitAt(vec2u(x,y));
     let marks=reflectionHits[at];
     let far=reflectionHits[at+1u];
