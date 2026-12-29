@@ -2,13 +2,11 @@
 // view, neither its passes nor its probe cache's are encoded; what they write is kept or made ready, so that the volume starts again in
 // the very image that needs it.
 import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
-import { alignDown, alignUp } from '../../../../../math/src/scalar/integers.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { readBesideBlends } from '../../../lighting/translucentBounce/settings.ts'
-import {
-  TRANSLUCENT_BOUNCE_GROUP,
-  type CellWindow,
-  type TranslucentBounceGrid,
+import type {
+  CellWindow,
+  TranslucentBounceGrid,
 } from '../../../lighting/translucentBounce/layout.ts'
 import { onlyWater, onlyWaterFar, waterRect } from '../../water/engine.ts'
 
@@ -23,27 +21,36 @@ const REST_CELLS = 8
 
 const RECT = new Float64Array(4)
 
-/** The cells this image makes, into `out`: those that lie less than `REST_CELLS` from the water, in whole workgroups, where the water alone reads them; else
- *  all of `grid`. A cell that comes in takes no history, as one that comes into the image does: the margin is the one a water comes into view by. */
+/** The cells about those a surface reads the filter's result is carried from while the view moves: the history mixes the cells beside at each image, a tenth
+ *  less of them each time. */
+const HISTORY_CELLS = 2
+
+/** The cells about a surface that make its light what the whole grid would: the one its read mixes, those the filter averages about that one, and
+ *  `HISTORY_CELLS`. */
+const cellsAbout = (v: TranslucentBounceValues) =>
+  1 +
+  (v.translucentBounceSpatialFilter ? v.translucentBounceSpatialFilterSampleCount : 0) +
+  (v.translucentBounceTemporalReprojection ? HISTORY_CELLS : 0)
+
+/** The cells this image makes, into `out`: those about the water (`cellsAbout`) where the water alone reads them, at least one on each axis; else all of
+ *  `grid`. The water's own cells keep their history: a point of it lay in these cells at the image before too. */
 export function cellsRead(
   out: CellWindow,
   rt: WebgpuPagesRuntime,
-  grid: Pick<TranslucentBounceGrid, 'x' | 'y' | 'shift'>,
+  v: TranslucentBounceValues,
+  grid: Pick<TranslucentBounceGrid, 'x' | 'y'>,
 ) {
   const alone = !readBesideBlends(rt) && onlyWater(rt),
     rect = alone ? waterRect(RECT, rt) : undefined,
-    cell = 2 ** grid.shift
+    about = cellsAbout(v)
   for (let axis = 0; axis < 2; axis++) {
-    const cells = axis ? grid.y : grid.x
-    out[axis] = 0
-    out[axis + 2] = cells
-    if (!rect) continue
-    const first = alignDown(rect[axis]! / cell - REST_CELLS, TRANSLUCENT_BOUNCE_GROUP),
-      end = alignUp(rect[axis + 2]! / cell + REST_CELLS, TRANSLUCENT_BOUNCE_GROUP)
-    // None in the image: the volume starts again whole.
-    if (first >= cells || end <= 0) continue
-    out[axis] = Math.max(first, 0)
-    out[axis + 2] = Math.min(end, cells)
+    // A surface reads the grid by its place in the image: a cell is the share of it the grid cuts, not a whole number of pixels.
+    const cells = axis ? grid.y : grid.x,
+      cell = rt.gpu.targetSize[axis]! / cells,
+      first = rect ? Math.floor(rect[axis]! / cell) - about : 0,
+      end = rect ? Math.ceil(rect[axis + 2]! / cell) + about : cells
+    out[axis] = Math.max(0, Math.min(first, cells - 1))
+    out[axis + 2] = Math.min(cells, Math.max(end, 1))
   }
 }
 

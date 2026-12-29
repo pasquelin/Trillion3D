@@ -126,7 +126,7 @@ export interface TranslucentBounceGrid {
   readonly zScale: number
 }
 
-/** The cells of a grid an image makes, a rectangle of whole workgroups: the first, `x` and `y`, then the one past the last. */
+/** The cells of a grid an image makes, a rectangle: the first, `x` and `y`, then the one past the last. */
 export type CellWindow = Uint32Array
 
 /** A grid whose fields can be written, the one `translucentBounceGrid` fills in place. */

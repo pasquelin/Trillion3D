@@ -27,7 +27,7 @@ fn giFilter(at:vec3u,axis:vec3i){
  let id=at+vec3u(gi.window.xy*res,0u);
  let cell=vec3u(id.xy/res,id.z);
  let texel=id.xy-cell.xy*res;
- if(any(cell>=gi.grid.xyz)||any(texel>=vec2u(res))){return;}
+ if(any(cell>=vec3u(gi.window.zw,gi.grid.z))||any(texel>=vec2u(res))){return;}
  var sum=vec3f(0.0);
  var total=0.0;
  let reach=i32(gi.spatial.x);

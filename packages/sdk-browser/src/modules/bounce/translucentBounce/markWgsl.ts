@@ -24,7 +24,7 @@ export const MARK_GI_PROGRAM = wgslProgram(
 @compute @workgroup_size(${TRANSLUCENT_BOUNCE_GROUP},${TRANSLUCENT_BOUNCE_GROUP},1)
 fn markCells(@builtin(global_invocation_id) thread:vec3u){
  let id=thread+vec3u(gi.window.xy,0u);
- if(bounce.counts.w==0u||any(id>=gi.grid.xyz)){return;}
+ if(bounce.counts.w==0u||any(id>=vec3u(gi.window.zw,gi.grid.z))){return;}
  if(!giVisible(id)){return;}
  let bias=u32(gi.temporal.w);
  let offset=select(vec3f(0.0),gi.jitter.xyz,bias==0u);

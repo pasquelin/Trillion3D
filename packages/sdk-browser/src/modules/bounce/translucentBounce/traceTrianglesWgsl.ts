@@ -94,7 +94,7 @@ fn ${TRACE_GI_TRIANGLES_ENTRY}(@builtin(global_invocation_id) at:vec3u,@builtin(
  let res=u32(gi.trace.x);
  let cell=vec3u(id.xy/res,id.z);
  let share=giCellShare(id,lane);
- if(any(cell>=gi.grid.xyz)){return;}
+ if(any(cell>=vec3u(gi.window.zw,gi.grid.z))){return;}
  var radiance=vec3f(0.0);
  if(share.seen){
   let cone=vec2f(id.xy-cell.xy*res);

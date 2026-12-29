@@ -62,7 +62,7 @@ fn giHistory(cell:vec3u)->GiPast{
 const integrateEntry = `@compute @workgroup_size(${TRANSLUCENT_BOUNCE_GROUP},${TRANSLUCENT_BOUNCE_GROUP},1)
 fn integrateCells(@builtin(global_invocation_id) at:vec3u){
  let id=at+vec3u(gi.window.xy,0u);
- if(any(id>=gi.grid.xyz)){return;}
+ if(any(id>=vec3u(gi.window.zw,gi.grid.z))){return;}
  let seen=giVisible(id);
  var sh=GiHarmonics(array<vec3f,4>(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0)));
  if(seen){sh=giProject(id);}

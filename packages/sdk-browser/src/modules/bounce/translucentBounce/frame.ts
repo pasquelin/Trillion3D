@@ -163,7 +163,6 @@ function publishCells({ published }: TranslucentBounceState, grid: TranslucentBo
   cells[1] = grid.y
   cells[2] = grid.z
   cells[3] = 1
-  published.shift = grid.shift
 }
 
 /** The state after an image the volume rests in (`volumeRests`): nothing published and no history, but its textures, its cells and the
@@ -327,7 +326,7 @@ export function encodeTranslucentBounce(
   const triangles = trianglesStageOf(rt, device, held, v, coneFormat, light)
   const history = settleHistory(rt, held, grid, v, cam, cached, shared, !!triangles)
   const image = imageOf(rt, cam, history, triangles?.rays)
-  cellsRead(held.window, rt, grid)
+  cellsRead(held.window, rt, v, grid)
   writeGiFrame(device, held, grid, v, image, READ)
   const pass = encoder.beginComputePass(PASS)
   encodeGiPasses(device, pass, held, kernels, grid, v, held.inputs, group, triangles)

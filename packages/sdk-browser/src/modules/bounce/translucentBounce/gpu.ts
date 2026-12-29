@@ -46,8 +46,6 @@ export interface TranslucentBounceState {
   /** The camera cuts seen: the history is none past one. */
   revision?: number
   published: {
-    /** The base-two logarithm of the side of the cells of `grid`. */
-    shift: number
     /** The texture the surfaces read, the ambient light and the directional light stacked in its depth. */
     volume?: GPUTextureView
     /** The light before its history and its intensity, which the fog reads (`integrateWgsl.ts`), in the same grid. */
@@ -93,7 +91,7 @@ export function newGiState(rt: WebgpuPagesRuntime): TranslucentBounceState {
     marks: 'none',
     idle: 0,
     inputs: {} as GiTraceInputs,
-    published: { grid: new Float32Array(4), shift: 0, z: new Float32Array(4) },
+    published: { grid: new Float32Array(4), z: new Float32Array(4) },
     trace: createWebgpuBindIdentity(1),
     get bytes() {
       return this.resources?.bytes ?? 0
@@ -218,6 +216,9 @@ function writeGiFrameFilter(
   )
 }
 
+/** Half a cell, less than the step of the texture units' weights. */
+const HALF = 0.499
+
 /** The frame's uniform written for an image: the grid, the view, the slices' law, the jitters, the settings of the trace, the filter and the
  *  history. Nothing is allocated by a call. */
 export function writeGiFrame(
@@ -235,14 +236,15 @@ export function writeGiFrame(
   f.set(state.previous, at.previous)
   const { window, past } = state
   FRAME_VIEWS.u.set(window, at.window)
-  // Half a cell inside each edge the cells stop at within the image: a read there mixes the cell beside, which was not made.
+  // Half a cell inside each edge the cells stop at within the image: a read past it mixes the cell beside, which was not made. A hair less, so that
+  // the last cells find their own history in a still view.
   putVec4(
     f,
     at.past,
-    past[0] ? (past[0] + 0.5) / grid.x : 0,
-    past[1] ? (past[1] + 0.5) / grid.y : 0,
-    past[2] < grid.x ? (past[2] - 0.5) / grid.x : 1,
-    past[3] < grid.y ? (past[3] - 0.5) / grid.y : 1,
+    past[0] ? (past[0] + HALF) / grid.x : 0,
+    past[1] ? (past[1] + HALF) / grid.y : 0,
+    past[2] < grid.x ? (past[2] - HALF) / grid.x : 1,
+    past[3] < grid.y ? (past[3] - HALF) / grid.y : 1,
   )
   // The eye's travel since the image before, subtracted in double precision.
   putVec4(
