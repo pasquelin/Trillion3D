@@ -31,6 +31,7 @@ import {
 import {
   REFLECTION_HIT_OWN,
   REFLECTION_HIT_SUN,
+  REFLECTION_HIT_SUN_ASIDE,
   REFLECTION_HIT_SUN_KNOWN,
   REFLECTION_HIT_SUN_WGSL,
 } from './hitSunWgsl.ts'
@@ -95,6 +96,56 @@ const DISTANT_START_WGSL = wgslFn(
  return max(32.0/31.0*exit-stop/31.0,0.0);
 }`,
 )
+
+/** What the two kernels of the rays write in the hits' buffer: the triangle each meets, then what the ray to the sun of its hit met; `lit` under the hit shading. */
+const sceneHitsWgsl = (
+  lit: boolean,
+) => `/** The first word of the record of the texel coord in the hits' buffer. */
+fn reflectionHitAt(coord:vec2u)->u32{return (coord.y*reflectionGridSize().x+coord.x)*${reflectionHitWords(lit)}u;}
+/** The ray to the sun of the hit the record of the grid texel coord holds (the kernel traceSceneSun), where it casts one (reflectionCastsToSun): what it met put in the
+ *  record's marks. A pass of its own: the walk of the mirror's rays holds no other. */
+fn reflectionSceneSunStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPerson:bool){
+ let at=reflectionHitAt(coord);
+ let record=reflectionHits[at];
+ if(!reflectionCastsToSun(record,coord)){return;}
+ let far=reflectionHits[at+1u];
+ let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
+ let met=stTrace(reflectionSunRay(ray.origin-view.display.yzw+R*bitcast<f32>(far),octDecode(unpack2x16snorm(reflectionHits[at+2u]))));
+ reflectionHits[at]=select(record,record&~${REFLECTION_HIT_SUN}u,met.hit||!stComplete)|${REFLECTION_HIT_SUN_KNOWN}u;
+}
+/** The trace of the ray of grid texel coord (the kernel traceSceneHit): the triangle it meets kept in the hits' buffer, its walk whole — every ray
+ *  given to the triangles is theirs alone to answer (\`reflectionTrianglesWhole\`, \`trace/trace.ts\`). A ray that has nothing to trace keeps no hit. */
+fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPerson:bool){
+ let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
+ var hit:StHit;
+ hit.normal=vec3f(0.0);
+ hit.object=0xffffffffu;
+ var steps=0u;
+ var own=0u;
+ if(ray.go){
+  hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));
+  steps=stSteps;
+  ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
+ }
+ let at=reflectionHitAt(coord);
+ steps=min(steps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
+ let distance=bitcast<u32>(hit.distance);
+ own=reflectionSunKept(own,distance,reflectionHits[at],reflectionHits[at+1u]);
+ reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|select(steps<<REFLECTION_HIT_STEPS_SHIFT,0u,(own&${REFLECTION_HIT_SUN_ASIDE}u)!=0u);
+ // A hit the sun is asked for says the image it is of: its neighbours read it.
+ reflectionHits[at+1u]=select(distance,reflectionSunStamp(distance),(own&${REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN}u)!=0u);
+ reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
+ reflectionHits[at+3u]=hit.object;${
+   lit
+     ? `
+ if(hit.hit){
+  reflectionHits[at+${REFLECTION_HIT_MATERIAL_WORD}u]=litMaterialKey(hit.placement,hit.record);
+  // A translucent surface the path goes through is lit by the hit shading whatever the cache gives it.
+  if(hitLightOn()&&hitLightRefractions()>0u&&litTranslucent(hit.placement,hit.record)){reflectionHits[at]|=${REFLECTION_HIT_SHADED}u;}
+ }`
+     : ''
+ }
+}`
 
 /**
  * The scene's answer to a sharp ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
@@ -191,52 +242,7 @@ fn reflectionSceneRayOf(P:vec3f,N:vec3f,R:vec3f,begin:f32,firstPerson:bool)->Ref
  ray.flags=${lit ? `select(${MIRROR_LAYERS},ST_MEET_TRANSLUCENT,hitLightOn()&&hitLightRefractions()>0u)` : MIRROR_LAYERS}|ST_CULL_BACK|ST_MEET_CULLED|select(ST_MEET_WORLD_SPACE,0u,firstPerson);
  return ray;
 }
-/** The first word of the record of the texel coord in the hits' buffer. */
-fn reflectionHitAt(coord:vec2u)->u32{return (coord.y*reflectionGridSize().x+coord.x)*${reflectionHitWords(lit)}u;}
-/** The ray to the sun of the hit the record of the grid texel coord holds (the kernel traceSceneSun), where it casts one (reflectionCastsToSun): what it met put in the
- *  record's marks. A pass of its own: the walk of the mirror's rays holds no other. */
-fn reflectionSceneSunStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPerson:bool){
- let at=reflectionHitAt(coord);
- let record=reflectionHits[at];
- if(!reflectionCastsToSun(record,coord)){return;}
- let far=reflectionHits[at+1u];
- let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
- let met=stTrace(reflectionSunRay(ray.origin-view.display.yzw+R*bitcast<f32>(far),octDecode(unpack2x16snorm(reflectionHits[at+2u]))));
- reflectionHits[at]=select(record,record&~${REFLECTION_HIT_SUN}u,met.hit||!stComplete)|${REFLECTION_HIT_SUN_KNOWN}u;
-}
-/** The trace of the ray of grid texel coord (the kernel traceSceneHit): the triangle it meets kept in the hits' buffer, its walk whole — every ray
- *  given to the triangles is theirs alone to answer (\`reflectionTrianglesWhole\`, \`trace/trace.ts\`). A ray that has nothing to trace keeps no hit. */
-fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPerson:bool){
- let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
- var hit:StHit;
- hit.normal=vec3f(0.0);
- hit.object=0xffffffffu;
- var steps=0u;
- var own=0u;
- if(ray.go){
-  hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));
-  steps=stSteps;
-  ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
- }
- let at=reflectionHitAt(coord);
- steps=min(steps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
- let distance=bitcast<u32>(hit.distance);
- own=reflectionSunKept(own,distance,reflectionHits[at],reflectionHits[at+1u]);
- reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|(steps<<REFLECTION_HIT_STEPS_SHIFT);
- // A hit the sun is asked for says the image it is of: its neighbours read it.
- reflectionHits[at+1u]=select(distance,reflectionSunStamp(distance),(own&${REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN}u)!=0u);
- reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
- reflectionHits[at+3u]=hit.object;${
-   lit
-     ? `
- if(hit.hit){
-  reflectionHits[at+${REFLECTION_HIT_MATERIAL_WORD}u]=litMaterialKey(hit.placement,hit.record);
-  // A translucent surface the path goes through is lit by the hit shading whatever the cache gives it.
-  if(hitLightOn()&&hitLightRefractions()>0u&&litTranslucent(hit.placement,hit.record)){reflectionHits[at]|=${REFLECTION_HIT_SHADED}u;}
- }`
-     : ''
- }
-}
+${sceneHitsWgsl(lit)}
 fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
  reflectionWork=0u;
  let ray=reflectionSceneRayOf(P,N,lobe.R,begin,firstPerson);
@@ -248,7 +254,7 @@ fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2
  if(ray.go){
   let at=reflectionRecordOf(coord);
   let flags=reflectionHits[at];
-  reflectionWork=(flags&${REFLECTION_HIT_STEPS_MASK}u)>>REFLECTION_HIT_STEPS_SHIFT;
+  reflectionWork=select((flags&${REFLECTION_HIT_STEPS_MASK}u)>>REFLECTION_HIT_STEPS_SHIFT,0u,(flags&${REFLECTION_HIT_SUN_ASIDE}u)!=0u);
   if((flags&REFLECTION_HIT_FOUND)!=0u){
    let hit=reflectionHitRecord(at);
    // @cut found -> ReflectionSceneTrace(RadianceAnswer(vec3f(0.0),false,0.0),false) keep: if(f32(hit.distance)+f32(hit.normal.x)+f32(hit.object)+f32(flags)+f32(ray.origin.x)+f32(ray.start)+f32(P.x)<-1e30){textureStore(traceOut,vec2i(coord),vec4u(1u));}
