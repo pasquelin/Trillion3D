@@ -13,6 +13,7 @@ import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
 import { wants } from './wanted.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
+import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
 import { mirrorRaysOf } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
 import { holdLitImage } from './litImage.ts'
@@ -156,7 +157,8 @@ function writeFrame(
   // The depth bias the hits of rays through the scene's triangles read the imprints with, from the scene trace the lighting made for the image.
   const mirrorRays = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)
   frame.imprintDepthBias = mirrorRays?.depthBias
-  frame.imprintLeast = mirrorRays?.imprintLeast
+  // None where clouds shade the sun: the stage that seeks it reads no cloud, and would light what they darken.
+  frame.imprintLeast = cloudShadowOf(rt) ? undefined : mirrorRays?.imprintLeast
   frame.fieldReach = rt.surfaceAtlas ? litFieldReach(rt, rt.surfaceAtlas) / CM : 0
   frame.background = backgroundOf(rt)
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field — every

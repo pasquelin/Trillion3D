@@ -46,6 +46,21 @@ test('a surface is told of its constant colour, but where a map, the vertices or
   }
   assert.equal(plain({}), true)
   assert.equal(plain({ graph: { outputs: { roughness: {} } } }), true)
+  const unlit = tracedMaterialsOf([
+    {
+      worn: {
+        surface: {
+          baseColor: [1, 0, 0],
+          metalness: 0,
+          roughness: 1,
+          emissive: [0, 0, 0],
+          opacity: 1,
+          lit: false,
+        },
+      },
+    },
+  ])
+  assert.ok((flagsOf(unlit, 0)! & TRACED_MATERIAL_FLAGS.unlit) !== 0)
   for (const coloured of [
     { map: {} },
     { vertexColors: true },

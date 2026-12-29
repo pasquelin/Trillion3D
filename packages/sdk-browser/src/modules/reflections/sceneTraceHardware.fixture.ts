@@ -1,5 +1,6 @@
 // What the tests of the scene stage through the scene's triangles share (`sceneTraceHardware.test.ts`): the shipped WGSL run as JavaScript
 // (`shaderRun`) with the scene trace and the imprints' read standing in as each test says.
+import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { Vec3 } from '../../../../math/src/vector/vectorTuple.ts'
@@ -154,6 +155,8 @@ fn testWork()->u32{return reflectionWork;}`,
         scene: [0, 0, flags, 0],
         translucent: [0, 0, 0, 0],
         leak: [0, 0, 0, ALBEDO],
+        // The last image's camera held every point at its middle.
+        radianceViewProj: new Mat([...new Array(15).fill(0), 1]),
         imprintLeast: 0.02,
         imprintLeastSide: 0,
       },

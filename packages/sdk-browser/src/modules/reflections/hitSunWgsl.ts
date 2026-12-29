@@ -1,5 +1,7 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
+import { screenEdgeVignette } from '../../../../math/src/wgsl/projection.ts'
 import { INVERSE_PI } from '../../../../math/src/wgsl/constants.ts'
+import { hasLightPatternWgsl } from '../../lighting/lightPattern/readWgsl.ts'
 import { TRACED_MATERIAL_WORD_WGSL } from '../../lighting/rays/sceneTrace/materialWord.ts'
 import {
   TRACED_MATERIAL_AT,
@@ -30,6 +32,8 @@ export const REFLECTION_HIT_SUN_WGSL = wgslBlock(
   [
     INVERSE_PI,
     TRACED_MATERIAL_WORD_WGSL,
+    hasLightPatternWgsl,
+    screenEdgeVignette,
     lightStrengthWgsl('reflectionView.radiance.z'),
     declaredLightWgsl({}, { term: 'bareIrradiance' }),
   ],
@@ -52,9 +56,14 @@ fn reflectionHitTooSmall(hit:StHit,distance:f32)->bool{
  let half=0.5*max(side.x,max(side.y,side.z));
  return half>0.0&&half<REFLECTION_SUN_MARGIN*max(reflectionView.imprintLeast*distance,reflectionView.imprintLeastSide);
 }
+/** Whether the lit image will light the hit at P, its face N: the screen shows it past the fade of its borders, and the last image, its camera's, held that place. */
+fn reflectionScreenLights(P:vec3f,N:vec3f)->bool{
+ if(!reflectionDone(REFLECTION_SCREEN_TRACES)||!reflectionOnScreen(P,N).whole){return false;}
+ let last=reflectionView.radianceViewProj*vec4f(P,1.0);
+ return last.w>0.0&&screenEdgeVignette(last.xy/last.w)>=1.0;
+}
 /** The base colour of hit, packed: its material's constant one, a metal's its specular past a dielectric's 0.04; none, the average albedo's, where another makes it. */
-fn reflectionHitColour(hit:StHit)->u32{
- let word=stMaterialWordOf(hit.placement,hit.record);
+fn reflectionHitColour(word:u32)->u32{
  if(word==NO_INDEX||(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.plain}u)==0u){return 0u;}
  return reflectionColourPack(max(stVec3(word+${TRACED_MATERIAL_AT.diffuse}u),stVec3(word+${TRACED_MATERIAL_AT.specular}u)-vec3f(0.04)));
 }
@@ -65,9 +74,11 @@ fn reflectionHitInSun(at:vec3f,N:vec3f)->bool{
  let sun=directLights.items[rank-1u];
  let toward=-sun.directionCone.xyz;
  if(dot(N,toward)<=0.0){return false;}
+ // A light its pattern shades is left out: no pattern is read here.
+ if(hasLightPattern(sun)){return false;}
  if(!castsShadow(sun)){return true;}
  let start=at+N*max(1.0e-3,1.0e-4*length(at));
- let met=stTrace(StRay(start,toward,0.0,reflectionView.march.w,ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT));
+ let met=stTrace(StRay(start,toward,0.0,max(reflectionView.march.w,stParams.cullRadius),ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT));
  return !met.hit&&stComplete;
 }
 /** The bits of the record of hit, met at the world's point P: its base colour and whether the sun reaches it, none for an object that may hold an imprint nor for a point the screen shows. */
@@ -75,8 +86,11 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  if(!hit.hit){return 0u;}
  let at=P-view.display.yzw;
  if(!reflectionHitTooSmall(hit,length(at))){return 0u;}
- if(reflectionDone(REFLECTION_SCREEN_TRACES)&&reflectionOnScreen(P,hit.normal).whole){return 0u;}
- return (reflectionHitColour(hit)<<${COLOUR_SHIFT}u)|select(0u,${REFLECTION_HIT_SUN}u,reflectionHitInSun(at,hit.normal));
+ // No light reaches an unlit material: it keeps what it was given.
+ let word=stMaterialWordOf(hit.placement,hit.record);
+ if(word!=NO_INDEX&&(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.unlit}u)!=0u){return 0u;}
+ if(reflectionScreenLights(P,hit.normal)){return 0u;}
+ return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,${REFLECTION_HIT_SUN}u,reflectionHitInSun(at,hit.normal));
 }
 /** The light the hit at P, its face N, gives where no imprint lights it, record the first word of its record: the light every surface takes (reflectionUncardedLight, at the average albedo) and
  *  the sun's where it reaches it, both by its base colour. */

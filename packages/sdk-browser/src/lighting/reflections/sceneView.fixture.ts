@@ -31,6 +31,8 @@ type ReflectionView = {
           | 'fieldVoxel'
           | 'fieldSlope'
           | 'forgetImages'
+          | 'imprintLeast'
+          | 'imprintLeastSide'
       ? number
       : number[]
 }
@@ -128,6 +130,8 @@ export function viewOf(
       // No background said: black, as the engine writes it (`stageJitters`).
       background: [0, 0, 0, 0],
       forgetImages: imagesToForget(trace.historyFrames),
+      imprintLeast: 0,
+      imprintLeastSide: 0,
     },
     view: {
       inverseViewProjection: new Mat([...inverse]),
