@@ -82,10 +82,14 @@ function spreads(drawings: readonly string[]) {
   return rows
 }
 
+/** The program that keeps a core busy until it is stopped, or its parent `pid` is gone — a run
+ *  killed at its bound —: never left turning alone. */
+export const busyCore = (pid: number) => `while (process.ppid === ${pid});`
+
 /** A job that keeps every core busy until it is stopped: the machine under load. */
 function cpuLoad(): ChildProcess[] {
   return Array.from({ length: availableParallelism() }, () =>
-    spawn(process.execPath, ['-e', 'for (;;) {}'], { stdio: 'ignore' }),
+    spawn(process.execPath, ['-e', busyCore(process.pid)], { stdio: 'ignore' }),
   )
 }
 

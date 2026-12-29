@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import {
+  busyCore,
   busyOf,
   camerasOf,
   drawArgs,
@@ -101,3 +104,19 @@ test('a scenario given as a file names its folder by its own name, never by its 
   assert.equal(folderOf({ page: 'a-page', scenario: 'orbit' }), 'a-page-orbit')
   assert.equal(folderOf({ page: 'a-page', scenario: '/some/where/views.json' }), 'a-page-views')
 })
+
+test(
+  'a core kept busy turns while its parent lives, and stops by itself once it is another',
+  { timeout: 20_000 },
+  async () => {
+    const mine = spawn(process.execPath, ['-e', busyCore(process.pid)], { stdio: 'ignore' })
+    const orphan = spawn(process.execPath, ['-e', busyCore(process.pid + 1)], { stdio: 'ignore' })
+    try {
+      assert.deepEqual(await once(orphan, 'exit'), [0, null], 'not its parent: it ends')
+      assert.equal(mine.exitCode, null, 'its parent: it turns still')
+    } finally {
+      mine.kill()
+      orphan.kill()
+    }
+  },
+)
