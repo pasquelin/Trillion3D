@@ -35,7 +35,7 @@ function harness() {
     rt: {
       lights: { store },
       // No selected object: none casts a body shadow (`capsuleIndirectPlanned`).
-      layout: { selectionRoots: [] },
+      layout: { selectionRoots: [], rootIndex: { revision: 0 } },
       // No root and no transparent item in a channel but the default's (`channelledFor`).
       vis: { rootOffsets: createRootOffsets() },
       blendState: { channelled: false },
@@ -125,7 +125,7 @@ test('shadowQuality 0 takes every light its shadow: no light casts, and the prog
     ...bareRuntime(b),
     lights: { store: b.store, pageLayout: {} },
     // One root that casts, of no object: the lights have something to shadow (`castsIntoMaps`).
-    layout: { selectionRoots: [{ mark: 0, pages: [] }] },
+    layout: { selectionRoots: [{ mark: 0, pages: [] }], rootIndex: { revision: 0 } },
   }
   const run = rt as unknown as WebgpuPagesRuntime
   const sun: SceneLight = {
