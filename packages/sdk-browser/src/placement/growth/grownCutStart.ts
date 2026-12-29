@@ -212,10 +212,17 @@ function dropLanded(
   growth.ready = undefined
 }
 
-/** The scene's roots no longer fit a cut this device holds: as an open would be, it is refused, for `cause`.
+/** The scene's roots no longer fit a cut this device holds: as an open would be, it is
+ *  `refused`, as the `error` thrown says.
  *  The running cut goes on and the roots wait parked, as for any content the session cannot take:
  *  said by name by the owner (`onContentRefused`), never a lost device. */
-function tellRefused(rt: WebgpuPagesRuntime, growth: GrowthInFlight, cause: string | undefined) {
+function tellRefused(
+  rt: WebgpuPagesRuntime,
+  growth: GrowthInFlight,
+  refused?: string,
+  error?: unknown,
+) {
+  const cause = error === undefined ? refused : `${refused}: ${String(error)}`
   growth.asked = false
   // Nor is a cut asked again to let the roots let go for good go until more of them are.
   growth.refusedLeft = rt.layout.rootsLeft
@@ -268,8 +275,7 @@ async function makeCut(
   if (stopped(rt)) return cut?.dispose()
   // A cut that kept the roots let go for good is asked again without them.
   if (!cut && !compacts && rt.layout.rootsLeft) return makeCut(rt, growth, true)
-  if (!cut)
-    return tellRefused(rt, growth, error === undefined ? refused : `${refused}: ${String(error)}`)
+  if (!cut) return tellRefused(rt, growth, refused, error)
   // Ready for its adoption at once: the kernels its tree binds are started by each frame's entry
   // (`startRootPasses`), never waited for. Until both landed it fits nothing, its tree keeping its
   // open boxes, which no plane rejects: the image that adopts it draws the new roots exact and waits
