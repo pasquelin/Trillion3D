@@ -129,15 +129,30 @@ const linksOf = (packed: PackedDag, s: number) => packed.cutLinks[packed.shares[
 const holds = (r: Readiness, s: number, n: number) =>
   n >= r.bases[s] && n - r.bases[s] < linksOf(r.packed, s).pageCount
 
+/** The first cluster record of share `s`: its first placement's, or its slot's (`PackedDag.slots`),
+ *  whether an actor sits in it or not. */
+export function shareInfoBase(packed: PackedDag, s: number) {
+  const at = slotOfShare(packed.slots, s),
+    w = packed.shares[s]
+  return at < 0
+    ? infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase)
+    : slotInfoBase(packed.slots!, at)
+}
+
+/** The share cluster record `n` lies in, `bases` the first record of each: past an actor's first
+ *  slot, the share of that one. */
+export function shareAt({ slots }: PackedDag, bases: readonly number[], n: number) {
+  const s = lastAtMost(bases, n),
+    at = slotOfShare(slots, s)
+  return at < 0 ? s : slotShare(slots!, slots!.heads[at])
+}
+
 /** The share holding cluster record `n`, -1 past every share's records: the one found last, or the
  *  one after it, tried first. */
 function shareOf(r: Readiness, n: number) {
   for (let s = r.last, k = 0; k < 2 && s < r.bases.length; k++, s++)
     if (holds(r, s, n)) return (r.last = s)
-  let s = lastAtMost(r.bases, n)
-  const at = slotOfShare(r.packed.slots, s)
-  // A record past an actor's first slot is of the share of that one.
-  if (at >= 0) s = slotShare(r.packed.slots!, r.packed.slots!.heads[at])
+  const s = shareAt(r.packed, r.bases, n)
   return holds(r, s, n) ? (r.last = s) : -1
 }
 
@@ -155,13 +170,7 @@ function appendShares(r: Readiness) {
   const { packed } = r,
     from = r.states.length
   for (let s = from; s < packed.shares.length; s++) {
-    const w = packed.shares[s],
-      at = slotOfShare(packed.slots, s)
-    r.bases.push(
-      at < 0
-        ? infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase)
-        : slotInfoBase(packed.slots!, at),
-    )
+    r.bases.push(shareInfoBase(packed, s))
     r.states.push(blankOf(r, linksOf(packed, s)))
     r.held.push(false)
   }
