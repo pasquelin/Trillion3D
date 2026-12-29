@@ -64,7 +64,7 @@ export function cast(
   pose: Pose | undefined,
   origin: number[],
   direction: number[],
-  scope: object = {},
+  scope: { stRay?: { tMax: number } } & object = {},
   counted?: string,
 ) {
   const drawn = drawnTriangles(g, 'triangles')!
@@ -165,7 +165,12 @@ export function cast(
     },
   )
   const far = {
-    ...{ distance: 1e4, placement: NO_INDEX, record: NO_INDEX, triangle: NO_INDEX },
+    ...{
+      distance: scope.stRay?.tMax ?? 1e4,
+      placement: NO_INDEX,
+      record: NO_INDEX,
+      triangle: NO_INDEX,
+    },
     ...{ object: NO_INDEX, normal: [0, 0, 0], bary: [0, 0] },
     ...{ frontFace: false, twoSided: false, hit: false },
   }

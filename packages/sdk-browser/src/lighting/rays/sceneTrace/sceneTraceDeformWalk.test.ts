@@ -160,3 +160,18 @@ test('the waves read their matrices once a triangle and print no normal; a verte
   ])
     assert.equal(stVertexWords(influences, targets), deformationVertexWords(influences, targets))
 })
+
+// Mutant: "no child kept yet" said by a span a metre past the best hit's distance, which 1e30 swallows: the walk then stacks node 0 of the file at each
+// node it opens, another record's — its triangles hid a run-time mesh from the path tracer or stood before it.
+test('a ray without an end, a path’s, visits the nodes one of 10 km visits', (t) => {
+  const origin = [0.03, 0.9, -5],
+    direction = [0, 0, 1]
+  const ray = { origin, direction, tMin: 0, tMax: 1e30, flags: 0 }
+  const near = cast(t, geometry.cylinder(0.45, 0.45, 2.6, 24, 8), undefined, origin, direction)
+  const far = cast(t, geometry.cylinder(0.45, 0.45, 2.6, 24, 8), undefined, origin, direction, {
+    stRay: ray,
+  })
+  assert.ok(near.hit && far.hit)
+  assert.equal(far.distance, near.distance)
+  assert.equal(far.nodeVisits, near.nodeVisits)
+})
