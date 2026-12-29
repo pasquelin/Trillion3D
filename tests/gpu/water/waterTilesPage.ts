@@ -45,7 +45,7 @@ function water(rough = 0.05) {
   return material.meshStandard({ graph: g })
 }
 
-/** How far the stripes go down into the bed. Slabs of their visible 2 to 3 cm alone leave the surface cache asking for captures that never come. */
+/** How far the stripes go down into the bed. Slabs of their visible 2 to 3 cm alone leave the surface atlas asking for captures that never come. */
 const SUNK = 0.6
 
 /** Stripes of the bed, across one way then the other. */
