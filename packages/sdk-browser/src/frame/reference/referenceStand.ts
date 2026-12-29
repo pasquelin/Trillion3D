@@ -162,6 +162,19 @@ function restartLight(rt: WebgpuPagesRuntime) {
   rt.bounce.anew = true
 }
 
+/** The noise of a reference's samples, counted on from their start (`begin`), told again before each image (`keep`): a term unsettled and
+ *  settled again meanwhile, the probes' for one, would make one of them the view's final image, drawn on its first index again
+ *  (`beginNoiseImage`): samples alike. */
+function samplesNoise({ run }: WebgpuPagesRuntime) {
+  const { noise } = run.gate.hold
+  let from: number | undefined
+  const keep = () => {
+    if (from !== undefined)
+      Object.assign(noise, { anchor: from, final: true, calmAt: noise.changedAt })
+  }
+  return { keep, begin: () => ((from = run.viewImages), keep()) }
+}
+
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page
  * has not asked 1 itself (`asksScaleOne`), so a view the page asked at 1 keeps its hold — with no
@@ -193,9 +206,10 @@ export function standReference(
   restartImageSequences(rt)
   restartLight(rt)
   let mean: Awaited<ReturnType<typeof meanOf>> | undefined
+  const noise = samplesNoise(rt)
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
-    landed: (stop) => readbacksLanded(rt.gpu.device, stop),
+    landed: (stop) => readbacksLanded(rt.gpu.device, stop).then(noise.keep),
     async beginSamples() {
       refuseMirror(rt, mirrorInView)
       refuseTemporal(rt)
@@ -203,7 +217,7 @@ export function standReference(
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }
-      rt.run.gate.hold.noise.anchor = rt.run.viewImages
+      noise.begin()
     },
     sample({ x, y }) {
       jitter.offset[0] = x
