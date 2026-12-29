@@ -16,7 +16,7 @@ const CASES = { lit: [8], dark: [0], dimmed: [8, 0], brightened: [0, 8], low: [2
 
 /** The levels the floor is lit at, a gather each: the view probes', then the diffuse grid's, which a world is drawn with until the
  *  hardware benchmark answers. */
-const LEVELS = ['max', 'balanced'] as const
+export const LEVELS = ['max', 'balanced'] as const
 
 /** What a case's floor is: its mean, and whether the world held. */
 type Floor = { mean: number; held: boolean }
@@ -44,9 +44,24 @@ type Level = (typeof LEVELS)[number]
 /** A change made to a world that holds: its panel's emission, or its level. */
 type Change = { emission: number } | { preset: Level }
 
-/** The floor of a world opened at the level `preset` before a panel of `emission`, once it holds after the last of `changes`, and
- *  whether it held each time. */
-async function floorAt(preset: Level, emission: number, changes: Change[]): Promise<Floor> {
+/** An emitter over the floor — the box it is and where it stands — and where the camera stands and looks. */
+interface Placed {
+  readonly size: readonly [number, number, number]
+  readonly at: readonly [number, number, number]
+  readonly eye: readonly [number, number, number]
+  readonly look: readonly [number, number, number]
+}
+/** The panel, in the image. */
+const PANEL: Placed = { size: [3, 0.1, 3], at: [0, 1.2, 0], eye: [0, 2.5, 6], look: [0, 0.3, 0] }
+
+/** The floor of a world opened at the level `preset` before an emitter (`placed`, the panel) of `emission`, once it holds after the
+ *  last of `changes`, and whether it held each time. */
+export async function floorAt(
+  preset: Level,
+  emission: number,
+  changes: Change[],
+  placed = PANEL,
+): Promise<Floor> {
   const { world, close } = open(false, { quality: { preset } })
   try {
     await world.ready
@@ -67,12 +82,12 @@ async function floorAt(preset: Level, emission: number, changes: Change[]): Prom
       emissive: 0xffffff,
       emissiveIntensity: emission,
     })
-    const panel = object.mesh(geometry.box(3, 0.1, 3), paint)
-    panel.position.set(0, 1.2, 0)
+    const panel = object.mesh(geometry.box(...placed.size), paint)
+    panel.position.set(...placed.at)
     world.scene.add(floor, panel)
     await world.awaitPages()
-    world.camera.position.set(0, 2.5, 6)
-    world.camera.lookAt(0, 0.3, 0)
+    world.camera.position.set(...placed.eye)
+    world.camera.lookAt(...placed.look)
     world.camera.updateMatrixWorld(true)
     let all = await held(world)
     for (const change of changes) {
