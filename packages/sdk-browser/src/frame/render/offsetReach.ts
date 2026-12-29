@@ -199,11 +199,9 @@ function followWritten(rt: WebgpuPagesRuntime) {
     to = rootsRevision()
   if (last.writes === to) return
   const asked: Carried = { node: undefined, carried: false }
-  let read = false
+  let changed = false
   const look = (rank: number) => {
-    if (!saysOtherwise(rt, rank, asked)) return
-    readRoot(rt, rank)
-    read = true
+    if (saysOtherwise(rt, rank, asked) && readRoot(rt, rank)) changed = true
   }
   for (let write = last.writes; write < to; write++) {
     const rank = writtenRank(write)
@@ -215,7 +213,7 @@ function followWritten(rt: WebgpuPagesRuntime) {
     for (let each = 0; each < rt.layout.selectionRoots.length; each++) look(each)
     break
   }
-  if (read) followBlendRecords(rt)
+  if (changed) followBlendRecords(rt)
 }
 
 /** The transparent items carry the words of their roots in their records. */
@@ -225,7 +223,7 @@ function followBlendRecords(rt: WebgpuPagesRuntime) {
 }
 
 /** Reads root `rank`: whether it wears an offset the session holds, its reach, the bits of its object
- *  and the words of its row, written again where they changed. One let go for good says nothing. */
+ *  and the words of its row, written again where they changed: whether they did, or its reach. One let go for good says nothing. */
 function readRoot(rt: WebgpuPagesRuntime, rank: number) {
   const { rootOffsets: held, rasters, materialTable } = rt.vis,
     { viewHidden, selectionRoots: roots } = rt.layout
@@ -263,6 +261,7 @@ function readRoot(rt: WebgpuPagesRuntime, rank: number) {
     rt.vis.coplanar?.looked(rank)
   }
   if (grew || changed) markRootEntries(rt, root, 0, root.pages.length - 1)
+  return grew || changed
 }
 
 /** Reads the roots from rank `from` on (`readRoot`). */
