@@ -168,7 +168,7 @@ export function meshRayRun(ray: MeshRay) {
     msdf: {
       trace: MSDF.trace,
       ...(ray.msdf ?? MSDF),
-      ...(boxes.length && { limits: [8, CELLS, 0, 0] }),
+      ...(boxes.length && { limits: [Math.max(8, boxes.length), CELLS, 0, 0] }),
     },
     ...(ray.cellIndex && { msdfCellIndex: ray.cellIndex }),
     ...listed(
