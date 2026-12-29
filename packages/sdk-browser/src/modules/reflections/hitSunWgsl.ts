@@ -11,7 +11,7 @@ import { declaredLightWgsl } from '../../lighting/direct/lightLoopWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
 
 /** The mark of a hit's first word in the hits' buffer that says the sun reaches it (`reflectionHitOwnLight`), under the hit shading's own. */
-export const REFLECTION_HIT_SUN = 0x20000000
+const REFLECTION_HIT_SUN = 0x20000000
 /** The shift in that word of the base colour of such a hit, sixteen bits (`reflectionColourPack`), none where the average albedo stands for it: over the steps of the walk. */
 const COLOUR_SHIFT = 13
 /** The bits of that word a hit no imprint lights has written: its base colour and the sun's mark. */
