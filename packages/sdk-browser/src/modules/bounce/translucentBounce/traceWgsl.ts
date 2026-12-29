@@ -165,7 +165,7 @@ const giConeWgsl = (light: LightAtlasFormat, filterableMip: boolean) =>
  * of the workgroup (`giCellStore`) and read by the threads of the cell's cones (`giCellLoad`) into the private state the cone reads. `giCellShare` is
  * that setup for the texel `id` of a thread: where a cell holds more than one cone, the lanes find the block's cells' in turn (a cell not
  * seen, `giVisible`, is marked so) and the threads read it after the barrier; where a cell holds one, the thread finds its own. The barrier is reached by every thread, the ones
- * beyond the grid included, which see no cell. The direction of a cone is the equal-area octahedron's texel, jittered within it by the blue noise of the cell's column and the
+ * beyond the cells made (`gi.window`) included, which see no cell. The direction of a cone is the equal-area octahedron's texel, jittered within it by the blue noise of the cell's column and the
  * turn of the image (`gi.jitter.w`, `giCellNoise`).
  */
 export const GI_SHARED_WGSL = wgslBlock(
@@ -193,13 +193,14 @@ fn giConeTexel(at:vec3u)->vec3u{return at+vec3u(gi.window.xy*u32(gi.trace.x),0u)
 fn giCellShare(id:vec3u,lane:u32)->GiCellShared{
  let res=u32(gi.trace.x);
  let cell=vec3u(id.xy/res,id.z);
- let inside=all(cell<gi.grid.xyz);
+ let made=vec3u(gi.window.zw,gi.grid.z);
+ let inside=all(cell<made);
  var out=GiCellShared(false,vec2f(0.0));
  if(res>1u){
-  let first=id.xy/${TRANSLUCENT_BOUNCE_GROUP}u*${TRANSLUCENT_BOUNCE_GROUP}u/res;
+  let first=(id.xy-vec2u(lane%${TRANSLUCENT_BOUNCE_GROUP}u,lane/${TRANSLUCENT_BOUNCE_GROUP}u))/res;
   if(lane<GI_SLOTS){
    let mine=vec3u(first+vec2u(lane%${TRANSLUCENT_BOUNCE_SLOT_SIDE}u,lane/${TRANSLUCENT_BOUNCE_SLOT_SIDE}u),id.z);
-   let here=all(mine<gi.grid.xyz)&&giVisible(mine);
+   let here=all(mine<made)&&giVisible(mine);
    giSeen[lane]=select(0u,1u,here);
    if(here){giCellSetup(mine);giCellStore(lane);giNoise[lane]=giCellNoise(mine);}
   }
@@ -244,7 +245,7 @@ fn traceCones(@builtin(global_invocation_id) at:vec3u,@builtin(local_invocation_
  let res=u32(gi.trace.x);
  let cell=vec3u(id.xy/res,id.z);
  let share=giCellShare(id,lane);
- if(any(cell>=gi.grid.xyz)){return;}
+ if(any(cell>=vec3u(gi.window.zw,gi.grid.z))){return;}
  var radiance=vec3f(0.0);
  if(share.seen){
   let cone=vec2f(id.xy-cell.xy*res);

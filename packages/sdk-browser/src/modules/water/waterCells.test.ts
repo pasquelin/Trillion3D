@@ -4,7 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
-import type { TranslucentBounceGrid } from '../../lighting/translucentBounce/layout.ts'
+import { TRANSLUCENT_BOUNCE_RULES } from '../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
+import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   cellsHeld,
   cellsRead,
@@ -16,27 +17,50 @@ import { FRONT, over, type Session } from './waterOutOfView.fixture.ts'
 import { pond } from './waterSession.fixture.ts'
 import { waterRect } from './waterShown.ts'
 
-/** The cells an image of the session, seen on a display wide enough to hold the margin, makes of a grid of one pixel a cell; and where its water lies. */
-function cells(session: Session) {
-  const [x, y] = [320, 240],
-    gpu = Object.create(session.rt.gpu, { targetSize: { value: [x, y] } }) as object,
+const VALUES = resolveSettings(TRANSLUCENT_BOUNCE_RULES, {})
+
+/** The cells an image of the session, seen on a display wide enough to hold the margin, makes of a grid of `pixels` pixels a cell under the settings `settings`;
+ *  and where its water lies. */
+function cells(session: Session, settings: Partial<typeof VALUES> = {}, pixels = 1) {
+  const size = [320, 240],
+    [x, y] = size.map((side) => Math.ceil(side / pixels)) as [number, number],
+    gpu = Object.create(session.rt.gpu, { targetSize: { value: size } }) as object,
     rt = Object.create(session.rt, { gpu: { value: gpu } }) as Session['rt'],
     window = new Uint32Array(4)
-  cellsRead(window, rt, { x, y, z: 4, shift: 0 } as TranslucentBounceGrid)
+  cellsRead(window, rt, { ...VALUES, ...settings }, { x, y })
   return { window: [...window], whole: [0, 0, x, y], rect: waterRect(new Float64Array(4), rt) }
 }
 
-test('the water alone asks the cells within eight of it, in whole workgroups; another reader all of them', async () => {
+test('the water alone asks the cells its light is made of: those it reads, those the filter averages about them, two more for the history; another reader all of them', async () => {
   await over([pond], FRONT, async (session) => {
-    const { window, whole, rect } = cells(session)
-    assert.notDeepEqual(window, whole)
-    for (const axis of [0, 1]) {
-      const [first, end] = [window[axis]!, window[axis + 2]!],
-        most = whole[axis + 2]!
-      assert.equal(first % 8, 0)
-      assert.ok(end % 8 === 0 || end === most)
-      assert.ok(first === 0 || (first <= rect[axis]! - 8 && first > rect[axis]! - 16))
-      assert.ok(end === most || (end >= rect[axis + 2]! + 8 && end < rect[axis + 2]! + 16))
+    const { whole, rect } = cells(session)
+    const about = (settings: Partial<typeof VALUES>, margin: number) =>
+      assert.deepEqual(
+        cells(session, settings).window,
+        whole.map((most, side) =>
+          side < 2 ? Math.max(0, rect[side]! - margin) : Math.min(most, rect[side]! + margin),
+        ),
+        JSON.stringify(settings),
+      )
+    about({}, 6)
+    about({ translucentBounceSpatialFilterSampleCount: 12 }, 15)
+    about({ translucentBounceSpatialFilter: false }, 3)
+    about({ translucentBounceTemporalReprojection: false }, 4)
+  })
+  // A surface reads the cell at its share of the image, whatever the pixels a cell was asked.
+  await over([pond], FRONT, async (session) => {
+    for (const pixels of [3, 7, 12, 31]) {
+      const { window, whole, rect } = cells(
+        session,
+        { translucentBounceSpatialFilter: false },
+        pixels,
+      )
+      for (const side of [0, 1, 2, 3]) {
+        const most = whole[(side % 2) + 2]!,
+          at = (rect[side]! / [320, 240][side % 2]!) * most
+        if (side < 2) assert.ok(window[side]! <= Math.max(0, at - 3), `${pixels} pixels a cell`)
+        else assert.ok(window[side]! >= Math.min(most, at + 3), `${pixels} pixels a cell`)
+      }
     }
   })
   await over([pond, MEMBERS.pane], FRONT, async (session) => {

@@ -74,9 +74,8 @@ export function markerOf(rt: WebgpuPagesRuntime, held: TranslucentBounceState): 
             marks: { buffer: marks },
           }),
         })
-      const { grid: cells, shift } = held.published,
-        [x, y, z] = cells
-      cellsRead(window, rt, { x: x!, y: y!, shift })
+      const [x, y, z] = held.published.grid
+      cellsRead(window, rt, translucentBounceSettings(rt), { x: x!, y: y! })
       pass.setPipeline(kernels.mark.pipelines.markCells)
       pass.setBindGroup(0, group)
       pass.setBindGroup(1, reflection)
