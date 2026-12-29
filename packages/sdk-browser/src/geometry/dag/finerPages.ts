@@ -31,20 +31,14 @@ export interface FinerShare {
 /** Placements linked together: the first and the last linked, and their count. */
 type Chain = { first: number; last: number; count: number }
 
-/** The placements of `packed` linked by share, as the packing places them, once. Those of an HLOD
- *  actor are linked by the pages they share: it takes one slot, then another, or none
- *  (`PackedDag.slots`), and its share is the one it sits in. */
-function placementsByShare(packed: PackedDag) {
-  /** Each share's first cluster record and its chain, that of a slot unused; the actors' chains; per
-   *  placement, the one linked before it (-1: none); the placements linked so far. */
-  const bases: number[] = [],
-    chains: Chain[] = [],
-    actors = new Map<DagRoot['pages'], Chain>()
-  let before = new Int32Array(0),
-    linked = 0
-  const unlinked = (): Chain => ({ first: -1, last: -1, count: 0 })
-  /** The chain of placement `w`, which has pages. */
-  const chainOf = (w: number) => {
+const unlinked = (): Chain => ({ first: -1, last: -1, count: 0 })
+
+/** The chain of a placement of `packed` that has pages: that of its share, `chains` of them based at
+ *  `bases`. An HLOD actor takes one slot, then another, or none (`PackedDag.slots`): its placements
+ *  are linked by the pages they share. */
+function chainsOf(packed: PackedDag, bases: readonly number[], chains: readonly Chain[]) {
+  const actors = new Map<DagRoot['pages'], Chain>()
+  return (w: number) => {
     const { cutLinks, infoShift, slots, worldSources } = packed
     if (infoShift[w] !== UNSEATED) {
       const s = shareAt(packed, bases, infoAt(infoShift, w, cutLinks[w].pageBase))
@@ -55,6 +49,18 @@ function placementsByShare(packed: PackedDag) {
     if (!chain) actors.set(pages, (chain = unlinked()))
     return chain
   }
+}
+
+/** The placements of `packed` linked by share, as the packing places them, once; an actor's share is
+ *  the slot it sits in. */
+function placementsByShare(packed: PackedDag) {
+  /** Each share's first cluster record and its chain, that of a slot unused; per placement, the one
+   *  linked before it (-1: none); the placements linked so far. */
+  const bases: number[] = [],
+    chains: Chain[] = [],
+    chainOf = chainsOf(packed, bases, chains)
+  let before = new Int32Array(0),
+    linked = 0
   return {
     bases,
     /** The shares packed since the last call, by their first record. */
