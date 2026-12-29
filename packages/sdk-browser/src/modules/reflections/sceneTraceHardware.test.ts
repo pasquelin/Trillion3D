@@ -279,6 +279,18 @@ test('one texel in sixteen seeks the sun, the ones around take what its ray said
   deep(0, 0.05, [0, 1, 0], false, CASTS)
   behind.far = undefined
   assert.ok(deep(0, 0.05, [0, 1, 0], false, [5, 6]).answer.color[0]! > UNCARDED[0]! + 0.2)
+  // An own ray's round, no pass to the sun after it, writes over a record of this image: its answer stays, but at another depth.
+  const round: Sun = { half: 0.01, blocked: true }
+  const outline = stage({ trace: HIT, light: null, sun: round })
+  const seen = (farther?: number) => {
+    outline(0, 0.05, [0, 1, 0], false, CASTS)
+    round.far = farther
+    outline.run.reflectionSceneHitStore([11, 2, 3], [0, 1, 0], [1, 0, 0], 0, [...CASTS], false)
+    round.far = undefined
+    return outline.share(CASTS)
+  }
+  assert.equal(seen(), 0, 'kept')
+  assert.equal(seen(60), 1, 'another depth')
   // Every texel says it itself under a sun that casts no shadow.
   assert.equal(colourAt({ half: 0.01, casts: false }, []).red, lit.red)
 })

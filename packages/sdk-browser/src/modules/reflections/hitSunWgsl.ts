@@ -110,6 +110,15 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
 /** The distance word of a hit whose ray went to the sun: its last bits, half a millimetre at a hundred metres, under the margin a mover's box is met with (TRIANGLE_HIT_REACH), say the image it was cast in. A texel no ray was asked for
  *  this image keeps its record of an older one, which its neighbours must not read. */
 fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionView.image&${STAMP_MASK}u);}
+/** The marks own and the distance word of a hit put over the record of its texel, whose first words are before and far: the answer about the sun this image's ray gave there stays, where both
+ *  hits are as deep. An own ray's round, which casts none, writes so over the grid's. */
+fn reflectionSunKept(own:u32,distance:u32,before:u32,far:u32)->vec2u{
+ let known=(own&REFLECTION_SUN_LIT)!=0u&&(before&REFLECTION_SUN_KNOWN)!=0u&&far==reflectionSunStamp(far);
+ if(!known||reflectionDeeper(distance,far)>${FARTHEST_DEPTH}){return vec2u(own,distance);}
+ return vec2u((own&~REFLECTION_SUN_LIT)|REFLECTION_SUN_KNOWN|(before&REFLECTION_SUN_LIT),reflectionSunStamp(distance));
+}
+/** How much farther or nearer the hit of the distance word far is than the one of the word own, over its distance. */
+fn reflectionDeeper(own:u32,far:u32)->f32{return abs(bitcast<f32>(far)/max(bitcast<f32>(own),1.0e-6)-1.0);}
 /** The share of the sun the hit of the grid texel coord takes, record the first word of its record: what its own ray met; none cast, what those around met this image,
  *  the nearest texels first, the nearer their hits to its own the more. Where none was cast around either, a small thing alone on ground that holds its own light,
  *  nothing is known to stand in between: the whole sun. */
@@ -117,7 +126,7 @@ fn reflectionHitSunShare(coord:vec2u,record:u32)->f32{
  if((record&REFLECTION_SUN_KNOWN)!=0u){return select(0.0,1.0,(record&REFLECTION_SUN_LIT)!=0u);}
  if((record&REFLECTION_SUN_LIT)==0u){return 0.0;}
  if(!castsShadow(directLights.items[directLights.forwardRank-1u])){return 1.0;}
- let distance=max(bitcast<f32>(reflectionHits[reflectionHitAt(coord)+1u]),1.0e-6);
+ let distance=reflectionHits[reflectionHitAt(coord)+1u];
  // The texels that cast lie at the multiples of ${CAST_SIDE}: the nearest ones, then, where none of them did, those farther.
  let near=coord/${CAST_SIDE}u;
  let after=min(coord%${CAST_SIDE}u,vec2u(1u));
@@ -134,7 +143,7 @@ fn reflectionHitSunShare(coord:vec2u,record:u32)->f32{
     if((marks&REFLECTION_SUN_KNOWN)==0u||far!=reflectionSunStamp(far)){continue;}
     let apart=vec2f(vec2u(x,y))-vec2f(coord);
     // An answer from another depth of the scene says nothing of this hit.
-    let deeper=abs(bitcast<f32>(far)/distance-1.0);
+    let deeper=reflectionDeeper(distance,far);
     if(deeper>${FARTHEST_DEPTH}){continue;}
     let weight=1.0/((0.01+deeper)*(1.0+dot(apart,apart)));
     all+=weight;

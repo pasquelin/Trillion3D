@@ -145,10 +145,12 @@ export function stage(
     reflectionDistantStart: (P: Vec3, R: Vec3, stop: number) => number
     testFate: () => number
     testWork: () => number
+    testShare: (texel: number[]) => number
   }>(
     `${wgslModule(DIRECT_LIGHT_WGSL, reflectionSceneTraceHardwareWgsl(WORD_LIGHT_FORMAT))}
 fn testFate()->u32{return reflectionFate;}
-fn testWork()->u32{return reflectionWork;}`,
+fn testWork()->u32{return reflectionWork;}
+fn testShare(texel:vec2u)->f32{return reflectionHitSunShare(texel,reflectionHits[reflectionHitAt(texel)]);}`,
     [
       'reflectionSceneTrace',
       'reflectionSceneHitStore',
@@ -157,6 +159,7 @@ fn testWork()->u32{return reflectionWork;}`,
       'reflectionDistantStart',
       'testFate',
       'testWork',
+      'testShare',
     ],
     {
       reflectionGridSize: () => GRID,
@@ -243,5 +246,7 @@ fn testWork()->u32{return reflectionWork;}`,
   }
   /** The image the next rays are cast in. */
   const atImage = (image: number) => (view.image = image)
-  return Object.assign(walk, { asked, run, atImage })
+  /** The share of the sun the record of `texel` takes. */
+  const share = (texel: readonly [number, number]) => run.testShare([...texel])
+  return Object.assign(walk, { asked, run, atImage, share })
 }
