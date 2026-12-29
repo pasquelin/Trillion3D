@@ -39,6 +39,10 @@ const REFLECTION_HIT_STEPS_SHIFT = 1
  *  `../../lighting/rays/hit/constants.ts`) and the light of its own of one no imprint lights (`REFLECTION_HIT_OWN`), which a walk however long never sets. */
 const REFLECTION_HIT_STEPS_MASK =
   ~(REFLECTION_HIT_SHADED | REFLECTION_HIT_MOVER | REFLECTION_HIT_OWN) >>> 0
+/** The bits of the light of its own of the hit just met (`reflectionHitOwnLight`), into `own`: none where the hit shading lights such a hit instead. */
+const ownLightText = (lit: boolean) =>
+  `var own=0u;
+ ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}`
 /** The layers a mirror ray meets through the triangles: no translucent primitive but the panes the imprints hold (`stLeavesOut`). */
 const MIRROR_LAYERS = 'ST_SKIP_TRANSLUCENT|ST_MEET_CARDED'
 
@@ -194,8 +198,7 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  if(ray.go){hit=stTrace(StRay(ray.origin-view.display.yzw,R,ray.start,ray.far,ray.flags));}
  let at=reflectionHitAt(coord);
  let steps=min(select(0u,stSteps,ray.go),${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
- var own=0u;
- ${lit ? 'if(!hitLightOn()){' : '{'}own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
+ ${ownLightText(lit)}
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|(steps<<REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at+1u]=bitcast<u32>(hit.distance);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));

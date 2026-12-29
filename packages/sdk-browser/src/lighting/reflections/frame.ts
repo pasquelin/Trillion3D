@@ -108,6 +108,14 @@ const maxRayOf = (rt: WebgpuPagesRuntime) =>
     ? maxRayIntensity(readViewProbeSetting(rt, 'viewProbeMaxRayIntensity'))
     : 0
 
+/** What the hits of rays through the scene's triangles read the imprints by, from the scene trace the lighting made for the image: the depth bias, and the least size an
+ *  object holds one at — none where clouds shade the sun: the stage that seeks it reads no cloud, and would light what they darken. */
+function writeImprintReads(rt: WebgpuPagesRuntime, frame: ScreenReflection['frame']) {
+  const rays = mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
+  frame.imprintDepthBias = rays?.depthBias
+  frame.imprintLeast = cloudShadowOf(rt) ? undefined : rays?.imprintLeast
+}
+
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward
  *  programs read: `traced`, whether the trace runs this image; unchanged, nothing is sent. */
 function writeFrame(
@@ -154,11 +162,7 @@ function writeFrame(
   frame.moversListed = !!reflection.traced.inputs.moverRun
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
-  // The depth bias the hits of rays through the scene's triangles read the imprints with, from the scene trace the lighting made for the image.
-  const mirrorRays = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)
-  frame.imprintDepthBias = mirrorRays?.depthBias
-  // None where clouds shade the sun: the stage that seeks it reads no cloud, and would light what they darken.
-  frame.imprintLeast = cloudShadowOf(rt) ? undefined : mirrorRays?.imprintLeast
+  writeImprintReads(rt, frame)
   frame.fieldReach = rt.surfaceAtlas ? litFieldReach(rt, rt.surfaceAtlas) / CM : 0
   frame.background = backgroundOf(rt)
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field — every
