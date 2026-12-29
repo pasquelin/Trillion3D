@@ -1,6 +1,7 @@
 // The material words a placement has in the scene trace's table (`materialWords.ts`): what a surface makes of them, and the text that reads them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { GRAPH_SHADING_MODELS } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
 import {
   TRACED_MATERIAL_AT as A,
   TRACED_MATERIAL_FLAGS,
@@ -38,29 +39,19 @@ test('a metal has no diffuse colour and the base colour for its specular', () =>
   assert.ok(Math.abs(words[A.roughness]! - 0.3) < 1e-6)
 })
 
-test('a surface is told of its constant colour, but where a map, the vertices or its graph colour it', () => {
-  const plain = (more: object) => {
+test('a surface is told of its constant colour, but where a map, the vertices or its graph colour it, and of no light where it is unlit', () => {
+  const has = (flag: number, more: object) => {
     const surface = { baseColor: [1, 0, 0], metalness: 0, roughness: 1, emissive: [0, 0, 0] }
     const words = tracedMaterialsOf([{ worn: { surface: { ...surface, opacity: 1, ...more } } }])
-    return (flagsOf(words, 0)! & TRACED_MATERIAL_FLAGS.plain) !== 0
+    return (flagsOf(words, 0)! & flag) !== 0
   }
+  const plain = (more: object) => has(TRACED_MATERIAL_FLAGS.plain, more)
+  const unlit = (more: object) => has(TRACED_MATERIAL_FLAGS.unlit, more)
   assert.equal(plain({}), true)
   assert.equal(plain({ graph: { outputs: { roughness: {} } } }), true)
-  const unlit = tracedMaterialsOf([
-    {
-      worn: {
-        surface: {
-          baseColor: [1, 0, 0],
-          metalness: 0,
-          roughness: 1,
-          emissive: [0, 0, 0],
-          opacity: 1,
-          lit: false,
-        },
-      },
-    },
-  ])
-  assert.ok((flagsOf(unlit, 0)! & TRACED_MATERIAL_FLAGS.unlit) !== 0)
+  assert.equal(unlit({ lit: true }), false)
+  assert.equal(unlit({ lit: false }), true)
+  assert.equal(unlit({ lit: true, shadingModel: GRAPH_SHADING_MODELS.unlit }), true)
   for (const coloured of [
     { map: {} },
     { vertexColors: true },
