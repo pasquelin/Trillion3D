@@ -60,7 +60,7 @@ function loggingAtlas(idOf: IdOf) {
 }
 
 /** What both trackers hand on. */
-type Tracked = ReturnType<typeof createHeadObjectTracker>
+type Tracked = Omit<ReturnType<typeof createHeadObjectTracker>, 'sync'>
 
 /** Whether `outer` holds `box`, both spelled. */
 const holdsBox = (outer: string, box: string) => {
