@@ -11,6 +11,7 @@ import { flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
 import { handsOver } from '../../geometry/streaming/handOver.ts'
 import type { CutOrder } from '../../geometry/work/host.ts'
 import type { RuntimePrimitive } from '../../geometry/runtime/runtimePrimitive.ts'
+import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import '../../wasm/sdkWasm.fixture.ts'
@@ -242,4 +243,28 @@ test('the cut of a mesh whose stand-in failed ranks as one nothing shows, at onc
   state.inFlight.delete(stuck)
   await afterStandIns(state, order, Promise.resolve({} as Cut), async () => made)
   assert.ok(order.shown, 'behind what nothing shows, where its stand-in draws')
+})
+
+// On a second opening the store answered each own cut a moment after its stand-in: both sought places
+// for the 48 000 copies of a mesh, past what the device holds, and the world stayed empty (#1606).
+// Mutant, red: the stand-in made without a look at the store.
+test('a mesh whose own cut the store kept wears it at once, with no stand-in', async () => {
+  const store = memoryCutStore()
+  await withCutStore(store, async () => {
+    const plane = () => object.mesh(geometry.plane(10, 10, 182, 182), material.meshStandard())
+    const visit = createWorldCuts(),
+      mesh = plane()
+    const read = new Promise<void>((done) => mesh.geometry._listeners.subscribe(done))
+    assert.equal((await visit.of(mesh))!.standIn, 0, 'a first visit shows the stand-in')
+    await read
+    assert.equal((await visit.of(mesh))!.standIn, undefined)
+    visit.dispose()
+    for (let turn = 0; turn < 200 && !store.size; turn++) await turns(1)
+    const again = createWorldCuts(),
+      own = (await again.of(plane()))!
+    assert.equal(own.standIn, undefined, 'its own cut, the first it wears')
+    assert.ok(own.runtime.primitive.pages.length > 0 && !own.released)
+    again.dispose()
+    assert.ok(own.released, 'let go with the world')
+  })
 })

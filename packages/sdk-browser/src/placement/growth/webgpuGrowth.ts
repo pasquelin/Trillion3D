@@ -27,6 +27,7 @@
  * a device.
  */
 import type { GpuSelection } from '../../gpu/core/selection.ts'
+import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
 import type { RankMap } from '../ranks/rankMap.ts'
@@ -75,6 +76,8 @@ export type GrowthInFlight = {
   copies: BlendCopy[]
   appended: number
   asked: boolean
+  /** The sources let go while roots of theirs waited here (`leavingRoots.ts`). */
+  leaving?: Set<DrawSource>
   /** The running cut could not take a group above an instance's root — no node in its table, or
    *  leaves with no ball (`takesParents`): the cut asked is made over the roots it holds, at a
    *  grown capacity, though no root joins (`askNodeRoom`). */
