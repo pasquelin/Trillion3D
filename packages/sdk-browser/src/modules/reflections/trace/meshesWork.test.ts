@@ -3,7 +3,16 @@
 // its pane only to leave it (0.8 ms an image). A ray that leaves every mesh of its cell is told by their boxes alone, and never listed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BAND, floatOf, meshRayRun, MSDF, NEAR, toward, type MeshBox } from './meshesRun.fixture.ts'
+import {
+  BAND,
+  BIAS,
+  floatOf,
+  meshRayRun,
+  MSDF,
+  NEAR,
+  toward,
+  type MeshBox,
+} from './meshesRun.fixture.ts'
 
 /** A ray `degrees` off a pane (the plane z = 0) whose cell lists `boxes`, told by the screen at `told` metres; the
  *  meshes marched meet it at `meets` centimetres. */
@@ -85,26 +94,42 @@ test('one the screen met a surface with in a mesh listed before the first it goe
   assert.equal(entry[1]! & 1, 0, 'the screen’s mark gone with its point')
 })
 
-// Mutant: a mesh left to the field is left to it before a mesh the ray goes to, where the field never takes the ray up.
-test('a wall the global field tells as finely, before a mesh the ray goes to, is marched too: the ray does not see through it', () => {
+// Mutant: a mesh left to the field is passed over before a mesh the ray goes to, where the field never takes the ray up.
+test('a wall the global field tells as finely, before a mesh the ray goes to, is met by the field from its box on: the ray does not see through it', () => {
   const wall = { centre: [0, 0, 60], half: 10, bias: 10 }
   const slat = { centre: [0, 0, 150], half: 5 }
-  for (const boxes of [
-    [wall, slat],
-    [slat, wall],
-  ])
-    assert.equal(paneRay(90, boxes).begins.length, 2, 'the slat and the wall before it')
+  const taken = (boxes: MeshBox[], meets: number, firstMesh = 0) => {
+    const { stores, entry } = paneRay(90, boxes, 0.02, { meets, firstMesh })
+    assert.equal(stores.length, 0, 'no light of the slat behind the wall')
+    assert.ok(
+      Math.abs(floatOf(entry[1]!) - (0.5 - BIAS)) < 1e-3,
+      `the wall's face: ${floatOf(entry[1]!)}`,
+    )
+  }
+  for (const meets of [146, Infinity]) {
+    taken([wall, slat], meets)
+    taken([slat, wall], meets)
+  }
   // Wherever the cell lists it, before the first mesh the compaction found or past the thirty-second.
   const aside = Array.from({ length: 33 }, () => ({ centre: [900, 0, 0], half: 5 }))
   for (const firstMesh of [1, 31, 32, 33]) {
     const before = [...aside.slice(0, firstMesh - 1), wall, slat]
-    assert.equal(paneRay(90, before, 0.02, { firstMesh }).begins.length, 2, `${firstMesh}`)
+    taken(before, 146, firstMesh)
   }
-  assert.equal(paneRay(90, [slat, ...aside, wall]).begins.length, 2)
+  taken([slat, ...aside, wall], 146)
+  // One whose box the ray starts in is marched: the field would hold the slat before it as thick as without the meshes.
+  const around = {
+    centre: [0, 0, 100],
+    half: 200,
+    bias: 10,
+    field: (p: readonly number[]) => 130 - p[2]!,
+  }
+  assert.equal(paneRay(90, [slat, around]).begins.length, 2)
   // Past where the field takes the ray up, it is that field's.
   const near = { centre: [0, 0, 20], half: 5 }
   const far = { centre: [0, 0, 175], half: 10, bias: 10 }
-  assert.equal(paneRay(90, [near, far]).begins.length, 1)
+  assert.ok(floatOf(paneRay(90, [near, far]).entry[1]!) < 1)
+  assert.equal(paneRay(90, [near, far], 0.02, { meets: 16 }).stores.length, 1)
 })
 
 // Mutant: a mesh's box alone tells the ray came near it.
