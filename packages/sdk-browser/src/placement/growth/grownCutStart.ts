@@ -212,12 +212,33 @@ function dropLanded(
   growth.ready = undefined
 }
 
-/** The GPU cut over the session's roots but those let go for good and those waiting, made beside
+/** The scene's roots no longer fit a cut this device holds: as an open would be, it is refused, for `cause`.
+ *  The running cut goes on and the roots wait parked, as for any content the session cannot take:
+ *  said by name by the owner (`onContentRefused`), never a lost device. */
+function tellRefused(rt: WebgpuPagesRuntime, growth: GrowthInFlight, cause: string | undefined) {
+  growth.asked = false
+  // Nor is a cut asked again to let the roots let go for good go until more of them are.
+  growth.refusedLeft = rt.layout.rootsLeft
+  try {
+    rt.context.onContentRefused?.(
+      'the rows the scene gained',
+      `the device refused the cut over them (${cause})`,
+    )
+  } catch (thrown) {
+    // The app's own, no failure of the join whose roots wait (`cutAhead`).
+    reportUncaught("A content refusal's callback threw; the running cut goes on", thrown)
+  }
+}
+
+/** The GPU cut over the session's roots but those let go for good — where it `compacts` — and those waiting, made beside
  *  the running one, one at a time (`growth.making`): it takes the pool's residency at the swap
  *  (`../webgpuGrownCut.ts`), which lets the ranks of the roots it left out go. */
-async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<void> {
-  // Refused by the device once, a cut lets go of all it can.
-  const compacts = growth.refusedPages !== undefined || compactionWorth(rt.layout)
+async function makeCut(
+  rt: WebgpuPagesRuntime,
+  growth: GrowthInFlight,
+  // Refused a room by the device, a cut lets go of all it can.
+  compacts = !!growth.refusedRoom || compactionWorth(rt.layout),
+): Promise<void> {
   const kept = rt.layout.selectionRoots.filter((root) => !compacts || !root.left),
     roots = [...kept, ...growth.roots]
   // A cut made for other roots, landed but never adopted, is no cut this one can wait for: its
@@ -246,29 +267,9 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   if (cut && !stopped(rt)) await runInSlices(seatSteps(rt.context, cut))
   if (stopped(rt)) return cut?.dispose()
   // A cut that kept the roots let go for good is asked again without them.
-  if (!cut && !compacts && rt.layout.rootsLeft) {
-    growth.refusedPages ??= Infinity
-    return makeCut(rt, growth)
-  }
-  // The scene's roots no longer fit a cut this device holds: as an open would be, it is refused.
-  // The running cut goes on and the roots wait parked, as for any content the session cannot take:
-  // said by name by the owner (`onContentRefused`), never a lost device.
-  if (!cut) {
-    growth.asked = false
-    // Nor is a cut asked again to let the roots let go for good go until more of them are.
-    growth.refusedLeft = rt.layout.rootsLeft
-    const cause = error === undefined ? refused : `${refused}: ${String(error)}`
-    try {
-      rt.context.onContentRefused?.(
-        'the rows the scene gained',
-        `the device refused the cut over them (${cause})`,
-      )
-    } catch (thrown) {
-      // The app's own, no failure of the join whose roots wait (`cutAhead`).
-      reportUncaught("A content refusal's callback threw; the running cut goes on", thrown)
-    }
-    return
-  }
+  if (!cut && !compacts && rt.layout.rootsLeft) return makeCut(rt, growth, true)
+  if (!cut)
+    return tellRefused(rt, growth, error === undefined ? refused : `${refused}: ${String(error)}`)
   // Ready for its adoption at once: the kernels its tree binds are started by each frame's entry
   // (`startRootPasses`), never waited for. Until both landed it fits nothing, its tree keeping its
   // open boxes, which no plane rejects: the image that adopts it draws the new roots exact and waits

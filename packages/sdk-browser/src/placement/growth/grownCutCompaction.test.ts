@@ -103,7 +103,7 @@ test('a cut a large session makes beside keeps the ranks of the few roots let go
       [202, 1, 0],
     )
     assert.deepEqual(layout.selectionRoots, roots)
-    rt.growth!.refusedPages = 1 << 20
+    rt.growth!.refusedRoom = { pages: 1 << 20, bytes: 0 }
     askNodeRoom(rt)
     startGrownCut(rt)
     await rt.growth?.making
