@@ -175,7 +175,7 @@ for (const factor of [1, 2]) {
       ['fsWaterFogCopy'],
       {
         ...{ words, sceneLinear: linear, view: { viewport: [...VIEW, 0, 0] } },
-        water: { fogs: [0, 1, 0, 1] },
+        water: { fogs: [0, 1, 0, 1], filters: [0, 0, 0, 0] },
         textureDimensions: (of: object) => (of === words ? TARGETS : size),
         textureLoad: (of: object, at: number[]) => {
           if (of === linear) return [1]
@@ -200,7 +200,7 @@ for (const factor of [1, 2]) {
       ['fsWaterFogCopy'],
       {
         ...{ words, sceneLinear: {}, view, discard: undefined },
-        water: { fogs: [0, 1, 0, 1] },
+        water: { fogs: [0, 1, 0, 1], filters: [0, 0, 0, 0] },
         textureDimensions: (of: object) => (of === words ? TARGETS : size),
         // A lit surface, on the floor: the clip w of a point is its depth under the eye.
         textureLoad: (of: object) => (of === words ? [1, 0, 0, 0] : [EYE[1]!, 0, 0, 0]),
