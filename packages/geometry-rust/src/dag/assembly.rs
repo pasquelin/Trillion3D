@@ -183,10 +183,7 @@ pub fn build_with_instances(
     let mut own = own.unwrap_or_else(nothing);
     let exact = settings.strategy == DagStrategy::ExactClusters;
     if own.clusters.is_empty() && (exact || instances.len() < 2) {
-        return Err(CompilerError::new(
-            "INVALID_TRIANGLES",
-            "Every triangle has two corners at one point",
-        ));
+        return Err(none_left());
     }
     if exact || own.clusters.len() + instances.len() < 2 {
         let mut build = DagBuild {

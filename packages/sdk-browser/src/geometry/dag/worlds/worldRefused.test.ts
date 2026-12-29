@@ -53,3 +53,30 @@ test('an HLOD 0 cell whose placement root was given up for good turns visible: i
   )
   assert.equal(follower.visible(0, 0), true, 'its given-up root holds the cell back no longer')
 })
+
+test('a page named once for the placements of its primitive counts in each', () => {
+  const s = worldScene()
+  const world = s.packed.world!
+  world.links.fill(0xffffffff)
+  const files = createWorldFiles(
+    world.files,
+    1,
+    world.cells,
+    () => true,
+    () => FILE_HOLD.shows,
+  )
+  const cells = createWorldPlacements(s.packed, world, files, { mark() {}, markWithParent() {} })
+  cells.place(0, 0)
+  cells.place(1, 1)
+  const rows = (flag: number) => ({
+    length: s.packed.pageCount,
+    flag: () => flag,
+    // Pages 0 and 1, one a placement, stand for two copies of one page.
+    placed: (page: number, visit: (page: number) => void) =>
+      (page === 0 ? [0, 1] : [page]).forEach(visit),
+  })
+  cells.residency(rows(0))
+  assert.deepEqual([cells.unready[0], cells.unready[1]], [1, 1])
+  cells.residency(rows(1), { pages: Int32Array.of(0), count: 1 })
+  assert.deepEqual([cells.unready[0], cells.unready[1]], [0, 0], 'both loaded by one name')
+})

@@ -268,11 +268,17 @@ test('one texel in four seeks the sun, the ones around take what its ray said', 
   const old = colourAt({ half: 0.01, blocked: true }, [CASTS], [5, 6], true)
   assert.equal(old.red, lit.red, 'an old answer')
   // A texel that casts keeps its own answer, whatever its neighbours'.
-  const sun = { half: 0.01, blocked: false }
+  const sun: Sun = { half: 0.01, blocked: false }
   const ray = stage({ trace: HIT, light: null, sun })
   for (const x of [2, 6]) ray(0, 0.05, [0, 1, 0], false, [x, 6])
   sun.blocked = true
   assert.equal(ray(0, 0.05, [0, 1, 0], false, CASTS).answer.color[0], UNCARDED[0], 'its own')
+  // A hit far behind this one says nothing of it.
+  const behind: Sun = { half: 0.01, blocked: true, far: 60 }
+  const deep = stage({ trace: HIT, light: null, sun: behind })
+  deep(0, 0.05, [0, 1, 0], false, CASTS)
+  behind.far = undefined
+  assert.ok(deep(0, 0.05, [0, 1, 0], false, [5, 6]).answer.color[0]! > UNCARDED[0]! + 0.2)
   // Every texel says it itself under a sun that casts no shadow.
   assert.equal(colourAt({ half: 0.01, casts: false }, []).red, lit.red)
 })

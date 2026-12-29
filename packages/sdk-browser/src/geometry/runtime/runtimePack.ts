@@ -36,6 +36,10 @@ export function packDrawn(drawn: DrawnTriangles, blended: boolean, levels: boole
   return packed.buffer
 }
 
+/** The triangles of what `packDrawn` wrote, of any surface. */
+export const packedTriangles = (buffer: ArrayBuffer) =>
+  new Uint32Array(buffer, 0, HEADER_WORDS)[4] / 3
+
 /** The triangles of what `packDrawn` wrote, where several workers may share its cut
  *  (`geometry/work/sharedCut.ts`): a static surface's — faces, neither blended nor deformed —, its
  *  levels asked or not; 0 for any other. */

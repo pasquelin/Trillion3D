@@ -105,24 +105,27 @@ export const PAGED_SHADOW_RENDER_ARGS_POST = PAGED_SHADOW_RENDER_ARGS_SOFTWARE_A
 const PAGED_SHADOW_RENDER_ARGS_WORDS = PAGED_SHADOW_RENDER_ARGS_POST + 3
 /** Counter words: [0] the candidates; [1] the pages the shadow views' descent listed within its
  *  room, which the casters' kernel runs over, [2] the first of them the running pass of the descent
- *  listed (none in the main pass), [3] the casters found before the descent's post pass; then the
- *  view pass's own, cleared before each pass from `PAGED_SHADOW_RENDER_COUNT_PASS`: [4] the maps the GPU
- *  listed — those with a page to draw —, a group each, [5] the mip views listed in the groups' runs (`renderViewsWgsl.ts`),
- *  [6] the records the cull stored to be drawn, [7] the places it asked of the list — the records
- *  to draw and those it holds back, past the capacity too —, [8] the records the occlusion's first
+ *  listed (none in the main pass), [3] the casters found before the descent's post pass,
+ *  [4] the pages the descent asked past its room, which it dropped; then the
+ *  view pass's own, cleared before each pass from `PAGED_SHADOW_RENDER_COUNT_PASS`: [5] the maps the GPU
+ *  listed — those with a page to draw —, a group each, [6] the mip views listed in the groups' runs (`renderViewsWgsl.ts`),
+ *  [7] the records the cull stored to be drawn, [8] the places it asked of the list — the records
+ *  to draw and those it holds back, past the capacity too —, [9] the records the occlusion's first
  *  cull held back, stored from the list's end (`pagedShadowRenderHold`), and each bin's records and cursor
  *  (`PAGED_SHADOW_RENDER_TIER_RECORDS`, `_CURSOR` + bin). */
 export const PAGED_SHADOW_RENDER_COUNT_LISTED = 1
 export const PAGED_SHADOW_RENDER_COUNT_LISTED_FIRST = 2
 /** The casters found before the descent's post pass: where the post cull's candidates start. */
 export const PAGED_SHADOW_RENDER_COUNT_CAST_FIRST = 3
-export const PAGED_SHADOW_RENDER_COUNT_PASS = 4
-export const PAGED_SHADOW_RENDER_COUNT_VIEWS = 4
-export const PAGED_SHADOW_RENDER_COUNT_RUNS = 5
-export const PAGED_SHADOW_RENDER_COUNT_RECORDS = 6
-export const PAGED_SHADOW_RENDER_COUNT_TAKEN = 7
-export const PAGED_SHADOW_RENDER_COUNT_HELD = 8
-export const PAGED_SHADOW_RENDER_TIER_RECORDS = 9
+/** The pages the descent asked past its room: their casters have no shadow, and the overflow says so. */
+export const PAGED_SHADOW_RENDER_COUNT_LISTED_PAST = 4
+export const PAGED_SHADOW_RENDER_COUNT_PASS = 5
+export const PAGED_SHADOW_RENDER_COUNT_VIEWS = 5
+export const PAGED_SHADOW_RENDER_COUNT_RUNS = 6
+export const PAGED_SHADOW_RENDER_COUNT_RECORDS = 7
+export const PAGED_SHADOW_RENDER_COUNT_TAKEN = 8
+export const PAGED_SHADOW_RENDER_COUNT_HELD = 9
+export const PAGED_SHADOW_RENDER_TIER_RECORDS = 10
 export const PAGED_SHADOW_RENDER_TIER_CURSOR =
   PAGED_SHADOW_RENDER_TIER_RECORDS + PAGED_SHADOW_RENDER_BINS
 export const PAGED_SHADOW_RENDER_COUNT_WORDS =
