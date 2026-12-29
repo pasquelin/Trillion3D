@@ -6,7 +6,12 @@ import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules
 import { SURFACE_ATLAS_RULES } from '../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import { createSurfaceAtlas } from '../../../../sdk-core/src/lighting/surfaceAtlas/state.ts'
 import { restartSurfaceAtlas, type SurfaceAtlasFrameState } from './frame.ts'
+import { createLandingFollow } from './landingFollow.ts'
+import { createSurfaceFeedback } from './feedbackBuffer.ts'
 import { createSurfaceLighting } from './lighting/surfaceLighting.ts'
+import { NO_GATE } from '../deferred/compileLedger.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { turns } from '../../../../../tests/kit/turns.ts'
 
 test('an atlas begun again holds no page and no light, its textures and its kernels kept', () => {
   const settings = resolveSettings(SURFACE_ATLAS_RULES, {}),
@@ -24,12 +29,18 @@ test('an atlas begun again holds no page and no light, its textures and its kern
     tables: { dispose: () => told.push('tables') },
     feedback: { reset: () => told.push('feedback') },
     placements: { dispose: () => told.push('placements') },
+    landings: createLandingFollow(),
   }
+  // A play that drew enough quiet images to follow the seven things that landed owes them none.
+  for (let image = 0; image < 40; image++) state.landings.settled(7, false)
+  assert.equal(state.landings.waiting, false)
   cache.frame = 41
   restartSurfaceAtlas({ surfaceAtlas: state as unknown as SurfaceAtlasFrameState })
   assert.deepEqual(told.sort(), ['feedback', 'placements', 'tables'])
   assert.notEqual(state.cache, cache)
   assert.equal(state.cache.frame, createSurfaceAtlas(settings).frame, 'its clock at its start')
+  state.landings.settled(7, false)
+  assert.equal(state.landings.waiting, true, 'what landed is followed anew, whatever the play had')
   assert.equal(atlases.cleared, false, 'its textures cleared by the next capture')
   assert.deepEqual([state.atlases, state.kernels], [atlases, kernels], 'neither made again')
   assert.deepEqual({ ...lighting }, { ...fresh, begunAt: undefined, begunFeedback: undefined })
@@ -37,4 +48,31 @@ test('an atlas begun again holds no page and no light, its textures and its kern
 
 test('a session with no atlas has none to begin again', () => {
   restartSurfaceAtlas({ surfaceAtlas: undefined })
+})
+
+test('a list the rays wrote for the cache before the restart is dropped as it lands: its imprints are not the new cache’s', async () => {
+  const { device } = fakeDevice()
+  const feedback = createSurfaceFeedback(device, true),
+    settings = resolveSettings(SURFACE_ATLAS_RULES, {}),
+    size = [64, 64] as const
+  /** An image that reads `cache`: whether its list was copied. */
+  const image = async (cache: ReturnType<typeof createSurfaceAtlas>) => {
+    const encoder = device.createCommandEncoder()
+    const wrote = !!feedback.begin(cache, size, NO_GATE)
+    if (wrote) feedback.end(encoder, cache)
+    device.queue.submit([encoder.finish()])
+    await turns(4)
+    return wrote
+  }
+  const before = createSurfaceAtlas(settings)
+  while (!(await image(before)));
+  await image(before)
+  assert.ok(feedback.take(), 'a list lands for the cache it was taken for')
+  feedback.reset()
+  const after = createSurfaceAtlas(settings)
+  await image(after)
+  assert.equal(feedback.take(), undefined, 'the copy the last image left pending')
+  await image(after)
+  assert.ok(feedback.take(), 'the new cache’s own')
+  feedback.dispose()
 })

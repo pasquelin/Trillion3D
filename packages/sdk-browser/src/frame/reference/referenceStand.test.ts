@@ -187,8 +187,8 @@ test('the stand restarts the view’s sequences: its histories dropped and its n
   const stand = standReference(rt, meanOf)
   assert.equal(cuts.length, 1, 'the view cut, once')
   assert.equal(noise.anchor, rt.run.viewImages)
-  // Its light too: the pages of the field given anew, the probes' pool emptied at the next image.
-  assert.deepEqual(restarts, ['field'])
+  // Its light too: the fields begun anew, the probes' pool emptied at the next image.
+  assert.deepEqual(restarts, ['fields'])
   assert.equal(rt.bounce.anew, true)
   stand.release()
 })

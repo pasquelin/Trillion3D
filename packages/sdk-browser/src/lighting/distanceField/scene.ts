@@ -78,6 +78,11 @@ export function createDistanceFieldScene(
     get refining() {
       return pipelines.ready && (meshes.refining || field.refining)
     },
+    /** The fields and the world's begun again at the next update (`restartLight`). */
+    restart() {
+      meshes.restart()
+      field.restart()
+    },
     /** After `queue.submit` of the frame's encoder. */
     submitted: () => meshes.submitted(),
     /** The layout entries of the reads' bindings from `first`. */

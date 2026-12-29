@@ -137,7 +137,7 @@ export interface SurfaceAtlasFrameState {
   /** The GPU's update of the scene, made when `surfaceAtlasGpuDrivenUpdate` first asks for it (`gpuDriven.ts`). */
   gpuDriven?: GpuDrivenUpdate
   /** Whether the imprints follow the texture tiles this image. */
-  readonly landings: ReturnType<typeof createLandingFollow>
+  landings: ReturnType<typeof createLandingFollow>
   /** What each page read at its capture: the pages what landed owes a capture to (`pageReads.ts`). Made again with the cache. */
   reads: ReturnType<typeof createPageReads>
   /** The gate's view revision at the last image, which tells whether it moved (`imprintsChanged`). */
@@ -598,6 +598,7 @@ export function restartSurfaceAtlas(rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas'>
   if (!state?.atlases) return
   state.gpuDriven?.reset()
   state.atlases.cleared = false
+  state.landings = createLandingFollow()
   forgetCache(state)
   if (state.lighting) restartLighting(state.lighting)
 }

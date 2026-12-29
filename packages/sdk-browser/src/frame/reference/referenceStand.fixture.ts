@@ -59,7 +59,7 @@ export function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknow
     capture: { capturing: false },
     context: { worldImageClock: true },
     bounce: { anew: false },
-    distanceFields: { scene: { field: { restart: () => void restarts.push('field') } } },
+    distanceFields: { scene: { restart: () => void restarts.push('fields') } },
     gpu: {
       temporalLevel: level,
       targetSize: [8, 4],
