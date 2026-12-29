@@ -248,9 +248,6 @@ export function createMeshFieldScene(
     get atlas() {
       return scene.atlas
     },
-    get streaming() {
-      return scene.streaming
-    },
     get count() {
       return scene.tracker.objects.length
     },
