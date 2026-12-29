@@ -298,6 +298,22 @@ export function widenCutOrder(order: CutOrder, mesh: Mesh) {
   }
   return order
 }
+/** What `mesh`, of the content that `pending` cuts, draws of it: the workers see where every mesh
+ *  of it stands. Never a stand-in let go — its last mesh left before its cut landed —: the cut,
+ *  awaited, ranked as any other as nothing draws the mesh any more; that cut failed, the stand-in
+ *  let go, so that the read asks again (`cutOf`) and cuts it anew. */
+function pendingFor(pending: Promise<Cut | null>, mesh: Mesh) {
+  const order = orders.get(pending),
+    first = firstWorn.get(pending)
+  if (order) widenCutOrder(order, mesh)
+  if (!first) return pending
+  return first.then((cut) => {
+    if (!cut?.released) return cut
+    if (order) order.shown = false
+    return pending.then((made) => made ?? cut)
+  })
+}
+
 /** The resource of a content `mesh` draws, cut when the table holds none; a geometry object that
  *  is not the first to bring this content is counted as folded. A weight the cut left out on a
  *  joint past its skeleton's is told, once a cut (`noticeUnknownJoints`). */
@@ -309,15 +325,7 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
   const pending = byKey.get(key)
   if (pending) {
     if (fresh) counts.duplicates++
-    // A mesh of the same content, asked while it is cut: the workers see where both stand.
-    const order = orders.get(pending)
-    if (order) widenCutOrder(order, mesh)
-    // Never a stand-in let go — its last mesh left before its cut landed —: the cut, awaited; that
-    // cut failed, the stand-in let go, so that the read asks again (`cutOf`) and cuts it anew.
-    const first = firstWorn.get(pending)
-    return first
-      ? first.then((cut) => (cut?.released ? pending.then((made) => made ?? cut) : cut))
-      : pending
+    return pendingFor(pending, mesh)
   }
   // A content read again after its resource was released packs its triangles again.
   counts.cuts++
@@ -362,19 +370,21 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
   return first
 }
 
-/** What `cut` makes, at once for a mesh with no stand-in `shown`. Its own cut, seconds of every
- *  worker, waits for the stand-ins of the reads begun: what shows nothing yet is cut first. None
- *  once the world closed meanwhile. */
-async function afterStandIns(
-  state: CutsState,
+/** What `cut` makes, at once for a mesh with no stand-in `shown`, or whose stand-in failed. Its own
+ *  cut, seconds of every worker, waits for the stand-ins of the reads begun: what shows nothing yet
+ *  is cut first. None once the world closed meanwhile.
+ *  @internal */
+export async function afterStandIns(
+  state: Pick<CutsState, 'inFlight' | 'disposed'>,
   order: CutOrder,
-  shown: Promise<unknown> | undefined,
+  shown: Promise<Cut | null> | undefined,
   cut: () => Promise<RuntimePrimitive>,
 ) {
   if (!shown) return cut()
-  order.shown = true
-  await shown
-  await Promise.all(state.inFlight)
+  if (await shown) {
+    order.shown = true
+    await Promise.all(state.inFlight)
+  }
   return state.disposed ? null : cut()
 }
 
@@ -409,6 +419,12 @@ async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   return state.disposed ? null : wear(state, mesh, cut)
 }
 
+/** The turn `mesh`'s geometry is read at: its load priority, and the corners it draws. */
+const turnOf = (mesh: Mesh) => ({
+  priority: loadPriorityOf(mesh),
+  corners: mesh.geometry.index?.count ?? mesh.geometry.attributes.position?.count,
+})
+
 /** A read that failed, said by name — once per read, whatever number of meshes shares it
  *  (`resourceFor`) —: nothing to draw (`cutOf`). */
 function refused(state: CutsState, error: unknown) {
@@ -433,26 +449,26 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
   const fresh = !reading || (!reading.waiting && reading.version !== mesh.geometry.version)
   if (fresh) {
     const { geometry, primitive } = mesh
-    const turn = { version: geometry.version, waiting: true }
+    const turn = { version: geometry.version, waiting: true, asked: turnOf(mesh) }
     // One read for the meshes of the burst that share it: one that fails (no digest on this origin)
     // is said once, nothing to draw, and forgotten — the next asks again. None once the world is
     // gone by its turn.
-    const read: Promise<Content | null> = state
-      .reads(() => {
+    const read: Promise<Content | null> = state.reads
+      .read(() => {
         turn.version = geometry.version
         turn.waiting = false
         if (state.disposed) return null
         if (notices) noticeMissingVertices(notices, mesh, geometry)
         const drawn = drawnTriangles(geometry, primitive, options)
         return drawn && readContent(drawn, asked)
-      }, geometry.index?.count ?? geometry.attributes.position?.count)
+      }, turn.asked)
       .catch((error: unknown) => {
         if (ways.get(way)?.read === read) ways.delete(way)
         return refused(state, error)
       })
     reading = Object.assign(turn, { read })
     ways.set(way, reading)
-  }
+  } else state.reads.sooner(reading!.asked, loadPriorityOf(mesh))
   const handed = fresh ? createDeferred<void>() : undefined
   if (handed) state.inFlight.add(handed.promise)
   try {

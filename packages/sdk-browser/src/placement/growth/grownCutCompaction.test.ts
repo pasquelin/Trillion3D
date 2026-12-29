@@ -196,9 +196,16 @@ test('a cut the device refuses at twice its roots is made at their own size, and
     assert.equal((await cut())?.roots, 65, 'every root in the cut')
     assert.equal(asks.length, 4, 'each room asked, the roots’ own last')
     assert.ok(asks[3] < asks[1], 'smaller than the double')
+    const double = asks[1]
     assert.ok(adoptGrownCut(rt), 'adopted: they draw')
     assert.equal((await cut())?.roots, 65)
     assert.equal(asks.length, 1, 'the refused rooms not asked again')
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    // Another content let go since: a cut made at its own size for good had no room for a join.
+    rt.growth!.refusedRoom!.bytes = Infinity
+    assert.equal((await cut())?.roots, 65)
+    assert.equal(asks.length, 1, 'the double asked again, and given')
+    assert.ok(asks[0] >= double, 'at twice the roots')
   } finally {
     await world.dispose()
   }

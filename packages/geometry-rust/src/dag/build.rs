@@ -7,6 +7,7 @@ use super::clusters::first_uses;
 use super::levels::{Climb, Climber};
 use super::*;
 pub use source::laid_source;
+pub(crate) use source::none_left;
 use source::read_source;
 
 impl DagCluster {
