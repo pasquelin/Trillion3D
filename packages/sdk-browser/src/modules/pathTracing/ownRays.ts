@@ -27,8 +27,8 @@ interface OwnRays {
   readonly report: (pass: string) => void
   /** Why the device refused the trace, as last said: a refusal is said once, again only once a trace was made since. */
   said?: string
-  /** Whether the waves the rays meet stay those of the image before (`followOwnWaves`). */
-  wavesHeld?: boolean
+  /** The last image a view that stands still drew (`followOwnWaves`). */
+  stillAt?: number
 }
 
 const owned = new WeakMap<WebgpuPagesRuntime, OwnRays>()
@@ -81,7 +81,7 @@ export function pathTracingRays(
     file,
     own.maskHold,
     eye,
-    own.wavesHeld,
+    rt.run.frame - (own.stillAt ?? -Infinity) <= WAVES_HELD,
   )
   own.sceneTrace = sceneTrace
   noteTraceRefusal(rt, why)
@@ -90,12 +90,14 @@ export function pathTracingRays(
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
 }
 
-/** Holds the waves the tracer's next image meets, or lets them go on: they stand still while the samples add up, as the clouds do, for a wave
- *  that moved would start the run over at each image. A run that starts over (`reason`) for anything else takes the waves of its next image;
- *  where a pose moves at each image, every other one does. */
-export function followOwnWaves(rt: WebgpuPagesRuntime, reason: string | undefined) {
-  const own = ownOf(rt)
-  own.wavesHeld = !reason || (reason === 'poses' && !own.wavesHeld)
+/** The images the waves stand still for after a view that stood still drew: more than the views of a session take turns by. */
+const WAVES_HELD = 4
+
+/** Holds the waves the tracer's next images meet where the view just drawn stands still (`still`: nothing but a pose changed since its last image),
+ *  whatever its other views do: they stand still while samples add up, as the clouds do, for a wave that moved would start the run over at each
+ *  image. While every view moves, they go on. */
+export function followOwnWaves(rt: WebgpuPagesRuntime, still: boolean) {
+  if (still) ownOf(rt).stillAt = rt.run.frame
 }
 
 /** @internal Why the device refused the tracer's own trace at this image (`why`), none where it made one: said once, again only once a

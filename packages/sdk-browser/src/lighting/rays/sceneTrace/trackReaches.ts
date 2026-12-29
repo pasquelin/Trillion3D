@@ -1,17 +1,17 @@
 import { composeMatrix4At } from '../../../../../math/src/matrix/matrix4Compose.ts'
 import {
+  dotQuaternion,
   lengthQuaternion,
   normalizeQuaternion,
 } from '../../../../../math/src/quaternion/quaternion.ts'
+import { distanceVector3 } from '../../../../../math/src/vector/vector.ts'
+import { maxStretch } from '../../../../../math/src/projection/projectionOracles.ts'
 import {
   ANIMATION_BANK_INVERSE_FLOATS,
   ANIMATION_BANK_KEY_FLOATS,
 } from '../../../../../sdk-core/src/contracts/writtenFormats.ts'
-import type { BankTrack } from '../../../../../sdk-core/src/scene/core/animationBanks.ts'
-import { PALETTE_FLOATS } from '../../../../../sdk-core/src/world/animation/engine.ts'
-import { wordsOf } from '../../../gpu/core/wordViews.ts'
-import { POSE_AT } from './sceneTracePoseLayout.ts'
-import { JOINT_REACH, jointReaches } from './sceneTraceReaches.ts'
+import type { BankBake, BankTrack } from '../../../../../sdk-core/src/scene/core/animationBanks.ts'
+import { JOINT_REACH, ROUND_UP } from './sceneTraceReaches.ts'
 
 /** How far a track of an animation bank carries each joint's vertices, over its whole clip (`jointReaches`' floats), and the most of them. */
 export interface TrackReaches {
@@ -20,84 +20,97 @@ export interface TrackReaches {
 }
 
 const UNIT = [1, 1, 1]
-/** The most a point of an arc lies from its nearer end, over the arc's chord, for the half turn two blended keys are at most apart. */
-const ARC_OVER_CHORD = Math.SQRT1_2
+/** The key read last: its unit rotation, and its matrix. */
+const turn = new Float64Array(4)
+const key = new Float64Array(16)
 
-/** Writes the palette of key `key` of `track`'s bake into `floats` from `at`: each joint's pose times its inverse bind, as the GPU's bank
- *  pass writes it (`bankJoint`). */
-function writeKey({ banks, item }: BankTrack, key: number, floats: Float32Array, at: number) {
-  const { pool, bakes, items } = banks
-  const { joints, inverseAt, keysAt } = bakes[items[item].bake]
-  const q = new Float64Array(4),
-    m = new Float64Array(16)
-  for (let j = 0; j < joints; j++) {
-    const k = keysAt + (key * joints + j) * ANIMATION_BANK_KEY_FLOATS,
-      inverse = inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS,
-      out = at + j * PALETTE_FLOATS
-    for (let c = 0; c < 4; c++) q[c] = pool[k + 3 + c]
-    if (lengthQuaternion(q) > 0) normalizeQuaternion(q)
-    else q[3] = 1
-    composeMatrix4At(m, 0, pool, k, q, 0, UNIT, 0)
-    for (let row = 0; row < 3; row++)
-      for (let column = 0; column < 4; column++)
-        floats[out + row * 4 + column] =
-          m[row] * pool[inverse + column] +
-          m[row + 4] * pool[inverse + 4 + column] +
-          m[row + 8] * pool[inverse + 8 + column] +
-          (column === 3 ? m[row + 12] : 0)
-  }
+/** Reads the key at `k` of `pool` into `turn` and `key`: no turn for a rotation of no length, as the GPU's bank pass reads it (`bankKey`). */
+function readKey(pool: Float32Array, k: number) {
+  for (let c = 0; c < 4; c++) turn[c] = pool[k + 3 + c]
+  if (lengthQuaternion(turn) > 0) normalizeQuaternion(turn)
+  else turn[3] = 1
+  composeMatrix4At(key, 0, pool, k, turn, 0, UNIT, 0)
 }
 
-/** The most each joint of the palette at `b` carries a vertex of its ball away from where the palette at `a` puts it, kept in `steps`. */
-function keepSteps(
-  floats: Float32Array,
-  a: number,
-  b: number,
-  balls: Float32Array,
-  steps: Float64Array,
-) {
-  for (let j = 0; j < steps.length; j++) {
-    let moved = 0,
-      turned = 0
-    for (let row = 0; row < 3; row++) {
-      const at = j * PALETTE_FLOATS + row * 4
-      let along = floats[b + at + 3] - floats[a + at + 3]
-      for (let c = 0; c < 3; c++) {
-        const by = floats[b + at + c] - floats[a + at + c]
-        along += by * balls[4 * j + c]
-        turned += by * by
-      }
-      moved += along * along
+/** How far `key`, past the inverse bind at `b` of `pool`, carries a vertex of the ball at `ball` of `balls`: as `jointReaches` says. */
+function keyReach(pool: Float32Array, b: number, balls: Float32Array, ball: number) {
+  let moved = 0,
+    turned = 0
+  for (let row = 0; row < 3; row++) {
+    let along = key[row + 12] - balls[ball + row]
+    for (let column = 0; column < 4; column++) {
+      const a =
+        key[row] * pool[b + column] +
+        key[row + 4] * pool[b + 4 + column] +
+        key[row + 8] * pool[b + 8 + column]
+      along += a * (column < 3 ? balls[ball + column] : 1)
+      if (column < 3) turned += (a - (column === row ? 1 : 0)) ** 2
     }
-    const r = balls[4 * j + 3]
-    if (r >= 0) steps[j] = Math.max(steps[j], Math.sqrt(moved) + Math.sqrt(turned) * r)
+    moved += along * along
   }
+  return Math.sqrt(moved) + Math.sqrt(turned) * balls[ball + 3]
+}
+
+/** How far the blend of the keys at `a` and `b` of `pool` carries a vertex `far` from the pivot past the nearer of the two: half the translation's step, for it goes straight, and
+ *  the arc of the turn, by the shorter way, whose points lie within 1/√2 of its chord from an end. */
+function blendReach(pool: Float32Array, a: number, b: number, far: number) {
+  const lengths = lengthQuaternion(pool, a + 3) * lengthQuaternion(pool, b + 3)
+  const cos = lengths > 0 ? dotQuaternion(pool, pool, a + 3, b + 3) / lengths : 0
+  const chord = 2 * Math.sqrt(Math.max(0, 1 - cos * cos)) * far
+  return 0.5 * distanceVector3(pool, pool, a, b) + Math.SQRT1_2 * chord
+}
+
+/** The reach over the clip `bake` of the joint `j`, its ball at rest at `ball` of `balls`: the farthest its keys carry a vertex of the ball, and the most two of them
+ *  blended pass the nearer one by. */
+function reachOfJoint(
+  pool: Float32Array,
+  { joints, frames, inverseAt, keysAt }: BankBake,
+  j: number,
+  balls: Float32Array,
+  stretch: number,
+) {
+  const b = inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS,
+    ball = 4 * j
+  // The ball's centre in the joint's frame, then its farthest vertex.
+  let centre = 0
+  for (let row = 0; row < 12; row += 4) {
+    const along =
+      pool[b + row] * balls[ball] +
+      pool[b + row + 1] * balls[ball + 1] +
+      pool[b + row + 2] * balls[ball + 2] +
+      pool[b + row + 3]
+    centre += along * along
+  }
+  const far = Math.sqrt(centre) + balls[ball + 3] * stretch
+  const keyAt = (frame: number) => keysAt + (frame * joints + j) * ANIMATION_BANK_KEY_FLOATS
+  let most = 0,
+    step = 0
+  for (let frame = 0; frame < frames; frame++) {
+    readKey(pool, keyAt(frame))
+    most = Math.max(most, keyReach(pool, b, balls, ball))
+    if (frame) step = Math.max(step, blendReach(pool, keyAt(frame - 1), keyAt(frame), far))
+  }
+  return most + step
 }
 
 /** The reaches of `track` over the balls at rest `balls`, measured (`trackReaches`). */
-function measure(track: BankTrack, balls: Float32Array): TrackReaches {
-  const { joints, frames } = track.banks.bakes[track.banks.items[track.item].bake]
-  const size = POSE_AT.palette + joints * PALETTE_FLOATS
-  // This key's pose, then the one before it.
-  const poses = new Float32Array(2 * size)
-  wordsOf(poses)[POSE_AT.joints] = joints
-  const kept = new Float32Array(joints * JOINT_REACH.floats),
-    steps = new Float64Array(joints)
-  let read = new Float32Array(joints * JOINT_REACH.floats)
-  for (let key = 0; key < frames; key++) {
-    if (key) poses.copyWithin(size, 0, size)
-    writeKey(track, key, poses, POSE_AT.palette)
-    read = jointReaches(poses, 0, balls, read) as typeof read
-    for (let k = 0; k < kept.length; k++) kept[k] = Math.max(kept[k], read[k])
-    if (key) keepSteps(poses, size + POSE_AT.palette, POSE_AT.palette, balls, steps)
-  }
+function measure({ banks, item }: BankTrack, balls: Float32Array): TrackReaches {
+  const { pool } = banks,
+    bake = banks.bakes[banks.items[item].bake]
+  const { joints: count, inverseAt } = bake
+  const joints = new Float32Array(count * JOINT_REACH.floats)
   let most = 0
-  for (let j = 0; j < joints; j++) {
-    const at = j * JOINT_REACH.floats + JOINT_REACH.reach
-    kept[at] += ARC_OVER_CHORD * steps[j]
-    most = Math.max(most, kept[at])
+  for (let j = 0; j < count; j++) {
+    const at = j * JOINT_REACH.floats,
+      r = balls[4 * j + 3]
+    // A turn stretches nothing: a joint's stretch is its inverse bind's, whatever the key.
+    const stretch = maxStretch(pool, inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS)
+    joints[at + JOINT_REACH.stretch] = stretch * ROUND_UP
+    if (!(r >= 0)) continue
+    joints[at + JOINT_REACH.reach] = reachOfJoint(pool, bake, j, balls, stretch) * ROUND_UP
+    most = Math.max(most, joints[at + JOINT_REACH.reach])
   }
-  return { joints: kept, most }
+  return { joints, most }
 }
 
 const measured = new WeakMap<Float32Array, WeakMap<BankTrack, TrackReaches>>()

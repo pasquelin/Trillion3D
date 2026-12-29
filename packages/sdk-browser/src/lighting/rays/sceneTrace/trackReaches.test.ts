@@ -38,3 +38,18 @@ test('a swing that comes back between far keys is held by the step from one to t
   const { most } = trackReaches(track, new Float32Array([1, 0, 0, 0]))
   assert.ok(most >= 2 * Math.sin(0.75))
 })
+
+test('a foot planted while its joint turns around it leaves its place between two keys: held', () => {
+  // The ball 1 m under the pivot, which goes round it by 60 degrees.
+  const about = (angle: number): BankKey => {
+    const [, , , ...q] = turned(angle)
+    // The pivot's place for which the point (0, -1, 0) of the joint stays at (0, -1, 0).
+    return [-Math.sin(angle), Math.cos(angle) - 1, 0, ...q]
+  }
+  const { most } = trackReaches(
+    trackOfKeys([[about(0)], [about(Math.PI / 3)]]),
+    new Float32Array([0, -1, 0, 0.05]),
+  )
+  const middle = 1 - Math.cos(Math.PI / 6)
+  assert.ok(most >= middle + 0.05 * 2 * Math.sin(Math.PI / 12), `${most}`)
+})

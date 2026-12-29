@@ -146,7 +146,7 @@ test("a placement that plays a bank's track has its palette copied from the floa
   const before = write.revision()
   write.write(roots, every(roots), source)
   assert.equal(write.revision(), before, 'a paused track')
-  played.posed = 1
+  played.mark = 1
   write.write(roots, every(roots), source)
   assert.notEqual(write.revision(), before, 'a track that goes on')
   const copies: number[][] = []

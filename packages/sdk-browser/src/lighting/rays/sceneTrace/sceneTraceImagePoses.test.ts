@@ -83,7 +83,8 @@ test('the poses past the room of the table are the farthest from the eye, said o
   const rt = {
     gpu: { device: { limits: { maxStorageBufferBindingSize: 256 * 4 } } },
     context: { rayTracingFile: 'read' },
-    run: { gate: { cam: { eye: [0, 0, 0] } } },
+    vis: {},
+    run: { frame: 1, gate: { cam: { eye: [0, 0, 0] } } },
     layout: { selectionRoots: [at(30), at(10), at(40), at(20)] },
     diag: { engineDiagnostic: (_code: string, _text: string, more: unknown) => said.push(more) },
   } as unknown as WebgpuPagesRuntime
@@ -92,4 +93,14 @@ test('the poses past the room of the table are the farthest from the eye, said o
   assert.deepEqual(roomedPoses(rt, [0, 2], source), { ranks: [0, 2], room: 200 })
   roomedPoses(rt, [0, 1, 2, 3], source)
   assert.deepEqual(said, [{ posed: 2, asked: 4 }])
+  // Another view, by the far ones, takes the choice of the one that stands and draws; it has its own once that one draws no more.
+  const all = [0, 1, 2, 3]
+  const drawnAt = (frame: number, eye: number[]) => {
+    Object.assign(rt.run, { frame, gate: { cam: { eye } } })
+    return roomedPoses(rt, all, source).ranks
+  }
+  assert.deepEqual(drawnAt(2, [0, 0, 0]), [1, 3])
+  assert.deepEqual(drawnAt(3, [50, 0, 0]), [1, 3])
+  assert.deepEqual(drawnAt(4, [0, 0, 0]), [1, 3])
+  assert.deepEqual(drawnAt(9, [50, 0, 0]), [0, 2])
 })

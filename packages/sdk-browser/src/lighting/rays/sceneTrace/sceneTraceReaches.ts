@@ -19,7 +19,7 @@ import { POSE_AT } from './sceneTracePoseLayout.ts'
 export const JOINT_REACH = { reach: 0, stretch: 1, floats: 2 } as const
 
 /** A bound in `f32` rounded up: an `f32` under the bound would let a box fall short of a triangle. */
-const ROUND_UP = 1 + 2 ** -16
+export const ROUND_UP = 1 + 2 ** -16
 
 /**
  * The reach of each joint of the pose at `o` of `floats` (its palette written by the CPU), into `out` (`JOINT_REACH` floats a joint,

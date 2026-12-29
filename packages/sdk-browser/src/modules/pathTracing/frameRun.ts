@@ -69,7 +69,12 @@ export function followRun(
   inputs.cutoutRevision = rays.sceneTrace.cutoutRevision()
   inputs.exposure = preExposureOf(rt).now
   const reason = restartReason(state.run, inputs)
-  followOwnWaves(rt, reason)
+  // A pose hides what else changed: asked again without it.
+  followOwnWaves(
+    rt,
+    !reason ||
+      (reason === 'poses' && !restartReason({ ...state.run!, poses: inputs.poses }, inputs)),
+  )
   if (reason) {
     state.run = runOf(inputs)
     // The denoised history outlives a restart only where the temporal denoiser is set to run at every image, and not a change of the view's size.
