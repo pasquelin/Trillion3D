@@ -165,25 +165,39 @@ function claim({ table, index }: Placing, entry: TrackedObject, read: RootsRead)
     takeOut(table, at, roots)
 }
 
-/** The placements held claim those `index` lists where they stand. */
-function claimStanding(placing: Placing, read: RootsRead) {
-  const { table, index } = placing
-  const seen = new Set<MeshField>()
+/** The placements held that may stand where one `index` lists does, before their poll or after it: those of its field whose
+ *  world, or whose root's now, has the first coordinate of its place — of the thousands of copies of a mesh, a few to compare. */
+function standingBy({ table, index }: Placing, { roots }: RootsRead) {
+  const { assetOf, ofAsset } = table,
+    placesOf = new Map<MeshField, Set<number>>(),
+    near: TrackedObject[] = []
   for (let listed = 0; listed < index.count; listed++) {
-    const field = index.placed[listed]!
-    if (index.claimed[listed] || seen.has(field)) continue
-    seen.add(field)
-    const asset = table.assetOf.get(field)
-    for (const entry of (asset !== undefined && table.ofAsset.get(asset)) || [])
-      if (entry.field === field) claim(placing, entry, read)
+    const field = index.placed[listed]!,
+      along = +roots[firstRank(index, listed)].world.elements[12]
+    placesOf.set(field, (placesOf.get(field) ?? new Set()).add(along))
   }
+  for (const [field, places] of placesOf) {
+    const asset = assetOf.get(field)
+    for (const entry of (asset !== undefined && ofAsset.get(asset)) || [])
+      if (
+        entry.field === field &&
+        (places.has(entry.world[12]) || places.has(+entry.root.world.elements[12]))
+      )
+        near.push(entry)
+  }
+  return near
 }
 
-/** `claimStanding` of the roots that came alone: the only placements held that can stand where one whose field landed since does. */
-export function claimCame(placing: Placing, read: RootsRead) {
-  const { came, ofAsset } = placing.table
-  for (const entry of came) if (ofAsset.get(entry.asset)?.has(entry)) claim(placing, entry, read)
+/** Those of `entries` still held claim the placements `index` lists where they stand (`claim`). */
+function claimBy(placing: Placing, entries: readonly TrackedObject[], read: RootsRead) {
+  const { ofAsset } = placing.table
+  for (const entry of entries) if (ofAsset.get(entry.asset)?.has(entry)) claim(placing, entry, read)
 }
+
+/** The placements of the roots that came claim those `index` lists: the only ones held that can stand where one whose field
+ *  landed since does. */
+export const claimCame = (placing: Placing, read: RootsRead) =>
+  claimBy(placing, placing.table.came, read)
 
 /** The ranks of the idle roots that may place something now, and of those from `grownFrom` on,
  *  ascending: of the idle ones, those the writes `from` to `to`, less one, name, or every one where
@@ -230,10 +244,11 @@ export function placeRoots(
   beginRead(index, read.roots)
   try {
     for (const rank of ranks) listRoot(read.roots[rank], rank)
-    claimStanding(placing, read)
+    const near = standingBy(placing, read)
+    claimBy(placing, near, read)
     if (!poll()) return false
     // Those the poll moved claim where they stand now.
-    claimStanding(placing, read)
+    claimBy(placing, near, read)
     const held = table.objects.length
     for (let listed = 0; listed < index.count; listed++)
       if (!index.claimed[listed]) addListed(placing, listed, read, undefined)

@@ -67,6 +67,20 @@ test('a root added, then let go, among ten thousand asks of its own placements a
   assert.deepEqual(tracker.takeUpload(), [7])
 })
 
+test('a copy that joins thousands of its mesh is compared with those near its place alone', () => {
+  let compared = 0
+  const counted = Object.defineProperty({ ...field }, 'mesh', { get: () => (compared++, 0) })
+  const roots = Array.from({ length: 5000 }, (_, k) => rootAt(k * 10))
+  const tracker = createObjectTracker(new Map([[0, [counted as MeshField]]]), countingAtlas())
+  const sync = () => tracker.sync(roots, still, 0, 1e9, rootsRevision(), writtenRank)
+  sync()
+  compared = 0
+  roots.push(rootAt(-50))
+  sync()
+  assert.equal(tracker.objects.length, 5001)
+  assert.ok(compared < 20, `${compared} comparisons`)
+})
+
 test('the generation a class move brings takes the placement, its mesh never let go', () => {
   const roots = [rootAt(0), rootAt(10)]
   const { tracker, sync } = tracking(roots)
