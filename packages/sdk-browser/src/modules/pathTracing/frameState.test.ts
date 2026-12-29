@@ -55,7 +55,9 @@ const cameraAt = (x: number) =>
 /** One image of the view `rt` draws, at `size` under `cam`: its run followed, a sample traced. */
 function image(rt: WebgpuPagesRuntime, cam: EngineCamera, size: [number, number]) {
   const state = stateOn(rt, device)
-  const rays = { sceneTrace: { cutoutRevision: () => 0, poseRevision: () => 0 } }
+  const rays = {
+    sceneTrace: { cutoutRevision: () => 0, poseRevision: () => 0, stirRevision: () => 0 },
+  }
   const settled = { state, settings: SETTINGS, size, air: false, sky: false, rays }
   followRun(rt, cam, settled as unknown as SettledImage, NO_SCENE_MASKS)
   advanceCounters(state.counters, true, 0)

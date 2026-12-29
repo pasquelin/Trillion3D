@@ -27,7 +27,7 @@ type KeptPose = {
   gpu: boolean
   /** How far the track it plays carries each joint, and the mark it was posed at. */
   track: TrackReaches | undefined
-  mark: number
+  poseMark: number
   at: number
   words: Uint32Array
   image: number
@@ -56,6 +56,8 @@ type PosesHeld = {
   /** The images written, and whether a pose of this one differs from what the table holds. */
   image: number
   changed: boolean
+  /** Whether something of this one other than its waves is another. */
+  stirred: boolean
   /** Whether a track's palette of this one is another. */
   played: boolean
   /** Whether the waves stay those written last (`posesWriter`.`write`). */
@@ -68,6 +70,14 @@ type PosesHeld = {
 function sameWords(poses: Uint32Array, at: number, kept: Uint32Array, count: number) {
   for (let k = 0; k < count; k++) if (poses[at + k] !== kept[k]) return false
   return true
+}
+
+/** Whether the pose of `words` words of `poses` at `at` differs from `last` past its waves and their reach. */
+function stirs(poses: Uint32Array, at: number, last: Uint32Array, words: number) {
+  const waves = words - poses[at + POSE_AT.waves] * WAVE_FLOATS
+  for (let k = 0; k < waves; k++)
+    if (k !== POSE_AT.waveReach && poses[at + k] !== last[k]) return true
+  return false
 }
 
 /**
@@ -87,13 +97,13 @@ function keepReaches(
     { used, words, nodes, gpu } = shape
   const sets = deformation?.nodeSets
   let kept = held.kept.get(rank)
-  const same =
-    kept !== undefined &&
-    kept.sets === sets &&
-    kept.gpu === gpu &&
-    kept.track === track &&
-    kept.words.length === words + nodes &&
-    sameWords(poses, used, kept.words, words)
+  const alike =
+    kept?.sets === sets &&
+    kept?.gpu === gpu &&
+    kept?.track === track &&
+    kept?.words.length === words + nodes
+  const same = alike && sameWords(poses, used, kept!.words, words)
+  held.stirred ||= !alike || (!same && stirs(poses, used, kept!.words, words))
   if (kept && same) {
     if (kept.at !== used) poses.set(kept.words.subarray(words), used + words)
   } else {
@@ -109,7 +119,7 @@ function keepReaches(
         sets,
         gpu,
         track,
-        mark: Number.NaN,
+        poseMark: Number.NaN,
         at: -1,
         words: new Uint32Array(words + nodes),
         image: 0,
@@ -166,9 +176,9 @@ function poseOf(
   if (held.holdWaves) keepWaves(held, rank, used)
   keepReaches(held, rank, deformation, { used, words, nodes, gpu }, track)
   const kept = held.kept.get(rank)!
-  if (played && kept.mark !== played.mark) {
+  if (played && kept.poseMark !== played.poseMark) {
     held.played = true
-    kept.mark = played.mark
+    kept.poseMark = played.poseMark
   }
   if (gpu) {
     const k = 3 * held.copied++
@@ -199,7 +209,7 @@ function layPoses(
   for (const rank of held.ranks) index[rank] = 0
   held.used = held.copied = 0
   held.image++
-  held.changed = held.played = false
+  held.changed = held.played = held.stirred = false
   for (const rank of ranks) {
     const tree = roots[rank]?.rayTracing
     if (tree) poseOf(held, rank, tree, source)
@@ -229,21 +239,10 @@ function copyPalettes(
     )
 }
 
-/**
- * The writer of the poses into `table` from the word `at`: `placements` words, then `room` words of poses. `write` brings them level
- * with the roots `ranks` names of `roots` (at most `placements`) and `source`, reading no other — `ranks` the placements that may have
- * a pose (`posedRanks`) —, a pose past the room an error, as a placement past the table's; `copy` then copies
- * on `encoder` the palettes the GPU posed from the float pool `pool` into their poses, as many as the last `write` named.
- */
-export function posesWriter(
-  device: GPUDevice,
-  table: GPUBuffer,
-  at: number,
-  placements: number,
-  room: number,
-) {
+/** What a writer of `room` words of poses after `placements` words at `at` holds before its first image. */
+function newHeld(at: number, placements: number, room: number): PosesHeld {
   const poses = new Uint32Array(room)
-  const held: PosesHeld = {
+  return {
     at,
     placements,
     room,
@@ -257,15 +256,35 @@ export function posesWriter(
     used: 0,
     image: 0,
     changed: false,
+    stirred: false,
     played: false,
     holdWaves: false,
     ranks: [],
     reaches: new Float32Array(0),
   }
-  let revision = 0
+}
+
+/**
+ * The writer of the poses into `table` from the word `at`: `placements` words, then `room` words of poses. `write` brings them level
+ * with the roots `ranks` names of `roots` (at most `placements`) and `source`, reading no other — `ranks` the placements that may have
+ * a pose (`posedRanks`) —, a pose past the room an error, as a placement past the table's; `copy` then copies
+ * on `encoder` the palettes the GPU posed from the float pool `pool` into their poses, as many as the last `write` named.
+ */
+export function posesWriter(
+  device: GPUDevice,
+  table: GPUBuffer,
+  at: number,
+  placements: number,
+  room: number,
+) {
+  const held = newHeld(at, placements, room)
+  let revision = 0,
+    stirred = 0
   return {
     /** Another number once a pose of the table is another. */
     revision: () => revision,
+    /** Another number once one is another by more than its waves. */
+    stirred: () => stirred,
     /** Writes the poses (the header); where `holdWaves`, a placement written before keeps the waves it had, at its place of this image. */
     write(
       roots: readonly PosedRoot[],
@@ -282,12 +301,14 @@ export function posesWriter(
       // The table starts zeroed: a table of rigid placements alone is never written.
       const listed = layPoses(held, roots, ranks, source)
       if (listed || held.changed || held.played) revision = ++marks
+      if (listed || held.stirred || held.played) stirred = revision
       if (listed) {
         device.queue.writeBuffer(table, at * 4, index)
         written.set(index)
       }
       // The poses only where one differs from what the table holds: a scene at rest writes none.
-      if (held.changed) device.queue.writeBuffer(table, (at + placements) * 4, poses, 0, held.used)
+      if (held.changed)
+        device.queue.writeBuffer(table, (at + placements) * 4, held.poses, 0, held.used)
     },
     copy: (encoder: GPUCommandEncoder, pool: GPUBuffer) => copyPalettes(held, table, encoder, pool),
   }

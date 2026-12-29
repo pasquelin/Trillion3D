@@ -56,6 +56,8 @@ export interface PathTracingRun {
   readonly scene: number
   /** The mark of the poses the rays meet (`SceneTrace.poseRevision`): a morph, a track or the waves move no scene. */
   readonly poses: number
+  /** The mark of those poses past the waves (`SceneTrace.stirRevision`): what moves whether or not the waves are held. */
+  readonly stirs: number
   readonly lights: number
   readonly camera: Float64Array
   readonly sky: Float64Array
@@ -76,6 +78,7 @@ export interface PathTracingInputs {
   readonly size: readonly [number, number]
   readonly scene: number
   readonly poses: number
+  readonly stirs: number
   readonly lights: number
   readonly camera: ArrayLike<number>
   readonly sky: ArrayLike<number>
@@ -99,6 +102,7 @@ export const runOf = (inputs: PathTracingInputs): PathTracingRun => ({
   size: [inputs.size[0], inputs.size[1]],
   scene: inputs.scene,
   poses: inputs.poses,
+  stirs: inputs.stirs,
   lights: inputs.lights,
   camera: Float64Array.from(inputs.camera),
   sky: Float64Array.from(inputs.sky),

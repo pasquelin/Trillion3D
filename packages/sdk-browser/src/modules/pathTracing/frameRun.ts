@@ -59,6 +59,7 @@ export function followRun(
   inputs.size = size
   inputs.scene = rt.run.gate.revisions.scene
   inputs.poses = rays.sceneTrace.poseRevision()
+  inputs.stirs = rays.sceneTrace.stirRevision()
   inputs.lights = store.epoch
   inputs.camera.set(cam.world, 0)
   inputs.camera.set(cam.projection, 16)
@@ -69,11 +70,13 @@ export function followRun(
   inputs.cutoutRevision = rays.sceneTrace.cutoutRevision()
   inputs.exposure = preExposureOf(rt).now
   const reason = restartReason(state.run, inputs)
-  // A pose hides what else changed: asked again without it.
+  // A pose hides what else changed: asked again without it. The waves alone stand still, and only where the samples then add up.
   followOwnWaves(
     rt,
     !reason ||
-      (reason === 'poses' && !restartReason({ ...state.run!, poses: inputs.poses }, inputs)),
+      (reason === 'poses' &&
+        state.run!.stirs === inputs.stirs &&
+        !restartReason({ ...state.run!, poses: inputs.poses }, inputs)),
   )
   if (reason) {
     state.run = runOf(inputs)

@@ -32,6 +32,7 @@ const inputs = (options = {}, over: Partial<PathTracingInputs> = {}): PathTracin
   size: [640, 480],
   scene: 1,
   poses: 0,
+  stirs: 0,
   lights: 1,
   camera: [1, 0, 0, 0, 0, 1],
   sky: [],

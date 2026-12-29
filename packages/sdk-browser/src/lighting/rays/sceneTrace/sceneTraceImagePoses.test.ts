@@ -93,14 +93,19 @@ test('the poses past the room of the table are the farthest from the eye, said o
   assert.deepEqual(roomedPoses(rt, [0, 2], source), { ranks: [0, 2], room: 200 })
   roomedPoses(rt, [0, 1, 2, 3], source)
   assert.deepEqual(said, [{ posed: 2, asked: 4 }])
-  // Another view, by the far ones, takes the choice of the one that stands and draws; it has its own once that one draws no more.
+  // The views of a session share the choice, by the nearest of their eyes; a view that jumps is followed at once, one that draws no more counts no more.
   const all = [0, 1, 2, 3]
-  const drawnAt = (frame: number, eye: number[]) => {
+  const main = rt.gpu
+  const side = { ...main, viewKey: {} }
+  const drawnAt = (frame: number, gpu: object, eye: number[]) => {
+    Object.assign(rt, { gpu })
     Object.assign(rt.run, { frame, gate: { cam: { eye } } })
     return roomedPoses(rt, all, source).ranks
   }
-  assert.deepEqual(drawnAt(2, [0, 0, 0]), [1, 3])
-  assert.deepEqual(drawnAt(3, [50, 0, 0]), [1, 3])
-  assert.deepEqual(drawnAt(4, [0, 0, 0]), [1, 3])
-  assert.deepEqual(drawnAt(9, [50, 0, 0]), [0, 2])
+  assert.deepEqual(drawnAt(2, main, [0, 0, 0]), [1, 3])
+  const both = drawnAt(3, side, [50, 0, 0])
+  assert.deepEqual(both, drawnAt(4, main, [0, 0, 0]), 'the same for the two while both draw')
+  assert.deepEqual(drawnAt(5, side, [50, 0, 0]), both)
+  assert.deepEqual(drawnAt(10, main, [0, 0, 0]), [1, 3], 'the side view gone')
+  assert.deepEqual(drawnAt(11, main, [50, 0, 0]), [0, 2], 'the jump followed at once')
 })

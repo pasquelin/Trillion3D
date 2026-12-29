@@ -93,7 +93,7 @@ export function pathTracingRays(
 /** The images the waves stand still for after a view that stood still drew: more than the views of a session take turns by. */
 const WAVES_HELD = 4
 
-/** Holds the waves the tracer's next images meet where the view just drawn stands still (`still`: nothing but a pose changed since its last image),
+/** Holds the waves the tracer's next images meet where the view just drawn stands still (`still`: nothing but the waves changed since its last image),
  *  whatever its other views do: they stand still while samples add up, as the clouds do, for a wave that moved would start the run over at each
  *  image. While every view moves, they go on. */
 export function followOwnWaves(rt: WebgpuPagesRuntime, still: boolean) {
