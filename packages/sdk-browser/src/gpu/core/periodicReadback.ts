@@ -7,6 +7,11 @@ import { createReadbackRing } from './readbackRing.ts'
  */
 const READ_EVERY_IMAGES = 15
 
+/** Whether no sample of `ring` is mapping. One whose copy is still pending at a later frame was copied in an image never
+ *  submitted (`submitted` follows each submit): it is let go, its buffer taken again by the next copy. */
+const free = (ring: ReturnType<typeof createReadbackRing>) =>
+  ring.held() === ring.pending() && ring.available()
+
 /**
  * Periodic sample of counters the GPU wrote, one frame in fifteen. The caller samples a frame,
  * encodes the copy of what it wrote, then signals submission: mapping is requested only after,
@@ -41,15 +46,12 @@ export function createGpuPeriodicReadback(
     get bytes() {
       return ring.bytes
     },
-    /** True when the interval has elapsed and no sample is still in flight. */
-    due(frame: number) {
-      return (
-        ring.pending() === 0 && ring.available() && frame - lastSampledFrame >= READ_EVERY_IMAGES
-      )
-    },
-    /** Notes the sampled frame: the interval runs from it. */
+    /** True when the interval has elapsed and no sample is still mapping (`free`). */
+    due: (frame: number) => frame - lastSampledFrame >= READ_EVERY_IMAGES && free(ring),
+    /** Notes the sampled frame: the interval runs from it, and its first copy lands at the buffer's start. */
     sampled(frame: number) {
       lastSampledFrame = frame
+      bytes = 0
     },
     /** True while frame `frame`'s sample is encoded and not yet submitted: its copies join it. */
     open(frame: number) {
