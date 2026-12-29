@@ -45,14 +45,25 @@ function water(rough = 0.05) {
   return material.meshStandard({ graph: g })
 }
 
+/** How far the stripes go down into the bed. Slabs of their visible 2 to 3 cm alone leave the surface cache asking for captures that never come. */
+const SUNK = 0.6
+
 /** Stripes of the bed, across one way then the other. */
 const stripes = () =>
   Array.from({ length: 48 }, (_, i) => {
     const at = (i % 24) * 0.5 - 6,
       shade = 0.15 + 0.7 * ((i * 7) % 11) * 0.09
     return i < 24
-      ? block({ size: [0.16, 0.04, 14], at: [at, -DEPTH, 0], color: [shade, 0.5, 0.2] })
-      : block({ size: [14, 0.06, 0.16], at: [0, -DEPTH, at], color: [0.2, shade, 0.6] })
+      ? block({
+          size: [0.16, 0.04 + SUNK, 14],
+          at: [at, -DEPTH - SUNK / 2, 0],
+          color: [shade, 0.5, 0.2],
+        })
+      : block({
+          size: [14, 0.06 + SUNK, 0.16],
+          at: [0, -DEPTH - SUNK / 2, at],
+          color: [0.2, shade, 0.6],
+        })
   })
 
 function build(world: World, kase: TilesCase) {
