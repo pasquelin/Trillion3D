@@ -159,6 +159,18 @@ test("a cut ranks by its view band as its own world's view stands when read, the
   assert.equal(cutRank({ box: ahead })(0), loadRank(0), 'no view: the first band')
 })
 
+// The own cut of a large mesh its stand-in draws took every worker for seconds, the stand-ins of the
+// meshes behind it in the queue waiting: what shows nothing yet is cut first (#1606).
+test('the cut of a mesh its stand-in draws ranks after every cut of what nothing shows', () => {
+  const box = [-1, -1, -11, 1, 1, -9]
+  const drawn = { box, priority: LOAD_PRIORITY.critical, shown: true }
+  assert.ok(
+    cutRank(drawn)(0) > loadRank(4, LOAD_PRIORITY.deferred),
+    'behind all, deferred ones too',
+  )
+  assert.equal(cutRank(drawn, true)(0), loadRank(0, LOAD_PRIORITY.critical), 'its stand-in in turn')
+})
+
 // Each worker freed ranked every cut queued, each rank reading the camera anew: N² reads of the view
 // with a meadow's 1800 cuts queued (#1677). Mutant, red: the view read at each rank (`viewPerScan`
 // reading whatever the scan).

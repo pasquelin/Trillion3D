@@ -184,6 +184,21 @@ test('a generation parked before its rows grew, which no move back can draw agai
   )
 })
 
+// Thirteen thousand copies of a mesh of thousands of pages listed the pages of each: hundreds of
+// millions, past what an array holds, the frame lost after 21 s (#1606).
+test('the pages of a source let go are let go once, whatever its placements', async () => {
+  const source = rowSource(surfaceOf(), 40)
+  const { rt } = await movingSession([source])
+  const roots = rt.layout.selectionRoots,
+    [rec] = roots[0].pages
+  assert.ok(roots.length === 40 && roots.every(({ pages }) => pages === roots[0].pages))
+  let cleared = 0
+  Object.defineProperty(rec, 'array', { get: () => undefined, set: () => void cleared++ })
+  releaseWebgpuPlacements(rt, source)
+  assert.ok(cleared <= 2, `cleared ${cleared} times for 40 placements`)
+  assert.ok(rec.left && roots.every(({ left }) => left))
+})
+
 test('the last blended source let go leaves the transparent pass: its items drawn no more, the pass off', async () => {
   const surface = surfaceOf(0.5)
   const source = rowSource(surface)

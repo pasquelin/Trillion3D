@@ -31,7 +31,7 @@ import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import { dropPage } from '../../frame/io/pageApi.ts'
 import { rootsOfRows } from '../update.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { shut } from '../growth/growthOf.ts'
+import { leavesWaiting, shut } from '../growth/growthOf.ts'
 import {
   forgetLandingAsk,
   pendingClassMoves,
@@ -222,24 +222,41 @@ function leavePrimitive(rt: WebgpuPagesRuntime, source: DrawSource) {
  *  are handed (`handToJoins`), which nothing else would let go of. Nothing on a session that holds
  *  no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
-  if (shut(rt) || !rt.run.gpuSelection) return
+  if (shut(rt)) return
+  const move = pendingClassMoves(rt)?.get(source)
+  // The generation a class move brings is left out as it lands (`classMoveSettle.ts`).
+  const waits = !move && leavesWaiting(rt, source)
+  if (!rt.run.gpuSelection && !waits) return
   // No longer among what the session draws: its materials leave the scene's table.
   const { draws } = rt.context
   const listed = draws.indexOf(source)
   if (listed >= 0) draws.splice(listed, 1)
-  const move = pendingClassMoves(rt)?.get(source)
   if (move) move.left = true
   forgetLandingAsk(rt, source)
   // The generations a class move parked go with it.
   releaseParked(rt, source)
   const ranked = rootsOf(rt, source)
-  if (!ranked.length) return
   // Parked for good, as a generation a class move left is: its blend items drawn and counted by
   // the transparent pass no more — the pass off with the last —, nothing walked of it each frame,
   // its records out of the residency and the census (`letGoForGood`).
-  retire(rt, [{ roots: ranked }])
-  const roots = ranked.map(({ root }) => root),
-    sharer = sharerOf(rt, source)
+  if (ranked.length) retire(rt, [{ roots: ranked }])
+  // The pages go with its last roots (`../growth/leavingRoots.ts`).
+  if (ranked.length && !waits)
+    letSourceGo(
+      rt,
+      source,
+      ranked.map(({ root }) => root),
+    )
+}
+
+/** The pages `roots`, all `source` had, read are let go, and its primitive, unless another source
+ *  draws it (`sharerOf`). */
+export function letSourceGo(
+  rt: WebgpuPagesRuntime,
+  source: DrawSource,
+  roots: readonly ClusterRoot<PageRec>[],
+) {
+  const sharer = sharerOf(rt, source)
   if (sharer === 'joining') handToJoins(rt, source, { roots, held: true })
   if (sharer) return
   letPagesGo(rt, roots, true)
