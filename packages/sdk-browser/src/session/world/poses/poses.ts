@@ -152,7 +152,7 @@ export function createWorldPoses({
       composer?: PoseComposer,
       follow?: RowFollowSend,
     ) {
-      relink(state, composer, seats)
+      relink(state, scene, composer, seats)
       const frame: PoseFrame = { seats, models, composer, follow }
       sendHeldMoves(state, frame)
       if (state.moved.count) writeMoved(state, scene, frame)
@@ -267,6 +267,7 @@ function writeLeft(state: PoseState, frame: PoseFrame, node: Object3D) {
  *  of the scene's. */
 function relink(
   state: PoseState,
+  scene: Object3D,
   composer: PoseComposer | undefined,
   seats: ReadonlyMap<Mesh, Seat>,
 ) {
@@ -277,8 +278,14 @@ function relink(
   if (composed.size && (!sameSession || composer?.epoch !== state.composedEpoch)) {
     for (const parent of composed.keys()) {
       if (sameSession && isModel(parent) && state.keeps(parent)) continue
-      // An instanced mesh whose rows are those it was linked at: another's seat moved.
-      if (sameSession && isInstancedNode(parent) && linkStands(state, parent, seats)) continue
+      // An instanced mesh of the scene whose rows are those it was linked at: another's seat moved. One out of it is let go.
+      if (
+        sameSession &&
+        isInstancedNode(parent) &&
+        linkStands(state, parent, seats) &&
+        rootedUnder(parent, scene)
+      )
+        continue
       restructure(state, parent)
       if (!composesOwn(parent)) composeEnded(parent)
     }
