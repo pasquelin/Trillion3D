@@ -1,9 +1,9 @@
 # Distance fields and chart examples
 
-A merged chain whose coarse levels shade the far band: a merged shell has no distance field by
-default, and asks for one with `allowDistanceField` (an approximated shell has one by default;
-`false` leaves it out). The density and the most voxels along an axis are those of the scene's
-meshes, the HLOD cells' included:
+A merged chain whose coarse levels shade the far band: every merged or approximated shell has a
+distance field by default (`allowDistanceField`; `false` leaves it out), which stands for its
+objects in the world field while the cut draws it. The density and the most voxels along an axis
+are those of the scene's meshes, the HLOD cells' included:
 
 ```js
 await compile({
@@ -18,14 +18,13 @@ await compile({
         builder: 'merge',
         parent: 'hlod2',
         lodSelection: 'lowest',
-        allowDistanceField: true,
       },
       {
         name: 'hlod2',
         builder: 'merge',
         parent: 'hlod3',
         lodSelection: 'lowest',
-        allowDistanceField: true,
+        allowDistanceField: false, // this level alone stands in no field
       },
       { name: 'hlod3', builder: 'approximate', spatiallyLoaded: false },
     ],
@@ -37,6 +36,10 @@ await compile({
 
 The world report (`worldRoots` in the compile result) gains `actorFields`, the number of HLOD cells
 that got a field; the cook's step timings (`metrics.hlodStepMs`) gain `distanceField`.
+
+A world compiled before this default opens and draws as before: its merged cells hold no field, so
+they stay out of the reflections. Compile it again to give them one. The new compiler reads no cell
+that another one kept ([Incremental builds](incremental-builds.md#incremental-builds)).
 
 The old chart layout on a `merge` layer, the spectral charts on an `approximate` one:
 
