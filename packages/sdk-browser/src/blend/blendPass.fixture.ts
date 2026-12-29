@@ -117,7 +117,7 @@ export function blendPassRuntime(
     },
     bounce: { probes: undefined },
     // No selected object: none casts a body shadow (`capsuleIndirectPlanned`).
-    layout: { selectionRoots: [] },
+    layout: { selectionRoots: [], rootIndex: { revision: 0 } },
     views: { active: { overrides: NO_OVERRIDES, ...parts.view } },
     context: {},
     blendState,
