@@ -188,6 +188,9 @@ const WRITES = [
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.mark',
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.moving',
   'sdk-browser/src/lighting/distanceField/objectTable.ts entry.parked',
+  // Whether a rank moves, asked by the sync that reads it.
+  'sdk-browser/src/lighting/distanceField/objectTracker.ts read.moving',
+  'sdk-browser/src/lighting/distanceField/objectTracker.ts read.moving',
   'sdk-browser/src/lighting/distanceField/runtime/buildClock.ts clock.mark',
   'sdk-browser/src/modules/shadows/pagedShadow/froxel/froxelMarking.ts st.mark',
   'sdk-browser/src/modules/stats/panel/details/details.ts button.hidden',
@@ -267,6 +270,7 @@ test('every home’s write names the rank of the root it wrote, or is one of eve
     'sdk-browser/src/lighting/shadows/casters/mobilityState.ts rootWritten(rank)',
     'sdk-browser/src/lighting/shadows/casters/mobilityState.ts rootWritten(rank)',
     // A root a class move parks for good, and one the move back draws again (`retire`, `revive`).
+    'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/append/classMoveParked.ts rootWritten(rank)',
     'sdk-browser/src/placement/compose/gpuComposeLinks.ts worldMoved(root, rank)',

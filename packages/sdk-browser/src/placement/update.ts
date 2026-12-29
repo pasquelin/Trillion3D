@@ -28,24 +28,30 @@ type RowRoot<T> = {
 const indexes = new WeakMap<readonly object[], Map<PlacementRows, RowRoot<unknown>[]>>()
 const NO_ROOTS: readonly RowRoot<unknown>[] = []
 
+/** The rows the roots from rank `from` on read, told in `index`. */
+function readRows(
+  index: Map<PlacementRows, RowRoot<unknown>[]>,
+  roots: readonly ClusterRoot<unknown>[],
+  from: number,
+) {
+  for (let rank = from; rank < roots.length; rank++) {
+    const placement = roots[rank].placement
+    // A generation a class move replaced reads no row: its row's root is the live one's.
+    if (!placement || roots[rank].retired) continue
+    let list = index.get(placement.rows)
+    if (!list) index.set(placement.rows, (list = []))
+    const held = isWorldRoot(roots[rank]) ? list[placement.index] : undefined
+    if (held && !held.root.retired) (held.others ??= []).push(rank)
+    else list[placement.index] = { root: roots[rank], rank }
+  }
+  return index
+}
+
 /** The root that reads each row of `rows`, by row — none at a row no root reads —: the index the
  *  session's root list holds, read at once. */
 function rowRoots<T>(roots: readonly ClusterRoot<T>[], rows: PlacementRows) {
   let index = indexes.get(roots)
-  if (!index) {
-    index = new Map()
-    for (let rank = 0; rank < roots.length; rank++) {
-      const placement = roots[rank].placement
-      // A generation a class move replaced reads no row: its row's root is the live one's.
-      if (!placement || roots[rank].retired) continue
-      let list = index.get(placement.rows)
-      if (!list) index.set(placement.rows, (list = []))
-      const held = isWorldRoot(roots[rank]) ? list[placement.index] : undefined
-      if (held) (held.others ??= []).push(rank)
-      else list[placement.index] = { root: roots[rank], rank }
-    }
-    indexes.set(roots, index)
-  }
+  if (!index) indexes.set(roots, (index = readRows(new Map(), roots, 0)))
   // Rows no root reads are those of a blended surface: its copies read them (`PlacementRows.blended`).
   return (index.get(rows) ?? NO_ROOTS) as RowRoot<T>[]
 }
@@ -112,6 +118,19 @@ export function rootsOfRows<T>(roots: readonly ClusterRoot<T>[], rows: Placement
   const take = (rank: number) => void read.push({ root: roots[rank], rank })
   for (const entry of rowRoots(roots, rows)) eachRankOf(entry, take)
   return read
+}
+
+/** Roots joined `roots` behind rank `from`: the index held, where one is, reads their rows alone, each with the owner its row has:
+ *  a root that joins re-seats none. */
+export function joinRowRoots(roots: readonly ClusterRoot<unknown>[], from: number) {
+  const index = indexes.get(roots)
+  if (!index) return
+  readRows(index, roots, from)
+  for (let rank = from; rank < roots.length; rank++) {
+    const { placement } = roots[rank],
+      entry = placement && index.get(placement.rows)?.[placement.index]
+    if (entry?.rank === rank) entry.owner = placement!.rows.sources?.[placement!.index] ?? null
+  }
 }
 
 /** A root list's rows were rebound or extended (`growth/growth.ts`): its index is built again
