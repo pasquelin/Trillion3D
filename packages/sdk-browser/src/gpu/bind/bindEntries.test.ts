@@ -131,7 +131,7 @@ test('each bind-group constructor binds exactly the entries of its layout', asyn
     },
     bounce: { probes: undefined },
     // No selected object: none casts a body shadow (`capsuleIndirectPlanned`).
-    layout: { selectionRoots: [] },
+    layout: { selectionRoots: [], rootIndex: { revision: 0 } },
     views: { active: { overrides: NO_OVERRIDES } },
     context: {},
     // `lit` view with no light: the contract lights, so the pass binds its default resources.

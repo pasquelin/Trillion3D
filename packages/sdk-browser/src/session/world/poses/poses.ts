@@ -26,7 +26,13 @@ import {
 } from './poseState.ts'
 import { writeHidden, writeSeat } from './poseSeat.ts'
 import { pieceWritten, placementsWritten, standsToDrawn } from './drawnFrom.ts'
-import { markInstances, sendHeldMoves, writeInstanced, writeInstanceRuns } from './poseInstances.ts'
+import {
+  linkStands,
+  markInstances,
+  sendHeldMoves,
+  writeInstanced,
+  writeInstanceRuns,
+} from './poseInstances.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import {
   composeEnded,
@@ -73,6 +79,7 @@ const newPoseState = (
   keeps,
   drawnFrom: new WeakMap(),
   linkedAt: new WeakMap(),
+  linkedRows: new WeakMap(),
   stale: new WeakSet(),
   movesOf,
 })
@@ -145,7 +152,7 @@ export function createWorldPoses({
       composer?: PoseComposer,
       follow?: RowFollowSend,
     ) {
-      relink(state, composer)
+      relink(state, scene, composer, seats)
       const frame: PoseFrame = { seats, models, composer, follow }
       sendHeldMoves(state, frame)
       if (state.moved.count) writeMoved(state, scene, frame)
@@ -258,7 +265,12 @@ function writeLeft(state: PoseState, frame: PoseFrame, node: Object3D) {
  *  link while the same session draws it: its rows are its placement's, which no seating moves, and
  *  its world lets it go — parks it once what replaced it draws (`../leaving.ts`) —, never a write
  *  of the scene's. */
-function relink(state: PoseState, composer: PoseComposer | undefined) {
+function relink(
+  state: PoseState,
+  scene: Object3D,
+  composer: PoseComposer | undefined,
+  seats: ReadonlyMap<Mesh, Seat>,
+) {
   const { composed } = state
   // No composer is no session: the key of one collected reads `undefined` as no composer does,
   // and names none.
@@ -266,6 +278,14 @@ function relink(state: PoseState, composer: PoseComposer | undefined) {
   if (composed.size && (!sameSession || composer?.epoch !== state.composedEpoch)) {
     for (const parent of composed.keys()) {
       if (sameSession && isModel(parent) && state.keeps(parent)) continue
+      // An instanced mesh of the scene whose rows are those it was linked at: another's seat moved. One out of it is let go.
+      if (
+        sameSession &&
+        isInstancedNode(parent) &&
+        linkStands(state, parent, seats) &&
+        rootedUnder(parent, scene)
+      )
+        continue
       restructure(state, parent)
       if (!composesOwn(parent)) composeEnded(parent)
     }

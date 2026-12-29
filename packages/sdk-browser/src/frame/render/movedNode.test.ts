@@ -9,7 +9,7 @@ import { followPlacementRows } from '../../placement/update.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { createViewHidden } from './viewHidden.ts'
 
-import { appendRootsUnder, appendUnder, type NodeIndex } from './movedNode.ts'
+import { appendRootsUnder, appendUnder, forgetEntry, type NodeIndex } from './movedNode.ts'
 
 test('a row re-seated on another mesh is named by the new one, never the old', () => {
   const [first, second] = [new Object3D(), new Object3D()]
@@ -140,4 +140,52 @@ test('a rebuild keeps no node of the list before it', () => {
     'nor the slots it wrote',
   )
   assert.equal(read(), 0, 'the slot of the node it left names nothing')
+})
+
+test('the entries a list gains are read behind the others’, as a rebuild would link them', () => {
+  const made = Array.from({ length: 6 }, () => new Object3D()),
+    [a, b, c] = made
+  a.add(b)
+  const list = Array.from({ length: 400 }, (_, k) => ({
+    node: k % 7 ? made[(k * k) % 5] : undefined,
+  }))
+  const index: NodeIndex = { revision: 0 }
+  let read = 0
+  const sourceOf = (entry: { node?: Object3D }) => (read++, entry.node)
+  const under = (node: Object3D, of: NodeIndex) => {
+    const out: number[] = []
+    appendUnder(list, sourceOf, node, out, 0, of)
+    return out
+  }
+  under(a, index)
+  read = 0
+  for (const node of [b, a, c, b, undefined, made[5], b]) {
+    list.push({ node })
+    under(a, index)
+  }
+  assert.equal(read, 7, 'none of the others read')
+  list.push({ node: a }, { node: made[5] }, { node: a })
+  for (const node of made) assert.deepEqual(under(node, index), under(node, { revision: 0 }))
+})
+
+test('an entry forgotten leaves its node’s list wherever it stood in it, the others in order, its source let go', () => {
+  const node = new Object3D(),
+    list = Array.from({ length: 5 }, () => ({ node }))
+  const index: NodeIndex = { revision: 0 }
+  const under = () => {
+    const out: number[] = []
+    appendUnder(list, (entry) => entry.node, node, out, 0, index)
+    return out
+  }
+  under()
+  for (const [gone, left] of [
+    [2, [0, 1, 3, 4]],
+    [0, [1, 3, 4]],
+    [4, [1, 3]],
+    [4, [1, 3]],
+  ] as const) {
+    forgetEntry(index, gone)
+    assert.deepEqual(under(), left)
+    assert.equal(index.held!.nodes[gone], undefined)
+  }
 })

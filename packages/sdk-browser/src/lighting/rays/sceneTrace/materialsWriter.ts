@@ -1,5 +1,6 @@
 import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { WornSurfaces, type TracedMaskReader, type WornRoot } from './wornSurfaces.ts'
+import { createLookedRanks } from '../../../geometry/selection/lookedRanks.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 
@@ -60,6 +61,7 @@ export function materialsWriter(
     surfaces.shed(before)
     changed.mark(at)
   }
+  const looked = createLookedRanks()
   /** The entries that hold no root's words, up to `count`, are zero; those past it are held no more. */
   const clear = (placed: number, count: number) => {
     for (let at = placed; at < Math.max(held, count); at++)
@@ -67,20 +69,23 @@ export function materialsWriter(
       else if (at >= held) changed.mark(at)
   }
   return {
+    /** Writes the words of `roots`, of which `index` — given where they are the cut's — tells those to look at (`createLookedRanks`): every one
+     *  otherwise. */
     write<Root extends WornRoot>(
       roots: readonly Root[],
       count: number,
       maskOf?: TracedMaskReader<Root>,
+      index?: number,
     ) {
       const placed = Math.min(roots.length, count)
       wears = resized(wears, count, NONE)
       if (surfaces.refresh(maskOf)) cut = true
-      for (let at = 0; at < placed; at++) {
+      looked(roots, placed, index, surfaces.anyMoved(), (at) => {
         const slot = wears[at]
         if (slot !== NONE && surfaces.surfaceAt(slot) === roots[at].worn?.surface) {
           if (surfaces.moved(slot)) changed.mark(at)
         } else hold(at, slot, surfaces.wear(roots[at], maskOf))
-      }
+      })
       clear(placed, count)
       held = count
       if (changed.count) send(changed, count)

@@ -68,6 +68,28 @@ export function sendHeldMoves(state: PoseState, frame: PoseFrame) {
   state.heldMoves.length = 0
 }
 
+/** Where the rows of `mesh` at `seat`, and at each seat it moves to, begin, and how many placements it has: what its links name. */
+const rowsLinked = (state: PoseState, mesh: PageInstancedMesh, seat: Seat) => [
+  mesh.instanceMatrix.count,
+  ...[seat, ...state.movesOf(mesh as Object3D as Mesh)].flatMap(({ batch, row }) => [
+    batch.rows,
+    row,
+  ]),
+]
+
+/** Whether the links the session holds for `mesh` still name its rows: a seat taken or let go elsewhere moved none of them. */
+export function linkStands(
+  state: PoseState,
+  mesh: PageInstancedMesh,
+  seats: ReadonlyMap<Mesh, Seat>,
+) {
+  const linked = state.linkedRows.get(mesh),
+    seat = seats.get(mesh as Object3D as Mesh)
+  if (!linked || !seat || !mesh._alive) return false
+  const now = rowsLinked(state, mesh, seat)
+  return now.length === linked.length && now.every((at, k) => at === linked[k])
+}
+
 /** The links of placements `from` to `to`: each row at its placement's matrix, a view read during
  *  the call. */
 function instanceLinks(mesh: PageInstancedMesh, seat: Seat, from: number, to: number) {
@@ -130,6 +152,7 @@ function writeWhole(
     return
   }
   state.composed.set(mesh, shown)
+  state.linkedRows.set(mesh, rowsLinked(state, mesh, seat))
 }
 
 /**
