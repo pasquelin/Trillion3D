@@ -2,6 +2,8 @@
 // view, neither its passes nor its probe cache's are encoded; what they write is kept or made ready, so that the volume starts again in
 // the very image that needs it.
 import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { readBesideBlends } from '../../../lighting/translucentBounce/settings.ts'
 import type {
@@ -46,11 +48,11 @@ export function cellsRead(
   for (let axis = 0; axis < 2; axis++) {
     // A surface reads the grid by its place in the image: a cell is the share of it the grid cuts, not a whole number of pixels.
     const cells = axis ? grid.y : grid.x,
-      cell = rt.gpu.targetSize[axis]! / cells,
-      first = rect ? Math.floor(rect[axis]! / cell) - about : 0,
-      end = rect ? Math.ceil(rect[axis + 2]! / cell) + about : cells
-    out[axis] = Math.max(0, Math.min(first, cells - 1))
-    out[axis + 2] = Math.min(cells, Math.max(end, 1))
+      size = rt.gpu.targetSize[axis]!,
+      first = rect ? Math.floor((rect[axis]! * cells) / size) - about : 0,
+      end = rect ? ceilDiv(rect[axis + 2]! * cells, size) + about : cells
+    out[axis] = clampLowWins(first, 0, cells - 1)
+    out[axis + 2] = clamp(end, 1, cells)
   }
 }
 
