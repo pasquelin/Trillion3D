@@ -39,7 +39,10 @@ async function read(subject: Subject, kind: ReflectedKind) {
     `${subject}, ${kind}: the world's own device raised no error`,
   )
   const { width = 0, height = 0, samples = [], holds: [hold = [0, false]] = [] } = result
-  assert.ok(hold[1], `${subject}, ${kind}: the world held after ${hold[0]} frames`)
+  assert.ok(
+    hold[1],
+    `${subject}, ${kind}: the world held after ${hold[0]} frames, drawn for ${hold[2]}`,
+  )
   return { width, height, samples, hold }
 }
 

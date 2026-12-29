@@ -17,7 +17,7 @@ import { rgbAt } from './rigFrame.ts'
 type World = ReturnType<typeof createWorld>
 
 /** The frames a world was drawn for, and whether it held (three in a row) before the limit. */
-export type Hold = [frames: number, held: boolean]
+export type Hold = [frames: number, held: boolean, because?: string | null]
 
 /** Frames drawn until the world holds three in a row, at most `limit`, and whether it did, none while a pipeline compiles
  *  (`compiledFrame`): each asked by the page (`world.render`) and read on the frame the session last made (`lastFrameOf`), held
@@ -30,7 +30,7 @@ export async function holdWorld(world: World, device: GPUDevice, limit = 400): P
     world.render()
     held = lastFrameOf(world)?.frameHeld ? held + 1 : 0
   }
-  return [frames, held >= 3]
+  return held >= 3 ? [frames, true] : [frames, false, lastFrameOf(world)?.drawnBecause]
 }
 
 /** What a reflection proof reads of a world. */

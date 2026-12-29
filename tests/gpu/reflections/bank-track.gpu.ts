@@ -46,7 +46,7 @@ for (const regime of Object.keys(REGIMES) as Regime[])
         time = 0,
         holds: [hold = [0, false]] = [],
       } = result
-      assert.ok(hold[1], `the world held after ${hold[0]} frames`)
+      assert.ok(hold[1], `the world held after ${hold[0]} frames, drawn for ${hold[2]}`)
       const bent = expectedFloor(bankCase(MOVE), width, height),
         rest = expectedFloor(bankCase([0, 0, 0]), width, height)
       const all = judge(bent, samples)
