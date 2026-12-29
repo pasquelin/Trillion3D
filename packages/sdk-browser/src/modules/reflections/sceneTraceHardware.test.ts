@@ -135,8 +135,8 @@ test('a hit no imprint lights is lit all the same, never black, a hit; a trace a
 })
 
 // Mutants: the size test removed or the screen's (such a hit then casts a shadow ray); the sun added whatever its shadow ray meets, or beside an imprint's light.
-/** A grid texel whose hit casts its own ray to the sun: one in four. */
-const CASTS = [4, 6] as const
+/** A grid texel whose hit casts its own ray to the sun: one in sixteen. */
+const CASTS = [4, 4] as const
 
 test('a hit on an object too small to hold an imprint, which the screen does not show, takes the sun’s light beside the sky’s where a ray reaches the sun; the other hits seek no sun', () => {
   const lit = (
@@ -241,7 +241,7 @@ test('the far trace of a ray that left the scene begins where it leaves the sphe
   assert.equal(run.reflectionDistantStart([1000, 0, 0], [1, 0, 0], 2000), 0)
 })
 
-test('one texel in four seeks the sun, the ones around take what its ray said', () => {
+test('one texel in sixteen seeks the sun, the ones around take what its ray said', () => {
   type Texel = readonly [number, number]
   // The rays of `before`, the sun then blocked or not as `sun` says at each, one image before where `old`; then the ray of `own`.
   const colourAt = (sun: Sun, before: readonly Texel[], own: Texel = [5, 6], old = false) => {
@@ -263,14 +263,14 @@ test('one texel in four seeks the sun, the ones around take what its ray said', 
   const alone = { cast: false, own: false, red: lit.red }
   assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [[5, 5]]), alone)
   // The casts farther away answer where the nearest did not.
-  const far = colourAt({ half: 0.01, blocked: true }, [[0, 6]])
-  assert.equal(far.red, UNCARDED[0], 'five texels away')
+  const far = colourAt({ half: 0.01, blocked: true }, [[0, 0]])
+  assert.equal(far.red, UNCARDED[0], 'six texels away')
   const old = colourAt({ half: 0.01, blocked: true }, [CASTS], [5, 6], true)
   assert.equal(old.red, lit.red, 'an old answer')
   // A texel that casts keeps its own answer, whatever its neighbours'.
   const sun: Sun = { half: 0.01, blocked: false }
   const ray = stage({ trace: HIT, light: null, sun })
-  for (const x of [2, 6]) ray(0, 0.05, [0, 1, 0], false, [x, 6])
+  for (const x of [0, 4]) ray(0, 0.05, [0, 1, 0], false, [x, 0])
   sun.blocked = true
   assert.equal(ray(0, 0.05, [0, 1, 0], false, CASTS).answer.color[0], UNCARDED[0], 'its own')
   // A hit far behind this one says nothing of it.
