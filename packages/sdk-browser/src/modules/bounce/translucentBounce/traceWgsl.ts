@@ -163,7 +163,7 @@ const giConeWgsl = (light: LightAtlasFormat, filterableMip: boolean) =>
  * touches at most `TRANSLUCENT_BOUNCE_SLOT_SIDE` cells a side, each with the setup its cones have in common (`giCellSetup`) — whether it is
  * seen, where its cones start, how far they go, the eight probes round the start (`CacheGathered`, copied whole) and the noise —, made once by a lane
  * of the workgroup (`giCellStore`) and read by the threads of the cell's cones (`giCellLoad`) into the private state the cone reads. `giCellShare` is
- * that setup for the thread `id` of the workgroup `block`: where a cell holds more than one cone, the lanes find the block's cells' in turn (a cell not
+ * that setup for the texel `id` of a thread: where a cell holds more than one cone, the lanes find the block's cells' in turn (a cell not
  * seen, `giVisible`, is marked so) and the threads read it after the barrier; where a cell holds one, the thread finds its own. The barrier is reached by every thread, the ones
  * beyond the grid included, which see no cell. The direction of a cone is the equal-area octahedron's texel, jittered within it by the blue noise of the cell's column and the
  * turn of the image (`gi.jitter.w`, `giCellNoise`).
@@ -188,13 +188,15 @@ fn giCellLoad(slot:u32){
  cacheNow=giCacheOf[slot];
 }
 struct GiCellShared{seen:bool,noise:vec2f,}
-fn giCellShare(id:vec3u,block:vec3u,lane:u32)->GiCellShared{
+// The texel of the cones' texture a thread of the dispatch casts: that of the dispatch, from the first cell made (gi.window) on.
+fn giConeTexel(at:vec3u)->vec3u{return at+vec3u(gi.window.xy*u32(gi.trace.x),0u);}
+fn giCellShare(id:vec3u,lane:u32)->GiCellShared{
  let res=u32(gi.trace.x);
  let cell=vec3u(id.xy/res,id.z);
  let inside=all(cell<gi.grid.xyz);
  var out=GiCellShared(false,vec2f(0.0));
  if(res>1u){
-  let first=block.xy*${TRANSLUCENT_BOUNCE_GROUP}u/res;
+  let first=id.xy/${TRANSLUCENT_BOUNCE_GROUP}u*${TRANSLUCENT_BOUNCE_GROUP}u/res;
   if(lane<GI_SLOTS){
    let mine=vec3u(first+vec2u(lane%${TRANSLUCENT_BOUNCE_SLOT_SIDE}u,lane/${TRANSLUCENT_BOUNCE_SLOT_SIDE}u),id.z);
    let here=all(mine<gi.grid.xyz)&&giVisible(mine);
@@ -236,11 +238,12 @@ const giTraceEntry = (format: GPUTextureFormat, light: LightAtlasFormat, filtera
     `@group(0) @binding(${TRACE_GI_LIGHT}) var coneLight:texture_storage_3d<${format},write>;
 @group(0) @binding(${C.lights}) var<storage,read> directLights:DirectLights;
 @compute @workgroup_size(${TRANSLUCENT_BOUNCE_GROUP},${TRANSLUCENT_BOUNCE_GROUP},1)
-fn traceCones(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_index) lane:u32){
+fn traceCones(@builtin(global_invocation_id) at:vec3u,@builtin(local_invocation_index) lane:u32){
  giParams();
+ let id=giConeTexel(at);
  let res=u32(gi.trace.x);
  let cell=vec3u(id.xy/res,id.z);
- let share=giCellShare(id,block,lane);
+ let share=giCellShare(id,lane);
  if(any(cell>=gi.grid.xyz)){return;}
  var radiance=vec3f(0.0);
  if(share.seen){
