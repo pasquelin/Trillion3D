@@ -28,16 +28,18 @@ import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
 import { worldTableWgsl } from '../../../geometry/dag/worlds/worldTable.ts'
 import { sceneHitVelocityEntry } from './sceneHitVelocityWgsl.ts'
 import { MARGIN } from '../../../geometry/dag/placement/placementTree.ts'
-import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
+import { eyeAsSingle, TREE_BLOCK } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
 import { NO_RAY_TRACING_ROOT } from '../../../visibility/shader/castingMark.ts'
 import {
   SCENE_CULL_HIGH,
+  SCENE_CULL_LEFT_OUT,
   SCENE_CULL_LOW,
   SCENE_CULL_MOVED,
   SCENE_CULL_UNDRAWN,
   SCENE_CULL_WORDS,
+  SCENE_BLOCK_WORDS,
   sceneTraceParamsWgsl,
 } from './sceneTraceWgsl.ts'
 
@@ -79,6 +81,8 @@ export const sceneCullLayoutEntries = (): GPUBindGroupLayoutEntry[] => [
 
 /** The entry point of the pass. */
 export const SCENE_CULL_ENTRY = 'cullPlacements'
+/** The entry of the kernel that joins the boxes just written by blocks of the placement tree's members (`TREE_BLOCK`). */
+export const SCENE_BLOCK_ENTRY = 'joinBlocks'
 
 /** The culling's constants: the table's words it reads, the switches and modes of `stParams`, the words it writes. */
 const SC_CONSTS_TEXT = wgslConsts({
@@ -98,6 +102,9 @@ const SC_CONSTS_TEXT = wgslConsts({
   SC_UNDRAWN_WORD: SCENE_CULL_UNDRAWN,
   SC_MOVED: SCENE_CULL_MOVED,
   SC_WORDS: SCENE_CULL_WORDS,
+  SC_BLOCK_WORDS: SCENE_BLOCK_WORDS,
+  SC_BLOCK: TREE_BLOCK,
+  SC_LEFT_OUT: SCENE_CULL_LEFT_OUT,
   SC_LOW: SCENE_CULL_LOW,
   SC_HIGH: SCENE_CULL_HIGH,
 })
@@ -230,6 +237,31 @@ const SC_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_C
 }`
 
 /** The pieces the culling reads, the copy's distance where the session draws copies (`copies`). */
+const SC_BLOCK_TEXT = `/** A corner of placement w's box, from the word at of the culling's words. */
+fn scCorner(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stCulled[at],stCulled[at+1u],stCulled[at+2u]));}
+/** The box round the members of block b of the placement tree a ray may meet, as wide as they are far apart: no box, its low corner past its high one, where it holds none; both corners
+ *  zero where one of them has no box known, which every ray then meets. One left out of the image's rays is held all the same: a ray that asks it meets it (ST_MEET_CULLED). */
+@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_BLOCK_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
+ let b=flatIndex(g,n,WORKGROUP_THREADS);
+ if(b>=stParams.blocks||stParams.treeRoot==NO_INDEX){return;}
+ var low=vec3f(3.4e38);
+ var high=vec3f(-3.4e38);
+ for(var k=0u;k<SC_BLOCK;k++){
+  let w=treeMember(b*SC_BLOCK+k);
+  if(w>=stParams.placements){continue;}
+  let at=stParams.cullWord+w*SC_WORDS;
+  if((stCulled[at]&SC_LEFT_OUT)==SC_UNDRAWN_WORD){continue;}
+  let least=scCorner(at+SC_LOW);
+  let most=scCorner(at+SC_HIGH);
+  if(all(least==most)){low=vec3f(0.0);high=low;break;}
+  low=min(low,least);
+  high=max(high,most);
+ }
+ let at=stParams.blockWord+b*SC_BLOCK_WORDS;
+ let words=array<u32,6>(bitcast<u32>(low.x),bitcast<u32>(low.y),bitcast<u32>(low.z),bitcast<u32>(high.x),bitcast<u32>(high.y),bitcast<u32>(high.z));
+ for(var i=0u;i<SC_BLOCK_WORDS;i++){stCulled[at+i]=words[i];}
+}`
+
 const sceneCullPieces = (copies: boolean) => [
   sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),
   DAG_READ_TABLES_WGSL,
@@ -286,7 +318,7 @@ const sceneCullPieces = (copies: boolean) => [
  */
 export const sceneCullWgsl = (copies: boolean) =>
   wgslProgram(
-    `${SC_CONSTS_TEXT}\n${SC_BOUNDS_TEXT}\n${scCullInstanceText(copies)}\n${SC_PLACED_TEXT}\n${scCulledText(copies)}\n${SC_KERNEL_TEXT}`,
+    `${SC_CONSTS_TEXT}\n${SC_BOUNDS_TEXT}\n${scCullInstanceText(copies)}\n${SC_PLACED_TEXT}\n${scCulledText(copies)}\n${SC_KERNEL_TEXT}\n${SC_BLOCK_TEXT}`,
     sceneCullPieces(copies),
   )
 

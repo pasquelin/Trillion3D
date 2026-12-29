@@ -28,7 +28,13 @@ import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { copiesWriter } from './sceneCopyWords.ts'
-import { SCENE_CULL_WORDS, SCENE_TRACE_CELL_DRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { TREE_BLOCK } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
+import {
+  SCENE_BLOCK_WORDS,
+  SCENE_CULL_WORDS,
+  SCENE_TRACE_CELL_DRAWN,
+  SCENE_TRACE_PARAMS,
+} from './sceneTraceWgsl.ts'
 
 /** The scene trace's label: its buffers. */
 const SCENE_TRACE_LABEL = 'Trillion3D scene trace'
@@ -181,7 +187,9 @@ function tableAt(file: RayTracing, shape: TableShape) {
     cellsWord = placementWord + shape.placements,
     cullWord = cellsWord + shape.instances * shape.cells,
     worldWord = cullWord + SCENE_CULL_WORDS * shape.placements,
-    materialWord = worldWord + shape.instances,
+    blockWord = worldWord + shape.instances,
+    blocks = ceilDiv(shape.placements, TREE_BLOCK),
+    materialWord = blockWord + SCENE_BLOCK_WORDS * blocks,
     copyWord = materialWord + TRACED_MATERIAL_WORDS * shape.placements
   return {
     cornerWord,
@@ -191,6 +199,8 @@ function tableAt(file: RayTracing, shape: TableShape) {
     cellsWord,
     cullWord,
     worldWord,
+    blockWord,
+    blocks,
     materialWord,
     copyWord,
     end: Math.max(copyWord + SCENE_COPY_WORDS * shape.copies, 1),
@@ -400,7 +410,7 @@ function refusePast(room: number, placements: number) {
  *  it was last written for. What the rays read beside each placement is written with it (`cutoutWriters`). */
 function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
   const words = tableAt(file, shape)
-  const { placementWord, cellsWord, cullWord, worldWord, materialWord } = words
+  const { placementWord, cellsWord, cullWord, worldWord, blockWord, blocks, materialWord } = words
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
   const cutouts = cutoutWriters(device, file, table, shape, words),
     writeCarriers = carriersWriter(device, table, worldWord)
@@ -414,6 +424,8 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     cellsWord,
     cullWord,
     worldWord,
+    blockWord,
+    blocks,
     materialWord,
     /** The revision of the cutouts of the placements' and of the actors' materials, and of the placements' copy words: a number no other table has had, taken again when they change or at `moved`. */
     get revision() {
@@ -504,6 +516,8 @@ function paramsWriter(device: GPUDevice, params: GPUBuffer, file: RayTracing, wh
     words[P.actorWord] = where.actorWord
     words[P.worldWord] = where.worldWord
     words[P.worlds] = worlds
+    words[P.blockWord] = where.blockWord
+    words[P.blocks] = where.blocks
     if (written?.every((word, at) => word === words[at])) return
     written ??= new Uint32Array(words.length)
     written.set(words)
@@ -606,6 +620,7 @@ function makeSceneTrace(
         cullGroups,
         { params, table, views, previous },
         placed.placements,
+        placed.blocks,
         gate,
         fades && shape.copies > 0,
         placed.moved,

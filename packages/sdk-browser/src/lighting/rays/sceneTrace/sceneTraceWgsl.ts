@@ -35,6 +35,7 @@ import { WORLD_SPACE_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { DAG_READ_TABLES_WGSL } from '../../../geometry/dag/shader/bindings.ts'
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
 import {
+  TREE_BLOCK,
   PLACEMENT_TREE_WALK_WGSL,
   placementTreeCast,
   TREE_STEPS,
@@ -107,6 +108,8 @@ export const SCENE_TRACE_PARAMS = fieldLayout('StParams', [
   ['actorWord', 'u32'],
   ['worldWord', 'u32'],
   ['worlds', 'u32'],
+  ['blockWord', 'u32'],
+  ['blocks', 'u32'],
 ] as const)
 
 /** The parameters' uniform `stParams` at binding `binding` of group `group`: what the trace and the culling pass share. */
@@ -161,6 +164,9 @@ export const SCENE_CULL_LOW = 1,
   SCENE_CULL_HIGH = 4,
   SCENE_CULL_WORDS = 7
 
+/** The words the image's culling keeps for a block of members of the placement tree (`TREE_BLOCK`) at `stParams.blockWord`: the low corner of the box round its members' boxes, then the high one. */
+export const SCENE_BLOCK_WORDS = 6
+
 /** The word of the culling's table (`sceneCullWgsl.ts`) for a placement no ray meets — outside its draw distances, out of the rays, or
  *  parked —; any other word but zero under `SCENE_CULL_LEFT_OUT` is a placement culled by size or distance. */
 export const SCENE_CULL_UNDRAWN = 2
@@ -168,7 +174,7 @@ export const SCENE_CULL_UNDRAWN = 2
 /** The bits of a culling's word that say whether the image left the placement out (0 kept, 1 culled, `SCENE_CULL_UNDRAWN`), and the bit beside
  *  them that says its pose moved since the last drawn frame (`SCENE_CULL_MOVED`: its world at the trace's eye is not the one the previous image
  *  drew it at, `sceneCullWgsl.ts`), which a ray that asks it passes it by for (`ST_SKIP_MOVING`). */
-const SCENE_CULL_LEFT_OUT = 3
+export const SCENE_CULL_LEFT_OUT = 3
 export const SCENE_CULL_MOVED = 4
 
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
@@ -252,6 +258,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_CULL_LEFT_OUT: SCENE_CULL_LEFT_OUT,
   ST_CULL_MOVED: SCENE_CULL_MOVED,
   ST_CULL_WORDS: SCENE_CULL_WORDS,
+  ST_BLOCK_WORDS: SCENE_BLOCK_WORDS,
   ST_CULL_LOW: SCENE_CULL_LOW,
   ST_CULL_HIGH: SCENE_CULL_HIGH,
   ST_MATERIAL_WORDS: TRACED_MATERIAL_WORDS,
@@ -511,6 +518,17 @@ fn stPlacementEntry(w:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
  if(all(low==high)){return stRay.tMin;}
  return rayBoxFrom(low,high,origin,inverse,stRay.tMin,limit);
 }
+/** Where the ray enters the box of the block of members b of the placement tree, which the image's culling wrote (sceneCullWgsl.ts), past limit where it meets none or the block holds nothing;
+ *  a block past those written, or not written yet, is met from the ray's start: its members are tested. */
+fn stBlockEntry(b:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
+ if(b>=stParams.blocks){return stRay.tMin;}
+ let at=stParams.blockWord+b*ST_BLOCK_WORDS;
+ let low=stVec3(at);
+ let high=stVec3(at+3u);
+ if(all(low==high)){return stRay.tMin;}
+ if(any(low>high)){return 2.0*limit+1.0;}
+ return rayBoxFrom(low,high,origin,inverse,stRay.tMin,limit);
+}
 /** Whether the ray may meet the HLOD actors of the instance placement w carries: it is there, kept from no ray, and not passed by as a mover (ST_SKIP_MOVING). Its box and its distance are its own cell's, never the directory's. */
 fn stCarries(w:u32)->bool{
  if(w>=stParams.placements){return false;}
@@ -578,6 +596,7 @@ ${placementTreeCast({
   table: 'tree',
   enter: 'best=stEnter(w,best);',
   entry: 'stPlacementEntry(w,origin,inverse,best.distance)',
+  block: (slot) => `stBlockEntry(${slot}/${TREE_BLOCK}u,origin,inverse,best.distance)`,
   from: 'stRay.tMin',
   stop: 'if(stDone){done=true;break;}',
   visit,

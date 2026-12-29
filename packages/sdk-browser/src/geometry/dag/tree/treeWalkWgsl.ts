@@ -37,6 +37,9 @@ type TreeWalk = {
   visit: string
   /** The bound on the walk's steps, an expression. */
   steps: string
+  /** Where the ray enters the box of the block of `TREE_BLOCK` members that holds the member slot of the name given, an expression, past the best hit where it misses it.
+   *  Unset, the members are tested one by one. */
+  block?: (slot: string) => string
   /** What a walk cut short by its steps, not by the tree's end, does: a statement. */
   cut: string
   /** How far a cell's box is grown on every side, an expression of the names of its two corners
@@ -102,13 +105,24 @@ const walkHeadWgsl = (t: TreeWalk) => `
    let group=${t.table}Word(node,WALK_NODE_KIND)==WALK_GROUP;
    `
 
+/** The members of a group a ray tests one box for before theirs, where a host keeps those boxes (`TreeWalk.block`). */
+export const TREE_BLOCK = 8
+
+/** The members of a block the ray misses, passed by as one, its box a step of the walk; none where the host keeps no block's box. */
+const blockStep = (t: TreeWalk) =>
+  t.block
+    ? `
+     let slot=first+k;
+     if((k==0u||slot%${TREE_BLOCK}u==0u)&&${t.block('slot')}>best.distance){k+=${TREE_BLOCK - 1}u-slot%${TREE_BLOCK}u;continue;}`
+    : ''
+
 /** A group's next member, entered in turn, where the ray meets it. */
 const walkGroupWgsl = (t: TreeWalk) => `if(group){
     // In one loop: the node's words are read once, a dense group's members being most of a ray's boxes.
     for(var k=0u;k<count&&step<${t.steps};k++){
      ${t.stop}
      step++;
-     ${t.visit}
+     ${t.visit}${blockStep(t)}
      let w=${t.table}Member(first+k);
      if(w!=NO_INDEX${t.entry ? `&&${t.entry}<=best.distance` : ''}){
       ${t.enter}
