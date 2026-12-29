@@ -34,14 +34,14 @@ export type DistanceFieldFrame = MeshFieldFrame &
 export const DEFAULT_OCCLUSION_DISTANCE = 600
 
 /** The distance fields of the scene whose meshes' fields are `fields`, and those `runtime` gives the meshes it cut at run time, each
- *  placed as its build ends (`ended`); `gate` is told when the passes an image was drawn without land. */
+ *  placed as its build ends (`ended`); `gate` is told when the passes an image was drawn without land; `ordered`, a
+ *  reference's, its field's pages given in order (`globalPipelinesOf`). */
 export function createDistanceFieldScene(
   device: GPUDevice,
   fields: readonly MeshField[],
   gate: LandingGate,
   runtime?: RuntimeField,
   ended?: EndedFields,
-  /** Whether the scene is a reference's, its field's pages given in order (`globalPipelinesOf`). */
   ordered = false,
 ) {
   // The device's, made ahead where the session will need them (`startDistanceFieldPrograms`).
@@ -79,10 +79,7 @@ export function createDistanceFieldScene(
       return pipelines.ready && (meshes.refining || field.refining)
     },
     /** The fields and the world's begun again at the next update (`restartLight`). */
-    restart() {
-      meshes.restart()
-      field.restart()
-    },
+    restart: () => [meshes, field].forEach((part) => part.restart()),
     /** After `queue.submit` of the frame's encoder. */
     submitted: () => meshes.submitted(),
     /** The layout entries of the reads' bindings from `first`. */
