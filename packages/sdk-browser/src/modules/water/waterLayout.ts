@@ -95,7 +95,8 @@ export const WATER_REFLECTION_CODE = {
  * gather never reads past it (`min`, `max`); `modes` the reflection technique (`x`), whether the refraction mask is
  * read (`y`), whether the clouds shade the sun on the water (`z`); `distanceRange`, `fresnelRange` and
  * `depthRange` the refraction culling's, each the two ends of its fade (`x`, `y`; `z` 1 where it is on);
- * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `filters` whether the
+ * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `marked` those that may hold water, a rectangle: its first tile (`xy`) and
+ * the one past its last (`zw`, `waterTileRect`); `filters` whether the
  * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
  * layer of the projection's and the distance-field mask the forward sun is (`z`), and whether the scene is read where it was lit, with no copy
@@ -120,6 +121,7 @@ const FIELDS = [
   ['depthRange', 'vec4f'],
   ['tiles', 'vec4u'],
   ['filters', 'vec4u'],
+  ['marked', 'vec4u'],
   ['refraction', 'vec4f'],
   ['strands', 'vec4f'],
   ['fogs', 'vec4f'],

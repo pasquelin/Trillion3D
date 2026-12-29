@@ -2,7 +2,14 @@
 // without a box always.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { onlyWaterFar, onlyWaterUnseen, surfaceInView, waterShown } from './waterShown.ts'
+import {
+  onlyWaterFar,
+  onlyWaterUnseen,
+  surfaceInView,
+  waterShown,
+  waterRectShare,
+  waterTileRect,
+} from './waterShown.ts'
 import { prepareBlend } from '../../frame/render/encodeBlend.ts'
 import { sheet, wavesAt } from './caustics/plan.fixture.ts'
 import type { WaterItem } from './waterWaves.ts'
@@ -197,4 +204,25 @@ test('a hidden row a cell holds is judged where it would show; once its cell unl
   assert.ok(!far())
   setRowCell(rows, 0, undefined)
   assert.ok(far())
+})
+
+test('the waters share the image by the rectangles about their boxes, a hidden one by none and one without a box by the whole of it', () => {
+  // Half the image high; from its middle to its right edge, then half of that past the edge.
+  const pool = sheet([0, -5, 0, 1, 5, 1], null),
+    half = sheet([-1, -5, 0, 0, 5, 1], null)
+  assert.equal(waterRectShare(viewOf(0, [pool])), 1 / 4)
+  assert.equal(waterRectShare(viewOf(0.5, [pool])), 1 / 8)
+  assert.equal(waterRectShare(viewOf(3, [pool])), 0)
+  assert.equal(waterRectShare(viewOf(0, [pool, half])), 1 / 2)
+  assert.equal(waterRectShare(viewOf(0, [pool, { ...half, hidden: true }])), 1 / 4)
+  assert.equal(waterRectShare(viewOf(0, [{ ...pool, bounds: undefined }])), 1)
+})
+
+test('the tiles that may hold water are those of the rectangle about the waters drawn, a pixel about it', () => {
+  // From the middle of the image to its right edge, a quarter of its height from each side: pixels 320 to 640, 120 to 360.
+  const pool = sheet([0, -5, 0, 1, 5, 1], null)
+  assert.deepEqual([...waterTileRect(viewOf(0, [pool]))], [39, 14, 80, 46])
+  assert.deepEqual([...waterTileRect(viewOf(0, [{ ...pool, bounds: undefined }]))], [0, 0, 80, 60])
+  const [x, y, endX, endY] = waterTileRect(viewOf(0, [{ ...pool, hidden: true }]))
+  assert.ok(endX! <= x! && endY! <= y!, 'none')
 })

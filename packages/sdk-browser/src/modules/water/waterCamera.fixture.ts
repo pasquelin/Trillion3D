@@ -56,6 +56,7 @@ export function waterWords(
   const rt = {
     run: { gate: { cam: camera } },
     views: { active: {} },
+    blendState: { waterItems: [] },
     vis: {},
     gpu: { targetSize: size, displaySize: size, hair: strands && { depthRect: strands } },
   }

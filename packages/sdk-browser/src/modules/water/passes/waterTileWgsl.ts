@@ -63,7 +63,9 @@ fn clearWaterId(pixel:vec2u){
 
 /** The tiles marked, and the list grown by one tile. */
 const TILE_MARKS = `@compute @workgroup_size(${WATER_TILE_PIXELS},${WATER_TILE_PIXELS})
-fn csWaterMark(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
+fn csWaterMark(@builtin(global_invocation_id) thread:vec3u,@builtin(workgroup_id) place:vec3u,@builtin(local_invocation_index) lane:u32){
+ let group=place.xy+water.marked.xy;
+ let id=thread.xy+water.marked.xy*${WATER_TILE_PIXELS}u;
  if(lane==0u){atomicStore(&tileHolds,0u);}
  workgroupBarrier();
  let size=water.tiles.zw;

@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
+import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import { waterBytes } from './waterBytes.ts'
 import { WATER_AT } from './waterLayout.ts'
 import { waterTileVelocityWanted } from './waterAsked.ts'
@@ -140,21 +141,22 @@ test("the water's vectors over its tiles are asked only where an image can dispa
   }
 })
 
-test('the scene is copied whole where the water does not see it as it was lit, and where the setting is off', async () => {
-  for (const settings of [
-    { thinWaterTiledSceneColorCopy: false },
-    { thinWaterRefractionDownsample: 2 },
-  ]) {
-    const session = waterSession(settings)
+test('the scene is copied whole where the water does not see it as it was lit or covers most of the view, and where the setting is off', async () => {
+  for (const [settings, surface] of [
+    [{ thinWaterTiledSceneColorCopy: false }],
+    [{ thinWaterRefractionDownsample: 2 }],
+    [{}, MEMBERS.water],
+  ] as const) {
+    const session = waterSession(settings, true, undefined, {}, surface)
     const seen = watchWater(session.gpu.device)
     try {
       await session.backend.prepare()
       await session.draw(3)
-      const said = JSON.stringify(settings)
+      const said = JSON.stringify(settings) + (surface ? ', a wide water' : '')
       assert.equal(session.rt.blendState.waterTargets!.paramInts[WATER_AT.filters + 3], 0, said)
       assert.ok(seen.copies.length, said)
       assert.ok(seen.view.includes(COPY), said)
-      assert.equal(waterTileVelocityWanted(session.rt), false, said)
+      assert.equal(waterTileVelocityWanted(session.rt), !!surface, said)
     } finally {
       await session.close()
     }

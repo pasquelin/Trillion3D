@@ -20,6 +20,7 @@ import {
   WATER_TILE_PIXELS,
 } from '../waterLayout.ts'
 import { waterGroupLayout } from '../waterPipelines.ts'
+import { waterTileRect } from '../waterShown.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import {
   behindWater,
@@ -211,6 +212,7 @@ export function writeWaterParams(
   ints[WATER_AT.tiles + 1] = ceilDiv(height, WATER_TILE_PIXELS)
   ints[WATER_AT.tiles + 2] = width
   ints[WATER_AT.tiles + 3] = height
+  ints.set(waterTileRect(rt), WATER_AT.marked)
   // The water leaves its own shadow of the forward sun to the projection of the shadow maps where the image projects it; the distance-field
   // mask only multiplies on top of the water's own cascades. `sun.layer` is the forward sun's layer in either mask (−1 none).
   ints[WATER_AT.filters] = sun.projected ? 1 : 0

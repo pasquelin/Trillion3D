@@ -6,13 +6,17 @@
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { frustumExcludesBox } from '../../../../math/src/geometry/frustum/box.ts'
 import { FRUSTUM_PLANE_VALUES } from '../../../../math/src/geometry/frustum/frustum.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { outgrowsBox, readWavedBox } from '../../blend/worlds.ts'
 import { jitteredFrustumPlanes } from '../../post/taa/jitter.ts'
 import { drawnBlendItems } from '../../blend/drawnItems.ts'
 import { notDrawn } from '../../placement/hidden.ts'
+import { boxRect } from '../effects/engine.ts'
 import { rowFree } from '../../placement/rows/rows.ts'
 import { waterWanted } from './waterAsked.ts'
+import { WATER_TILE_PIXELS } from './waterLayout.ts'
 import type { WaterItem } from './waterWaves.ts'
 
 /** The box under test. */
@@ -47,6 +51,64 @@ function anySurfaceInView(rt: WebgpuPagesRuntime) {
   for (let k = 0; k < waterItems.length; k++) if (surfaceInView(waterItems[k]!, planes)) return true
   return false
 }
+
+const RECT = new Float64Array(4)
+
+/** The rectangle about the box of `item`, waves included, into `out`: pixels of the image, held to it (`boxRect`); the whole image without a box. */
+function surfaceRect(out: Float64Array, rt: WebgpuPagesRuntime, item: WaterItem) {
+  const [width, height] = rt.gpu.targetSize,
+    box = !outgrowsBox(item) && readWavedBox(item, grown, 0) ? grown : undefined
+  return boxRect(out, box, rt.run.gate.cam.viewProjection, width, height)
+}
+
+/** The share of the image the rectangles about the waters it may show cover, each counted whole: never less than what the water itself covers, and past 1
+ *  where they lie one over another. */
+export function waterRectShare(rt: WebgpuPagesRuntime) {
+  const { waterItems } = rt.blendState,
+    [width, height] = rt.gpu.targetSize
+  let covered = 0
+  for (const item of waterItems) {
+    if (notDrawn(item)) continue
+    const rect = surfaceRect(RECT, rt, item)
+    covered += Math.max(0, rect[2]! - rect[0]!) * Math.max(0, rect[3]! - rect[1]!)
+  }
+  return covered / (width * height)
+}
+
+/** The rectangle about the waters `kept` keeps, into `out`: that of no water ends before it begins. */
+function unionRect(out: Float64Array, rt: WebgpuPagesRuntime, kept: (item: WaterItem) => boolean) {
+  out[0] = out[1] = Infinity
+  out[2] = out[3] = -Infinity
+  for (const item of rt.blendState.waterItems) {
+    if (!kept(item)) continue
+    const rect = surfaceRect(RECT, rt, item)
+    for (let side = 0; side < 4; side++)
+      out[side] = side < 2 ? Math.min(out[side]!, rect[side]!) : Math.max(out[side]!, rect[side]!)
+  }
+  return out
+}
+
+const drawn = (item: WaterItem) => !notDrawn(item),
+  stands = (item: WaterItem) => !item.retired && !rowFree(item.placement)
+
+/** The rectangle about every water, into `out`, for what an image makes that the next ones read: a hidden one where it would show, one removed not at all
+ *  (as `onlyWaterFar`). */
+export const waterRect = (out: Float64Array, rt: WebgpuPagesRuntime) => unionRect(out, rt, stands)
+
+const TILES = new Uint32Array(4)
+/** The tiles of the view that may hold water of this image, a rectangle of them: the first, across and down, then the one past the last. A pixel is added about the waters'
+ *  rectangle, more than the image's jitter moves them. */
+export function waterTileRect(rt: WebgpuPagesRuntime) {
+  const rect = unionRect(TILE_RECT, rt, drawn),
+    { targetSize } = rt.gpu
+  for (let axis = 0; axis < 2; axis++) {
+    const most = ceilDiv(targetSize[axis]!, WATER_TILE_PIXELS)
+    TILES[axis] = clamp(Math.floor((rect[axis]! - 1) / WATER_TILE_PIXELS), 0, most)
+    TILES[axis + 2] = clamp(ceilDiv(rect[axis + 2]! + 1, WATER_TILE_PIXELS), TILES[axis]!, most)
+  }
+  return TILES
+}
+const TILE_RECT = new Float64Array(4)
 
 /** Whether this image draws the water's passes, as far as its camera goes: the water is wanted (`waterWanted`) and in view. */
 export const waterShown = (rt: WebgpuPagesRuntime) => waterWanted(rt) && anySurfaceInView(rt)
