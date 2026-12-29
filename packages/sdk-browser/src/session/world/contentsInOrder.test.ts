@@ -19,10 +19,12 @@ async function seated(inOrder: boolean) {
   for (const mesh of meshes) scene.add(mesh)
   const held = heldContents(scene, createWorldNotices(), undefined, { inOrder: () => inOrder })
   const { of } = held.cuts,
-    first = createDeferred<void>()
+    first = createDeferred<void>(),
+    second = createDeferred<void>()
   held.cuts.of = async (mesh: Mesh) => {
     const cut = await of(mesh)
     if (mesh === meshes[0]) await first.promise
+    else second.resolve()
     return cut
   }
   const contents = contentsOn(held)
@@ -36,6 +38,7 @@ async function seated(inOrder: boolean) {
     }
   }
   const resolving = contents.resolve(seat)
+  await second.promise // however long its worker takes, then the turns its landing takes
   await turns(50)
   first.resolve()
   await resolving
