@@ -91,6 +91,7 @@ function stored(steps: number) {
         hardware: [0.001, 0.001, 0.08, 10],
         march: [0, 0, 0, 200],
         scene: [0, 0, flags, 0],
+        temporal: [0, 0, 0, 0],
         translucent: [0, 0, 0, 0],
       },
       reflectionDone: (bit: number) => (flags & bit) !== 0,

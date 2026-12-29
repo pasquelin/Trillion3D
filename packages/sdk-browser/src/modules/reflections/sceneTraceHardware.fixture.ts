@@ -102,6 +102,7 @@ export function stage(
     hardware = HARDWARE,
     sun,
   } = options
+  const temporal = [0, 0, 0, 0]
   const asked: {
     ray?: Record<string, unknown>
     toSun?: Record<string, unknown>
@@ -153,6 +154,7 @@ fn testWork()->u32{return reflectionWork;}`,
         hardware,
         march: [0, 0, 0, longest],
         scene: [0, 0, flags, 0],
+        temporal,
         translucent: [0, 0, 0, 0],
         leak: [0, 0, 0, ALBEDO],
         // The last image's camera held every point at its middle.
@@ -224,5 +226,7 @@ fn testWork()->u32{return reflectionWork;}`,
     )
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }
-  return Object.assign(walk, { asked, run })
+  /** The image the next rays are cast in. */
+  const atImage = (image: number) => (temporal[2] = image)
+  return Object.assign(walk, { asked, run, atImage })
 }
