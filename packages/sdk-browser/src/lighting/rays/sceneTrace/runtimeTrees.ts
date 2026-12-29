@@ -15,7 +15,7 @@ export interface TracedRoot {
   readonly mesh?: number
   readonly primitive?: number
   readonly rayTracing?: RayTracingTree
-  /** Whether it is let go for good (`ClusterRoot.left`): it places nothing, and wears no surface to ask a flag. */
+  /** Whether it is let go for good (`ClusterRoot.left`): it wears no surface to ask a flag. */
   readonly left?: boolean
   readonly worn?: {
     readonly surface: {
@@ -31,7 +31,7 @@ export interface TracedRoot {
 
 /** Whether the root places a run-time primitive with a tree. */
 export const placesTree = (root: TracedRoot) =>
-  !!root.rayTracing && !root.left && root.mesh !== undefined && root.primitive !== undefined
+  !!root.rayTracing && root.mesh !== undefined && root.primitive !== undefined
 
 /** What a root's surface asks of its primitive's record: a bit each. */
 const TWO_SIDED = 1,
@@ -39,6 +39,8 @@ const TWO_SIDED = 1,
   TRANSLUCENT = 4,
   SKY = 8
 const ASKED = [TWO_SIDED, MASKED, TRANSLUCENT, SKY]
+/** What a rank asks whose root places no tree or is let go for good. */
+const LEFT = 16
 
 function asksOf({ worn }: TracedRoot) {
   const surface = worn?.surface
@@ -59,6 +61,8 @@ interface PlacedTree {
   primitive: number
   roots: number
   readonly asks: number[]
+  /** The flags its roots last asked: those of a tree none of them places any more. */
+  flags: number
 }
 
 /** The flags a run-time primitive's record takes from the materials of the roots that place it: double-sided or masked where one is, translucent where all are, a sky material where all wear one. */
@@ -82,13 +86,15 @@ const listed = (placed: ReadonlyMap<RayTracingTree, PlacedTree>): RuntimeTree[] 
   Array.from(placed, ([tree, held]) => ({
     mesh: held.mesh,
     primitive: held.primitive,
-    flags: flagsOf(held),
+    flags: held.roots ? (held.flags = flagsOf(held)) : held.flags,
     tree,
   }))
 
 /**
  * THE TREES OF THE RUN-TIME PRIMITIVES THE CUT'S ROOTS PLACE, each once, counted by the roots that place it: a root that joins,
- * leaves or is written is read alone (`createLookedRanks`), every one where a surface was written.
+ * leaves or is written is read alone (`createLookedRanks`), every one where a surface was written. A root let go for good asks
+ * nothing of its tree, which stays, the last to place it gone, till another tree comes or the ranks are compacted: the structure
+ * made of the trees is made again whole, which a departure alone never asks.
  */
 export function createPlacedTrees() {
   const placed = new Map<RayTracingTree, PlacedTree>(),
@@ -100,19 +106,20 @@ export function createPlacedTrees() {
     asked = new Uint8Array(0),
     surfaces = -1,
     named = -1,
+    came = false,
     list: readonly TracedRoot[] | undefined
   const forget = (rank: number) => {
     const tree = trees[rank],
       held = tree && placed.get(tree)
-    if (!held) return
+    if (!held || asked[rank] === LEFT) return
     count(held, asked[rank], -1)
-    if (!held.roots) placed.delete(tree)
-    else if (held.rank === rank) unnamed.add(tree)
+    if (held.rank === rank) unnamed.add(tree)
   }
   const read = (root: TracedRoot, rank: number) => {
     const tree = placesTree(root) ? root.rayTracing : undefined,
-      asks = tree ? asksOf(root) : 0
+      asks = !tree || root.left ? LEFT : asksOf(root)
     if (trees[rank] === tree && asked[rank] === asks) return
+    const joins = trees[rank] !== tree
     forget(rank)
     trees[rank] = tree
     asked[rank] = asks
@@ -127,15 +134,23 @@ export function createPlacedTrees() {
           primitive: root.primitive!,
           roots: 0,
           asks: [0, 0, 0, 0],
+          flags: 0,
         }),
       )
+    if (asks === LEFT) return
+    if (joins && !held.roots) {
+      came = true
+      held.rank = rank
+      held.mesh = root.mesh!
+      held.primitive = root.primitive!
+    }
     count(held, asks, 1)
   }
   const rename = (roots: readonly TracedRoot[]) => {
     for (const tree of unnamed) {
       const held = placed.get(tree)
-      if (!held) continue
-      held.rank = trees.indexOf(tree)
+      if (!held?.roots) continue
+      held.rank = trees.findIndex((placing, rank) => placing === tree && asked[rank] !== LEFT)
       held.mesh = roots[held.rank].mesh!
       held.primitive = roots[held.rank].primitive!
     }
@@ -159,6 +174,8 @@ export function createPlacedTrees() {
     looked(roots, roots.length, index, revision !== surfaces, (rank) => read(roots[rank], rank))
     surfaces = revision
     if (unnamed.size) rename(roots)
+    if (came) for (const [tree, { roots: live }] of placed) if (!live) placed.delete(tree)
+    came = false
     if (!placed.size) return NO_TREES
     return listed(placed)
   }

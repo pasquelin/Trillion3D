@@ -106,3 +106,24 @@ test('a root let go for good asks nothing of its tree, which the next root that 
   layout.rootsLeft++
   assert.equal(flags(2), before, 'as translucent as it was')
 })
+
+test('the last root that places a tree let go for good has the structure stand, flags and all, till another tree comes', () => {
+  const treeAt = (x: number) => rayTracingTreeOf([0, 0, 0, x, 0, 0, 0, 1, 0], [0, 1, 2])!
+  const placing = (mesh: number): { worn?: object; left?: boolean } => ({
+    ...{ mesh, primitive: 0, rayTracing: treeAt(1 + mesh) },
+    worn: { surface: surface('double') },
+  })
+  const roots = [placing(1), placing(2)]
+  const rt = sceneOf(roots),
+    layout = rt.layout as { ranksEpoch: number; rootsLeft: number }
+  Object.assign(layout, { ranksEpoch: 0, rootsLeft: 0 })
+  const made = rayTracingOf(rt)
+  for (const rank of [0, 1]) {
+    Object.assign(roots[rank], { worn: undefined, left: true })
+    rootWritten(rank)
+    layout.rootsLeft++
+    assert.equal(rayTracingOf(rt), made, 'not made again for a departure')
+  }
+  roots.push(placing(3))
+  assert.deepEqual([...rayTracingOf(rt)!.byPrimitive.keys()], [3], 'those gone leave')
+})
