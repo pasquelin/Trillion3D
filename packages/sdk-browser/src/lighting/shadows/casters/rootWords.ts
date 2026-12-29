@@ -7,6 +7,8 @@ import { ROOT_SECTION, rootWordsLength } from './rowBuffers.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 import { noteWords, walkEvery } from './castDiffList.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
+import { entryOf } from '../../../../../math/src/sequence/counts.ts'
+import type { PageRec } from '../../../geometry/selection/types.ts'
 
 /**
  * What `mobility.writeRoots` reads of the roots, built once per runtime and kept on its lights
@@ -22,6 +24,9 @@ export type RootWordsSource = {
   /** Whether the primitives that wear an offset or a displacement are cached as still ones
    *  (`shadowCacheMovedVertexPrimitives`), as the last upload read it. */
   cachesWpo: boolean
+  /** The reach of the displacement of each primitive's pages, read once an upload whatever its
+   *  placements: thousands of them each walked thousands of pages (#1606). */
+  displaced: Map<readonly PageRec[], number>
   castFlags: (rank: number) => number
   /** Whether a banked root reads its rest pose: no deformation moves its vertices. */
   rests: (rank: number) => boolean
@@ -47,7 +52,9 @@ function castWordOf(rt: WebgpuPagesRuntime, source: RootWordsSource, rank: numbe
   const root = rt.layout.selectionRoots[rank],
     pages = root?.pages ?? [],
     offsets = rt.vis.rootOffsets.rowOf(rank),
-    wpoMoves = !source.cachesWpo && (!!offsets?.worn || pagesDisplacementReach(pages) > 0)
+    wpoMoves =
+      !source.cachesWpo &&
+      (!!offsets?.worn || entryOf(source.displaced, pages, pagesDisplacementReach) > 0)
   return (
     castFlagsOf(root, offsets, source.rests(rank), wpoMoves) |
     (pages.length && !pages.some(castsIntoMaps) ? MOBILITY_SHADOWLESS : 0)
@@ -65,6 +72,7 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const source: RootWordsSource = {
     device,
     cachesWpo: false,
+    displaced: new Map(),
     count: -1,
     push: (first, count) => {
       const { rootWords, mobility } = lights,
@@ -139,6 +147,7 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!pose) poseReaders.set(rt, (pose = (rank) => rt.layout.selectionRoots[rank].world.elements))
   mobility.ensure(selectionRoots.length, pose)
   const source = sourceOf(rt, device)
+  source.displaced.clear()
   // The option turned: the primitives that wear an offset are made anew, and each arrives as a new one.
   const cachesWpo = readShadowSetting(rt, 'shadowCacheMovedVertexPrimitives')
   if (cachesWpo !== source.cachesWpo) {

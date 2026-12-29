@@ -75,3 +75,13 @@ test('a rebuilt list visits each record once whatever the placements it is asked
   )
   assert.equal(new Set(visited).size, visited.length, 'each record once')
 })
+
+// The journal of the residency names a page once for every placement (#1606), the groups held by the
+// placement that asked first: named as held, so the cut reads the arrival at the page it waits on.
+test('a page is named at the placement that holds its primitive', () => {
+  const closure = placements(3)
+  assert.equal(closure.heldAt(5), 5, 'held nowhere: as it is named')
+  closure.apply(cut([2 * n + leaves[0]]))
+  assert.equal(closure.heldAt(5), 2 * n + 5)
+  assert.equal(closure.heldAt(n + 5), 2 * n + 5)
+})

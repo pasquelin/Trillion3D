@@ -1,5 +1,6 @@
 use super::*;
 use crate::testing::{grid, sphere};
+mod quick;
 mod reach;
 mod shared;
 mod thin;
@@ -20,6 +21,7 @@ fn cut_of(
         deformation,
         ordered,
         levels,
+        quick: false,
     };
     cut(&drawn).expect("cut")
 }

@@ -42,13 +42,10 @@ function join(added: PageRec[][], pool: string[], refused: string[] = [], unseat
   return { named: Array.from(pages).slice(0, count), reads: slots.read, clusters }
 }
 
-test('a join names the pages in the pool of each placement, and no other', () => {
+test('a join names the pages in the pool once a primitive, whatever its placements, and no other', () => {
   const pages = primitive('mesh', 1000)
   const { named, reads } = join(Array(50).fill(pages), ['mesh999'])
-  assert.deepEqual(
-    named,
-    Array.from({ length: 50 }, (_, i) => 3 + i * 1000 + 999),
-  )
+  assert.deepEqual(named, [3 + 999])
   assert.equal(
     reads,
     1000,
@@ -66,12 +63,13 @@ test('a root out of the slots of the cut is asked nothing: its pages are named a
   assert.deepEqual(named, [3 + 4 + 1])
 })
 
-test('a page that arrives after the join names every placement that joined', () => {
+test('a page that arrives after the join is named once for every placement that joined', () => {
   const pages = primitive('mesh', 10)
   const { clusters } = join([pages, pages], [])
   assert.equal(clusters.touched.count, 0)
-  clusters.instances.each(pages[7].url, clusters.touchPage)
-  assert.deepEqual(Array.from(clusters.touched.pages).slice(0, 2), [3 + 7, 3 + 10 + 7])
+  clusters.instances.eachPrimitive(pages[7].url, clusters.touchPage)
+  clusters.touchPage(3 + 10 + 7)
+  assert.deepEqual(Array.from(clusters.touched.pages).slice(0, clusters.touched.count), [3 + 7])
 })
 
 test('a page given up for good keeps its flag at the rank a compaction gives it, and hands it to none', () => {

@@ -192,8 +192,8 @@ export async function decodeBlocksOffThread(
 }
 
 /** Drawn triangles cut, or placements assembled, into pages (`patientTask`): `host.ts`'s, in
- *  the order `lane` ranks it; a `transient` cut asks no store, nor does a `standIn`'s, the coarse
- *  version of the triangles cut instead (`../runtime/standIn.ts`). A static surface's levels, or
+ *  the order `lane` ranks it; a `transient` cut asks no store, nor does a `standIn`'s, the quick
+ *  cut of the triangles made instead (`task.ts`, `standInCutOf`). A static surface's levels, or
  *  its one level's spatial parts, are shared by the workers that help it (`sharedCut`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',

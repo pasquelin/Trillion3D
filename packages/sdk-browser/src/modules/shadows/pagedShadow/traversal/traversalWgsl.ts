@@ -684,10 +684,13 @@ const descentKernelsText = () => /* wgsl */ `
  openRoot(r,r);
 }
 /** Once a pass of the descent ran, the main pass or the post pass: the pages it listed (held to the
- *  room) for the casters' kernel, from the first this pass listed, and the casters found so far. */
+ *  room) for the casters' kernel, from the first this pass listed, those asked past the room, and the
+ *  casters found so far. */
 @compute @workgroup_size(1) fn ${PAGED_SHADOW_DESCENT_ENTRY.close}(){
  atomicStore(&counts[PAGED_SHADOW_RENDER_COUNT_LISTED_FIRST],atomicLoad(&work[candFirstWord()]));
  atomicStore(&counts[PAGED_SHADOW_RENDER_COUNT_LISTED],min(atomicLoad(&work[candCounter()]),cutView.candCap));
+ let pages=atomicLoad(&work[clusterTotalWord()]);
+ atomicStore(&counts[PAGED_SHADOW_RENDER_COUNT_LISTED_PAST],pages-min(pages,cutView.candCap));
  atomicStore(&counts[PAGED_SHADOW_RENDER_COUNT_CAST_FIRST],atomicLoad(&counts[0]));
  // The most nodes a pass of the image asked where they passed its budget, none within it, kept over the
  // view passes' post passes (\`pagedShadowDescentPeakNodes\`).
