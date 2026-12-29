@@ -404,7 +404,7 @@ function createLevelling(table: ObjectTable, placeCame: PlacesCame | undefined) 
  *  as a whole where a poll cannot bring them level; `ended`, where given, placing the run-time
  *  fields that ended since the last sync, and `placeCame` the roots that came to the list — none of
  *  them read the roots again as a whole. */
-export function createSync(
+function createSync(
   table: ObjectTable,
   readWhole: (read: RootsRead) => void,
   ended?: PlacesEnded,
