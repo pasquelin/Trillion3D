@@ -9,6 +9,9 @@ import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
 import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../../deferred/compileLedger.ts'
 
+/** The blocks of the placement tree's members the table has room for. */
+const BLOCKS = 65
+
 /** A fake device, the culling pass's bound buffers and views on it, and its groups. */
 function cullPass() {
   const gpu = fakeDevice()
@@ -25,7 +28,15 @@ function cullPass() {
 test('the words and the boxes are written each image, none before the kernel lands', async () => {
   const { gpu, device, bound, groups } = cullPass()
   const encode = (placements = 3) =>
-    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, placements, NO_GATE)
+    encodeSceneCull(
+      device,
+      device.createCommandEncoder(),
+      groups,
+      bound,
+      placements,
+      BLOCKS,
+      NO_GATE,
+    )
   assert.equal(encode(), false, 'the first call starts the compile, no pass until it lands')
   await new Promise((done) => setTimeout(done, 0))
   assert.equal(encode(0), false, 'no placement, no pass')
@@ -37,7 +48,15 @@ test('the words and the boxes are written each image, none before the kernel lan
 test('a first image with no placement waits on no culling kernel, whose compile starts all the same', () => {
   const { device, bound, groups } = cullPass()
   const encode = (placements: number) =>
-    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, placements, NO_GATE)
+    encodeSceneCull(
+      device,
+      device.createCommandEncoder(),
+      groups,
+      bound,
+      placements,
+      BLOCKS,
+      NO_GATE,
+    )
   assert.equal(encode(0), false)
   assert.equal(pipelinesCompiling(device), false, 'no pass: the first image waits for none')
   assert.notEqual(pipelinesSettled(device), undefined, 'the kernel compiles ahead')
@@ -56,6 +75,7 @@ test('a table that holds the copies’ words is culled by the copies’ kernel o
       groups,
       bound,
       3,
+      BLOCKS,
       NO_GATE,
       copies,
       swapped,
@@ -101,7 +121,7 @@ test('a table that holds the copies’ words is culled by the copies’ kernel o
 test('a session of copies with no placement starts the plain kernel’s compile too, its stand-in until the copies’ one lands', async () => {
   const { gpu, device, bound, groups } = cullPass()
   assert.equal(
-    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 0, NO_GATE, true),
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 0, BLOCKS, NO_GATE, true),
     false,
     'no placement, no pass',
   )

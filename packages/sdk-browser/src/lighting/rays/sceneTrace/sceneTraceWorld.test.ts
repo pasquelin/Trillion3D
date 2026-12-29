@@ -8,7 +8,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
 import { sceneTraceWords, type TracedWorld } from './sceneTraceResources.ts'
-import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { SCENE_BLOCK_WORDS, SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import {
   CULLING,
@@ -33,7 +33,7 @@ test('the table has room for a word for each cell of each instance of the world 
   // Two instances of forty words each, after the four words of records and the placements' room.
   assert.deepEqual(sceneTraceWords(worldFileOf(), 3, world), {
     geometry: 8 + 12,
-    table: 4 + 4 * PLACEMENT_WORDS + 80 + 2,
+    table: 4 + 4 * PLACEMENT_WORDS + SCENE_BLOCK_WORDS + 80 + 2,
   })
   assert.deepEqual(
     sceneTraceWords(fileOf(), 3, world),
@@ -42,12 +42,15 @@ test('the table has room for a word for each cell of each instance of the world 
   )
   assert.equal(
     sceneTraceWords(worldFileOf(), 3).table,
-    4 + 4 * PLACEMENT_WORDS,
+    4 + 4 * PLACEMENT_WORDS + SCENE_BLOCK_WORDS,
     'no world in the cut: none',
   )
   // A third instance rounds to four.
   const three = worldOf(40, 3, () => false)
-  assert.equal(sceneTraceWords(worldFileOf(), 3, three).table, 4 + 4 * PLACEMENT_WORDS + 160 + 4)
+  assert.equal(
+    sceneTraceWords(worldFileOf(), 3, three).table,
+    4 + 4 * PLACEMENT_WORDS + SCENE_BLOCK_WORDS + 160 + 4,
+  )
   const { device } = fakeDevice()
   const file = worldFileOf()
   const kept = ensureTrace(hold, undefined, device, file, 3, world).sceneTrace!
@@ -92,6 +95,7 @@ test('an HLOD actor is met through the directory its instance’s first placemen
     ...[0, 0, drawn()],
     ...new Array<number>(4 * SCENE_CULL_WORDS).fill(0),
     ...[1, 3],
+    ...new Array<number>(SCENE_BLOCK_WORDS).fill(0),
   ])
   // The stand-ins the surface atlas follows after the cut's roots tell the objects: a rank among its roots, the cell's
   // stand-in in the instance; one for a cell the cut does not draw, or a root that stands for nothing, tells none.
@@ -239,7 +243,10 @@ test('the placement that carries an instance is one of its actors in a slot, wri
   const world = { ...worldOf(3, 2, () => true), seats } as unknown as TracedWorld
   const trace = ensureTrace(testHold(t), undefined, device, worldFileOf(), 4, world).sceneTrace!
   const roots = [actor(0), actor(1), actor(0, 1), actor(1, 1)]
-  const carriers = () => (trace.syncPlacements(roots, world), tableOf(trace).slice(-2))
+  const carriers = () => (
+    trace.syncPlacements(roots, world),
+    tableOf(trace).slice(-2 - SCENE_BLOCK_WORDS, -SCENE_BLOCK_WORDS)
+  )
   assert.deepEqual(carriers(), [0, 2], 'none in a slot: the first of each')
   carrying.splice(0, 2, 1, 3)
   seats.revision++
@@ -247,5 +254,5 @@ test('the placement that carries an instance is one of its actors in a slot, wri
   // A cut made beside takes the place of the running one, its slots as many times moved.
   const grown = { ...world, seats: { revision: 1, carrier: () => -1 } } as unknown as TracedWorld
   trace.syncPlacements(roots, grown)
-  assert.deepEqual(tableOf(trace).slice(-2), [0, 2])
+  assert.deepEqual(tableOf(trace).slice(-2 - SCENE_BLOCK_WORDS, -SCENE_BLOCK_WORDS), [0, 2])
 })
