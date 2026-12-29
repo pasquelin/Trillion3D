@@ -59,7 +59,7 @@ import {
  * restricts the reflection composite to the 8 by 8 tiles that hold water, and `thinWaterTiledSceneColorCopy`
  * every pass that writes over the scene: the water reads the scene where it was lit, no copy of it is made. The
  * scene is copied whole without the depth prepass, with `thinWaterRefractionDownsample` at 2, where a fog is laid over
- * the surfaces behind the water, for a camera the surface may cross, and where the water covers more than half of the view: a
+ * the surfaces behind the water, for a camera the surface may cross, and where the water covers more than a fifth of the view: a
  * whole copy is then the cheaper way. The image is the same either way. `thinWaterWaveOps`
  * lists those tiles with subgroup operations where the device grants them.
  * `thinWaterSteadyBed` keeps the edges of the bed steady in an image drawn smaller than its display, for GPU time.

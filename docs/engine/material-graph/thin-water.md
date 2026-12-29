@@ -50,7 +50,7 @@ Past three quarters of the view's tiles (`WATER_WHOLE_QUARTERS`) a draw is one t
 its 64 pixels, some 16 helper pixels on its diagonal and 6 vertices. Whole copies stay without the depth prepass, with the copy at
 half size, with a fog over the surfaces behind the water
 (`thinWaterUnderwaterFogWhenCameraIsAboveWater`), for a camera the surface may cross (clouds laid on the copy), and where the
-rectangles about the waters cover more than half of the view (`TILED_SHARE`, `waterRectShare`): one copy then costs less.
+rectangles about the waters cover more than a fifth of the view (`TILED_SHARE`, `waterRectShare`): one copy then costs less.
 The texture of the copied depth is made at the first whole copy and given back `IDLE_KEEP_IMAGES` images after the last
 (`holdDepthCopy`): a camera in and out of the crest makes nothing again.
 Away from the grown tiles the water's depth holds the far plane, or water the scene hides: a reader takes water for what
