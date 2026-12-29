@@ -28,7 +28,8 @@ test('a root that joins is read alone, and gives another list only where its obj
   }
   const roots = [rootOf(true), rootOf(false)]
   const layout = { selectionRoots: roots, ranksEpoch: 0 }
-  const objects = () => capsuleObjectsOf({ layout } as never)
+  const rt = { layout } as never
+  const objects = () => capsuleObjectsOf(rt)
   const first = objects()
   assert.deepEqual(
     first.map(({ node }) => node),
