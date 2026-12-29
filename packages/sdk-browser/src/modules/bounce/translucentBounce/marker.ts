@@ -12,7 +12,7 @@ import {
   translucentBounceSettings,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { MARK_GI_BINDING } from './markWgsl.ts'
-import { volumeRests } from './rest.ts'
+import { cellsRead, volumeRests } from './rest.ts'
 
 /**
  * The marks a pool runs for the cells' probes (`MarkSurface.markers`): the cells' mark while the volume is made and reads the probe
@@ -30,7 +30,7 @@ import { volumeRests } from './rest.ts'
  * (`writeFrame`). What the pool reads at ENCODE time is the volume's state as the image before left it: `marks` (a volume that starts or
  * stops marking does so one image later), its buffers (`held.resources`, replaced past a resize after the mark was
  * encoded: that image marks with the old frame buffer, retired after the submit — `retireDisposable` — and the old grid) and `published.grid`,
- * the extent of the dispatch (a grid that grew is marked whole from the next image; a grid that shrank is cut by `gi.grid` in the pass).
+ * the extent of the dispatch, cut to the cells this image makes (`cellsRead`: the window the frame is written with; a grid that grew is marked whole from the next image; a grid that shrank is cut by `gi.grid` in the pass).
  */
 export function translucentBounceMarkers(
   rt: WebgpuPagesRuntime,
@@ -44,7 +44,8 @@ export function translucentBounceMarkers(
 
 /** The mark of the cells' probes (`PoolMarker`), its bind group made again only when the pool's buffers moved. */
 export function markerOf(rt: WebgpuPagesRuntime, held: TranslucentBounceState): PoolMarker {
-  const bound = createWebgpuBindIdentity()
+  const bound = createWebgpuBindIdentity(),
+    window = new Uint32Array(4)
   let group: GPUBindGroup | undefined
   return {
     mark(pass, grid, marks) {
@@ -73,14 +74,16 @@ export function markerOf(rt: WebgpuPagesRuntime, held: TranslucentBounceState): 
             marks: { buffer: marks },
           }),
         })
-      const cells = held.published.grid
+      const { grid: cells, shift } = held.published,
+        [x, y, z] = cells
+      cellsRead(window, rt, { x: x!, y: y!, shift })
       pass.setPipeline(kernels.mark.pipelines.markCells)
       pass.setBindGroup(0, group)
       pass.setBindGroup(1, reflection)
       pass.dispatchWorkgroups(
-        ceilDiv(cells[0], TRANSLUCENT_BOUNCE_GROUP),
-        ceilDiv(cells[1], TRANSLUCENT_BOUNCE_GROUP),
-        Math.max(cells[2], 1),
+        ceilDiv(window[2]! - window[0]!, TRANSLUCENT_BOUNCE_GROUP),
+        ceilDiv(window[3]! - window[1]!, TRANSLUCENT_BOUNCE_GROUP),
+        Math.max(z!, 1),
       )
     },
   }

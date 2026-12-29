@@ -46,6 +46,8 @@ export interface TranslucentBounceState {
   /** The camera cuts seen: the history is none past one. */
   revision?: number
   published: {
+    /** The base-two logarithm of the side of the cells of `grid`. */
+    shift: number
     /** The texture the surfaces read, the ambient light and the directional light stacked in its depth. */
     volume?: GPUTextureView
     /** The light before its history and its intensity, which the fog reads (`integrateWgsl.ts`), in the same grid. */
@@ -91,7 +93,7 @@ export function newGiState(rt: WebgpuPagesRuntime): TranslucentBounceState {
     marks: 'none',
     idle: 0,
     inputs: {} as GiTraceInputs,
-    published: { grid: new Float32Array(4), z: new Float32Array(4) },
+    published: { grid: new Float32Array(4), shift: 0, z: new Float32Array(4) },
     trace: createWebgpuBindIdentity(1),
     get bytes() {
       return this.resources?.bytes ?? 0
