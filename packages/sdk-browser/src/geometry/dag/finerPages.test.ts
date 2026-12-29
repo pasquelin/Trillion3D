@@ -10,6 +10,9 @@ import { packDagSelection } from './pack/pack.ts'
 import { dagPageUrls } from './pack/pack.fixture.ts'
 import { createDagResidencyUpload } from './residencyUpload.ts'
 import { pageResidency } from './readiness.fixture.ts'
+import type { DagRoot } from './types.ts'
+import { packings } from './pack/packSlots.fixture.ts'
+import { seatActor, slotInfoBase, slotsOf, unseatActor } from './pack/packSlots.ts'
 import { createFinerPages, FINER_PAGES, type FinerPages, type FinerShare } from './finerPages.ts'
 
 /** The shares a take hands over, all of them told. */
@@ -122,4 +125,41 @@ test('a share a take does not tell stays named, by its clusters or whole', () =>
     [null],
   )
   assert.equal(finer.waiting, false)
+})
+
+test('an actor that sits in a slot is named by the slot, whichever it takes; an empty slot names none', () => {
+  let wide = 0
+  for (let seed = 1; wide < 3; seed++) {
+    const { cut, placementsOf } = packings(seed, 40, 30),
+      [actor, other] = [...placementsOf.values()].filter((ws) => ws.length > 1)
+    if (!other) continue
+    const slots = cut.slots!,
+      taken = slotsOf(cut.worldSources[actor[0]] as DagRoot)
+    if (taken + 1 > slots.count) continue
+    const finer = createFinerPages(cut)
+    finer.note(slotInfoBase(slots, 0))
+    assert.deepEqual(taking(finer), [], 'every slot is empty')
+    const placementsNamed = () =>
+      taking(finer).map((share) => {
+        const ws: number[] = []
+        share.visit((w) => ws.push(w))
+        assert.equal(share.placements, ws.length)
+        for (const w of ws) assert.equal(finer.firstOf(w), share.first)
+        return [ws.reverse(), share.ranks]
+      })
+    for (const at of [0, 1]) {
+      seatActor(cut, at, actor)
+      const { pageCount } = cut.cutLinks[actor[0]]
+      // Its last cluster lies in its last slot.
+      finer.note(slotInfoBase(slots, at) + pageCount - 1)
+      assert.deepEqual(placementsNamed(), [[actor, [pageCount - 1]]], `seed ${seed}, slot ${at}`)
+      finer.note(slotInfoBase(slots, at))
+      unseatActor(cut, at, actor)
+      assert.deepEqual(taking(finer), [], 'an actor that left is named no more')
+    }
+    seatActor(cut, 0, other)
+    finer.note(slotInfoBase(slots, 0))
+    assert.deepEqual(placementsNamed(), [[other, [0]]], 'the next one in the slot')
+    wide += Number(taken > 1)
+  }
 })
