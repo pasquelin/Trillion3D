@@ -232,6 +232,12 @@ export function createGroupClosure(
       enterAll(w, cut.exited, cut.exitedCount, -1)
       settleDelta(w)
     },
+    /** Packed page `page` as the pages held name it: at the placement its primitive is held at. */
+    heldAt(page: number) {
+      const r = rootOfPacked(placement, page),
+        at = r < 0 ? undefined : w.holder.get(roots[r].hlod ?? roots[r].pages)
+      return at === undefined ? page : baseOf(w, at) + page - baseOf(w, r)
+    },
     /** Follows a compaction of the session's ranks (`renumberWalk`), the pages of the roots it lets
      *  go left first, through `apply`, by the cut that holds them. */
     renumber: (map: RankMap) => renumberWalk(w, map),

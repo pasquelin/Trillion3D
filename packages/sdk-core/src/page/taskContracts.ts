@@ -103,8 +103,8 @@ export interface PageCutPayload {
    *  its pages as the compiler leaves them out (`DrawnDeformation.skinJoints`,
    *  `SKIN_JOINT_UNKNOWN`): the highest such joint and how many weights went. */
   unknownJoints?: { joint: number; weights: number }
-  /** A stand-in's cut (`PageTaskRequest.standIn`): the error of its triangles, in the mesh's
-   *  units — no point of them farther from the mesh's own. */
+  /** A stand-in's cut (`PageTaskRequest.standIn`): how far it strays past
+   *  the pixel error it is drawn under, in the mesh's units — 0 for one cut with its levels. */
   standIn?: number
   /** The flat faces of a static opaque surface's triangles — the coplanar detector's table
    *  (`placement/coplanar/flatFaces.ts`) —, made where they were cut, off the main thread. */
@@ -144,8 +144,9 @@ export interface PageTaskRequest {
   /** `cut`: the ports of the workers that help it (`cutHelp`), a static surface's levels shared
    *  with them; `cutHelp`: the one port to the worker that leads it. Transferred with the request. */
   share?: HostPort[]
-  /** `cut`: the stand-in of the packed triangles cut instead (`geometry/runtime/standIn.ts`), one
-   *  level, no tree, kept by no store: shown while their own cut is on its way. */
+  /** `cut`: the quick cut of the packed triangles made instead (`geometry/work/task.ts`,
+   *  `standInCutOf`), no tree, kept by no store: shown while their own cut is on its way —,
+   *  or that own cut, where the store kept it: an answer with no `PageCutPayload.standIn`. */
   standIn?: boolean
 }
 /** A sidecar file's fingerprint and format, as its manifest announces them. */

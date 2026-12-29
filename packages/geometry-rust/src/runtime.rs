@@ -30,8 +30,8 @@ use trillion3d_page_codec::cut::reach::{drawn_balls, target_radius, Balls};
 use trillion3d_page_codec::encode::deformation::Deformation;
 use trillion3d_page_codec::encode::{encode_deformed, Attribute, Encoded};
 
-/// The triangles a page draws: its corners over its positions, the attributes they carry, its skin
-/// and morph targets, whether it keeps its source order, and whether its coarser levels are built.
+/// The triangles a page draws: its corners over its positions, their attributes, its deformation,
+/// whether it keeps its source order, has its coarser levels built, and as a quick cut (`quick.rs`).
 pub struct Drawn<'a> {
     pub indices: &'a [u32],
     pub positions: &'a [f32],
@@ -39,6 +39,7 @@ pub struct Drawn<'a> {
     pub deformation: &'a Deformation,
     pub ordered: bool,
     pub levels: bool,
+    pub quick: bool,
 }
 
 /// One page of the cut: its cluster — its corners, its level, its errors and balls, its links —,
@@ -70,6 +71,7 @@ pub struct Reach {
 }
 
 mod assembly;
+mod quick;
 mod shared;
 pub use assembly::{assemble, Assembled, Part};
 pub use shared::SharedCut;
@@ -81,10 +83,10 @@ pub fn cut(drawn: &Drawn) -> Result<Cut> {
     let static_surface = deformation.skin.is_none() && deformation.targets.is_empty();
     let carried: Vec<&Attribute> = drawn.attributes.iter().collect();
     if drawn.levels && !drawn.ordered && static_surface {
-        cut_levels(drawn, &carried)
-    } else {
-        cut_flat(drawn, &carried)
+        let cut = [cut_levels, quick::cut_quick][usize::from(drawn.quick)];
+        return cut(drawn, &carried);
     }
+    cut_flat(drawn, &carried)
 }
 
 /// Every run-time hierarchy's settings: the compiler's, the frames kept as the page made them
@@ -108,12 +110,8 @@ fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
         level_settings(),
         &|| Ok(()),
     )?;
-    paged(
-        built,
-        (drawn.positions, attributes),
-        drawn.deformation,
-        true,
-    )
+    let source = (drawn.positions, attributes);
+    paged(built, source, drawn.deformation, true)
 }
 
 /// The pages of a built hierarchy: every cluster written over the vertices the build reads — the

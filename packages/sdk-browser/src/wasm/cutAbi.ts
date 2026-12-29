@@ -12,6 +12,11 @@ export const CUT_ORDERED = 1
 export const CUT_LEVELS = 2
 
 /**
+ * Those levels are the quick ones (`runtime::Drawn::quick`).
+ */
+export const CUT_QUICK = 4
+
+/**
  * The layout of the answer, raised by every change of it.
  */
 export const CUT_VERSION = 5

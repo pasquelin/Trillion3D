@@ -69,7 +69,7 @@ test('a static mesh is cut once, with its levels, its tree and its roots: no sec
   const { store, asked } = countingStore()
   return withCutStore(store, async () => {
     const cuts = createWorldCuts()
-    const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+    const mesh = object.mesh(geometry.sphere(1, 48, 24), material.meshStandard())
     const cut = (await cuts.of(mesh))!
     const { primitive, roots } = cut.runtime
     assert.ok(primitive.structure!.groups.length > 0, 'cut with its coarser levels')
@@ -97,7 +97,8 @@ test('a cube is cut once: one page, its roots with it', () => {
     assert.equal(cut.runtime.primitive.structure!.groups.length, 0)
     assert.ok(cut.runtime.roots, 'its roots with its one cut')
     await turns(40)
-    assert.equal(asked(), 1, 'one cut asked')
+    assert.equal(cuts.counts.cuts, 1, 'one cut asked')
+    assert.equal(asked(), 0, 'too small to open the store for (#1606)')
     cuts.dispose()
   })
 })
@@ -109,7 +110,7 @@ test('a blended mesh is cut once, on one level', () => {
     const cuts = createWorldCuts()
     const { link, heard } = countingLink()
     const mesh = object.mesh(
-      geometry.sphere(1, 32, 16),
+      geometry.sphere(1, 48, 24),
       material.meshStandard({ transparent: true, opacity: 0.5 }),
     )
     mesh._link = link
@@ -150,7 +151,7 @@ test('an unchanged mesh opened again takes its pages from the store, not from a 
   return withCutStore(store, async () => {
     const opening = async () => {
       const cuts = createWorldCuts()
-      const mesh = object.mesh(geometry.sphere(1, 32, 16), material.meshStandard())
+      const mesh = object.mesh(geometry.sphere(1, 48, 24), material.meshStandard())
       const cut = await cuts.of(mesh)
       cuts.dispose()
       return cut!.runtime.primitive.pages.map((page) => page.sha256)

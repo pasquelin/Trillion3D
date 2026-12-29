@@ -34,7 +34,7 @@
  *              pagedShadowRenderArgsBin → pagedShadowRenderBin → raster pass.
  *   The pyramid's last build of the frame follows the raster (`../frame/pagedShadowEncode.ts`).
  */
-import { clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
+import { clamp, clampLowWins } from '../../../../../../math/src/scalar/reals.ts'
 import type { GraphRasters } from '../../../../materials/graph/graphRasters.ts'
 import type { RasterPass } from '../../../../visibility/raster/contract.ts'
 import { ledgerRoom } from '../../../../gpu/core/deviceLedger.ts'
@@ -411,7 +411,10 @@ function bindFrame(
  *  and a mip of it that may have a page to draw (the view `passes`' `mips`), the nodes they may open,
  *  `grown` (`viewsNodeBudget`: the main view's budget a view within the room, a light at least, twice
  *  what its peak asked past its budget within the cut's own cap, `cutMaxNodes`) or a light's alone,
- *  each packed page once. */
+ *  each packed page once, up to the clusters the cut lists at most (`cutMaxCandidateClusters`), the
+ *  casters' own limit (`pagedShadowCasterLimit`): a world of thousands of placements of dense
+ *  meshes packs hundreds of millions of pages, 1.8 GB of list where the cut's own holds a tenth
+ *  (#1606). */
 function descentSizesOf(
   res: PagedShadowResources,
   scene: PagedShadowRenderScene,
@@ -431,7 +434,7 @@ function descentSizesOf(
   into.nodeBudget = grown
     ? viewsNodeBudget(nodes * views, Math.max(nodes * lights, peak), caps.nodes)
     : Math.max(1, nodes * lights)
-  into.candCap = Math.max(1, scene.packedPages)
+  into.candCap = clamp(scene.packedPages, 1, caps.candidates)
 }
 
 /** The records' list as the frames asked it (`scene.recordCapacity`), or as held where the budget's
