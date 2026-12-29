@@ -64,18 +64,19 @@ export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readon
     epoch = rt.layout.ranksEpoch
   const switches = offsetSwitchEdits()
   const last = h.scanned
-  if (
+  const stands =
     last &&
     last.roots === roots &&
-    last.length === roots.length &&
+    last.length <= roots.length &&
     last.epoch === epoch &&
     last.switches === switches
-  )
-    return h.objects
+  // Where roots alone joined, they alone are read.
+  const from = stands ? last.length : 0
+  if (stands && from === roots.length) return h.objects
   h.scanned = { roots, length: roots.length, epoch, switches }
-  h.objects = []
-  for (const root of roots) {
-    const node = rootSource(root)
+  const objects: CapsuleObject[] = []
+  for (let rank = from; rank < roots.length; rank++) {
+    const node = rootSource(roots[rank])
     if (!node || !objectHoldsSwitches(node)) continue
     const s = switchesOfObject(node)
     // An object that casts an indirect shadow needs no capsule when its mesh has a distance field (`capsuleIndirectFactors`).
@@ -92,7 +93,7 @@ export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readon
           made: restBodiesOf(s.shadowCapsules, skeleton),
         }),
       )
-    h.objects.push({
+    objects.push({
       bodies: rest.made,
       skeleton,
       world: node.matrixWorld.elements as Float64Array,
@@ -102,6 +103,9 @@ export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readon
       minVisibilityHalf: toHalf(minVisibilityOf(s.capsuleIndirectShadowMinVisibility)),
     })
   }
+  // Another list where one came: its readers tell it by what it is.
+  if (!from) h.objects = objects
+  else if (objects.length) h.objects = [...h.objects, ...objects]
   return h.objects
 }
 
