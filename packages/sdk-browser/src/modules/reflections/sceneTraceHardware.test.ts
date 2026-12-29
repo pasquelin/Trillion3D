@@ -242,24 +242,34 @@ test('the far trace of a ray that left the scene begins where it leaves the sphe
 })
 
 test('one texel in four seeks the sun, the ones around take what its ray said', () => {
-  const colourAt = (sun: Sun, before: readonly (readonly [number, number])[]) => {
+  type Texel = readonly [number, number]
+  // The rays of `before`, the sun then blocked or not as `sun` says at each, one image before where `old`; then the ray of `own`.
+  const colourAt = (sun: Sun, before: readonly Texel[], own: Texel = [5, 6], old = false) => {
     const ray = stage({ trace: HIT, light: null, sun })
-    const at = (texel: readonly [number, number]) => ray(0, 0.05, [0, 1, 0], false, texel)
+    const at = (texel: Texel) => ray(0, 0.05, [0, 1, 0], false, texel)
     for (const texel of before) at(texel)
     const cast = !!ray.asked.toSun
     ray.asked.toSun = undefined
-    const { answer } = at([5, 6])
-    assert.equal(ray.asked.toSun, undefined, 'it casts none')
-    return { cast, red: answer.color[0]! }
+    if (old) ray.atImage(1)
+    const { answer } = at(own)
+    return { cast, own: !!ray.asked.toSun, red: answer.color[0]! }
   }
-  const alone = colourAt({ half: 0.01 }, [[5, 5]])
-  assert.deepEqual(alone, { cast: false, red: UNCARDED[0] }, 'no ray around: the sky alone')
   const lit = colourAt({ half: 0.01 }, [CASTS])
-  assert.ok(lit.cast && lit.red > UNCARDED[0]! + 0.2)
-  assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [CASTS]), {
-    cast: true,
-    red: UNCARDED[0],
-  })
+  assert.deepEqual([lit.cast, lit.own], [true, false], 'it casts none itself')
+  assert.ok(lit.red > UNCARDED[0]! + 0.2)
+  const dark = { cast: true, own: false, red: UNCARDED[0] }
+  assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [CASTS]), dark)
+  // None cast around it: nothing is known to hide the sun; neither does a ray of an older image say it.
+  const alone = { cast: false, own: false, red: lit.red }
+  assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [[5, 5]]), alone)
+  const old = colourAt({ half: 0.01, blocked: true }, [CASTS], [5, 6], true)
+  assert.equal(old.red, lit.red, 'an old answer')
+  // A texel that casts keeps its own answer, whatever its neighbours'.
+  const sun = { half: 0.01, blocked: false }
+  const ray = stage({ trace: HIT, light: null, sun })
+  for (const x of [2, 6]) ray(0, 0.05, [0, 1, 0], false, [x, 6])
+  sun.blocked = true
+  assert.equal(ray(0, 0.05, [0, 1, 0], false, CASTS).answer.color[0], UNCARDED[0], 'its own')
   // Every texel says it itself under a sun that casts no shadow.
   assert.equal(colourAt({ half: 0.01, casts: false }, []).red, lit.red)
 })

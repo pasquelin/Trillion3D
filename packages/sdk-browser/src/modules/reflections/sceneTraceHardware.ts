@@ -230,7 +230,8 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  let at=reflectionHitAt(coord);
  steps=min(steps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
  reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|(steps<<REFLECTION_HIT_STEPS_SHIFT);
- reflectionHits[at+1u]=bitcast<u32>(hit.distance);
+ let far=bitcast<u32>(hit.distance);
+ reflectionHits[at+1u]=select(far,reflectionSunStamp(far),(own&${REFLECTION_HIT_SUN_KNOWN}u)!=0u);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
  reflectionHits[at+3u]=hit.object;${
    lit
