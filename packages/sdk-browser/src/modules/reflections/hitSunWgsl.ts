@@ -11,7 +11,7 @@ import { declaredLightWgsl } from '../../lighting/direct/lightLoopWgsl.ts'
 import { lightStrengthWgsl } from '../../lighting/direct/lightStrengthWgsl.ts'
 
 /** The mark of a hit's first word in the hits' buffer that says the sun reaches it (`reflectionHitOwnLight`), under the hit shading's own. */
-const REFLECTION_HIT_SUN = 0x20000000
+export const REFLECTION_HIT_SUN = 0x20000000
 /** The shift in that word of the base colour of such a hit, sixteen bits (`reflectionColourPack`), none where the average albedo stands for it: over the steps of the walk. */
 const COLOUR_SHIFT = 13
 /** The bits of that word a hit no imprint lights has written: its base colour and the sun's mark. */
@@ -68,21 +68,18 @@ fn reflectionHitColour(word:u32)->u32{
  if(word==NO_INDEX||(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.plain}u)==0u){return 0u;}
  return reflectionColourPack(max(stVec3(word+${TRACED_MATERIAL_AT.diffuse}u),stVec3(word+${TRACED_MATERIAL_AT.specular}u)-vec3f(0.04)));
 }
-/** Whether the forward sun reaches the point at of normal N, from the eye: no object is in between, one the culling leaves out neither, for the mirror's ray met it all the same. */
-fn reflectionHitInSun(at:vec3f,N:vec3f)->bool{
+/** Whether the forward sun lights a face of normal N where nothing stands in between. A light its pattern shades is left out: no pattern is read here. */
+fn reflectionFacesSun(N:vec3f)->bool{
  let rank=directLights.forwardRank;
- if(rank==0u){return false;}
- let sun=directLights.items[rank-1u];
- let toward=-sun.directionCone.xyz;
- if(dot(N,toward)<=0.0){return false;}
- // A light its pattern shades is left out: no pattern is read here.
- if(hasLightPattern(sun)){return false;}
- if(!castsShadow(sun)){return true;}
- let start=at+N*max(1.0e-3,1.0e-4*length(at));
- let met=stTrace(StRay(start,toward,0.0,max(reflectionView.march.w,stParams.cullRadius),ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT|ST_MEET_CULLED));
- return !met.hit&&stComplete;
+ return rank!=0u&&dot(N,directLights.items[rank-1u].directionCone.xyz)<0.0&&!hasLightPattern(directLights.items[rank-1u]);
 }
-/** The bits of the record of hit, met at the world's point P: its base colour and whether the sun reaches it, none for an object that may hold an imprint nor for a point the screen shows. */
+/** The ray to the forward sun from the point at of normal N, from the eye: it meets the objects the culling leaves out too, for the mirror's ray met this one all the same. */
+fn reflectionSunRay(at:vec3f,N:vec3f)->StRay{
+ let toward=-directLights.items[directLights.forwardRank-1u].directionCone.xyz;
+ let start=at+N*max(1.0e-3,1.0e-4*length(at));
+ return StRay(start,toward,0.0,max(reflectionView.march.w,stParams.cullRadius),ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT|ST_MEET_CULLED);
+}
+/** The bits of the record of hit, met at the world's point P: its base colour and whether the sun lights it where nothing stands in between, none for an object that may hold an imprint nor for a point the screen shows. */
 fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  if(!hit.hit){return 0u;}
  let at=P-view.display.yzw;
@@ -91,7 +88,7 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  let word=stMaterialWordOf(hit.placement,hit.record);
  if(word!=NO_INDEX&&(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.unlit}u)!=0u){return 0u;}
  if(reflectionScreenLights(P,hit.normal)){return 0u;}
- return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,${REFLECTION_HIT_SUN}u,reflectionHitInSun(at,hit.normal));
+ return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,${REFLECTION_HIT_SUN}u,reflectionFacesSun(hit.normal));
 }
 /** The light the hit at P, its face N, gives where no imprint lights it, record the first word of its record: the light every surface takes (reflectionUncardedLight, at the average albedo) and
  *  the sun's where it reaches it, both by its base colour. */
