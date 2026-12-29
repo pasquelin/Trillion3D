@@ -28,7 +28,7 @@ type BySlot = {
 }
 
 /** A list's index by node, held by the list's owner (the layout's roots, the blend state's draws):
- *  built at its first read, again when the list grew in place or its sources moved — `revision`,
+ *  built at its first read, the entries a list gained in place read behind the others', again when its sources moved — `revision`,
  *  raised when a row is re-seated on another mesh (`../../placement/update.ts`). */
 export type NodeIndex = { revision: number; held?: BySlot }
 
@@ -47,6 +47,42 @@ function emptied({ first, nodes, length }: BySlot) {
     nodes[i] = undefined
   }
   return nodes
+}
+
+/** The entries of `held.nodes` from `from` on, behind those linked, linked as a rebuild would (`link`), in tables that reach
+ *  `slots`: each node's list is walked to its end once. */
+function linkBehind(held: BySlot, from: number, slots: number) {
+  const { nodes, length } = held,
+    first = (held.first = resized(held.first, slots)),
+    next = (held.next = resized(held.next, length)),
+    ends = new Map<Object3D, number>()
+  for (let i = from; i < length; i++) {
+    next[i] = 0
+    const node = nodes[i]
+    if (!node) continue
+    const head = first[node.index] - 1
+    if (head >= 0 && nodes[head] === node) {
+      let end = ends.get(node) ?? head
+      while (next[end]) end = next[end] - 1
+      next[end] = i + 1
+    } else first[node.index] = i + 1
+    ends.set(node, i)
+  }
+}
+
+/** Entry `i` of the list `index` was built of draws nothing any more: out of its node's list, its source let go. */
+export function forgetEntry({ held }: NodeIndex, i: number) {
+  const node = held?.nodes[i]
+  if (!held || !node) return
+  const { first, next, nodes } = held
+  nodes[i] = undefined
+  let at = first[node.index] - 1
+  if (at === i) first[node.index] = next[i]
+  else {
+    while (at >= 0 && next[at] !== i + 1) at = next[at] - 1
+    if (at >= 0) next[at] = next[i]
+  }
+  next[i] = 0
 }
 
 /** The entries read into `held.nodes` linked, each into its node's list, in rank order. A slot held
@@ -71,18 +107,19 @@ function link(held: BySlot, slots: number) {
   }
 }
 
-/** Each entry's source in `tree` read into `reading`; how many slots they reach. One that throws
- *  leaves `reading` holding no node. */
+/** The source in `tree` of each entry from `from` on read into `reading`, from its start; how many slots they reach. One that
+ *  throws leaves `reading` holding no node. */
 function readSources<E>(
   entries: readonly E[],
   sourceOf: (entry: E) => Object3D | undefined,
   tree: TransformTree,
+  from: number,
 ) {
   let slots = 0,
     i = 0
   try {
-    for (; i < entries.length; i++) {
-      const source = sourceOf(entries[i]),
+    for (; i < entries.length - from; i++) {
+      const source = sourceOf(entries[from + i]),
         node = source && Object3D._treeOf(source) === tree ? source : undefined
       reading[i] = node
       if (node && node.index >= slots) slots = node.index + 1
@@ -103,8 +140,17 @@ function bySlot<E>(
   const { held, revision } = index,
     { length } = entries
   if (held?.tree === tree && held.length === length && held.revision === revision) return held
+  const from =
+    held?.tree === tree && held.revision === revision && held.length < length ? held.length : 0
   // Every source read before anything is written: one that throws leaves the index it found.
-  const slots = readSources(entries, sourceOf, tree)
+  const slots = readSources(entries, sourceOf, tree, from)
+  if (held && from) {
+    for (let i = from; i < length; i++) held.nodes[i] = reading[i - from]
+    reading.fill(undefined, 0, length - from)
+    held.length = length
+    linkBehind(held, from, slots)
+    return held
+  }
   const nodes = reading
   reading = held ? emptied(held) : []
   const built = held ?? { tree, length, revision, first: NOTHING, next: NOTHING, nodes }

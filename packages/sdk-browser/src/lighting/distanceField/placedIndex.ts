@@ -225,6 +225,23 @@ export function rootsOfPlaced<P extends Placed, R extends TrackedRoot>(
   return made
 }
 
+/** The ranks of the roots of placement `at` past its first, in the read's order: `held` itself where
+ *  it lists them, else a list of its own, none where the first is alone. */
+export function otherRanks<P extends Placed, R extends TrackedRoot>(
+  { first, ranks, next }: PlacedIndex<P, R>,
+  at: number,
+  held?: readonly number[],
+): readonly number[] | undefined {
+  const second = next[first[at]]
+  let link = second,
+    k = 0
+  if (held) for (; link >= 0 && ranks[link] === held[k]; link = next[link]) k++
+  if (link < 0 && k === (held?.length ?? 0)) return held
+  const made: number[] = []
+  for (link = second; link >= 0; link = next[link]) made.push(ranks[link])
+  return made.length ? made : undefined
+}
+
 /** The read ended: the buckets its placements were put in emptied, every one then empty for the
  *  next read, and the index lets go of what it read. */
 export function endRead<P extends Placed, R extends TrackedRoot>(index: PlacedIndex<P, R>) {
