@@ -194,7 +194,7 @@ fn reflectionSceneRayOf(P:vec3f,N:vec3f,R:vec3f,begin:f32,firstPerson:bool)->Ref
 /** The first word of the record of the texel coord in the hits' buffer. */
 fn reflectionHitAt(coord:vec2u)->u32{return (coord.y*reflectionGridSize().x+coord.x)*${reflectionHitWords(lit)}u;}
 /** The ray to the sun of the hit the record of the grid texel coord holds (the kernel traceSceneSun), where it casts one (reflectionCastsToSun): what it met put in the
- *  record's marks, its distance stamped with the image. A pass of its own: the walk of the mirror's rays holds no other. */
+ *  record's marks. A pass of its own: the walk of the mirror's rays holds no other. */
 fn reflectionSceneSunStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPerson:bool){
  let at=reflectionHitAt(coord);
  let record=reflectionHits[at];
@@ -203,7 +203,6 @@ fn reflectionSceneSunStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
  let met=stTrace(reflectionSunRay(ray.origin-view.display.yzw+R*bitcast<f32>(far),octDecode(unpack2x16snorm(reflectionHits[at+2u]))));
  reflectionHits[at]=select(record,record&~${REFLECTION_HIT_SUN}u,met.hit||!stComplete)|${REFLECTION_HIT_SUN_KNOWN}u;
- reflectionHits[at+1u]=reflectionSunStamp(far);
 }
 /** The trace of the ray of grid texel coord (the kernel traceSceneHit): the triangle it meets kept in the hits' buffer, its walk whole — every ray
  *  given to the triangles is theirs alone to answer (\`reflectionTrianglesWhole\`, \`trace/trace.ts\`). A ray that has nothing to trace keeps no hit. */
@@ -221,9 +220,11 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  }
  let at=reflectionHitAt(coord);
  steps=min(steps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
- let kept=reflectionSunKept(own,bitcast<u32>(hit.distance),reflectionHits[at],reflectionHits[at+1u]);
- reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|kept.x|(steps<<REFLECTION_HIT_STEPS_SHIFT);
- reflectionHits[at+1u]=kept.y;
+ let distance=bitcast<u32>(hit.distance);
+ own=reflectionSunKept(own,distance,reflectionHits[at],reflectionHits[at+1u]);
+ reflectionHits[at]=select(0u,REFLECTION_HIT_FOUND,hit.hit)|own|(steps<<REFLECTION_HIT_STEPS_SHIFT);
+ // A hit the sun is asked for says the image it is of: its neighbours read it.
+ reflectionHits[at+1u]=select(distance,reflectionSunStamp(distance),(own&${REFLECTION_HIT_SUN | REFLECTION_HIT_SUN_KNOWN}u)!=0u);
  reflectionHits[at+2u]=pack2x16snorm(octEncode(hit.normal));
  reflectionHits[at+3u]=hit.object;${
    lit

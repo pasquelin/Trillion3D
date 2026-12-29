@@ -279,6 +279,10 @@ test('one texel in sixteen seeks the sun, the ones around take what its ray said
   deep(0, 0.05, [0, 1, 0], false, CASTS)
   behind.far = undefined
   assert.ok(deep(0, 0.05, [0, 1, 0], false, [5, 6]).answer.color[0]! > UNCARDED[0]! + 0.2)
+  // A small thing alone, on ground that casts none: its texel in four casts, and its others take that answer.
+  const pebble = colourAt({ half: 0.01, blocked: true }, [[6, 6]], [7, 7])
+  assert.deepEqual(pebble, dark, 'in the shadow it stands in')
+  assert.equal(colourAt({ half: 0.01, blocked: true }, [CASTS], [6, 6]).own, false, 'not alone')
   // An own ray's round, no pass to the sun after it, writes over a record of this image: its answer stays, but at another depth.
   const round: Sun = { half: 0.01, blocked: true }
   const outline = stage({ trace: HIT, light: null, sun: round })
