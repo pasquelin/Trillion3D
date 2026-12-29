@@ -28,7 +28,12 @@ import {
   REFLECTION_HIT_MATERIAL_WORD,
   REFLECTION_HIT_MOVER,
 } from '../../lighting/rays/hit/constants.ts'
-import { REFLECTION_HIT_OWN, REFLECTION_HIT_SUN, REFLECTION_HIT_SUN_WGSL } from './hitSunWgsl.ts'
+import {
+  REFLECTION_HIT_OWN,
+  REFLECTION_HIT_SUN,
+  REFLECTION_HIT_SUN_KNOWN,
+  REFLECTION_HIT_SUN_WGSL,
+} from './hitSunWgsl.ts'
 import { LIT_MATERIAL_WGSL } from '../../lighting/rays/hit/pathWgsl.ts'
 
 /** The bit of a hit's first word in the hits' buffer that says the trace met a triangle. */
@@ -40,7 +45,7 @@ const REFLECTION_HIT_STEPS_SHIFT = 1
 const REFLECTION_HIT_STEPS_MASK =
   ~(REFLECTION_HIT_SHADED | REFLECTION_HIT_MOVER | REFLECTION_HIT_OWN) >>> 0
 /** The walks of a ray and of the one its hit sends to the sun (`reflectionHitOwnLight`), `lit` where the hit shading may light such a hit instead: one place calls the walk,
- *  for a program that holds it twice walks slower. Into `hit`, `steps` and `own`. */
+ *  so that the program holds it once. Into `hit`, `steps` and `own`. */
 const walksText = (lit: boolean) =>
   `var steps=0u;
  var own=0u;
@@ -52,12 +57,13 @@ const walksText = (lit: boolean) =>
   let met=stTrace(walked);
   go=false;
   if(toSun){
+   own|=${REFLECTION_HIT_SUN_KNOWN}u;
    if(met.hit||!stComplete){own&=~${REFLECTION_HIT_SUN}u;}
   }else{
    hit=met;
    steps=stSteps;
    ${lit ? 'if(!hitLightOn())' : ''}{own=reflectionHitOwnLight(ray.origin+R*hit.distance,hit);}
-   if((own&${REFLECTION_HIT_SUN}u)!=0u&&castsShadow(directLights.items[directLights.forwardRank-1u])){
+   if(reflectionCastsToSun(own,coord)){
     walked=reflectionSunRay(walked.origin+R*hit.distance,hit.normal);
     toSun=true;
     go=true;
@@ -78,8 +84,12 @@ const REFLECTION_HIT_STEPS_SHIFT:u32=${REFLECTION_HIT_STEPS_SHIFT}u;
 var<private> reflectionOwnRay:bool=false;
 /** The first word of the record of the hits' buffer the triangle the ray of coord met lies in: its grid texel's, its block's for a pixel's own ray. */
 fn reflectionRecordOf(coord:vec2u)->u32{
- if(reflectionOwnRay){return reflectionHitAt(coord/reflectionBlock());}
- return reflectionHitAt(coord);
+ return reflectionHitAt(reflectionTexelOf(coord));
+}
+/** The grid texel whose record the ray of coord reads: its own, its block's for a pixel's own ray. */
+fn reflectionTexelOf(coord:vec2u)->vec2u{
+ if(reflectionOwnRay){return coord/reflectionBlock();}
+ return coord;
 }
 /** The triangle the record at word at of the hits' buffer keeps, its first word's found bit set (REFLECTION_HIT_FOUND): its distance, its normal
  *  and its object, as reflectionSceneHitStore wrote them. */
@@ -190,7 +200,7 @@ ${
 } // A hit no imprint lights takes the light such a surface is taken to give, never black.
  var given=light.radiance;
  if(!light.valid){
-  given=reflectionHitOwn(at,hit.normal,reflectionHits[reflectionRecordOf(coord)]);
+  given=reflectionHitOwn(at,hit.normal,reflectionTexelOf(coord));
  }
  return RadianceAnswer(reflectionSeenFrom(given,held,at,hit.normal),true,hit.distance);
 }
