@@ -195,6 +195,13 @@ function createSceneParts(
   }
 }
 
+/** The fields of the compiled meshes of `scene` are `fields` from its next frame on. */
+function replaceFields(scene: ReturnType<typeof createSceneParts>, fields: readonly MeshField[]) {
+  tilesOf(scene.meshes, fields)
+  scene.hlod.setFields(fields)
+  scene.replaced++
+}
+
 /** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`; `ordered`, a reference's (`createStreaming`). */
 export function createMeshFieldScene(
   device: GPUDevice,
@@ -246,11 +253,7 @@ export function createMeshFieldScene(
       updateScene(device, scene, encoder, frame, settings),
     /** The compiled meshes' fields are `fields` from the next frame on: a placement that keeps its
      *  field stays as it stands, one that gains or loses its own is placed or let go. */
-    setFields(fields: readonly MeshField[]) {
-      tilesOf(scene.meshes, fields)
-      scene.hlod.setFields(fields)
-      scene.replaced++
-    },
+    setFields: (fields: readonly MeshField[]) => replaceFields(scene, fields),
     submitted: () => streaming.submitted(),
     dispose() {
       streaming.dispose()
