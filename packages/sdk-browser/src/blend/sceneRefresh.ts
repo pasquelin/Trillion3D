@@ -54,7 +54,7 @@ export function refreshBlendScene(
     // and no responsiveness.
     blendState.lobed = false
     blendState.responsive = false
-    blendState.unposed = false
+    blendState.unposed = blendState.deformed = false
     blendState.channelled = false
     blendState.skyItems = []
     blendState.skyRanks = []
@@ -78,7 +78,7 @@ export function refreshBlendScene(
   writeBlendRecords(rt, device.queue, buffer)
   // Records written whole may hold any pose: a see-through surface may have moved (`layerMovers`).
   blendState.posesMovedAt = rt.run.frame
-  blendState.unposed = unposedOf(blendState)
+  noteUnposed(blendState)
   refreshBlendPlan(blendState)
   // A blending or a responsiveness written on a surface starts its compile here, off the frame
   // (`reach.ts`), for every item the pass holds (`programsResponsive`): the frames wait for it
@@ -97,16 +97,18 @@ export function refreshBlendScene(
   else void programs.prepare(widening)
 }
 
-/** Whether an item, not a sky surface — a layer of none —, is deformed or its surface's offset moves
- *  its vertices, as its record names them (`ITEM.deform`, `ITEM.wpo`): its layer may move by itself
- *  with its pose standing (`WebgpuBlendState.unposed`). */
-const unposedOf = ({ blendGpu, itemInts, itemWords }: WebgpuPagesRuntime['blendState']) =>
-  blendGpu.some(
-    (item, i) =>
-      item.surface.sky !== true &&
-      (itemInts[i * itemWords + ITEM_DEFORM_WORD] !== 0 ||
-        itemInts[i * itemWords + ITEM_WPO_WORD] !== 0),
-  )
+/** Whether an item is deformed (`deformed`), or that or offset (`unposed`), as the records just written name them. */
+function noteUnposed(blendState: WebgpuPagesRuntime['blendState']) {
+  blendState.deformed = namesWord(blendState, ITEM_DEFORM_WORD)
+  blendState.unposed = blendState.deformed || namesWord(blendState, ITEM_WPO_WORD)
+}
+
+/** Whether the record of an item, not a sky surface — a layer of none —, names what `word` holds: its deformation or its surface's offset
+ *  (`ITEM.deform`, `ITEM.wpo`), by which its layer may move by itself with its pose standing (`WebgpuBlendState.unposed`). */
+const namesWord = (
+  { blendGpu, itemInts, itemWords }: WebgpuPagesRuntime['blendState'],
+  word: number,
+) => blendGpu.some((item, i) => item.surface.sky !== true && itemInts[i * itemWords + word] !== 0)
 
 /** The copies' fade groups the records carry the words of: none while the session draws no copy, or
  *  while its records are not the copies' (`blendItemWords`), whose programs read none. */

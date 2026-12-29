@@ -112,7 +112,7 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
     }
    }
    if(all(tile==end)){break;}
-   gridWalkAdvance(&dda.coord,&dda.side,dda.delta,dda.step);
+   let next=gridWalkAdvance(vec4f(dda.coord,dda.side),dda.delta,dda.step);dda.coord=next.xy;dda.side=next.zw;
   }
  }
  workgroupBarrier();
@@ -167,7 +167,7 @@ fn binBatch(binner:u32,lane:u32,batch:u32,cluster:u32,toClip:mat4x4f){
     }
    }
    if(all(tile==end)){break;}
-   gridWalkAdvance(&dda.coord,&dda.side,dda.delta,dda.step);
+   let next=gridWalkAdvance(vec4f(dda.coord,dda.side),dda.delta,dda.step);dda.coord=next.xy;dda.side=next.zw;
   }
  }
  workgroupBarrier();

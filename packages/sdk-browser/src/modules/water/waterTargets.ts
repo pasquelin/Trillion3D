@@ -1,4 +1,3 @@
-import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
@@ -75,8 +74,6 @@ export interface WaterTargets {
   params: GPUBuffer
   paramWords: Float32Array<ArrayBuffer>
   paramInts: Uint32Array<ArrayBuffer>
-  /** The image (`WebgpuRun.frame`) the water's depth was drawn ahead of the lights for, or 0 (`encodeWaterDepth` notes it). */
-  depthAheadFor: number
   /** Whether the last image that drew water in them is a view's beside the main one. */
   besideMain: boolean
   /** Whether the words the settings give the uniform were written, and for which separation. */
@@ -144,7 +141,6 @@ function createTargets(
     params,
     paramWords,
     paramInts: new Uint32Array(paramWords.buffer),
-    depthAheadFor: NEVER_SEEN,
     besideMain: false,
     written: false,
     separate: false,
@@ -227,11 +223,6 @@ export function disposeWaterTargets(blendState: {
 export const waterWanted = (rt: WebgpuPagesRuntime) =>
   rt.blendState.waterItems.length > 0 && waterRuns(rt)
 
-/** Whether the water's depth is drawn ahead of the lights: the water is drawn (`waterWanted`) with its
- *  depth pass (`thinWaterDepthPrepass`). */
-export const waterDepthPrepassWanted = (rt: WebgpuPagesRuntime) =>
-  waterWanted(rt) && readThinWaterSetting(rt, 'thinWaterDepthPrepass')
-
 /** Whether the sun's shadow on the water is asked of the projection of the shadow maps: the programs hold its trace and its switch is
  *  on, each setting read alone. */
 export const waterProjectionAsked = (rt: WebgpuPagesRuntime) =>
@@ -284,12 +275,4 @@ export function waterTargetsOf(rt: WebgpuPagesRuntime, device: GPUDevice): Water
     masked,
     separate,
   }))
-}
-
-/** The scene's depth with the water drawn into it, where the water's depth pass was drawn ahead of this
- *  image's lights, so that the sun's page marking reads it (`pagedShadowPixelPageMarkingWgsl` `water`). Targets
- *  remade since hold none. */
-export function waterDepthMarked(rt: WebgpuPagesRuntime) {
-  const targets = rt.blendState.waterTargets
-  return targets?.depthAheadFor === rt.run.frame ? targets.views.waterDepth : undefined
 }

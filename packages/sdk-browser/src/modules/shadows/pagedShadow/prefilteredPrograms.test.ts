@@ -37,7 +37,7 @@ const programs = (layout: PagedShadowLayout, stats = false): Record<string, stri
     pixels: pagedShadowPixelPageMarkingWgsl(layout),
     froxel: pagedShadowFroxelPageMarkingWgsl(layout),
   },
-  ...{ pixelsThrottled: pagedShadowPixelPageMarkingWgsl(layout, false, false, true) },
+  ...{ pixelsThrottled: pagedShadowPixelPageMarkingWgsl(layout, true) },
   ...{ froxelThrottled: pagedShadowFroxelPageMarkingWgsl(layout, true) },
   ...codes(pagedShadowPageManagementKernels(layout)),
   ...codes(pagedShadowPoolPageKernels(layout, { stats })),

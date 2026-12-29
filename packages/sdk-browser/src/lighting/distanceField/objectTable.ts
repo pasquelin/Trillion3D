@@ -144,6 +144,8 @@ export interface ObjectTable {
   readonly ofAsset: Map<number, Set<TrackedObject>>
   /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
   readonly refining: Map<number, Iterator<TrackedObject, undefined>>
+  /** The copies of a mesh that land a part a frame, not looked at since: `refining` walks them as they come, none before them again. */
+  readonly landing: Map<number, TrackedObject[]>
 }
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
@@ -161,6 +163,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   modified: [noBoxes(), noBoxes()],
   ofAsset: new Map(),
   refining: new Map(),
+  landing: new Map(),
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
@@ -198,6 +201,7 @@ export function removeObject(table: ObjectTable, at: number) {
     table.ofAsset.delete(gone.asset)
     // Those that come back stand in another set, that a walk of this one would not meet.
     table.refining.delete(gone.asset)
+    table.landing.delete(gone.asset)
   }
   const last = objects.pop()!
   if (last !== gone) {
@@ -236,12 +240,18 @@ export function addObject(
   }
   table.upload.add(table.objects.length)
   table.objects.push(entry)
-  const { ofAsset, refining } = table
+  const { ofAsset, refining, landing } = table
   const placed = ofAsset.get(entry.asset)?.add(entry) ?? new Set([entry])
   ofAsset.set(entry.asset, placed)
   if (!landed || placed.size <= MOST_AT_ONCE) note(table, cacheOf(moving), box)
   // The others, where they are being looked at, have this one after them.
-  else if (!refining.has(entry.asset)) refining.set(entry.asset, placed.values())
+  else if (refining.has(entry.asset)) landing.get(entry.asset)?.push(entry)
+  else {
+    // The first past those named at once brings them: they are looked at with it.
+    const landed = placed.size === MOST_AT_ONCE + 1 ? [...placed] : [entry]
+    landing.set(entry.asset, landed)
+    refining.set(entry.asset, landed.values())
+  }
 }
 
 // The box that holds both a moved placement's places, filled and read within one `updateObject`.
@@ -327,17 +337,22 @@ function ascending(indices: number[]) {
 
 /** The meshes `refined` names took a mip (`AtlasStep.refined`): their copies are looked at from the first, those a mip before
  *  left to look at with them, each once. */
-export function noteRefined({ ofAsset, refining }: ObjectTable, refined: ReadonlySet<number>) {
+export function noteRefined(
+  { ofAsset, refining, landing }: ObjectTable,
+  refined: ReadonlySet<number>,
+) {
   for (const asset of refined) {
     const placed = ofAsset.get(asset)
-    if (placed) refining.set(asset, placed.values())
+    if (!placed) continue
+    refining.set(asset, placed.values())
+    landing.delete(asset)
   }
 }
 
 /** Hands `mark` the next shown copies of the meshes that took a mip: the field is composited from every mip a mesh holds. A frame
  *  looks at `most`, the rest left to the next ones. */
 export function takeRefined(
-  { refining }: ObjectTable,
+  { refining, landing }: ObjectTable,
   mark: (copy: TrackedObject) => void,
   most = MOST_LOOKED,
 ) {
@@ -348,6 +363,7 @@ export function takeRefined(
       const copy = copies.next().value
       if (!copy) {
         refining.delete(asset)
+        landing.delete(asset)
         break
       }
       if (copy.visible) mark(copy)

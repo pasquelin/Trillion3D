@@ -71,7 +71,7 @@ export type PlacedIndex<P extends Placed, R extends TrackedRoot> = ReturnType<
 >
 
 /** `hash` with number `x` mixed in: every `NaN` alike, a number missing with them, `-0` as `0`. */
-function mixed(at: Words, hash: number, x: number) {
+export function mixed(at: Words, hash: number, x: number) {
   if (typeof x !== 'number' || x !== x) return Math.imul(hash ^ NOT_A_NUMBER, LOW)
   at.bits[0] = x === 0 ? 0 : x
   return Math.imul(Math.imul(hash ^ at.words[0], LOW) ^ at.words[1], HIGH)

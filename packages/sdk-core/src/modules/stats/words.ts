@@ -1567,6 +1567,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'paged shadow map page marking',
     'Marks the shadow pages the visible pixels need, light by light; rises with the render size and the shadowed lights.',
   ),
+  'pass.pagedShadow markLayers': word(
+    'paged shadow map page marking, transparent layers',
+    'Marks the shadow pages the transparent surfaces and the thin water need, each layer drawn; one image in eight, the pages it asked held in the others; rises with the render size, the layers over one another and the shadowed lights.',
+  ),
   'pass.pagedShadow pageMapping': word(
     'paged shadow map page mapping',
     'Gives each marked shadow page a place in the page pool, keeping the cached ones; rises with the pages marked.',
@@ -2770,7 +2774,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'reason.occlusion': word('occlusion', 'The occlusion verdicts are still settling.'),
   'reason.casterSettling': word(
     'shadow casters settling',
-    'Shadow casters moved recently: their shadows are still settling.',
+    'Something moved recently: its shadows are still settling.',
   ),
   'reason.noisePhase': word(
     'noise phase',
