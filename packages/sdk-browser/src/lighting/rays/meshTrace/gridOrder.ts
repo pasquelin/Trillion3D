@@ -20,10 +20,11 @@ import {
 
 const LABEL = 'Trillion3D mesh field trace order'
 
-/** The kernel of the order, by name. */
+/** @internal The kernel of the order, by name. */
 export const MESH_GRID_ORDER_ENTRY = 'msdfOrderCells'
 
 /**
+ * @internal
  * THE MESHES OF EACH CELL IN THE ORDER OF THEIR RECORDS, a thread a cell, once the lists are compacted: the draw's fragments and the
  * compaction's threads leave a run in any order, and a ray stops its march at the nearest hit of the meshes before, so the step it
  * lands at, and its hit, change with the order (#1573). A reference's alone (`MeshFieldScene.ordered`).
