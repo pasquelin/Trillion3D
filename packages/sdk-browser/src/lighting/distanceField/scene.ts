@@ -79,9 +79,7 @@ export function createDistanceFieldScene(
       return pipelines.ready && (meshes.refining || field.refining)
     },
     /** After `queue.submit` of the frame's encoder. */
-    submitted() {
-      meshes.submitted()
-    },
+    submitted: () => meshes.submitted(),
     /** The layout entries of the reads' bindings from `first`. */
     readLayoutEntries: globalReadLayoutEntries,
     /** The bind group entries of the reads from `first`; they change with `readGeneration`. */
