@@ -97,10 +97,14 @@ const DISTANT_START_WGSL = wgslFn(
 }`,
 )
 
-/** What the two kernels of the rays write in the hits' buffer: the triangle each meets, then what the ray to the sun of its hit met; `lit` under the hit shading. */
-const sceneHitsWgsl = (
-  lit: boolean,
-) => `/** The first word of the record of the texel coord in the hits' buffer. */
+/** What the two kernels of the rays write in the hits' buffer: the triangle each meets, then what the ray to the sun of its hit met; `lit` under the hit shading, whose blocks the program lists,
+ *  as the scene trace's and the ray (`reflectionSceneRayOf`). */
+const reflectionSceneHitsWgsl = (lit: boolean) =>
+  wgslBlock(
+    `REFLECTION_SCENE_HITS_WGSL${lit ? '(lit)' : ''}`,
+    [octDecode, octEncode, REFLECTION_HIT_SUN_WGSL],
+    `${HITS_DECLARATION}
+/** The first word of the record of the texel coord in the hits' buffer. */
 fn reflectionHitAt(coord:vec2u)->u32{return (coord.y*reflectionGridSize().x+coord.x)*${reflectionHitWords(lit)}u;}
 /** The ray to the sun of the hit the record of the grid texel coord holds (the kernel traceSceneSun), where it casts one (reflectionCastsToSun): what it met put in the
  *  record's marks. A pass of its own: the walk of the mirror's rays holds no other. */
@@ -145,7 +149,8 @@ fn reflectionSceneHitStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  }`
      : ''
  }
-}`
+}`,
+  )
 
 /**
  * The scene's answer to a sharp ray (`reflectionSceneTrace`, answering what `sceneTrace.ts`'s does) where the scene has acceleration
@@ -200,10 +205,9 @@ export const reflectionSceneTraceHardwareWgsl = (
       sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
       DISTANT_START_WGSL,
-      REFLECTION_HIT_SUN_WGSL,
+      reflectionSceneHitsWgsl(lit),
     ],
-    `${HITS_DECLARATION}
-/** The answer of a trace that met the triangle hit from origin along R: the light of the imprints of its placement, the lit image where none
+    `/** The answer of a trace that met the triangle hit from origin along R: the light of the imprints of its placement, the lit image where none
  *  gives any, the screen is traced and it holds the point, else the light a surface no imprint lights is taken to give (reflectionHitOwn), seen as a
  *  surface the march met is (reflectionSeenAt), a hit. */
 fn reflectionHardwareHit(origin:vec3f,R:vec3f,hit:StHit,coord:vec2u,cone:f32)->RadianceAnswer{
@@ -242,7 +246,6 @@ fn reflectionSceneRayOf(P:vec3f,N:vec3f,R:vec3f,begin:f32,firstPerson:bool)->Ref
  ray.flags=${lit ? `select(${MIRROR_LAYERS},ST_MEET_TRANSLUCENT,hitLightOn()&&hitLightRefractions()>0u)` : MIRROR_LAYERS}|ST_CULL_BACK|ST_MEET_CULLED|select(ST_MEET_WORLD_SPACE,0u,firstPerson);
  return ray;
 }
-${sceneHitsWgsl(lit)}
 fn reflectionSceneTrace(P:vec3f,N:vec3f,lobe:ReflectionLobe,begin:f32,coord:vec2u,cone:f32,firstPerson:bool)->ReflectionSceneTrace{
  reflectionWork=0u;
  let ray=reflectionSceneRayOf(P,N,lobe.R,begin,firstPerson);
