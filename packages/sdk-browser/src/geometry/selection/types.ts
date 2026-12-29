@@ -71,6 +71,8 @@ export type PageRec = {
    *  the pool and the residency read as its streaming page (`../rows/page/pageSlots.ts`,
    *  `pageUnit`), never its request key: each page is still asked by its own address. */
   rootUnit?: { readonly unit: string; readonly offset: number }
+  /** On a finer page of such a primitive: the STREAMING PAGE it is packed in, likewise. */
+  streamUnit?: { readonly unit: string; readonly offset: number }
   /** One record of each bundle its bundle is installed after, closed up to the root cover — a world
    *  page's up to its HLOD cell's root pages —, in the cook's order (`./bundleDependencies.ts`): a
    *  request for this record brings the missing ones with it. */

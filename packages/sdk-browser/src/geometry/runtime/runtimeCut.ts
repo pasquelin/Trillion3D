@@ -38,6 +38,7 @@ import {
   CUT_ORDERED,
   CUT_PAGE_FLOATS,
   CUT_PAGE_WORDS,
+  CUT_QUICK,
   CUT_VERSION,
   GROUP,
   GROUP_FLOATS,
@@ -272,7 +273,8 @@ async function requireCutWasm() {
  * `geometry-rust/src/runtime.rs`): its clusters by the compiler's clusterer — opaque `faces`
  * compact patches whatever the index order; a `blended` surface, and lines and sprites (no
  * `faces`), in runs of their source order, their paint order —; with `levels`, a static surface's
- * coarser levels, its frames kept as made; the grid its finest clusters call for; each cluster's
+ * coarser levels, its frames kept as made — the `quick` ones where its stand-in is cut
+ * (`geometry-rust/src/runtime/quick.rs`) —; the grid its finest clusters call for; each cluster's
  * page; and the culling hierarchy over them, each page a part of its own at its rank. A page keeps
  * its first corner in the order it draws in (`start`): for a blended surface its paint rank.
  */
@@ -281,9 +283,11 @@ export async function cutDrawnTriangles(
   faces: boolean,
   blended: boolean,
   levels: boolean,
+  quick = false,
 ): Promise<PageCutPayload> {
   const module = await requireCutWasm()
-  const flags = (blended || !faces ? CUT_ORDERED : 0) | (levels ? CUT_LEVELS : 0)
+  const flags =
+    (blended || !faces ? CUT_ORDERED : 0) | (levels ? CUT_LEVELS : 0) | (quick ? CUT_QUICK : 0)
   const answer = withPageRequest(
     module,
     drawn.indices,

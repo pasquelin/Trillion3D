@@ -106,6 +106,9 @@ export type CutOrder = {
   box?: ArrayLike<number>
   priority?: number
   view?: (scan: number) => WorkView
+  /** Its stand-in is asked, and drawn meanwhile (`session/world/cuts.ts`): it waits for the cuts of
+   *  what nothing shows yet. */
+  shown?: boolean
 }
 /** `read`, a world's view, read once per post of the workers' queue: every cut ranked under that
  *  `scan` reads what it wrote (`WorkerLane.rank`), not the camera once per cut queued. */
@@ -120,20 +123,25 @@ export function viewPerScan(read: () => WorkView) {
     return seen
   }
 }
+/** What puts the cut of a mesh already shown past every rank of one that is not. */
+const SHOWN_RANK = 2 ** 16
 /** A cut's load rank as its world's view stands when it is read (`loadRank`): its view band —
  *  ahead, beside, behind, no reach — then its priority; with no box or no view, the first band's,
- *  as prudent as asked.
+ *  as prudent as asked. A mesh's own cut ranks past all of those while its `standIn` shows it.
  *  @internal */
-export const cutRank = (order: CutOrder) => (scan: number) => {
-  const { box, priority = LOAD_PRIORITY.normal, view } = order
-  const seen = box && view?.(scan)
-  return loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
-}
+export const cutRank =
+  (order: CutOrder, standIn = false) =>
+  (scan: number) => {
+    const { box, priority = LOAD_PRIORITY.normal, view } = order
+    const seen = box && view?.(scan)
+    const rank = loadRank(seen ? viewStep(seen.eye, seen.axis, box, 0, Infinity) : 0, priority)
+    return order.shown && !standIn ? rank + SHOWN_RANK : rank
+  }
 /** Drawn triangles, packed by `packDrawn`, cut into pages (`cut`), or the roots and placements
  *  `packAssembly` packed, assembled (`assemble`) (`patientTask`), queued by its rank as the view
  *  stands when a worker frees (`cutRank`); a `transient` cut — a dynamic geometry's — asks no
- *  store (`cutStore.ts`), nor does a `standIn`'s: a large mesh's coarse version, cut instead
- *  (`../runtime/standIn.ts`). **The caller yields its buffer.** */
+ *  store (`cutStore.ts`), nor does a `standIn`'s: a large mesh's quick cut, made instead
+ *  (`task.ts`, `standInCutOf`). **The caller yields its buffer.** */
 export async function cutPagesOffThread(
   op: 'cut' | 'assemble',
   packed: ArrayBuffer,
@@ -141,7 +149,7 @@ export async function cutPagesOffThread(
   order: CutOrder = {},
   standIn = false,
 ): Promise<PageCutPayload> {
-  const rank = cutRank(order)
+  const rank = cutRank(order, standIn)
   return onPool((code, asked) =>
     code.cutPagesOffThread(op, packed, transient, asked, { rank }, standIn),
   )
