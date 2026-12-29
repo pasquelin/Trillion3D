@@ -27,6 +27,7 @@ import { wireframeEdge } from '../../../math/src/wgsl/barycentric.ts'
 import { BLEND_PRE_EXPOSED_WGSL } from './viewLayout.ts'
 import {
   LIT_FROM_CODES_WGSL,
+  MATERIAL_WALKS_LIGHTS,
   litFromCodeOf,
   translucencyMedium,
 } from '../lighting/translucency/modeWgsl.ts'
@@ -116,7 +117,7 @@ const volumeLightCall = (selfShadow: boolean) =>
 
 /** Whether a layer of flags `flags` walks the declared lights, the forward branch of `blendLightsOf`: its pipeline's lighting is forward, and
  *  its material's mode too, or it is a shadow catcher. The views of the lit image read the same test (`blendViewLight`). */
-const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&(litFromCodeOf(flags)==LIT_LIGHTS||modelFlag(flags)==${MODEL_FLAG.shadow}u)`
+const WALKS_LIGHTS = `${BLEND_LIGHTING}==L_FORWARD&&${MATERIAL_WALKS_LIGHTS}`
 
 /** The light of a layer by how its material is lit (`blendLightsOf`): the mode alone says it, whatever the layer's blend mode, and the
  *  plan puts each layer in the pipeline of its lighting (`BLEND_LIGHTINGS`, `blendLightingOf`), so the pipeline's constant `BLEND_LIGHTING`

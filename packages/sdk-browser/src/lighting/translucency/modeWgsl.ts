@@ -3,6 +3,7 @@ import {
   LIT_FROM_FLAG_HIGH,
   LIT_FROM_FLAG_LOW,
   LIT_FROM_MODEL_SHIFT,
+  MODEL_FLAG,
 } from '../../materials/surface/surfaceModelWord.ts'
 import { LIT_FROM_CODE } from '../../materials/surface/litFrom.ts'
 
@@ -49,3 +50,7 @@ const LIT_VOLUME_SURFACE:u32=${LIT_FROM_CODE.volumeSurface}u;
 const LIT_VOLUME_MEDIUM:u32=${LIT_FROM_CODE.volumeMedium}u;
 const LIT_VOLUME_AMBIENT:u32=${LIT_FROM_CODE.volumeAmbient}u;`,
 )
+
+/** Whether a layer of flags `flags` walks the declared lights whatever its pipeline: its material's mode says so, or it is a shadow
+ *  catcher. An expression over `litFromCodeOf`, `modelFlag` and `LIT_FROM_CODES_WGSL`. */
+export const MATERIAL_WALKS_LIGHTS = `(litFromCodeOf(flags)==LIT_LIGHTS||modelFlag(flags)==${MODEL_FLAG.shadow}u)`

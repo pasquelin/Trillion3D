@@ -1,3 +1,4 @@
+import { createWriteRing, type WriteRing } from '../../../../math/src/sequence/writeRing.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEFAULT_LIGHT_GROUPS_MASK } from '../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
@@ -106,6 +107,9 @@ interface Held {
 /** The matrix of `root`, by column. */
 const worldOf = (root: ImprintRoot) => root.world.elements
 
+/** The renamed placements kept: a table further behind is made whole again. */
+const RENAMED_KEPT = 1 << 14
+
 /** What the placements of a scene keep between two syncs. */
 export interface PlacementState {
   /** The placements the last sync polled. */
@@ -129,6 +133,9 @@ export interface PlacementState {
   nextId: number
   /** Moves when the placements the cache holds or the roots they stand for may have changed. */
   version: number
+  /** The placements the cache holds or lets go, or whose roots are others, by number: what a table of them writes again alone
+   *  (`../reflections/hitImprints.ts`). */
+  readonly renamed: WriteRing
   /** A root a placement stands for was retired by a class move since the roots were last read: the
    *  next sync reads them again, the generation drawn now standing for it (`pollEntry`). */
   stale: boolean
@@ -333,7 +340,10 @@ function tell(
   TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
   TOLD.lightGroups = channels
   const followed = setPlacement(cache, entry.id, TOLD)
-  if (!entry.live || followed !== entry.followed) state.version++
+  if (!entry.live || followed !== entry.followed) {
+    state.version++
+    state.renamed.write(entry.id)
+  }
   entry.followed = followed
   TOLD.world = NO_WORLD
   TOLD.imprints = NO_IMPRINTS
@@ -365,6 +375,7 @@ function noteStrayed({ strayed }: PlacementState, entry: Held) {
  *  free. */
 export function release(state: PlacementState, cache: SurfaceAtlas, entry: Held) {
   removePlacement(cache, entry.id)
+  state.renamed.write(entry.id)
   holdShare(state, entry, undefined)
   state.told?.drop(entry)
   state.held.delete(entry)
@@ -425,7 +436,10 @@ function createReread(state: PlacementState) {
     entry.root = wanted.roots[firstRank(wanted, same)]
     const own = rootsOfPlaced(wanted, same, entry.roots)
     // What it is told comes of all its roots: told again where they are others, else as a poll finds them.
-    if (own !== entry.roots) entry.version = NaN
+    if (own !== entry.roots) {
+      entry.version = NaN
+      state.renamed.write(entry.id)
+    }
     entry.roots = own
   }
   /** What root `rank` places, listed. A generation a class move replaced places nothing: its live one, at the same world, does. */
@@ -497,6 +511,7 @@ export function pollEntry(
       removePlacement(cache, entry.id)
       entry.live = false
       state.version++
+      state.renamed.write(entry.id)
     }
     noteStrayed(state, entry)
     return
@@ -643,6 +658,7 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
     runtimeImprints: false,
     nextId: 0,
     version: 0,
+    renamed: createWriteRing(RENAMED_KEPT),
     stale: false,
     strayed: new Set<Held>(),
     leastFace: NaN,
@@ -769,6 +785,8 @@ export function createImprintPlacements(imprints: readonly MeshImprints[]) {
       get version() {
         return state.version
       },
+      /** The placements that moved it, by number (`PlacementState.renamed`). */
+      renamed: state.renamed,
       /** How many nodes the share numbers are held by (`holdShare`): what its tests read.
        *  @internal */
       get shareNodes() {

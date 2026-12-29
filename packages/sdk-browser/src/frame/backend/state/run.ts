@@ -83,7 +83,8 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   blendFrustumRejected: number
   gpuDrawCalls: number
   /** Of `gpuDrawCalls`, the draws of the cut's post pass (`raster.rest`, `drawVis`): the slots a cut in two passes draws again, which a cut
-   *  in one pass draws in its first — what the frame's signature leaves out (`sampleWebgpuFrame`). */
+   *  in one pass draws in its first; and those of the layers' shadow page marks, drawn one image in several (`encodeLayerMarks`) — what the
+   *  frame's signature leaves out (`sampleWebgpuFrame`). */
   postDrawCalls: number
   /** Compute dispatches of the image: the opaque raster is not a draw call. */
   gpuComputeDispatches: number

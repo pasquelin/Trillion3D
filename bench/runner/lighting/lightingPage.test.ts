@@ -99,6 +99,7 @@ async function mesurer(
     trace: false,
     bounce: false,
     importedLights: true,
+    translucentShadows: false,
     lights: [],
     moving: null,
     textureUploadMs: null,
