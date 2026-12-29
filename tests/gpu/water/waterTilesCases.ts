@@ -24,7 +24,7 @@ export interface TilesCase {
   eye: Point
   at: Point
   settings?: ThinWaterOptions
-  /** The water covers more than half of the view: the scene is copied whole, whatever the setting. */
+  /** The water covers more than a fifth of the view: the scene is copied whole, whatever the setting. */
   wide?: boolean
   /** The scene's reflections are drawn, which the other cases leave out. */
   reflected?: boolean
@@ -44,7 +44,7 @@ export const SKIES = {
 const LOOK = { eye: [0, 1.6, 4], at: [0, 0, 0] } as const satisfies Partial<TilesCase>
 /** Water past the end of its bed, a post in it: the sky lies behind the far part of it. */
 const OPEN = {
-  waters: [{ size: [4, 9], at: [0.4, 0, -3.2] }],
+  waters: [{ size: [2.8, 8], at: [0.4, 0, -3.2] }],
   blocks: [{ size: [0.3, 1.6, 0.3], at: [0.3, 0.1, -3.2], color: [0.8, 0.05, 0.02] }],
   eye: [0, 1.8, 5],
   at: [0, 0.2, -2],
@@ -72,24 +72,24 @@ export const CASES: Record<string, TilesCase> = {
   },
   // The wall hides part of the water, whose depth pass tells it by no depth of the scene.
   'a wall before the water': {
-    waters: [{ size: [5, 3], at: [0, 0, 0] }],
-    blocks: [{ size: [1.7, 1.2, 0.2], at: [-0.4, 0.2, 1.7], color: [0.1, 0.1, 0.7] }],
+    waters: [{ size: [3.3, 2.3], at: [0, 0, 0] }],
+    blocks: [{ size: [1.7, 1.2, 0.2], at: [-0.4, 0.2, 1.35], color: [0.1, 0.1, 0.7] }],
     ...LOOK,
   },
   // The quay's top lies in the plane of the surface, as near as it.
   'a quay as high as the water': {
-    waters: [{ size: [3, 3], at: [0, 0, 0] }],
+    waters: [{ size: [2.5, 2.4], at: [0, 0, 0] }],
     blocks: [{ size: [1.3, 0.6, 1.3], at: [0.4, -0.3, 0.3], color: [0.5, 0.45, 0.3] }],
     ...LOOK,
   },
   'a wall and its reflection': {
-    waters: [{ size: [5, 3], at: [0, 0, 0] }],
+    waters: [{ size: [3.3, 2.3], at: [0, 0, 0] }],
     blocks: [{ size: [1.7, 1.2, 0.2], at: [-0.4, 0.2, -0.7], color: [0.1, 0.1, 0.7] }],
     ...LOOK,
     reflected: true,
   },
   'one water over another': {
-    waters: [PUDDLE, { size: [3, 2.4], at: [-0.4, -0.25, 0] }],
+    waters: [PUDDLE, { size: [2.5, 2], at: [-0.3, -0.25, 0] }],
     ...LOOK,
   },
   'rough water, many short reads': {

@@ -18,7 +18,7 @@ export const pond = () => ({
   ...MEMBERS.water(),
   corners: MEMBERS.water().corners.map((c, i) => (i % 3 === 2 ? c : c * POND)),
 })
-const POND = 0.4
+const POND = 0.25
 
 /** The session of the grid's water scene (or of the same scene without its water, `water` false),
  *  opened with `settings` and, where given, a world's word on its water (`gate`) and what `context` says of the

@@ -91,9 +91,9 @@ export interface WaterFrame {
   tiledComposite: boolean
 }
 
-/** The share of the image past which the rectangles about the waters (`waterRectShare`) make whole copies the cheaper way: one copy of what the water nearly
- *  covers costs less than shading it apart and laying it back. */
-const TILED_SHARE = 0.5
+/** The share of the image past which the rectangles about the waters (`waterRectShare`) make whole copies the cheaper way: the scene's depths turned at
+ *  each read, the water shaded apart and laid back cost what the copies do at a sixteenth of the view, more at a quarter. */
+const TILED_SHARE = 0.2
 
 /** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): the water is a part of the view (`TILED_SHARE`), the settings let them (`waterTilesAllowed`), and nothing is laid
  *  on a whole copy of the scene for the water to refract: neither a fog over the surfaces (`fogs`, `waterFogsOf`; that of the sky is
