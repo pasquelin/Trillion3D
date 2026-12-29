@@ -10,7 +10,7 @@ import {
   namedEntries,
 } from '../../../gpu/core/computeBindings.ts'
 import { buildComputeStages } from '../../../gpu/core/computeStages.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { createReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import { commitOnSubmit, isSubmittedEncoder, onSettled } from '../../../gpu/core/frameRetire.ts'
@@ -179,8 +179,10 @@ const compileFinish = oncePerDevice(async (device: GPUDevice) => {
   return { finishLayout, ...finish }
 })
 
-/** The pool's own kernels (`compilePool`), the program `shader`'s: its module, its layout and its pipelines by entry point. */
-async function buildKernels(device: GPUDevice, shader: string) {
+/** The pool's own kernels (`compilePool`): their module, their layout and their pipelines by entry point — made once for a device, kept
+ *  when the finish pass's are refused: a play's, and a reference's (`ordered`), which take their slots and their budget in order. */
+const compileKernels = oncePerDeviceKey(async (device: GPUDevice, ordered: boolean) => {
+  const shader = ordered ? POOL_ORDERED_SHADER : POOL_SHADER
   const module = await createCheckedShaderModule(device, shader, 'BOUNCE_POOL')
   const layout = device.createBindGroupLayout({
     entries: [
@@ -211,21 +213,16 @@ async function buildKernels(device: GPUDevice, shader: string) {
     'publishTable',
   ] as const)
   return { layout, pipelines }
-}
-
-/** The pool's own kernels, made once for a device, kept when the finish pass's are refused: a play's, and a reference's, which take
- *  their slots and their budget in order (`POOL_ORDERED_SHADER`). */
-const compileKernels = oncePerDevice((device: GPUDevice) => buildKernels(device, POOL_SHADER))
-const compileOrdered = oncePerDevice((device: GPUDevice) =>
-  buildKernels(device, POOL_ORDERED_SHADER),
-)
+})
 
 /** The pool's kernels, `ordered` or not, and the finish pass's, compiled side by side, never one waiting for the other's
  *  answer: made once for a device, whatever the pool they run over; one refused is asked again by
  *  the next pool, the other kept (`oncePerDevice`), never compiled twice. */
 async function compilePool(device: GPUDevice, ordered: boolean) {
-  const own = ordered ? compileOrdered(device) : compileKernels(device)
-  const [kernels, finish] = await Promise.all([own, compileFinish(device)])
+  const [kernels, finish] = await Promise.all([
+    compileKernels(device, ordered),
+    compileFinish(device),
+  ])
   return { ...kernels, ...finish, ordered }
 }
 
@@ -363,8 +360,8 @@ function encodePoolKernels(
   const inOrder = (name: string) => compiled.ordered && runsInOrder(name)
   const over = (name: keyof typeof pipelines, threads: number) => {
     pass.setPipeline(pipelines[name])
-    const groups = inOrder(name) ? 1 : workgroupCount(threads, WORKGROUP_THREADS)
-    pass.dispatchWorkgroups(groups, 1, 1)
+    const count = inOrder(name) ? 1 : workgroupCount(threads, WORKGROUP_THREADS)
+    pass.dispatchWorkgroups(count, 1, 1)
   }
   const alone = (name: keyof typeof pipelines) => over(name, 1)
   /** A kernel of the finish pass (the arguments over the slots ever given, written from `high`; the arguments over the queue), the kernels' group set back after it. */
