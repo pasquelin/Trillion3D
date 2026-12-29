@@ -33,6 +33,8 @@ const FARTHEST_CASTS = 3
 const CAST_SIDE = 4
 /** Those from one that may cast one to the next where none of the first around it does: a thing two texels wide always holds one. */
 const ALONE_SIDE = 2
+/** The images one answer about the sun serves at its texel (`reflectionSunServes`), a third of the cells casting again at each: no period of a jitter, whose every place then casts in its turn. */
+const SUN_IMAGES = 3
 /** How far from a hit's own distance, over it, an answer's may be. */
 const FARTHEST_DEPTH = 0.2
 /** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
@@ -140,16 +142,23 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
 /** The distance word of a hit the sun is asked for: its last bits, half a millimetre at a hundred metres, under the margin a mover's box is met with (TRIANGLE_HIT_REACH), say the image it was cast in. A texel no ray was asked for
  *  this image keeps its record of an older one, which its neighbours must not read. */
 fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionView.image&${STAMP_MASK}u);}
-/** The marks own of a hit of the distance word distance put over the record of its texel, whose first words are before and far: the answer about the sun this image's ray gave there stays,
- *  this hit's where both are as deep, else aside, for the texels around and the hits after. An own ray's round, which casts none, writes so over the grid's. */
-fn reflectionSunKept(own:u32,distance:u32,before:u32,far:u32)->u32{
- if((before&REFLECTION_SUN_KNOWN)==0u||far!=reflectionSunStamp(far)){return own;}
+/** Whether the answer the ray of texel coord got at the last image serves this one, far the distance word it was kept with: but at the turn of its cell of texels, when it is cast again. */
+fn reflectionSunServes(far:u32,coord:vec2u)->bool{
+ let cell=coord/${CAST_SIDE}u;
+ return (cell.x+cell.y+reflectionView.image)%${SUN_IMAGES}u!=0u&&((far+1u)&${STAMP_MASK}u)==(reflectionView.image&${STAMP_MASK}u);
+}
+/** The marks own of a hit of texel coord, of the distance word distance, put over the texel's record, whose first words are before and far, same where its object is the hit's. The answer about
+ *  the sun this image's ray gave there stays, this hit's where both are as deep, else aside, for the texels around and the hits after: an own ray's round, which casts none, writes so over the
+ *  grid's. The last image's stays for the same thing alone (reflectionSunServes): whatever the camera did or the grid became, it is of that thing at that depth. */
+fn reflectionSunKept(own:u32,distance:u32,same:bool,before:u32,far:u32,coord:vec2u)->u32{
+ if((before&REFLECTION_SUN_KNOWN)==0u){return own;}
+ if(far!=reflectionSunStamp(far)&&!(same&&(own&REFLECTION_SUN_LIT)!=0u&&(before&REFLECTION_SUN_ASIDE)==0u&&reflectionSunServes(far,coord))){return own;}
  let answer=REFLECTION_SUN_KNOWN|(before&REFLECTION_SUN_LIT);
+ let kept=reflectionSunDistance(before,far);
  if((own&REFLECTION_SUN_LIT)==0u){
-  let kept=reflectionSunDistance(before,far);
   return own|answer|REFLECTION_SUN_ASIDE|(min((max(kept,0x38000000u)-0x38000000u)>>20u,1023u)<<1u);
  }
- return select(own,(own&~REFLECTION_SUN_LIT)|answer,reflectionSunBeside(before,far,distance));
+ return select(own,(own&~REFLECTION_SUN_LIT)|answer,reflectionDeeper(distance,kept)<=${FARTHEST_DEPTH});
 }
 /** How much farther or nearer the hit of the distance word far is than the one of the word own, over its distance. */
 fn reflectionDeeper(own:u32,far:u32)->f32{return abs(bitcast<f32>(far)/max(bitcast<f32>(own),1.0e-6)-1.0);}
