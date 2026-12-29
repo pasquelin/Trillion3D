@@ -21,7 +21,11 @@ export function castingSession() {
   const views = [{}, {}, {}, {}, {}, {}]
   const rt = {
     context: trackSettings({}),
-    layout: { selectionRoots: [{ pages: [{ drawSource: { node } }] }], ranksEpoch: 0 },
+    layout: {
+      selectionRoots: [{ pages: [{ drawSource: { node } }] }],
+      ranksEpoch: 0,
+      rootIndex: { revision: 0 },
+    },
     vis: { gpuHiz: { depth: () => depth } },
     gpu: {
       device,
