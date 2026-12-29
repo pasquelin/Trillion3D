@@ -153,7 +153,9 @@ function leave(
 
 /** `item` in `chains` read from `owners`, no more from those of `before` that are none of them. */
 function hand(chains: Chains, item: number, before: readonly number[], owners: readonly number[]) {
-  for (const owner of before) if (!owners.includes(owner)) unlink(chains, item, owner)
+  // A set: a place may be that of thousands of copies.
+  const kept = new Set(owners)
+  for (const owner of before) if (!kept.has(owner)) unlink(chains, item, owner)
   for (const owner of owners)
     if (owner >= 0 && linkOf(chains, item, owner) < 0) link(chains, item, owner)
 }
