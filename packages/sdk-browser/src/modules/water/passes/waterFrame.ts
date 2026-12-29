@@ -102,13 +102,13 @@ const drawsOverTiles = (rt: WebgpuPagesRuntime, fogs: ArrayLike<number>) =>
  *  `shadowed` whether the sun's shadow is projected over them. */
 function tilingOf(
   settings: WaterSettings,
-  prepass: boolean,
   tiled: boolean,
   copyable: boolean,
   composited: boolean,
   shadowed: boolean,
 ) {
-  const copiesTiled = !tiled && prepass && settings.thinWaterTiledSceneColorCopy && copyable
+  const { thinWaterDepthPrepass: prepass, thinWaterTiledSceneColorCopy: asked } = settings,
+    copiesTiled = !tiled && prepass && asked && copyable
   const compositeTiled = settings.thinWaterTiledComposite && composited
   // Without the depth pass the list is made once the water is shaded: the colour copy before it cannot use it.
   const listed = tiled || shadowed || compositeTiled || copiesTiled
@@ -242,7 +242,6 @@ function waterFrameOf(
   if (targets.besideMain) drawnBeside.set(rt.gpu, targets)
   // The settings of the image, one reading.
   const settings = targets.watch.read(rt.context)
-  const prepass = settings.thinWaterDepthPrepass
   const fogs = waterFogsOf(rt, settings)
   const tiled = drawsOverTiles(rt, fogs)
   writeWaterSun(rt, device, targets, settings, pipelines, fogs, tiled)
@@ -253,7 +252,6 @@ function waterFrameOf(
   const reflects = settings.thinWaterReflection !== 'disabled'
   const tiling = tilingOf(
     settings,
-    prepass,
     tiled,
     !!targets.mask && targets.factor === 1,
     reflects || separated,
@@ -281,7 +279,7 @@ function waterFrameOf(
     height,
     copyWidth: ceilDiv(width, targets.factor),
     copyHeight: ceilDiv(height, targets.factor),
-    prepass,
+    prepass: settings.thinWaterDepthPrepass,
     reflects,
     separated,
     sunLayer,
