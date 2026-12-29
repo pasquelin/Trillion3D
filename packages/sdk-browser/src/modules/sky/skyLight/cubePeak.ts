@@ -152,6 +152,13 @@ function trim(measure: Measure) {
   }
 }
 
+/** The peak back: its staging ring let go, and the float cube where no owner wants it any more. */
+function landed(measure: Measure) {
+  measure.ring?.destroy()
+  measure.ring = undefined
+  trim(measure)
+}
+
 /** The reduction of the uploaded cube encoded and submitted: every mip, the last mip's six faces, the float copied to the staging ring. */
 function reduce(device: GPUDevice, measure: Measure, size: number) {
   const texture = measure.texture!
@@ -253,11 +260,8 @@ export function cubePeak(
     measures.set(cube, onDevices)
   }
   setOwner(measure.owners, owner, keep)
-  if (measure.peak !== undefined) {
-    measure.ring?.destroy()
-    measure.ring = undefined
-    trim(measure)
-  } else if (measure.texture && !measure.reduced) {
+  if (measure.peak !== undefined) landed(measure)
+  else if (measure.texture && !measure.reduced) {
     const up =
       measure.uploaded === CUBE_FACES || uploadCubeFloats(device, measure.texture, cube, measure)
     if (up && kernels(device).swapped(gate)) reduce(device, measure, cube.size)
@@ -286,7 +290,7 @@ export function abandonCubePeak(device: GPUDevice, cube: SkyLightCubemap, owner:
   const measure = measureOf(device, cube)
   if (!measure) return
   measure.owners.keep.delete(owner)
-  if (measure.peak !== undefined) return trim(measure)
+  if (measure.peak !== undefined) return landed(measure)
   if (liveOwners(measure.owners).length > 0) return
   release(measure)
   measures.get(cube)!.delete(device)
