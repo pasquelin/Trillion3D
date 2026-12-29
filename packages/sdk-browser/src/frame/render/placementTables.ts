@@ -58,7 +58,7 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   const wantBytes = Math.max(PLACEMENT_INFO_BYTES, host.capacity * PLACEMENT_INFO_BYTES),
     wantOutputs = Math.max(8, host.outputWords * 4)
   const held = vis.placementGpu
-  let whole = false
+  let fresh = false
   if (!held || held.buffer.size < wantBytes || held.outputs.size < wantOutputs) {
     if (held) {
       retire(device, held.buffer)
@@ -77,13 +77,15 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
       }),
       fades: held?.fades,
     }
-    whole = true
+    fresh = true
+    const cut = held && cutHeld.get(held)
+    if (cut) cutHeld.set(vis.placementGpu, cut)
   }
   const gpu = vis.placementGpu!
   // A cut made again names its pages by other indices: every record is made again for it.
-  whole ||= cutHeld.get(gpu) !== run.gpuSelection
+  const whole = cutHeld.get(gpu) !== run.gpuSelection
   cutHeld.set(gpu, run.gpuSelection)
-  host.flush(device, gpu.buffer, gpu.outputs, whole)
+  host.flush(device, gpu.buffer, gpu.outputs, whole, fresh)
   // A session that draws no copy holds no table of fade groups and its decode binds none; one that
   // draws no copy that fades culls as it did before copies, one that does culls such a copy at its
   // whole copy's centre.

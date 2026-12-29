@@ -149,3 +149,16 @@ test('a sky root hidden or parked without a scene revision (streaming) is seen a
   dome.parked = false
   assert.equal(seen(rt), true)
 })
+
+test('a sky root that joins is listed behind the others, none of those read again', () => {
+  const [ground, first, late] = [box(), box(), box()]
+  let reads = 0
+  const still = { ...root(false, ground) }
+  Object.defineProperty(still, 'worn', { get: () => (reads++, { surface: { sky: false } }) })
+  const rt = runtime([still as Root, root(true, first)])
+  skyNodes(real(rt))
+  reads = 0
+  rt.layout.selectionRoots.push(root(false, box()), root(true, late))
+  assert.deepEqual(skyNodes(real(rt)), [first, late])
+  assert.equal(reads, 0)
+})

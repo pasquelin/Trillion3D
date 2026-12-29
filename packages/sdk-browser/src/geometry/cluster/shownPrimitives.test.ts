@@ -7,6 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
+import { createShownPrimitives } from './shownPrimitives.ts'
 import { createClusterState } from './clusterState.ts'
 import { residencyOf } from './clusterResidency.fixture.ts'
 import { createPresentClasses } from '../../gpu/core/presentClasses.ts'
@@ -107,6 +108,23 @@ test('a placement whose mark casts nothing into the maps shows its records to th
     assert.deepEqual(write(1, { mark }), viewsAlone, `mark ${mark}: drawn, casting none`)
     assert.deepEqual(write(1, { mark: undefined }), BOTH, `mark ${mark} taken away: casting again`)
   }
+})
+
+test('a placement that joins thousands is read alone, and crosses its primitive as one written does', () => {
+  const root = (parked: boolean) => ({ pages: PAGES, parked, hidden: false })
+  const roots = Array.from({ length: 5000 }, () => root(true)),
+    shown = createShownPrimitives(),
+    crossed: number[] = []
+  let read = 0
+  const baseOf = (rank: number) => (read++, rank < 5000 ? 0 : 2)
+  const follow = () => shown.follow(roots, baseOf, false, (base) => crossed.push(base))
+  follow()
+  read = 0
+  roots.push(root(true), root(false))
+  assert.equal(follow(), false, 'no root read again but those')
+  assert.deepEqual([read, crossed, shown.shows(0), shown.shows(2)], [2, [2], 0, 3])
+  roots.length = 1
+  assert.equal(follow(), true, 'fewer roots: every one counted anew')
 })
 
 test('a placement added at run time, and a write that names no root, count every root anew and every record again', () => {
