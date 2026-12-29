@@ -24,6 +24,8 @@ export interface TilesCase {
   eye: Point
   at: Point
   settings?: ThinWaterOptions
+  /** The water covers more than half of the view: the scene is copied whole, whatever the setting. */
+  wide?: boolean
   /** The scene's reflections are drawn, which the other cases leave out. */
   reflected?: boolean
   /** The sky over the scene and what fogs it: none unless said. */
@@ -42,7 +44,7 @@ export const SKIES = {
 const LOOK = { eye: [0, 1.6, 4], at: [0, 0, 0] } as const satisfies Partial<TilesCase>
 /** Water past the end of its bed, a post in it: the sky lies behind the far part of it. */
 const OPEN = {
-  waters: [{ size: [14, 12], at: [0.4, 0, -3] }],
+  waters: [{ size: [4, 9], at: [0.4, 0, -3.2] }],
   blocks: [{ size: [0.3, 1.6, 0.3], at: [0.3, 0.1, -3.2], color: [0.8, 0.05, 0.02] }],
   eye: [0, 1.8, 5],
   at: [0, 0.2, -2],
@@ -58,6 +60,7 @@ export const CASES: Record<string, TilesCase> = {
   'water past the edge of the image': { waters: [{ size: [6, 5], at: [4.1, 0, 1.4] }], ...LOOK },
   'water over the whole image': {
     waters: [{ size: [40, 40], at: [0, 0, 0] }],
+    wide: true,
     blocks: [POST],
     ...LOOK,
   },

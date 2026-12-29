@@ -21,6 +21,7 @@ import {
 } from '../waterLayout.ts'
 import type { WaterFrame } from './waterFrame.ts'
 import { waterIdsGroup } from './waterGroups.ts'
+import { waterTileRect } from '../waterShown.ts'
 import { encodeWaterMovers } from './waterMovers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 import { depthOnlyPass } from '../../../gpu/core/passTargets.ts'
@@ -152,7 +153,8 @@ function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   const tiles = encoder.beginComputePass(WATER_TILES_PASS_DESCRIPTOR)
   tiles.setBindGroup(0, kernels)
   tiles.setPipeline(marks)
-  tiles.dispatchWorkgroups(across, down)
+  const [x, y, endX, endY] = waterTileRect(f.rt)
+  if (endX > x && endY > y) tiles.dispatchWorkgroups(endX - x, endY - y)
   tiles.setPipeline(lists)
   tiles.dispatchWorkgroups(groupsAcross, groupsDown)
   if (grow) {

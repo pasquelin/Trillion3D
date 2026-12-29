@@ -6,7 +6,7 @@ import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import { WATER_DEPTH_PASS, WATER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeSkyAndClouds, waterFogWaits } from '../../frame/render/encodeClouds.ts'
 import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
-import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
+import { pond } from './waterSession.fixture.ts'
 import {
   FRONT,
   commandsUnder,
@@ -22,7 +22,7 @@ import { encodeColourCopy } from './passes/waterPassPhases.ts'
 
 /** Runs `use` over a view of the water under an atmosphere, warm, with the settings `settings`. */
 const underAir = (settings: object, use: (session: Session) => Promise<void>) =>
-  over([MEMBERS.water], FRONT, async (session) => {
+  over([pond], FRONT, async (session) => {
     const { rt, backend } = session
     rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
     write(session, settings)

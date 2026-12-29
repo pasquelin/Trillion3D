@@ -68,8 +68,13 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   const encoder = gpu.device.createCommandEncoder()
   const set = pipelinesSetIn<GPUComputePipeline>(encoder)
   const buffer = gpu.device.createBuffer({ size: 64, usage: 0x88 })
+  const rt = {
+    blendState: { waterItems: [] },
+    gpu: { targetSize: [16, 16] },
+    run: { gate: { cam: {} } },
+  }
   const frame = {
-    encoder,
+    ...{ rt, encoder },
     stages,
     settings: { thinWaterWaveOps: true },
     listed: true,

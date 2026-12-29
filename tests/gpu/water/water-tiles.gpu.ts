@@ -47,9 +47,10 @@ test('thin water drawn over its tiles shows what it shows over whole copies of t
     // The scene's depth, the water's colour and its depth laid on the tiles, and under a sky the scene kept there and its fog laid; the
     // scene's colour and its depth copied.
     const copies = pictures.map((picture) => picture.copies),
-      laid = CASES[name]!.sky ? 5 : 3
-    // The sky lands between two images of the first picture.
-    if (CASES[name]!.sky) copies.shift()
+      { sky, wide } = CASES[name]!,
+      laid = wide ? 2 : sky ? 5 : 3
+    // Of water over most of the view both ways copy the scene. The sky lands between two images of the first picture.
+    if (sky) copies.shift()
     else assert.equal(copies.shift(), laid, name)
     if (copies.join() !== `2,${laid},2,${laid}`)
       failures.push(`${name}: ${copies} passes, not ${laid} then two`)

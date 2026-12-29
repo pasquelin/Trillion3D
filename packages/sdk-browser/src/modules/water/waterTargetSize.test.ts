@@ -7,6 +7,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
+import { waterTileRect } from './waterShown.ts'
+import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import { WATER_AT } from './waterLayout.ts'
 import { watchPasses } from './waterPasses.fixture.ts'
 import { WATER_MASK_PASS, WATER_TILES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -106,6 +108,7 @@ test('what is laid on the copy of the scene, and the tiles, cover the image alon
     true,
     undefined,
     { viewport: [256, 160], renderScale: 1 / 2 },
+    MEMBERS.water,
   )
   const { dispatched } = watchPasses(session.gpu.device)
   try {
@@ -147,9 +150,11 @@ test('what is laid on the copy of the scene, and the tiles, cover the image alon
     assert.deepEqual(laid.clouds!.slice(-3), [34, 11, 2], 'the clouds')
     delete dispatched[WATER_TILES_PASS]
     assert.equal(encodeTileList(frame), 3)
-    // 9 × 3 tiles of eight pixels, then 2 × 1 groups of eight tiles, then the arguments of the list.
+    const [x, y, endX, endY] = waterTileRect(rt) as unknown as [number, number, number, number]
+    assert.ok(endX > x && endX <= 9 && endY > y && endY <= 3)
+    // The image is 9 × 3 tiles of eight pixels: those the water may stand on, then 2 × 1 groups of eight tiles, then the arguments of the list.
     assert.deepEqual(dispatched[WATER_TILES_PASS], [
-      [9, 3, 1],
+      [endX - x, endY - y, 1],
       [2, 1, 1],
       [1, 1, 1],
     ])
