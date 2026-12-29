@@ -129,6 +129,8 @@ fn msdfPaneSpan(pixel:vec2u,viewZ:f32,reach:f32)->vec2u{
  if(minDepth>maxDepth){return none;}
  return vec2u(msdfSliceOf(minDepth),msdfSliceOf(maxDepth));
 }
+/** Whether a box of the half-extent \`extent\` about \`centre\`, in the view, comes to the inner side of \`plane\`, whatever its length. */
+fn msdfSideReaches(plane:vec4f,centre:vec3f,extent:vec3f)->bool{return dot(plane,vec4f(centre,1.0))>=-dot(extent,abs(plane.xyz));}
 @fragment
 fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
  let pixel=vec2u(v.position.xy);
@@ -138,27 +140,17 @@ fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
  let extent=toView*msdfWorldExtent(v.object,data.extent)+vec3f(msdf.distances.y);
  let tileScale=msdf.view.xy/f32(2u<<msdf.grid.w);
  let tileBias=tileScale-vec2f(pixel)-vec2f(0.5);
- var planes:array<vec4f,6>;
  let c1=vec4f(msdf.lens.x*tileScale.x,0.0,msdf.lens.y*tileScale.x+tileBias.x,0.0);
  let c2=vec4f(0.0,-msdf.lens.z*tileScale.y,msdf.lens.w*tileScale.y+tileBias.y,0.0);
  let c4=vec4f(0.0,0.0,1.0,0.0);
- planes[0]=c4-c1;
- planes[1]=c4+c1;
- planes[2]=c4-c2;
- planes[3]=c4+c2;
- for(var i=0u;i<4u;i++){planes[i]=planes[i]/length(planes[i].xyz);}
+ // The four sides of the column, the same for every slice: a mesh off one is in none of its cells.
+ if(!(msdfSideReaches(c4-c1,objectView,extent)&&msdfSideReaches(c4+c1,objectView,extent)&&msdfSideReaches(c4-c2,objectView,extent)&&msdfSideReaches(c4+c2,objectView,extent))){return vec4f(0.0);}
  let span=msdfSliceSpan(pixel,objectView.z,extent.z);
  let panes=msdfPaneSpan(pixel,objectView.z,extent.z);
  for(var slice=min(span.x,panes.x);slice<=max(span.y,panes.y);slice++){
   if((slice<span.x||slice>span.y)&&(slice<panes.x||slice>panes.y)){continue;}
   let coord=vec3u(pixel,slice);
-  planes[4]=vec4f(0.0,0.0,1.0,-msdfSliceDepth(f32(slice)));
-  planes[5]=vec4f(0.0,0.0,-1.0,msdfSliceDepth(f32(slice)+1.0));
-  var reaches=true;
-  for(var i=0u;i<6u;i++){
-   let toPlane=dot(planes[i],vec4f(objectView,1.0));
-   reaches=reaches&&toPlane>=-dot(extent,abs(planes[i].xyz));
-  }
+  var reaches=objectView.z-msdfSliceDepth(f32(slice))>=-extent.z&&msdfSliceDepth(f32(slice)+1.0)-objectView.z>=-extent.z;
   if(reaches){
    let centre=msdfCellWorld(coord,vec3f(0.5));
    var corner=length(msdfCellWorld(coord,vec3f(1.0))-centre);
