@@ -3,9 +3,9 @@ name: Kernels
 # The committed `kernels.wasm` is what its sources build: built again here, where the machine, the
 # folder and the compiler are always the same, and held to the committed bytes. A change of the Rust
 # sources whose module was not built again would leave the browser on the code before it, every other
-# test green. Red, the run gives the module it built (artifact `kernels`): commit that one, a module
-# built on another machine orders its functions otherwise. It runs on a pull request that touches
-# what the module is built of (`scripts/build/kernels-workflow.test.ts` holds the paths to it).
+# test green. Red, the run gives the module it built (artifact `kernels`) to commit. It runs on a
+# pull request that touches what the module is built of (`scripts/build/kernels-workflow.test.ts`
+# holds the paths to it).
 on:
   pull_request:
     branches: [develop, main]
