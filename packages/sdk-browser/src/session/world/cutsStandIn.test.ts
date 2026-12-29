@@ -6,9 +6,11 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { readingHolds } from './readingHolds.ts'
-import { createWorldCuts, newCutsState, standInFor, type Cut } from './cuts.ts'
+import { afterStandIns, createWorldCuts, newCutsState, standInFor, type Cut } from './cuts.ts'
 import { flatFacesOf } from '../../placement/coplanar/flatFaces.ts'
 import { handsOver } from '../../geometry/streaming/handOver.ts'
+import type { CutOrder } from '../../geometry/work/host.ts'
+import type { RuntimePrimitive } from '../../geometry/runtime/runtimePrimitive.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import '../../wasm/sdkWasm.fixture.ts'
@@ -224,4 +226,20 @@ test('a mesh back before its cut lands is cut anew where that cut fails', async 
   assert.ok(back !== null, 'cut anew: it draws')
   assert.ok(!back.released, 'a live resource')
   cuts.dispose()
+})
+
+// A stand-in that failed left its mesh ranked behind every cut of the queue, the deferred ones too:
+// nothing showed it, and the first image waited for them all. Mutant, red: ranked as shown before the
+// stand-in lands.
+test('the cut of a mesh whose stand-in failed ranks as one nothing shows, at once', async () => {
+  const state = newCutsState(),
+    stuck = new Promise<void>(() => {})
+  state.inFlight.add(stuck)
+  const order: CutOrder = {}
+  const made = {} as RuntimePrimitive
+  assert.equal(await afterStandIns(state, order, Promise.resolve(null), async () => made), made)
+  assert.ok(!order.shown, 'ranked as any other')
+  state.inFlight.delete(stuck)
+  await afterStandIns(state, order, Promise.resolve({} as Cut), async () => made)
+  assert.ok(order.shown, 'behind what nothing shows, where its stand-in draws')
 })

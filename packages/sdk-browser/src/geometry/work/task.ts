@@ -127,11 +127,16 @@ async function flatFacesFor(drawn: DrawnTriangles) {
   return flatFacesOf(hostGeometry(drawn))
 }
 
+/** Triangles under which a stand-in's flat faces are the mesh's own, tens of milliseconds: a ledge
+ *  its roots lose has a decal on it fight the ledge its finest level draws. */
+const WHOLE_FACES = 65_536
+
 /** The stand-in of the drawn triangles `source` packs, cut with the quick levels in a second or
  *  less (`geometry-rust/src/runtime/quick.rs`): no tree — rays meet the mesh once its own cut lands.
- *  Its flat faces are those its roots draw: a pass over a few thousand triangles, where the mesh's
- *  would hold it for seconds, and a mesh's plane stays its plane in them, so what lies on that
- *  plane is layered over it from its first image (`placement/coplanar`). */
+ *  Its flat faces are the mesh's, which its finest level draws, under `WHOLE_FACES` triangles; past
+ *  them, those its roots draw: a pass over a few thousand triangles, where the mesh's would hold it
+ *  for a second, and a mesh's large plane stays its plane in them, so what lies on that plane is
+ *  layered over it from its first image (`placement/coplanar`). */
 async function standInCutOf(source: ArrayBuffer) {
   const [{ unpackDrawn }, { cutDrawnTriangles }] = await Promise.all([
     import('../runtime/runtimePack.ts'),
@@ -139,7 +144,8 @@ async function standInCutOf(source: ArrayBuffer) {
   ])
   const { drawn, faces, blended, levels } = unpackDrawn(source)
   const { roots, ...cut } = await cutDrawnTriangles(drawn, faces, blended, levels, true)
-  if (roots) cut.flatFaces = await flatFacesFor(roots.drawn)
+  const whole = drawn.indices.length < 3 * WHOLE_FACES
+  if (whole || roots) cut.flatFaces = await flatFacesFor(whole ? drawn : roots!.drawn)
   return { ...cut, standIn: 0 }
 }
 

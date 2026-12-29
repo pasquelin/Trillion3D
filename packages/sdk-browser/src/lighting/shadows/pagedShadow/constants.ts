@@ -113,8 +113,10 @@ export const PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES = 1 << 2
 export const PAGED_SHADOW_OVERFLOW_RECORDS = 1 << 3
 /** Set by the host's plan, not a pass: lights refused for want of map slots. */
 export const PAGED_SHADOW_OVERFLOW_MAP_SLOTS = 1 << 4
+/** The descent's list of pages past its room: no caster of the pages it dropped was ever found. */
+export const PAGED_SHADOW_OVERFLOW_LISTED_PAGES = 1 << 5
 /** The overflow kinds in the order of their bits. */
-export const PAGED_SHADOW_OVERFLOW_KINDS = 5
+export const PAGED_SHADOW_OVERFLOW_KINDS = 6
 /** Bits of a map's id in the records the cull emits, so the map slots a set holds: at most `1 << PAGED_SHADOW_RECORD_MAP_ID_BITS`. */
 const PAGED_SHADOW_RECORD_MAP_ID_BITS = 16
 /** The map ids a record names: the most maps a frame holds. */

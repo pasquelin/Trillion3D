@@ -245,7 +245,8 @@ export function resizeGpuPages(
   return evicted
 }
 
-/** Whether the layout asked only joins the pages of `grown` to the pool's, and it is done: the buffer
+/** Whether the layout asked only joins the pages of `grown` to the pool's — none, where the pool
+ *  houses them already: another placement of a mesh it holds —, and it is done: the buffer
  *  and the widest page kept, the catalogue held before and after, no streaming page moves. The new
  *  homes join the pool's own once they are known to fit: a scene whose meshes land one after the
  *  other (#1677) neither places every page held again at each join, nor copies every home (#1606). */
@@ -258,12 +259,12 @@ function joinsInPlace(
 ) {
   const { homes, buffer, placement } = context,
     widths = grown?.widths
-  if (!homes || !widths?.size || context.released.size) return false
+  if (!homes || context.released.size) return false
   const span = joinedHomeBytes(context, widths),
     { pageBytes, bytes } = layoutOf(context, slots, grown, roots, most, span)
   if (span === undefined || span > buffer.size || bytes !== buffer.size) return false
   if (pageBytes !== context.pageBytes || !placement.grow(homes)) return false
-  extendHomes(homes, widths)
+  if (widths?.size) extendHomes(homes, widths)
   return true
 }
 
