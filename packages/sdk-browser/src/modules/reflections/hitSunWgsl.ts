@@ -86,7 +86,7 @@ fn reflectionFacesSun(N:vec3f)->bool{
 }
 /** Whether the hit of the grid texel coord, own its marks, casts a ray to the sun: one texel in four, both ways, under a sun that casts shadows. */
 fn reflectionCastsToSun(own:u32,coord:vec2u)->bool{
- return (own&REFLECTION_SUN_LIT)!=0u&&all((coord&vec2u(1u))==vec2u(0u))&&castsShadow(directLights.items[directLights.forwardRank-1u]);
+ return (own&(REFLECTION_SUN_LIT|REFLECTION_SUN_KNOWN))==REFLECTION_SUN_LIT&&all((coord&vec2u(1u))==vec2u(0u))&&castsShadow(directLights.items[directLights.forwardRank-1u]);
 }
 /** The ray to the forward sun from the point at of normal N, from the eye: it meets the objects the culling leaves out too, for the mirror's ray met this one all the same. */
 fn reflectionSunRay(at:vec3f,N:vec3f)->StRay{

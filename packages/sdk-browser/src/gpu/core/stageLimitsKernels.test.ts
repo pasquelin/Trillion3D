@@ -70,7 +70,11 @@ test("the reflections' scene stage through the scene's triangles fits WebGPU's d
   const { device, pipelineLayouts: layouts, computePipelines } = fakeDevice()
   hardwareReflectionKernels(device, WORD_LIGHT_FORMAT)
   assert.equal(layouts.length, 2)
-  assert.deepEqual(entriesOf(computePipelines), ['traceSceneHit', 'traceScene'], 'its two alone')
+  assert.deepEqual(
+    entriesOf(computePipelines),
+    ['traceSceneHit', 'traceSceneSun', 'traceScene'],
+    'its three alone',
+  )
   withinDefaults(layouts, 'the reflection scene stage through the scene triangles')
 })
 

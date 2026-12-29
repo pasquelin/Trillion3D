@@ -125,6 +125,14 @@ export function stage(
       cone: number,
       firstPerson: boolean,
     ) => { answer: { color: Vec3; hit: boolean; distance: number }; open: boolean }
+    reflectionSceneSunStore: (
+      P: Vec3,
+      N: Vec3,
+      R: Vec3,
+      begin: number,
+      coord: number[],
+      firstPerson: boolean,
+    ) => void
     reflectionSceneHitStore: (
       P: Vec3,
       N: Vec3,
@@ -144,6 +152,7 @@ fn testWork()->u32{return reflectionWork;}`,
     [
       'reflectionSceneTrace',
       'reflectionSceneHitStore',
+      'reflectionSceneSunStore',
       'reflectionLobeOf',
       'reflectionDistantStart',
       'testFate',
@@ -220,6 +229,7 @@ fn testWork()->u32{return reflectionWork;}`,
     const lobe = run.reflectionLobeOf([1, 0, 0], 0, [0, 0, 0, 0])
     // The trace keeps the triangle its ray meets at the texel, the answer reads it back (the two kernels of the stage).
     run.reflectionSceneHitStore([11, 2, 3], normal, [1, 0, 0], begin, [...texel], firstPerson)
+    run.reflectionSceneSunStore([11, 2, 3], normal, [1, 0, 0], begin, [...texel], firstPerson)
     const out = run.reflectionSceneTrace(
       [11, 2, 3],
       normal,
