@@ -315,6 +315,19 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  let at=flatIndex(thread,groups,${REFLECTION_SIDE * REFLECTION_SIDE}u);
  if(at<pendingIn.count){traceSceneHitRay(pendingIn.entries[at]);}
 }
+/** One thread a ray the ray generation sent whole to the triangles, between its trace and its answer: the ray its hit casts to the sun
+ *  (reflectionSceneSunStore). */
+@compute @workgroup_size(${REFLECTION_SIDE * REFLECTION_SIDE})
+fn traceSceneSun(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
+ let at=flatIndex(thread,groups,${REFLECTION_SIDE * REFLECTION_SIDE}u);
+ if(at>=pendingIn.count){return;}
+ let entry=pendingIn.entries[at];
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
+ if(!reflectionCastsToSun(reflectionHits[reflectionHitAt(g)],g)){return;}
+ let own=reflectingPointAt(REFLECTION_LAYER,vec2i(reflectionPickedPixel(g)));
+ let stored=reflectionStoredRay(vec2i(g));
+ reflectionSceneSunStore(own.P,own.topN,reflectionRayLobe(stored.ray).R,bitcast<f32>(entry.y),g,stored.firstPerson);
+}
 /** The fresh texel of the triangles' answer b to the ray stored, cast from the point own: its light made finite and shown by the stage that answered
  *  it (reflectionShownBy), a mover's where the triangle met stands on a placement that moved, as the meshes' fields stage tells its hits
  *  (reflectionMoverHolds) — without it a moving block's reflection stayed in the histories behind it. A ray sent whole (traceScene) and a pixel's

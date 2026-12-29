@@ -126,8 +126,9 @@ type TraceStages = Awaited<ReturnType<typeof createTraceStages>>
 
 /** The scene stage that casts the opaque surface's rays through the scene's triangles, compiled (`hardwareReflectionKernels`, `../reflectionPipelines.ts`). */
 interface HardwareStage {
-  /** The trace of the rays through the triangles, then `pipeline` answers from what they met. */
+  /** The trace of the rays through the triangles, `sun` that of the rays their hits cast to the sun, then `pipeline` answers from what they met. */
   hit(): GPUComputePipeline
+  sun(): GPUComputePipeline
   pipeline(): GPUComputePipeline
   /** The format of the surface atlas's final light the stage is for (`lightAtlasFormat`). */
   readonly light: LightAtlasFormat
@@ -381,7 +382,7 @@ function resetOwnLists(encoder: GPUCommandEncoder, run: TraceRun) {
     resetListIn(reflection.device, encoder, reflection.closureSides!.sides[at]!.grids.pending)
 }
 
-/** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, then the answer from the triangles they met (the second dispatch sees the first's writes), the groups those of the surface `hit` and `answer` name, the pipelines `kernels` the rays sent whole's, or a round of the own rays' (`dispatchOwnRays`). */
+/** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, that of the ones their hits cast to the sun, then the answer from the triangles they met (each dispatch sees the writes of the one before), the groups those of the surface `hit` and `answer` name, the pipelines `kernels` the rays sent whole's, or a round of the own rays' (`dispatchOwnRays`). */
 function dispatchHardwareScene(
   pass: GPUComputePassEncoder,
   traced: {
@@ -391,16 +392,19 @@ function dispatchHardwareScene(
   hit: GPUBindGroup,
   answer: GPUBindGroup,
   over: GPUBuffer,
-  kernels: readonly [GPUComputePipeline, GPUComputePipeline] = [
+  kernels: readonly GPUComputePipeline[] = [
     traced.stage.hit(),
+    traced.stage.sun(),
     traced.stage.pipeline(),
   ],
 ) {
-  pass.setPipeline(kernels[0])
   pass.setBindGroup(0, hit)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.maskedScene)
-  pass.dispatchWorkgroupsIndirect(over, 0)
-  pass.setPipeline(kernels[1])
+  for (let k = 0; k < kernels.length - 1; k++) {
+    pass.setPipeline(kernels[k])
+    pass.dispatchWorkgroupsIndirect(over, 0)
+  }
+  pass.setPipeline(kernels[kernels.length - 1])
   pass.setBindGroup(0, answer)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.scene)
   pass.dispatchWorkgroupsIndirect(over, 0)
