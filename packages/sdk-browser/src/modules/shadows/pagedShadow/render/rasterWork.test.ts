@@ -75,3 +75,22 @@ test('a frame’s raster reads its lights to their count: the held list, never s
   const one = encode(1)
   assert.deepEqual([one.passes, res.render!.work!.lights], [1, 1], 'the sun alone')
 })
+
+// A world of thousands of placements of dense meshes packs hundreds of millions of pages (#1606):
+// a list of each held 1.8 GB beside the cut's own.
+test('the descent’s list of pages holds no more than the clusters the cut lists at most', () => {
+  const candidates = 2 ** 20
+  const flagsOf = (packedPages: number) => {
+    const { fake, res, raster, lights } = sunSet()
+    raster.scene.descent.info.caps = { nodes: 1024, candidates, visible: 1024 }
+    encodePagedShadowRender(
+      raster.encoder,
+      res,
+      { device: fake.device, lights, lightCount: lights.length },
+      { ...raster.scene, packedPages },
+    )
+    return res.render!.work!.descent!.flags!.bytes
+  }
+  assert.ok(flagsOf(candidates / 4) < flagsOf(candidates), 'a small world holds its pages')
+  assert.equal(flagsOf(64 * candidates), flagsOf(candidates), 'a large one the cut’s cap')
+})

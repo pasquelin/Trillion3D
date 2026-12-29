@@ -142,3 +142,20 @@ test('the bits keep their identity while they do not change, and follow the scen
   // Cleared, the filter costs nothing again.
   assert.equal(filter.update(x.set([]), x.roots, x.under, 4), undefined)
 })
+
+test('the cover reads the pages of a primitive once, whatever its placements', () => {
+  let read = 0
+  const page = (url: string, parentError: number | null) => ({
+    url,
+    get parentError() {
+      return (read++, parentError)
+    },
+  })
+  const pages = [page('fine', 1), page('root', null)]
+  const roots = Array.from({ length: 1000 }, () => ({ pages }))
+  assert.deepEqual(
+    rootCoverage(roots).map(({ url }) => url),
+    ['root'],
+  )
+  assert.equal(read, 2)
+})

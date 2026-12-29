@@ -41,7 +41,7 @@ function catalogue(pages: PageRec[], kept: PageRec) {
     gpu: {},
     vis: { geometryBlocks: new Map() },
     diag: { traceDiagnostic: () => {} },
-    layout: { clusters: { touchPage: () => {}, instances: { each: () => false } } },
+    layout: { clusters: { touchPage: () => {}, instances: { eachPrimitive: () => false } } },
     setup: {
       byUrl,
       allPages: [...pages],

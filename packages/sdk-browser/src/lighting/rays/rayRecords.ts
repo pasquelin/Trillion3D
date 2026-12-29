@@ -244,8 +244,8 @@ function syncTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
 /** Packed page `page` moved in the pool (`RayRecords.moved`): the record of the share it names —
  *  its placement's cluster records (`infoShift`), one a surface its placements wear — reads its
  *  slot again. Every share is named on its own: the residency log names a moved page once a share
- *  (`eachPrimitive`), a refusal every packed rank of the page (`clusterResidency.ts`,
- *  `followRefusal`), so no call rewrites the shares beside it. */
+ *  (`eachPrimitive`), and so does a refusal (`clusterResidency.ts`, `followRefusal`), so no call
+ *  rewrites the shares beside it. */
 function followMoved(rt: WebgpuPagesCore, t: RecordTable, page: number) {
   const { tables } = t
   if (!tables) return

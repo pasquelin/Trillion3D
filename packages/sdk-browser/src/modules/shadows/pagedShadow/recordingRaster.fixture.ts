@@ -22,7 +22,7 @@ export const descentScene = (table: GPUTextureView): PagedShadowRenderScene['des
     blockCount: 1,
     liveBlocks: 1,
     listCap: 16,
-    caps: { nodes: 1024, candidates: 1024, visible: 1024 },
+    caps: { nodes: 1024, candidates: 16 * 1048576, visible: 1024 },
   },
 })
 

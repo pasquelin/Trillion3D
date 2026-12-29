@@ -21,7 +21,7 @@ import {
 import { FLAG_DISPLACED, FLAG_MASK } from '../../visibility/types.ts'
 import { ARRIVAL_HELD_SECONDS, arrivalWord } from '../../visibility/arrival.ts'
 import { UNTESSELLATED } from '../../visibility/tessellation/rowWgsl.ts'
-import type { ClusterState } from './clusterState.ts'
+import { countResident, type ClusterState } from './clusterState.ts'
 import type { createInfoWriter } from './infoWrite.ts'
 import { createInfoStage } from './infoStage.ts'
 import { MAPS, VIEWS, createShownPrimitives, type ShownRoot } from './shownPrimitives.ts'
@@ -249,8 +249,7 @@ const setResident = (r: Records, page: number, rec: PageRec, resident: boolean) 
   clusters.setResidentFlag(page, value)
   clusters.noteResidencyChange(page)
   r.onResidenceChange(rec, page)
-  if (!rec.transparent) clusters.candidateCount += resident ? 1 : -1
-  if (castsIntoMaps(rec)) clusters.casterCount += resident ? 1 : -1
+  countResident(clusters, page, rec, resident ? 1 : -1)
 }
 
 /** Whether the placement of packed page `page` may read it resident: an HLOD actor's while it is in a
