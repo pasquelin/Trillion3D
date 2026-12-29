@@ -109,11 +109,12 @@ impl HlodBuilder {
         }
     }
 
-    /// Whether the actors a layer of it builds get a distance field unless the layer says
-    /// (`allowDistanceField`) by default: an approximated
-    /// layer's mesh gets one, a merged or simplified layer's none.
+    /// Whether the actors a layer of it builds get a distance field when the layer does not say
+    /// (`allowDistanceField`): true for every layer that builds a mesh. The cut draws that mesh in
+    /// place of its objects, whose own fields then leave the world field: without a field of its
+    /// own, the cell is in no ray marched through the world field, so in no reflection.
     pub(crate) fn allows_distance_field(self) -> bool {
-        matches!(self, Self::Approximate)
+        matches!(self, Self::Approximate | Self::Merge | Self::Simplify)
     }
 }
 
@@ -180,9 +181,9 @@ pub struct HlodLayer {
     /// other's the defaults.
     pub mesh_build: HlodMeshBuild,
     /// Whether the mesh of each actor it builds — approximated, merged or simplified — gets a
-    /// distance field (`allowDistanceField`): true by default for an approximated layer, false for
-    /// a merged or simplified one (`HlodBuilder::allows_distance_field`); an instanced layer's
-    /// objects draw their own meshes' fields, a voxel layer builds no triangles.
+    /// distance field (`allowDistanceField`): true by default
+    /// (`HlodBuilder::allows_distance_field`); an instanced layer's objects draw their own
+    /// meshes' fields, a voxel layer builds no triangles.
     pub allow_distance_field: bool,
     /// Whether the actors it builds stream on a grid of their own (`spatiallyLoaded`, true by
     /// default); not, they are always loaded and nothing is built of them — the parent it names is

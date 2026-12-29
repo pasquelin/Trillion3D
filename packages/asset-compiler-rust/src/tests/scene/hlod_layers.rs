@@ -114,16 +114,15 @@ fn a_layer_whose_parent_is_invalid_loses_it_and_the_job_is_told() {
     );
 }
 
-// Behaviour: the mesh an approximated
-// layer builds gets a distance field unless the layer says otherwise, the mesh a merged or
-// simplified layer builds none unless it asks: a setting of the layers that build a mesh, refused
-// on an instanced or voxel layer.
+// Behaviour: the mesh an approximated, merged or simplified layer builds gets a distance field unless
+// the layer says otherwise — a cell the cut draws in place of its objects stands for them in the world
+// field —: a setting of the layers that build a mesh, refused on an instanced or voxel layer.
 #[test]
 fn a_layer_allows_the_distance_field_of_its_actors_as_its_builder_defaults_it() {
     let allowed = |builder: &str, extra| only(builder, extra).map(|l| l.allow_distance_field);
     assert_eq!(allowed("approximate", json!({})), Ok(true));
-    assert_eq!(allowed("merge", json!({})), Ok(false));
-    assert_eq!(allowed("simplify", json!({})), Ok(false));
+    assert_eq!(allowed("merge", json!({})), Ok(true));
+    assert_eq!(allowed("simplify", json!({})), Ok(true));
     for builder in ["approximate", "merge", "simplify"] {
         let (yes, no) = (
             json!({"allowDistanceField": true}),
