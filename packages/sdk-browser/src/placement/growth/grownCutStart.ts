@@ -52,17 +52,25 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
   )
 }
 
-/** The roots that stay for each let go for good past which a cut made beside for another cause — its room short — keeps the
+/** The roots, or the pages, that stay for each let go for good past which a cut made beside for another cause — its room short — keeps the
  *  ranks as they are: a compaction reads every root that stays again in one image, which a few ranks held never pay. */
 const KEPT_PER_LEFT = 128
 
 /** Whether a cut made beside the running one lets the session's ranks go of the roots let go for good: always in a small
- *  session, in a large one once enough of them left (`KEPT_PER_LEFT`). */
-const compactionWorth = ({
+ *  session, in a large one once enough of them, or of their pages, left (`KEPT_PER_LEFT`). */
+function compactionWorth({
   rootsLeft,
   selectionRoots,
-}: Pick<WebgpuPagesRuntime['layout'], 'rootsLeft' | 'selectionRoots'>) =>
-  rootsLeft * KEPT_PER_LEFT >= selectionRoots.length - rootsLeft
+}: Pick<WebgpuPagesRuntime['layout'], 'rootsLeft' | 'selectionRoots'>) {
+  if (rootsLeft * KEPT_PER_LEFT >= selectionRoots.length - rootsLeft) return true
+  if (!rootsLeft) return false
+  let gone = 0,
+    stay = 0
+  for (const { left, pages } of selectionRoots)
+    if (left) gone += pages.length
+    else stay += pages.length
+  return gone * KEPT_PER_LEFT >= stay
+}
 
 /** At frame entry: the roots the growths since the last image brought, appended in place into the
  *  room of a cut made beside the running one for fewer roots (`takenBeside`), or of the running
@@ -174,7 +182,7 @@ const FREED = 3 / 4
 
 /** The capacity a cut over `roots` is packed at in the room `times`, `ahead` (`ROOMS`): so many
  *  times the pages and placements of the session's roots it keeps, `kept`, and those of `roots` at
- *  least — a root let go for good holds no room —, nodes in the pages' proportion, and room for the
+ *  least — a root let go for good holds none, but the few a cut keeps (`compactionWorth`) —, nodes in the pages' proportion, and room for the
  *  primitives and sources later growths bring (`ahead`); the placements kept, which the tree's rule
  *  reads (`DagCapacity.held`). `ahead`, the placements of an open's room at least
  *  (`placementRoom`): each join after it takes groups of its own, so a room of twice a few
