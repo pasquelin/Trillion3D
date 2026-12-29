@@ -32,7 +32,10 @@ export interface PosedDeformation {
   entryOf(rank: number): number
   readonly tracks: {
     named(rank: number): number | undefined
-    reachOf(rank: number): number
+    /** The most a vertex moves under the track the root plays, which its tree's boxes grow by. */
+    moveOf(rank: number): number
+    /** The poses the played tracks took since the session opened: another where one moved. */
+    readonly poses: number
   }
   readonly base: number
 }
@@ -120,7 +123,7 @@ function writeTracedPose(
   // Always written: a pose's buffer is reused from one image to the next, and the walk reads it whatever the waves.
   floats[o + POSE_AT.waveReach] = waves ? frame.waveReach[entry] : 0
   if (waves) writeWaves(frame, at, layout, shape, floats, o)
-  floats[o + POSE_AT.reach] = track ? d.tracks.reachOf(rank) : frame.reach[entry]
+  floats[o + POSE_AT.reach] = track ? d.tracks.moveOf(rank) : frame.reach[entry]
   const palette = at + layout.palette,
     weights = o + POSE_AT.palette + joints * PALETTE_FLOATS
   floats.set(frame.block.subarray(at + layout.weights, at + layout.weights + targets), weights)
@@ -132,6 +135,7 @@ function writeTracedPose(
 /** The traced poses of the roots of `deformation`, by the root's rank in the cut: what the scene trace's table writes
  *  (`sceneTracePoses.ts`). */
 export const tracedPoseSource = (deformation: PosedDeformation) => ({
+  tracksPosed: () => deformation.tracks.poses,
   poseWords: (rank: number, deforms: boolean) => tracedPoseWords(deformation, rank, deforms),
   writePose: (
     rank: number,

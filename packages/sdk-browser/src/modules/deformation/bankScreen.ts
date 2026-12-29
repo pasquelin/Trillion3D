@@ -12,6 +12,7 @@
 import { boxCenter } from '../../../../math/src/geometry/box.ts'
 import {
   distanceSqVector3,
+  length3,
   lengthSqVector3,
   transformAffinePoint,
 } from '../../../../math/src/vector/vector.ts'
@@ -26,6 +27,15 @@ export function boundsReach(bounds: Float64Array, box: Float64Array | undefined)
   for (let axis = 0; box && axis < 3; axis++)
     most = Math.max(most, box[axis] - bounds[axis], bounds[axis + 3] - box[axis + 3])
   return most
+}
+
+/** The most a vertex of the rest box `box` can move to a place of the box `bounds`: the longest way from a corner of the one to a corner of the
+ *  other, which `boundsReach` is under where the pose stays inside the rest box. */
+export function boundsMove(bounds: Float64Array, box: Float64Array | undefined) {
+  if (!box) return 0
+  const most = (axis: number) =>
+    Math.max(Math.abs(bounds[axis + 3] - box[axis]), Math.abs(box[axis + 3] - bounds[axis]))
+  return length3(most(0), most(1), most(2))
 }
 
 const centre = new Float64Array(3)

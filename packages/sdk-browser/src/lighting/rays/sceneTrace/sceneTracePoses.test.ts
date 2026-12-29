@@ -11,7 +11,13 @@ import { floats } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { NODE_SET_AT } from '../../../../../sdk-core/src/lighting/rayTracingDeformationNodes.ts'
 import { shifted } from './sceneTraceDeform.fixture.ts'
 import { POSE_AT, poseWordsOf } from './sceneTracePoseLayout.ts'
-import { poseRoom, posesWriter, type PosedRoot, type PoseSource } from './sceneTracePoses.ts'
+import {
+  poseRoom,
+  posesWithin,
+  posesWriter,
+  type PosedRoot,
+  type PoseSource,
+} from './sceneTracePoses.ts'
 
 const NODES = 3
 /** The words of the one joint's pose. */
@@ -41,6 +47,7 @@ function placement() {
 /** Every placement posed by its one joint moved `pose.x` along x, reaching 10 m as a whole. */
 function sourceOf(pose: { x: number }): PoseSource {
   return {
+    tracksPosed: () => 0,
     poseWords: () => WORDS,
     writePose(_rank, _deforms, out, poseFloats, o) {
       out[o + POSE_AT.joints] = 1
@@ -74,7 +81,10 @@ test('a placement at rest reads none of its nodes’ sets and writes nothing; on
     floats((table as unknown as { data: Uint8Array }).data)[placements + pose + WORDS + node]
   const writer = posesWriter(device, table, 0, placements, room)
   const alone = [{}, still.root]
+  assert.equal(writer.revision(), 0, 'nothing posed yet')
   writer.write(alone, [1], source)
+  const first = writer.revision()
+  assert.notEqual(first, 0)
   assert.ok(still.reads.count > 0, 'its first pose measured')
   assert.ok(Math.abs(reachAt(0, 2) - 1) < 1e-3, `moved 1 m: ${reachAt(0, 2)}`)
   // At rest, image after image: no set read, nothing written.
@@ -83,11 +93,13 @@ test('a placement at rest reads none of its nodes’ sets and writes nothing; on
     writer.write(alone, [1], source)
     assert.equal(still.reads.count, 0, `image ${image}: its sets read`)
     assert.equal(writes, 0, `image ${image}: the table written`)
+    assert.equal(writer.revision(), first, `image ${image}: said posed otherwise`)
   }
   // Its pose moves: its sets read once, the new reach written.
   pose.x = 2
   writer.write(alone, [1], source)
   assert.ok(still.reads.count > 0 && writes > 0)
+  assert.notEqual(writer.revision(), first, 'a pose that moves is said')
   assert.ok(Math.abs(reachAt(0, 2) - 2) < 1e-3, `moved 2 m: ${reachAt(0, 2)}`)
   // Another placement joins before it: its pose lies further on, its reaches carried there, its sets not read.
   still.reads.count = 0
@@ -96,4 +108,15 @@ test('a placement at rest reads none of its nodes’ sets and writes nothing; on
   assert.ok(other.reads.count > 0, 'the one that joined is measured')
   for (let node = 0; node < NODES; node++)
     assert.ok(Math.abs(reachAt(WORDS + NODES, node) - 2) < 1e-3, `node ${node}`)
+})
+
+test('the poses past their share are left out, from the first that does not fit', () => {
+  const source = sourceOf({ x: 1 })
+  const roots = [placement().root, {}, placement().root, placement().root]
+  const one = WORDS + NODES
+  assert.deepEqual(posesWithin(roots, [0, 1, 2, 3], source, 3 * one), { count: 4, room: 3 * one })
+  assert.deepEqual(posesWithin(roots, [0, 1, 2, 3], source, 3 * one - 1), {
+    count: 3,
+    room: 2 * one,
+  })
 })

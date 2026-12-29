@@ -54,7 +54,7 @@ function posed() {
   const source = tracedPoseSource({
     frame: r,
     entryOf: (rank) => (rank === 3 ? -1 : rank),
-    tracks: { named: (rank) => (rank === 3 ? 3 : undefined), reachOf: () => 0.5 },
+    tracks: { named: (rank) => (rank === 3 ? 3 : undefined), moveOf: () => 0.5, poses: 0 },
     base: BASE,
   })
   return { source, palette, track: BASE + r.bases[3] - 1 + recordLayout(TRACK).palette }
@@ -171,7 +171,7 @@ test('an idle bank root with morph targets is posed off its own record by the CP
   const source = tracedPoseSource({
     frame: r,
     entryOf: () => 0,
-    tracks: { named: () => 0, reachOf: () => 9 },
+    tracks: { named: () => 0, moveOf: () => 9, poses: 0 },
     base: BASE,
   })
   const roots = [deforms]
@@ -221,7 +221,7 @@ test('a pose writes how far its waves reach, 0 without waves, the frame’s own 
   const waved = tracedPoseSource({
     frame,
     entryOf: () => 0,
-    tracks: { named: () => undefined, reachOf: () => 0 },
+    tracks: { named: () => undefined, moveOf: () => 0, poses: 0 },
     base: 0,
   })
   const pose = garbage()

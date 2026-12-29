@@ -1,3 +1,4 @@
+import { floorPow2 } from '../../../../../math/src/scalar/integers.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import {
@@ -13,7 +14,7 @@ import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
-import { poseRoom, type PoseSource } from './sceneTracePoses.ts'
+import { posesWithin, type PoseSource } from './sceneTracePoses.ts'
 import { tracedPoseSource, type SessionDeformation } from '../../../modules/deformation/engine.ts'
 
 /** Where an image's rays leave from and look: the settings of their trace, the eye, the view's direction and the cut's root. */
@@ -94,7 +95,30 @@ export function posedRanks(
 
 /** No placement has a pose. */
 const NO_RANKS: readonly number[] = []
-const NO_POSES: PoseSource = { poseWords: () => 0, writePose: () => -1 }
+const NO_POSES: PoseSource = { tracksPosed: () => 0, poseWords: () => 0, writePose: () => -1 }
+
+/** The share of the largest storage binding the poses of a scene take at most, a power of two as their room is. */
+const POSE_SHARE = 1 / 8
+/** Said once a session: the placements past the poses' share, met at rest by the rays. */
+const sharePassed = new WeakSet<WebgpuPagesRuntime>()
+
+/** The placements of `ranks` whose poses the scene's share of the table holds, and the words they take (`posesWithin`). */
+function sharedPoses(rt: WebgpuPagesRuntime, ranks: readonly number[], source: PoseSource) {
+  // No device yet: no table to share.
+  const limit = rt.gpu.device?.limits.maxStorageBufferBindingSize
+  const budget = limit ? floorPow2(limit * POSE_SHARE) / 4 : Infinity
+  const { count, room } = posesWithin(rt.layout.selectionRoots, ranks, source, budget)
+  if (count === ranks.length) return { ranks, room }
+  if (!sharePassed.has(rt)) {
+    sharePassed.add(rt)
+    rt.diag.engineDiagnostic(
+      'traced-poses-share',
+      'The poses of the deformed objects pass their share of the table of the rays: the last ones are met at rest',
+      { posed: count, asked: ranks.length },
+    )
+  }
+  return { ranks: ranks.slice(0, count), room }
+}
 
 /** An image's poses: the frame they were read for, their source, the ranks that may have one and the words they take. */
 type ImagePoses = { frame: number; source: PoseSource; ranks: readonly number[]; room: number }
@@ -108,8 +132,7 @@ function imagePoses(rt: WebgpuPagesRuntime) {
   let held = imagePosesHeld.get(rt)
   if (held?.frame !== rt.run.frame) {
     const source = posesOf(rt)!
-    const ranks = posedRanks(rt, deformation)
-    const room = ranks.length ? poseRoom(rt.layout.selectionRoots, ranks, source) : 0
+    const { ranks, room } = sharedPoses(rt, posedRanks(rt, deformation), source)
     imagePosesHeld.set(rt, (held = { frame: rt.run.frame, source, ranks, room }))
   }
   return held.ranks.length ? held : undefined

@@ -57,6 +57,7 @@ export function followRun(
   inputs.settings = settings
   inputs.size = size
   inputs.scene = rt.run.gate.revisions.scene
+  inputs.poses = rays.sceneTrace.poseRevision()
   inputs.lights = store.epoch
   inputs.camera.set(cam.world, 0)
   inputs.camera.set(cam.projection, 16)
