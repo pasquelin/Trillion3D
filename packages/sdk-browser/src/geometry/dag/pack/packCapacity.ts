@@ -61,7 +61,7 @@ export const liveWorlds = (packed: Pick<PackedDag, 'live' | 'worldSources'>) =>
  *  asleep until its rule asks it (`treeAsked`): a tree the room made or made deeper would add
  *  levels to every descent. Past it, a cut is made beside, at a grown capacity
  *  (`DagCapacity.ahead`). */
-const OPEN_ROOM = { pages: 4096, placements: 4096, levels: 16 }
+export const OPEN_ROOM = { pages: 4096, placements: 4096, levels: 16 }
 
 /** The capacity a session's first cut over `roots` is packed at (`OPEN_ROOM`). */
 export function openCapacity(roots: readonly DagRoot[]): DagCapacity {

@@ -2,6 +2,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { adoptAppended, createSessionCut } from '../../frame/prepare/cut.ts'
 import {
   dagRootCounts,
+  OPEN_ROOM,
   placementRoom,
   type DagCapacity,
 } from '../../geometry/dag/pack/packCapacity.ts'
@@ -184,7 +185,7 @@ const FREED = 3 / 4
  *  times the pages and placements of the session's roots it keeps, `kept`, and those of `roots` at
  *  least — a root let go for good holds none, but the few a cut keeps (`compactionWorth`) —, nodes in the pages' proportion, and room for the
  *  primitives and sources later growths bring (`ahead`); the placements kept, which the tree's rule
- *  reads (`DagCapacity.held`). `ahead`, the placements of an open's room at least
+ *  reads (`DagCapacity.held`). `ahead`, the pages and placements of an open's room at least
  *  (`placementRoom`): each join after it takes groups of its own, so a room of twice a few
  *  placements would hold one. */
 function grownCutCapacity(
@@ -193,16 +194,21 @@ function grownCutCapacity(
   { times, ahead }: (typeof ROOMS)[number],
 ) {
   const needed = dagRootCounts(roots),
+    // A batch far larger than the session fills the double of what it kept: the next root would ask a whole cut again.
+    past = ahead ? OPEN_ROOM.pages : 0,
     held = kept.length,
     room = (count: number, least: number) => Math.max(least, Math.ceil(count * times)),
     pages = room(
       kept.reduce((count, root) => count + root.pages.length, 0),
-      needed.pages,
+      needed.pages + past,
     ),
     worlds = room(held, needed.worlds)
   return {
     pages,
-    nodes: ceilDiv(needed.nodes * pages, Math.max(1, needed.pages)),
+    nodes: Math.max(
+      ceilDiv(needed.nodes * pages, Math.max(1, needed.pages)),
+      needed.nodes + 2 * past,
+    ),
     worlds: ahead ? Math.max(worlds, placementRoom(roots)) : worlds,
     ahead,
     held,
