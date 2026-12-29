@@ -31,6 +31,7 @@ export type Pose = {
 
 /** The source of the one placement's pose: its nodes' reaches the trace's writer measures (`sceneTraceReaches.ts`). */
 const sourceOf = ({ palette, weights, reach, waves }: Pose): PoseSource => ({
+  tracksPosed: () => 0,
   poseWords: () => poseWordsOf(palette.length / 12, weights.length, waves?.terms.length ?? 0),
   writePose(_rank, _deforms, out, floats, o) {
     const joints = palette.length / 12

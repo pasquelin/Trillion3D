@@ -33,7 +33,7 @@ test('an image that continues its run creates nothing', () => {
     air: true,
     sky: false,
     clouds: undefined,
-    rays: { sceneTrace: { cutoutRevision: () => 0 } },
+    rays: { sceneTrace: { cutoutRevision: () => 0, poseRevision: () => 0 } },
   } as unknown as SettledImage
   const image = () => followRun(rt, cam, settled, NO_SCENE_MASKS)
   image()

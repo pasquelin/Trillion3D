@@ -57,6 +57,7 @@ test('an image measures the room of its poses once, whatever the traces that rea
   const { roots, reads } = rootsOf(10, [1, 2])
   const deformation = deformationOf([1, 2], [])
   const rt = {
+    gpu: { device: { limits: { maxStorageBufferBindingSize: 2 ** 27 } } },
     vis: { deformation },
     run: { frame: 1 },
     layout: { selectionRoots: roots, ranksEpoch: 0 },

@@ -22,6 +22,8 @@ import { jointReaches, writeNodeReaches } from './sceneTraceReaches.ts'
  *  the words one takes, 0 for none, and its writing, which returns the float of the float pool its palette is copied from where the
  *  GPU poses it, -1 where it wrote the palette itself. */
 export interface PoseSource {
+  /** A number that is another once a palette the GPU poses is. */
+  tracksPosed(): number
   poseWords(rank: number, deforms: boolean): number
   writePose(
     rank: number,
@@ -40,6 +42,31 @@ export interface PosedRoot {
   }
 }
 
+/** The words the pose of the placement `rank` takes: the source's (`poseWords`), and a float a node of a tree that deforms; none for a pose
+ *  of none nor for a root that places no run-time tree. */
+function wordsOfPose(root: PosedRoot | undefined, rank: number, source: PoseSource) {
+  const tree = root?.rayTracing
+  const pose = tree ? source.poseWords(rank, !!tree.deformation) : 0
+  return pose && pose + (tree?.deformation?.nodes ?? 0)
+}
+
+/** How many of `ranks`, from the first, have poses that fit `budget` words together (`poseRoom`), and the words those take: past them a
+ *  placement is met at rest, so that a crowd takes no more of the table than its share. */
+export function posesWithin(
+  roots: readonly PosedRoot[],
+  ranks: readonly number[],
+  source: PoseSource,
+  budget: number,
+) {
+  let room = 0
+  for (let k = 0; k < ranks.length; k++) {
+    const words = wordsOfPose(roots[ranks[k]], ranks[k], source)
+    if (room + words > budget) return { count: k, room }
+    room += words
+  }
+  return { count: ranks.length, room }
+}
+
 /** The words the poses of the roots `ranks` names of `roots` take past the placements' words: each one's of a run-time tree that has
  *  a pose. `ranks` lists the placements that may have one (`posedRanks`): no other root is read. */
 export function poseRoom(
@@ -48,13 +75,7 @@ export function poseRoom(
   source: PoseSource,
 ) {
   let words = 0
-  for (const rank of ranks) {
-    const tree = roots[rank]?.rayTracing
-    if (!tree) continue
-    // The source's words (`poseWords`), and a float a node of a tree that deforms; none for a pose of none.
-    const pose = source.poseWords(rank, !!tree.deformation)
-    if (pose) words += pose + (tree.deformation?.nodes ?? 0)
-  }
+  for (const rank of ranks) words += wordsOfPose(roots[rank], rank, source)
   return words
 }
 
@@ -67,6 +88,9 @@ type KeptPose = {
   words: Uint32Array
   image: number
 }
+
+/** The marks the writers give their poses (`posesWriter`.`revision`), one count for all: a writer made again never gives one given before. */
+let marks = 0
 
 /** What a writer of poses holds (`posesWriter`): each placement's word, as written last, the poses, and the copies of the palettes the
  *  GPU poses — the pool's float, the table's word and the floats, three words each. */
@@ -239,7 +263,11 @@ export function posesWriter(
     ranks: [],
     reaches: new Float32Array(0),
   }
+  let revision = 0,
+    tracksPosed = 0
   return {
+    /** Another number once a pose of the table is another. */
+    revision: () => revision,
     write(roots: readonly PosedRoot[], ranks: readonly number[], source: PoseSource) {
       if (roots.length > placements)
         throw new Error(
@@ -247,7 +275,11 @@ export function posesWriter(
         )
       const { index, written } = held
       // The table starts zeroed: a table of rigid placements alone is never written.
-      if (layPoses(held, roots, ranks, source)) {
+      const listed = layPoses(held, roots, ranks, source)
+      const posed = held.copied ? source.tracksPosed() : 0
+      if (listed || held.changed || posed !== tracksPosed) revision = ++marks
+      tracksPosed = posed
+      if (listed) {
         device.queue.writeBuffer(table, at * 4, index)
         written.set(index)
       }

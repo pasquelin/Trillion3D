@@ -54,6 +54,8 @@ export interface PathTracingRun {
   readonly settings: readonly unknown[]
   readonly size: readonly [number, number]
   readonly scene: number
+  /** The mark of the poses the rays meet (`SceneTrace.poseRevision`): a morph, a track or the waves move no scene. */
+  readonly poses: number
   readonly lights: number
   readonly camera: Float64Array
   readonly sky: Float64Array
@@ -73,6 +75,7 @@ export interface PathTracingInputs {
   readonly settings: PathTracingSettings
   readonly size: readonly [number, number]
   readonly scene: number
+  readonly poses: number
   readonly lights: number
   readonly camera: ArrayLike<number>
   readonly sky: ArrayLike<number>
@@ -95,6 +98,7 @@ export const runOf = (inputs: PathTracingInputs): PathTracingRun => ({
   settings: PATH_TRACING_RESTART_FIELDS.map((field) => inputs.settings[field]),
   size: [inputs.size[0], inputs.size[1]],
   scene: inputs.scene,
+  poses: inputs.poses,
   lights: inputs.lights,
   camera: Float64Array.from(inputs.camera),
   sky: Float64Array.from(inputs.sky),
@@ -114,6 +118,7 @@ export function restartReason(
   if (!sameSettings(held.settings, inputs.settings)) return 'settings'
   if (held.size[0] !== inputs.size[0] || held.size[1] !== inputs.size[1]) return 'size'
   if (held.scene !== inputs.scene) return 'scene'
+  if (held.poses !== inputs.poses) return 'poses'
   if (held.lights !== inputs.lights) return 'lights'
   if (!sameValues(held.sky, inputs.sky) || held.air !== inputs.air || held.clouds !== inputs.clouds)
     return 'sky'

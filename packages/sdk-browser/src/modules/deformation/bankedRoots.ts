@@ -5,6 +5,8 @@
  * declares no move and is walked by no frame; drawn again, it reads its state anew at the next
  * play, at the time its track's clock stands at then.
  */
+import type { BankTrack } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
+import { boundsMove } from './bankScreen.ts'
 import type { ClusterRoot, DeformationOutput, PageRec } from '../../geometry/selection/types.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import type { DeformedMesh, DeformationFrame } from './frame.ts'
@@ -71,7 +73,7 @@ function renumberBanked(
  *  a track, the record its rows name, those a frame plays, and how a class move parks one. */
 export function createBankedRoots(
   frame: DeformationFrame,
-  t: { readonly tracks: readonly { readonly entry: number }[] },
+  t: { readonly tracks: readonly (BankTrack & { readonly entry: number })[] },
 ) {
   const roots: BankedRoot[] = [],
     byRank: (BankedRoot | undefined)[] = []
@@ -119,6 +121,13 @@ export function createBankedRoots(
     /** How far the pages of root `rank` reach past their rest boxes this frame (`BankedRoot.reach`), 0 for a root that plays no
      *  track. */
     reachOf: (rank: number) => byRank[rank]?.reach ?? 0,
+    /** The most a vertex of root `rank` moves under the track it plays this frame (`boundsMove`), its reach where it plays none. */
+    moveOf(rank: number) {
+      const banked = byRank[rank]
+      if (!banked || banked.reads < 0) return banked?.reach ?? 0
+      const { banks, item } = t.tracks[banked.reads]
+      return boundsMove(banks.items[item].bounds, banked.root.localBox)
+    },
     /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
      *  `undefined` for any other root, whose rows name its own. */
     named(rank: number) {
