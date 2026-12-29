@@ -97,8 +97,8 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   hit answers the ray. One that came near a mesh and missed it is marched through the global field
   from a voxel past where it leaves the mesh's box, itself grown by a voxel: that field holds the mesh
   a voxel thicker, and its march widens it. A mesh the global field tells as finely
-  (`reflectionPaneFiner`) is left to it, but where the ray neared another mesh: it is then marched as
-  far as the field takes the ray up, which would not tell it before. A ray is near a mesh, by the
+  (`reflectionPaneFiner`) is left to it: where the ray neared another mesh, the field takes it up no
+  farther than where it enters the box of such a mesh, and a mesh whose box it starts in is marched. A ray is near a mesh, by the
   mesh's own field, where it stands within a voxel of it, and no farther from it than the way it went,
   while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the
   wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
