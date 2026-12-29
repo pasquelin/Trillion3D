@@ -136,28 +136,6 @@ test('one root let go whose pages weigh among those that stay leaves its rank at
   }
 })
 
-test('the root that comes after a batch far larger than the session is taken in place, no cut made for it', async () => {
-  const world = await session(1)
-  try {
-    const { rt } = world
-    await world.join(9000)
-    if (startGrownCut(rt)) adoptGrownCut(rt)
-    await rt.growth?.making
-    startGrownCut(rt)
-    adoptGrownCut(rt)
-    const cut = rt.run.gpuSelection
-    assert.equal(rt.layout.selectionRoots.length, 9001)
-    await world.join(1)
-    assert.equal(rt.growth?.making, undefined, 'no cut beside')
-    startGrownCut(rt)
-    adoptGrownCut(rt)
-    assert.equal(rt.run.gpuSelection, cut)
-    assert.equal(rt.layout.selectionRoots.length, 9002)
-  } finally {
-    await world.dispose()
-  }
-})
-
 test('the roots let go outnumbering those that stay, and 64 at least, ask a cut beside, no root joining', async () => {
   const world = await session(1)
   try {

@@ -185,7 +185,7 @@ const FREED = 3 / 4
  *  times the pages and placements of the session's roots it keeps, `kept`, and those of `roots` at
  *  least — a root let go for good holds none, but the few a cut keeps (`compactionWorth`) —, nodes in the pages' proportion, and room for the
  *  primitives and sources later growths bring (`ahead`); the placements kept, which the tree's rule
- *  reads (`DagCapacity.held`). `ahead`, the pages and placements of an open's room at least
+ *  reads (`DagCapacity.held`). `ahead`, an open's room (`OPEN_ROOM`) at least
  *  (`placementRoom`): each join after it takes groups of its own, so a room of twice a few
  *  placements would hold one. */
 function grownCutCapacity(
@@ -210,6 +210,8 @@ function grownCutCapacity(
       needed.nodes + 2 * past,
     ),
     worlds: ahead ? Math.max(worlds, placementRoom(roots)) : worlds,
+    past,
+    levels: ahead ? OPEN_ROOM.levels : undefined,
     ahead,
     held,
   }
