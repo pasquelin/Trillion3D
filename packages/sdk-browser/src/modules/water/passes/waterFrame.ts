@@ -13,15 +13,9 @@ import { writeWaterParams } from './waterGroups.ts'
 import { waterSceneGroups } from './waterSceneGroups.ts'
 import { waterViewOf } from '../waterView.ts'
 import { waterPlaced } from './waterPlaced.ts'
-import {
-  waterFieldAsked,
-  waterKeepsSun,
-  waterProjectionAsked,
-  waterTilesAllowed,
-  waterWanted,
-} from '../waterAsked.ts'
+import { waterFieldAsked, waterKeepsSun, waterProjectionAsked, waterWanted } from '../waterAsked.ts'
 import { waterTargetsOf, type WaterSettings, type WaterTargets } from '../waterTargets.ts'
-import { waterRectShare, waterShown } from '../waterShown.ts'
+import { waterFitsTiles, waterShown } from '../waterShown.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
@@ -91,18 +85,11 @@ export interface WaterFrame {
   tiledComposite: boolean
 }
 
-/** The share of the image past which the rectangles about the waters (`waterRectShare`) make whole copies the cheaper way: the scene's depths turned at
- *  each read, the water shaded apart and laid back cost what the copies do at a sixteenth of the view, more at a quarter. */
-const TILED_SHARE = 0.2
-
-/** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): the water is a part of the view (`TILED_SHARE`), the settings let them (`waterTilesAllowed`), and nothing is laid
+/** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): the settings and the water's share of the view let them (`waterFitsTiles`), and nothing is laid
  *  on a whole copy of the scene for the water to refract: neither a fog over the surfaces (`fogs`, `waterFogsOf`; that of the sky is
  *  laid without one, `encodeSkyFog`) nor the clouds of a camera that may cross the surface (`encodeCloudsBehindWater`). */
 const drawsOverTiles = (rt: WebgpuPagesRuntime, fogs: ArrayLike<number>) =>
-  waterTilesAllowed(rt) &&
-  !fogs[1] &&
-  waterViewOf(rt).intersection !== 'possibly' &&
-  waterRectShare(rt) <= TILED_SHARE
+  !fogs[1] && waterViewOf(rt).intersection !== 'possibly' && waterFitsTiles(rt)
 
 /** Which passes run over the tiles that hold water, listed from the water's depth (before the shading with the
  *  depth pass, after it without); `tiled` whether they all do, `copyable` whether the colour copy may be tiled, `composited` whether the composite is drawn,
