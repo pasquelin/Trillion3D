@@ -212,7 +212,8 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceAtlasFra
     source: rt.context,
     settings,
     tables: createSurfaceTables(device),
-    landings: createLandingFollow(),
+    // A reference's first capture begins as each one after it does (`restartSurfaceAtlas`).
+    landings: createLandingFollow(rt.context.reference ? landedSoFar(rt) : 0),
     reads: createPageReads(cache),
     viewAt: -1,
     feedback: createSurfaceFeedback(device, !!rt.context.reference),
@@ -595,10 +596,11 @@ function forgetCache(state: SurfaceAtlasFrameState) {
  *  begun, every clock at its start (`restartLight`). */
 export function restartSurfaceAtlas(rt: WebgpuPagesRuntime) {
   const state = rt.surfaceAtlas
-  if (!state?.atlases) return
+  if (!state) return
+  state.landings = createLandingFollow(landedSoFar(rt))
+  if (!state.atlases) return
   state.gpuDriven?.reset()
   state.atlases.cleared = false
-  state.landings = createLandingFollow(landedSoFar(rt))
   forgetCache(state)
   if (state.lighting) restartLighting(state.lighting)
 }
