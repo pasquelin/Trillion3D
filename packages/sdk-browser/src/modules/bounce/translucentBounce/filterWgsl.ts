@@ -14,7 +14,7 @@ const b = FILTER_GI_BINDING
 /**
  * THE SPATIAL FILTER OF THE CONES' LIGHT, one separable pass an axis (`filterX`, `filterY`, `filterZ`, in this order, each reading what the
  * pass before wrote): a thread a cone averages the same cone of the cells `gi.spatial.x` either side of its cell along the axis, weighed by a
- * Gaussian of the distance in cells (`gi.spatial.y`, `gi.spatial.z`: its two factors from the standard deviation), the cells off the grid
+ * Gaussian of the distance in cells (`gi.spatial.y`, `gi.spatial.z`: its two factors from the standard deviation), the cells not made (`gi.window`)
  * left out and the weights summed to one, written to the format's precision (`giQuantize`, the draw of the texel, the slice and the axis).
  */
 const filterGiWgsl = (format: GPUTextureFormat) =>
@@ -22,8 +22,9 @@ const filterGiWgsl = (format: GPUTextureFormat) =>
     `FILTER_GI_WGSL(${format})`,
     [GI_FRAME_WGSL, giQuantizeWgsl(format)],
     `fn giGauss(distance:f32)->f32{return gi.spatial.z*exp(-distance*distance*gi.spatial.y);}
-fn giFilter(id:vec3u,axis:vec3i){
+fn giFilter(at:vec3u,axis:vec3i){
  let res=u32(gi.trace.x);
+ let id=at+vec3u(gi.window.xy*res,0u);
  let cell=vec3u(id.xy/res,id.z);
  let texel=id.xy-cell.xy*res;
  if(any(cell>=gi.grid.xyz)||any(texel>=vec2u(res))){return;}
@@ -32,7 +33,7 @@ fn giFilter(id:vec3u,axis:vec3i){
  let reach=i32(gi.spatial.x);
  for(var offset=-reach;offset<=reach;offset++){
   let near=vec3i(cell)+axis*offset;
-  if(any(near<vec3i(0))||any(near>=vec3i(gi.grid.xyz))){continue;}
+  if(any(near<vec3i(vec2i(gi.window.xy),0))||any(near>=vec3i(vec2i(gi.window.zw),i32(gi.grid.z)))){continue;}
   let weight=giGauss(f32(offset));
   sum+=textureLoad(coneIn,vec3i(vec2i(near.xy)*i32(res)+vec2i(texel),near.z),0).xyz*weight;
   total+=weight;

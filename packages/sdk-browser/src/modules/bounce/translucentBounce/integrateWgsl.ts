@@ -50,7 +50,7 @@ fn giHistory(cell:vec3u)->GiPast{
  if(clip.w<=0.0){return past;}
  let slices=f32(gi.grid.z);
  let uvw=giVolumeCoord(clip,gi.zParams,slices);
- if(any(uvw<vec3f(0.0))||any(uvw>=vec3f(1.0))){return past;}
+ if(any(uvw<vec3f(gi.past.xy,0.0))||any(uvw>=vec3f(gi.past.zw,1.0))){return past;}
  let light=giSampleVolume(history,historySampler,uvw,slices);
  let tint=light[0]/(luminance(light[0])+0.00001);
  past.sh.c[0]=light[0];
@@ -60,7 +60,8 @@ fn giHistory(cell:vec3u)->GiPast{
 }`
 
 const integrateEntry = `@compute @workgroup_size(${TRANSLUCENT_BOUNCE_GROUP},${TRANSLUCENT_BOUNCE_GROUP},1)
-fn integrateCells(@builtin(global_invocation_id) id:vec3u){
+fn integrateCells(@builtin(global_invocation_id) at:vec3u){
+ let id=at+vec3u(gi.window.xy,0u);
  if(any(id>=gi.grid.xyz)){return;}
  let seen=giVisible(id);
  var sh=GiHarmonics(array<vec3f,4>(vec3f(0.0),vec3f(0.0),vec3f(0.0),vec3f(0.0)));
