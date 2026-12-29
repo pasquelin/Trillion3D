@@ -116,8 +116,47 @@ test('a root left out by its size is placed once a write gives it one', () => {
   assert.deepEqual(heldBy(tracker), wholeOf(roots))
 })
 
-for (const seed of [1, 2, 3, 4, 5, 6])
-  test(`any order of joins, leaves, moves and returns leaves what a whole read finds (${seed})`, () => {
+/** `root` moved to `x`. */
+const move = (root: Root, rank: number, x: number) => {
+  elementsOf(root)[12] = x
+  Object.assign(root, { worldAt: (root.worldAt ?? 0) + 1 })
+  rootWritten(rank)
+}
+
+test('a copy that joins where another stood till this image is placed there, the other where it went', () => {
+  const roots = [rootAt(0), rootAt(100)]
+  const { tracker, sync } = tracking(roots)
+  move(roots[0], 0, 50)
+  roots.push(rootAt(0))
+  sync()
+  assert.deepEqual(heldBy(tracker), wholeOf(roots))
+  assert.equal(tracker.objects.length, 3)
+})
+
+test('two copies placed as one part as either moves, and the one that stays keeps the place', () => {
+  for (const moved of [0, 2]) {
+    const roots = [rootAt(0), rootAt(100)]
+    const { tracker, sync } = tracking(roots)
+    roots.push(rootAt(0))
+    sync()
+    assert.equal(tracker.objects.length, 2, 'one for both')
+    move(roots[moved], moved, 50)
+    sync()
+    assert.deepEqual(heldBy(tracker), wholeOf(roots))
+    move(roots[moved], moved, 60)
+    sync()
+    assert.deepEqual(heldBy(tracker), wholeOf(roots))
+    retire(roots[moved], moved, true)
+    sync()
+    assert.deepEqual(heldBy(tracker), wholeOf(roots))
+  }
+})
+
+for (const [seed, moves] of [1, 2, 3, 4, 5, 6].flatMap((seed) => [
+  [seed, false],
+  [seed, true],
+]) as [number, boolean][])
+  test(`any order of joins, leaves, ${moves ? 'moves ' : ''}and returns leaves what a whole read finds (${seed})`, () => {
     const random = lcgRandom(seed),
       pick = (count: number) => Math.floor(random() * count)
     const made = () => ({ ...rootAt(pick(12) * 10), mesh: pick(3) })
@@ -129,13 +168,16 @@ for (const seed of [1, 2, 3, 4, 5, 6])
           root = roots[rank]
         if (random() < 0.4) roots.push(made())
         else if (root.left) continue
+        else if (moves && random() < 0.5) move(root, rank, pick(12) * 10)
         else if (root.retired) {
           Object.assign(root, { retired: false, parked: false })
           rootWritten(rank)
         } else retire(root, rank, random() < 0.5)
       }
       sync()
-      assert.deepEqual(heldBy(tracker), wholeOf(roots), `step ${step}`)
+      // Two that moved to one place stay two till a whole read: each place counts once.
+      const held = heldBy(tracker)
+      assert.deepEqual(moves ? [...new Set(held)] : held, wholeOf(roots), `step ${step}`)
       for (const { root, rank, world } of tracker.objects) {
         assert.ok(root === roots[rank] && !root.retired, 'by a root drawn')
         assert.equal(world[12], root.world.elements[12])

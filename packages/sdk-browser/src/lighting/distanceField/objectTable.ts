@@ -152,12 +152,14 @@ export interface ObjectTable {
   readonly assetOf: Map<MeshField, number>
   /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
   readonly refining: Map<number, Iterator<TrackedObject, undefined>>
-  /** The objects by the rank whose writes can change them (`ownerOf`), kept as they come and go: a frame polls those its
+  /** The objects by the ranks whose writes can change them (`ownersOf`), kept as they come and go: a frame polls those its
    *  writes name. */
   readonly written: ReturnType<typeof createWrittenItems>
   /** The ranks of the roots that place nothing for now and may again — retired, or left out by their size —: a write of
    *  one, or a list that grows, reads it again (`rootsJoined.ts`). None let go for good. */
   readonly idle: Set<number>
+  /** The ranks of the roots that shared a placement and stand elsewhere since: placed alone in the sync that finds them. */
+  readonly strayed: Set<number>
   /** The placements of the roots that came to the list, till no root whose field landed waits: one of those may stand where one of
    *  these does (`claimCame`). */
   readonly came: TrackedObject[]
@@ -166,6 +168,12 @@ export interface ObjectTable {
 }
 /** The rank whose writes can change `entry`: its root's, a stand-in's that of the world root it stands for. */
 export const ownerOf = ({ root, rank }: TrackedObject) => root.standsFor ?? rank
+
+/** The ranks whose writes can change `entry`: its root's (`ownerOf`), then those of the others that place it, of `roots`. */
+export const ownersOf = (entry: TrackedObject, roots: readonly TrackedRoot[]) =>
+  entry.others
+    ? [ownerOf(entry), ...entry.others.map((rank) => roots[rank]?.standsFor ?? rank)]
+    : [ownerOf(entry)]
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
  *  turn at its first box, sending every frame's pushes out to the builtin, each number boxed. */
@@ -185,6 +193,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
   refining: new Map(),
   written: createWrittenItems(),
   idle: new Set(),
+  strayed: new Set(),
   came: [],
   landing: new Map(),
 })
@@ -213,7 +222,7 @@ export function measure(root: TrackedRoot, field: MeshField, maxRadius: number) 
 /** Object `at` taken out of the table, its asset let go, its region named; the last takes its place.
  *  A record listed past the end stays listed: `takeUpload` leaves it out, and the table reaches that
  *  index again only by an `addObject`, which lists it anyway. */
-export function removeObject(table: ObjectTable, at: number) {
+export function removeObject(table: ObjectTable, at: number, roots: readonly TrackedRoot[]) {
   const { objects, upload } = table
   const gone = objects[at]
   note(table, cacheOf(gone.moving), gone.box)
@@ -228,7 +237,7 @@ export function removeObject(table: ObjectTable, at: number) {
     table.landing.delete(gone.asset)
   }
   const last = objects.pop()!
-  table.written.lost(at, ownerOf(gone), objects.length, ownerOf(last))
+  table.written.lost(at, ownersOf(gone, roots), objects.length, ownersOf(last, roots))
   if (last !== gone) {
     objects[at] = last
     upload.add(at)

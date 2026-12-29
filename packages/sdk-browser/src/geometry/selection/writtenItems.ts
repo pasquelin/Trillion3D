@@ -155,20 +155,31 @@ export function createWrittenItems() {
       if (owner >= 0 && linkOf(chains, item, owner) < 0) link(chains, item, owner)
       indexed = Math.max(indexed, item + 1)
     },
-    /** `item`, read from `owner` alone, is no more, and `last`, the last item, read from `lastOwner` alone, takes its place:
+    /** `item`, read from `owners`, is no more, and `last`, the last item, read from `lastOwners`, takes its place:
      *  the chains, where they stand, still hold every item. */
-    lost(item: number, owner: number, last: number, lastOwner: number) {
+    lost(item: number, owners: readonly number[], last: number, lastOwners: readonly number[]) {
       if (indexed < 0) return
-      unlink(chains, item, owner)
-      const moved = last === item ? -1 : linkOf(chains, last, lastOwner)
-      if (moved >= 0) chains.item[moved] = item
+      for (const owner of owners) unlink(chains, item, owner)
+      if (last !== item)
+        for (const owner of lastOwners) {
+          const moved = linkOf(chains, last, owner)
+          if (moved >= 0) chains.item[moved] = item
+        }
       indexed--
     },
-    /** `item` is read from `owner` from now, no more from `before`. */
-    handed(item: number, before: number, owner: number) {
+    /** `item` is read from `owners` from now, no more from those of `before` that are none of them. */
+    handed(item: number, before: readonly number[], owners: readonly number[]) {
       if (indexed < 0) return
-      unlink(chains, item, before)
-      if (owner >= 0) link(chains, item, owner)
+      for (const owner of before) if (!owners.includes(owner)) unlink(chains, item, owner)
+      for (const owner of owners)
+        if (owner >= 0 && linkOf(chains, item, owner) < 0) link(chains, item, owner)
+    },
+    /** The item read from `owner` that `is` tells, -1 where the chains hold none. */
+    itemOf(owner: number, is: (item: number) => boolean) {
+      if (indexed < 0 || owner < 0 || owner >= chains.first.length) return -1
+      let held = chains.first[owner]
+      while (held >= 0 && !is(chains.item[held])) held = chains.next[held]
+      return held < 0 ? -1 : chains.item[held]
     },
     /** Lists the `count` items the writes `from` to `to`, less one, name, `eachOwner` naming each
      *  one's owners where the chains are made again; false where the poll of them all is due: no

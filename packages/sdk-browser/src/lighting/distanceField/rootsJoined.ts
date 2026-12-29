@@ -3,6 +3,7 @@ import {
   addObject,
   measure,
   ownerOf,
+  ownersOf,
   removeObject,
   updateObject,
   type ObjectTable,
@@ -56,7 +57,7 @@ export function takeOut(table: ObjectTable, at: number, roots: readonly TrackedR
   const { rank, others } = table.objects[at]
   idleRank(table.idle, rank, roots[rank])
   others?.forEach((other) => idleRank(table.idle, other, roots[other]))
-  removeObject(table, at)
+  removeObject(table, at, roots)
 }
 
 /** Adds the placement `index` lists at `listed`, of the root of its first rank, where it is measured; `landed`, where its field
@@ -72,63 +73,116 @@ export function addListed(
     field = index.placed[listed]!,
     box = measure(roots[rank], field, maxRadius)
   if (box) {
-    const just = landed === true || !!landed?.has(roots[rank])
-    return addObject(table, rank, roots[rank], field, box, moving(rank), just, others)
+    const just = landed === true || !!landed?.has(roots[rank]),
+      at = table.objects.length
+    addObject(table, rank, roots[rank], field, box, moving(rank), just, others)
+    if (others) table.written.handed(at, [], ownersOf(table.objects[at], roots))
+    return
   }
   idleRank(table.idle, rank, roots[rank])
   others?.forEach((other) => idleRank(table.idle, other, roots[other]))
 }
 
-/** `entry`, object `at`, whose root is retired: placed by another root that stands where it does and
- *  is drawn, else taken out. False where one of those moved away, which a whole read tells. */
-export function handOver(table: ObjectTable, entry: TrackedObject, at: number, read: RootsRead) {
-  const { roots, moving, maxRadius } = read,
-    ranks = [entry.rank, ...(entry.others ?? [])],
-    drawn = ranks.filter((rank) => roots[rank] && !roots[rank].retired)
-  if (drawn.some((rank) => !sameWorld(roots[rank].world.elements, entry.world))) return false
-  if (!drawn.length) {
-    takeOut(table, at, roots)
-    return true
-  }
-  const before = ownerOf(entry),
-    [rank, ...others] = drawn
-  for (const rank of ranks) if (roots[rank]?.retired) idleRank(table.idle, rank, roots[rank])
+/** `entry`, object `at`, is placed by the root at `rank`, those at `others` with it. */
+function placedBy(
+  table: ObjectTable,
+  entry: TrackedObject,
+  at: number,
+  roots: readonly TrackedRoot[],
+  rank: number,
+  others: readonly number[],
+) {
+  const before = ownersOf(entry, roots)
   entry.root = roots[rank]
   entry.rank = rank
   entry.others = others.length ? others : undefined
-  table.written.handed(at, before, ownerOf(entry))
-  if (!updateObject(table, entry, at, rank, moving(rank), maxRadius)) takeOut(table, at, roots)
-  return true
+  table.written.handed(at, before, ownersOf(entry, roots))
 }
 
-/** The placement `index` lists where `entry` stands, if any, is that one's: its roots are its roots too. */
-function claim({ index }: Placing, entry: TrackedObject) {
+/** The others that place `entry`, object `at`, and are drawn elsewhere than its root is no longer do: each is to be placed
+ *  where it stands (`ObjectTable.strayed`). */
+export function shed(table: ObjectTable, entry: TrackedObject, at: number, { roots }: RootsRead) {
+  const { others } = entry,
+    { elements } = roots[entry.rank].world
+  if (!others) return
+  const stays = (rank: number) =>
+    !roots[rank] || !!roots[rank].retired || sameWorld(roots[rank].world.elements, elements)
+  if (others.every(stays)) return
+  for (const rank of others) if (!stays(rank)) table.strayed.add(rank)
+  placedBy(table, entry, at, roots, entry.rank, others.filter(stays))
+}
+
+/** `entry`, object `at`, whose root is retired: placed by another root drawn where it stands, else taken out. Those drawn
+ *  elsewhere since are to be placed there (`ObjectTable.strayed`). */
+export function handOver(table: ObjectTable, entry: TrackedObject, at: number, read: RootsRead) {
+  const { roots, moving, maxRadius } = read,
+    ranks = [entry.rank, ...(entry.others ?? [])],
+    drawn = ranks.filter((rank) => roots[rank] && !roots[rank].retired).sort((a, b) => a - b),
+    [rank, ...others] = drawn.filter((r) => sameWorld(roots[r].world.elements, entry.world))
+  if (rank === undefined) takeOut(table, at, roots)
+  else {
+    for (const r of ranks) if (roots[r]?.retired) idleRank(table.idle, r, roots[r])
+    placedBy(table, entry, at, roots, rank, others)
+    if (!updateObject(table, entry, at, rank, moving(rank), maxRadius)) takeOut(table, at, roots)
+  }
+  for (const r of drawn)
+    if (r !== rank && !others.includes(r)) {
+      table.idle.delete(r)
+      table.strayed.add(r)
+    }
+}
+
+/** The placement `index` lists where `entry` stands, if any, is that one's: its roots are its roots too, the first of them drawn
+ *  placing it, as a whole read would have it. One whose root moved since stands there no more: it claims none until it was
+ *  polled. */
+function claim({ table, index }: Placing, entry: TrackedObject, read: RootsRead) {
+  const { roots, moving, maxRadius } = read,
+    root = roots[entry.rank]
+  if (!root?.retired && !sameWorld(entry.root.world.elements, entry.world)) return
   const same = placedAt(index, entry.field, entry.root, entry.world)
   if (same < 0 || index.placed[same] !== entry.field) return
   index.claimed[same] = 1
-  const ranks = [firstRank(index, same), ...(otherRanks(index, same) ?? [])]
-  const known = entry.others ?? []
-  entry.others = [...known, ...ranks.filter((r) => r !== entry.rank && !known.includes(r))]
+  const held = [entry.rank, ...(entry.others ?? [])],
+    joined = [firstRank(index, same), ...(otherRanks(index, same) ?? [])].filter(
+      (rank) => !held.includes(rank),
+    )
+  if (!joined.length) return
+  const known = table.written.itemOf(ownerOf(entry), (item) => table.objects[item] === entry),
+    at = known < 0 ? table.objects.indexOf(entry) : known,
+    ranks = [...held, ...joined].sort((a, b) => a - b),
+    // Where its root is retired, the poll that follows hands it over (`handOver`).
+    lead = root?.retired ? entry.rank : ranks.find((rank) => roots[rank] && !roots[rank].retired)!
+  const kept = lead === entry.rank
+  placedBy(
+    table,
+    entry,
+    at,
+    roots,
+    lead,
+    ranks.filter((rank) => rank !== lead),
+  )
+  if (!kept && !updateObject(table, entry, at, lead, moving(lead), maxRadius))
+    takeOut(table, at, roots)
 }
 
 /** The placements held claim those `index` lists where they stand. */
-function claimStanding(placing: Placing) {
+function claimStanding(placing: Placing, read: RootsRead) {
   const { table, index } = placing
   const seen = new Set<MeshField>()
   for (let listed = 0; listed < index.count; listed++) {
     const field = index.placed[listed]!
-    if (seen.has(field)) continue
+    if (index.claimed[listed] || seen.has(field)) continue
     seen.add(field)
     const asset = table.assetOf.get(field)
     for (const entry of (asset !== undefined && table.ofAsset.get(asset)) || [])
-      if (entry.field === field) claim(placing, entry)
+      if (entry.field === field) claim(placing, entry, read)
   }
 }
 
 /** `claimStanding` of the roots that came alone: the only placements held that can stand where one whose field landed since does. */
-export function claimCame(placing: Placing) {
+export function claimCame(placing: Placing, read: RootsRead) {
   const { came, ofAsset } = placing.table
-  for (const entry of came) if (ofAsset.get(entry.asset)?.has(entry)) claim(placing, entry)
+  for (const entry of came) if (ofAsset.get(entry.asset)?.has(entry)) claim(placing, entry, read)
 }
 
 /** The ranks of the idle roots that may place something now, and of those from `grownFrom` on,
@@ -176,8 +230,10 @@ export function placeRoots(
   beginRead(index, read.roots)
   try {
     for (const rank of ranks) listRoot(read.roots[rank], rank)
-    claimStanding(placing)
+    claimStanding(placing, read)
     if (!poll()) return false
+    // Those the poll moved claim where they stand now.
+    claimStanding(placing, read)
     const held = table.objects.length
     for (let listed = 0; listed < index.count; listed++)
       if (!index.claimed[listed]) addListed(placing, listed, read, undefined)

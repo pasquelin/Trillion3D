@@ -234,7 +234,7 @@ test('copies that land where the last of the mesh before them left, its mip stil
     )
   add(false)
   noteRefined(table, new Set([0]))
-  while (table.objects.length) removeObject(table, table.objects.length - 1)
+  while (table.objects.length) removeObject(table, table.objects.length - 1, [])
   add(true)
   let handed = 0
   takeRefined(table, () => void handed++)
