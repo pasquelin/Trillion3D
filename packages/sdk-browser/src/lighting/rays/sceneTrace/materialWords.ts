@@ -1,3 +1,4 @@
+import { GRAPH_SHADING_MODELS } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { mix, saturate } from '../../../../../math/src/scalar/reals.ts'
@@ -68,6 +69,7 @@ export interface TracedSurface extends Pick<ShadowAsker, 'water' | 'sky' | 'fami
   readonly map?: unknown
   readonly vertexColors?: boolean
   readonly lit?: boolean
+  readonly shadingModel?: number
   readonly graph?: MaterialGraph
 }
 
@@ -119,7 +121,9 @@ export function writeTracedMaterial(
     (translucent ? TRACED_MATERIAL_FLAGS.translucent : 0) |
     (showsInImprints(surface) ? TRACED_MATERIAL_FLAGS.carded : 0) |
     (isPlain(surface) ? TRACED_MATERIAL_FLAGS.plain : 0) |
-    (surface.lit === false ? TRACED_MATERIAL_FLAGS.unlit : 0)
+    (surface.lit === false || surface.shadingModel === GRAPH_SHADING_MODELS.unlit
+      ? TRACED_MATERIAL_FLAGS.unlit
+      : 0)
   if (mask) {
     out[at + A.cut] = mask.cut
     new Uint32Array(out.buffer, out.byteOffset, out.length).set([mask.map, mask.flags], at + A.map)

@@ -56,7 +56,8 @@ fn reflectionHitTooSmall(hit:StHit,distance:f32)->bool{
  let half=0.5*max(side.x,max(side.y,side.z));
  return half>0.0&&half<REFLECTION_SUN_MARGIN*max(reflectionView.imprintLeast*distance,reflectionView.imprintLeastSide);
 }
-/** Whether the lit image will light the hit at P, its face N: the screen shows it past the fade of its borders, and the last image, its camera's, held that place. */
+/** Whether the lit image is taken to light the hit at P, its face N: the screen shows it past the fade of its borders, and its place was in the last image. Not known here: whether something
+ *  hid it there, which leaves such a hit the sky's light alone for that one image. */
 fn reflectionScreenLights(P:vec3f,N:vec3f)->bool{
  if(!reflectionDone(REFLECTION_SCREEN_TRACES)||!reflectionOnScreen(P,N).whole){return false;}
  let last=reflectionView.radianceViewProj*vec4f(P,1.0);
@@ -67,7 +68,7 @@ fn reflectionHitColour(word:u32)->u32{
  if(word==NO_INDEX||(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.plain}u)==0u){return 0u;}
  return reflectionColourPack(max(stVec3(word+${TRACED_MATERIAL_AT.diffuse}u),stVec3(word+${TRACED_MATERIAL_AT.specular}u)-vec3f(0.04)));
 }
-/** Whether the forward sun reaches the point at of normal N, from the eye. */
+/** Whether the forward sun reaches the point at of normal N, from the eye: no object is in between, one the culling leaves out neither, for the mirror's ray met it all the same. */
 fn reflectionHitInSun(at:vec3f,N:vec3f)->bool{
  let rank=directLights.forwardRank;
  if(rank==0u){return false;}
@@ -78,7 +79,7 @@ fn reflectionHitInSun(at:vec3f,N:vec3f)->bool{
  if(hasLightPattern(sun)){return false;}
  if(!castsShadow(sun)){return true;}
  let start=at+N*max(1.0e-3,1.0e-4*length(at));
- let met=stTrace(StRay(start,toward,0.0,max(reflectionView.march.w,stParams.cullRadius),ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT));
+ let met=stTrace(StRay(start,toward,0.0,max(reflectionView.march.w,stParams.cullRadius),ST_SHADOW|ST_ANY_HIT|ST_SKIP_TRANSLUCENT|ST_MEET_CULLED));
  return !met.hit&&stComplete;
 }
 /** The bits of the record of hit, met at the world's point P: its base colour and whether the sun reaches it, none for an object that may hold an imprint nor for a point the screen shows. */
