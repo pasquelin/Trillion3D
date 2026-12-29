@@ -27,6 +27,8 @@ export type AssemblyHooks = {
   named?: () => readonly Object3D[]
   /** The camera the world draws from now: a world's camera may be another at each frame. */
   camera?: () => Camera
+  /** Whether the meshes land in the order they are read (a reference's world, #1573). */
+  inOrder?: () => boolean
 }
 
 /** What the assemblies read of the world: its batches, whether a mesh is shown, the rows they

@@ -7,12 +7,13 @@ import {
 } from '../../gpu/core/computeBindings.ts'
 import { hasTextureFormatsTier2 } from '../../gpu/core/textureFormatsTier.ts'
 import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
-import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { programSwapped, type LandingGate } from '../deferred/compileLedger.ts'
 import { ProgramSet } from '../deferred/programSet.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES, ALLOCATE_SHADER, LISTS_SHADER } from './allocateWgsl.ts'
+import { ALLOCATE_ORDERED_SHADER, SETTLE_ENTRY } from './allocateOrderedWgsl.ts'
 import { CLIP_BLOCKS_BYTES } from './clipmapBlock.ts'
 import { COMPOSE_ENTRY, composeShader } from './composeWgsl.ts'
 import { COVERAGE_ENTRY, coverageShader } from './coverageWgsl.ts'
@@ -177,8 +178,8 @@ const stagesOf = (
   constants?: Record<string, number>,
 ) => startedComputeStagesOver(device, `${LABEL} ${label}`, groups, code, entries, constants)
 
-/** The stages of every pass but the object grid's. */
-function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) {
+/** The stages of every pass but the object grid's; `ordered`, the pages are given in the order of their tiles. */
+function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean, ordered: boolean) {
   const stages = stagesOf.bind(null, device)
   return {
     cull: stages('culling to clipmaps', [layouts.scene, layouts.cull], CULL_CLIPMAP_SHADER, [
@@ -188,9 +189,12 @@ function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) 
     grid: stages('culling grid', [layouts.scene, layouts.grid], CULL_GRID_SHADER, [
       CULL_ENTRIES.grid,
     ]),
-    allocate: stages('page allocation', [layouts.scene, layouts.allocate], ALLOCATE_SHADER, [
-      ALLOCATE_ENTRIES.allocate,
-    ]),
+    allocate: stages(
+      'page allocation',
+      [layouts.scene, layouts.allocate],
+      ordered ? ALLOCATE_ORDERED_SHADER : ALLOCATE_SHADER,
+      ordered ? [ALLOCATE_ENTRIES.allocate, SETTLE_ENTRY] : [ALLOCATE_ENTRIES.allocate],
+    ),
     lists: stages(
       'page lists',
       [layouts.lists],
@@ -218,10 +222,10 @@ function passStages(device: GPUDevice, layouts: PassLayouts, textured: boolean) 
 /** The passes' layouts and compiled stages; every stage of every pass is one set to the ledger
  *  (`ProgramSet`, `../deferred/compileLedger.ts` `programSwapped`), so an image drawn without the
  *  field while they compile is drawn again once they all land, not once a pass (`./scene.ts`). */
-function createGlobalPipelines(device: GPUDevice) {
+function createGlobalPipelines(device: GPUDevice, ordered: boolean) {
   const textured = hasTextureFormatsTier2(device)
   const layouts = passLayouts(device, textured)
-  const pipelines = passStages(device, layouts, textured)
+  const pipelines = passStages(device, layouts, textured, ordered)
   // Listed once, the object grid's stage added as it is made: the set walks the list at every image while a stage
   // compiles, allocating nothing.
   const programs = Object.values(pipelines).flatMap((set) => set.programs)
@@ -248,6 +252,8 @@ function createGlobalPipelines(device: GPUDevice) {
   return {
     layouts,
     pipelines,
+    /** Whether `settlePages` gives the pages after `allocatePages` marked them (`allocateOrderedWgsl.ts`). */
+    ordered,
     /** Starts compiling the object grid's stage, once. */
     wantObjectGrid() {
       gridStage()
@@ -266,9 +272,13 @@ function createGlobalPipelines(device: GPUDevice) {
   }
 }
 
-/** The passes' layouts and stages on `device`, made once a device (`oncePerDevice`): started with what no frame waits for where
+const pipelinesByOrder = oncePerDeviceKey(createGlobalPipelines)
+
+/** The passes' layouts and stages on `device`, made once a device (`oncePerDeviceKey`), those of a reference, whose pages are given
+ *  in the order of their tiles (`ordered`, #1573), beside a play's: started with what no frame waits for where
  *  the session's scene will be one of fields (`./frame.ts` `startDistanceFieldPrograms`), else by its scene's
  *  making; every scene of the device's finds them, compiled or compiling. */
-export const globalPipelinesOf = oncePerDevice(createGlobalPipelines)
+export const globalPipelinesOf = (device: GPUDevice, ordered = false) =>
+  pipelinesByOrder(device, ordered)
 
 export type GlobalPipelines = ReturnType<typeof createGlobalPipelines>
