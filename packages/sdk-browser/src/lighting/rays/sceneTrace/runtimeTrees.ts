@@ -68,6 +68,21 @@ const flagsOf = ({ roots, asks: [twoSided, masked, translucent, sky] }: PlacedTr
 /** The trees of a cut whose roots place none: read only, never kept. */
 const NO_TREES: readonly RuntimeTree[] = []
 
+/** One root more, or less (`by`), places `tree` and asks `asks` of it. */
+function count(tree: PlacedTree, asks: number, by: 1 | -1) {
+  tree.roots += by
+  ASKED.forEach((bit, k) => void (asks & bit && (tree.asks[k] += by)))
+}
+
+/** The trees `placed` holds, as the table reads them. */
+const listed = (placed: ReadonlyMap<RayTracingTree, PlacedTree>): RuntimeTree[] =>
+  Array.from(placed, ([tree, held]) => ({
+    mesh: held.mesh,
+    primitive: held.primitive,
+    flags: flagsOf(held),
+    tree,
+  }))
+
 /**
  * THE TREES OF THE RUN-TIME PRIMITIVES THE CUT'S ROOTS PLACE, each once, counted by the roots that place it: a root that joins,
  * leaves or is written is read alone (`createLookedRanks`), every one where a surface was written.
@@ -81,10 +96,6 @@ export function createPlacedTrees() {
     surfaces = -1,
     named = -1,
     list: readonly TracedRoot[] | undefined
-  const count = (tree: PlacedTree, asks: number, by: 1 | -1) => {
-    tree.roots += by
-    ASKED.forEach((bit, k) => void (asks & bit && (tree.asks[k] += by)))
-  }
   const forget = (rank: number) => {
     const tree = trees[rank],
       held = tree && placed.get(tree)
@@ -126,11 +137,6 @@ export function createPlacedTrees() {
     looked(roots, roots.length, index, revision !== surfaces, (rank) => read(roots[rank], rank))
     surfaces = revision
     if (!placed.size) return NO_TREES
-    return Array.from(placed, ([tree, held]) => ({
-      mesh: held.mesh,
-      primitive: held.primitive,
-      flags: flagsOf(held),
-      tree,
-    }))
+    return listed(placed)
   }
 }

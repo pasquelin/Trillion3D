@@ -27,8 +27,11 @@ import { toHalf } from '../../../../math/src/float/half.ts'
 
 /** The objects of a runtime's cut that cast body shadows, as last read. */
 interface Scan {
-  scanned: { roots: unknown; length: number; epoch: number; switches: number } | undefined
+  scanned:
+    { roots: unknown; length: number; epoch: number; switches: number; left: number } | undefined
   objects: CapsuleObject[]
+  /** The root each of `objects` was read of. */
+  owners: { readonly left?: boolean }[]
   /** The frame's sources of the passes, written over at each ask (`capsuleSourcesOf`). */
   readonly sources: { -readonly [K in keyof CapsuleSources]: CapsuleSources[K] }
   /** The skeleton and body list the rest bodies were made for, by node. */
@@ -49,6 +52,7 @@ function scanOf(rt: object): Scan {
       (s = {
         scanned: undefined,
         objects: [],
+        owners: [],
         sources: { depth: undefined as never, flags: undefined as never, gate: undefined as never },
         bodies: new WeakMap(),
       }),
@@ -57,7 +61,7 @@ function scanOf(rt: object): Scan {
 }
 
 /** The objects of the cut whose nodes cast a body shadow, read again when the roots — their list, their count, the roots
- *  their ranks name (`ranksEpoch`, which a compaction of the ranks moves) — or any node's switches moved. */
+ *  their ranks name (`ranksEpoch`, which a compaction of the ranks moves), how many were let go for good — or any node's switches moved. */
 export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readonly CapsuleObject[] {
   const h = scanOf(rt)
   const roots = rt.layout.selectionRoots,
@@ -71,13 +75,15 @@ export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readon
     last.epoch === epoch &&
     last.switches === switches
   // Where roots alone joined, they alone are read.
-  const from = stands ? last.length : 0
-  if (stands && from === roots.length) return h.objects
-  h.scanned = { roots, length: roots.length, epoch, switches }
-  const objects: CapsuleObject[] = []
+  const from = stands ? last.length : 0,
+    left = rt.layout.rootsLeft
+  if (stands && from === roots.length && last.left === left) return h.objects
+  h.scanned = { roots, length: roots.length, epoch, switches, left }
+  const objects: CapsuleObject[] = [],
+    owners: Scan['owners'] = []
   for (let rank = from; rank < roots.length; rank++) {
     const node = rootSource(roots[rank])
-    if (!node || !objectHoldsSwitches(node)) continue
+    if (!node || roots[rank].left || !objectHoldsSwitches(node)) continue
     const s = switchesOfObject(node)
     // An object that casts an indirect shadow needs no capsule when its mesh has a distance field (`capsuleIndirectFactors`).
     if (!(s.castCapsuleDirectShadow && s.shadowCapsules.length) && !s.castCapsuleIndirectShadow)
@@ -93,6 +99,7 @@ export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readon
           made: restBodiesOf(s.shadowCapsules, skeleton),
         }),
       )
+    owners.push(roots[rank])
     objects.push({
       bodies: rest.made,
       skeleton,
@@ -103,10 +110,16 @@ export function capsuleObjectsOf(rt: Pick<WebgpuPagesRuntime, 'layout'>): readon
       minVisibilityHalf: toHalf(minVisibilityOf(s.capsuleIndirectShadowMinVisibility)),
     })
   }
-  // Another list where one came: its readers tell it by what it is.
-  if (!from) h.objects = objects
-  else if (objects.length) h.objects = [...h.objects, ...objects]
-  return h.objects
+  return listed(h, from > 0, objects, owners)
+}
+
+/** The objects `h` holds — where it is `kept`, but those of the roots let go for good — and `objects` after them, each read of
+ *  its root in `owners`: another list where one came or left, its readers tell it by what it is. */
+function listed(h: Scan, kept: boolean, objects: CapsuleObject[], owners: Scan['owners']) {
+  const stay = h.owners.map(({ left }) => kept && !left)
+  if (kept && !objects.length && stay.every(Boolean)) return h.objects
+  h.owners = [...h.owners.filter((_, k) => stay[k]), ...owners]
+  return (h.objects = [...h.objects.filter((_, k) => stay[k]), ...objects])
 }
 
 /** The view's body shadow settings, read for the image: read again only where a setting was

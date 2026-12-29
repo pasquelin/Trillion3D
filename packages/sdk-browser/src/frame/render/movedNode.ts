@@ -70,6 +70,21 @@ function linkBehind(held: BySlot, from: number, slots: number) {
   }
 }
 
+/** Entry `i` of the list `index` was built of draws nothing any more: out of its node's list, its source let go. */
+export function forgetEntry({ held }: NodeIndex, i: number) {
+  const node = held?.nodes[i]
+  if (!held || !node) return
+  const { first, next, nodes } = held
+  nodes[i] = undefined
+  let at = first[node.index] - 1
+  if (at === i) first[node.index] = next[i]
+  else {
+    while (at >= 0 && next[at] !== i + 1) at = next[at] - 1
+    if (at >= 0) next[at] = next[i]
+  }
+  next[i] = 0
+}
+
 /** The entries read into `held.nodes` linked, each into its node's list, in rank order. A slot held
  *  by another node is given to this one: a node destroyed, its slot taken. */
 function link(held: BySlot, slots: number) {

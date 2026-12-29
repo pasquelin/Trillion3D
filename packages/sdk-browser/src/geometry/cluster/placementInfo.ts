@@ -76,6 +76,8 @@ interface InfoTables {
   outputsUsed: number
   /** The first placements whose results are laid out: a compaction leaves none. */
   laid: number
+  /** Where the placements that deform no more held their results: one that deforms again takes them back. */
+  readonly spare: Map<number, number>
   dirty: ReturnType<typeof createChangedRuns>
   outputsDirty: boolean
   grown: boolean
@@ -148,31 +150,49 @@ const make = (s: InfoTables, rank: number) => {
 /** Scratch: a copy's centre. */
 const centre = new Float64Array(3)
 
-/** The deformed results of the placements from `from` on laid out behind the others', two words a page, the placements that
- *  deform none holding none: from 0, those of every placement again. */
+/** The deformed results of placement `rank` as its source says them, two words a page: laid out behind the others' where it
+ *  held none, where it last held them if it did once (`spare`); one that deforms none holds none. */
+const layResults = (s: InfoTables, rank: number) => {
+  const { source, outputsBase, spare } = s,
+    list = source.outputs(rank),
+    held = outputsBase[rank]
+  if (!list?.some(Boolean)) {
+    if (held >= 0) spare.set(rank, held)
+    outputsBase[rank] = -1
+    return
+  }
+  const pages = source.pageCount(rank)
+  let base = held >= 0 ? held : (spare.get(rank) ?? -1)
+  if (base < 0) {
+    base = s.outputsUsed
+    s.outputsUsed += 2 * pages
+    s.outputs = resized(s.outputs, s.outputsUsed)
+    s.outputsDirty = true
+  }
+  if (spare.size) spare.delete(rank)
+  outputsBase[rank] = base
+  for (let page = 0; page < pages; page++) {
+    const at = base + 2 * page,
+      count = deformCountWord(list[page]),
+      output = deformOutputWord(list[page])
+    if (s.outputs[at] === count && s.outputs[at + 1] === output) continue
+    s.outputs[at] = count
+    s.outputs[at + 1] = output
+    s.outputsDirty = true
+  }
+}
+
+/** The deformed results of the placements from `from` on laid out behind the others' (`layResults`): from 0, those of every
+ *  placement again. */
 const layOutputs = (s: InfoTables, placements: number, from = 0) => {
-  const { source, outputsBase } = s,
-    held = from ? s.outputsUsed : 0
-  let used = held
-  for (let rank = from; rank < placements; rank++) {
-    const list = source.outputs(rank)
-    outputsBase[rank] = list?.some(Boolean) ? used : -1
-    if (outputsBase[rank] >= 0) used += 2 * source.pageCount(rank)
+  if (!from) {
+    s.outputsUsed = 0
+    s.outputsDirty = true
+    s.spare.clear()
   }
-  s.outputs = resized(s.outputs, used)
-  const { outputs } = s
-  for (let rank = from; rank < placements; rank++) {
-    const list = source.outputs(rank),
-      base = outputsBase[rank]
-    if (base < 0) continue
-    for (let page = 0; page < source.pageCount(rank); page++) {
-      outputs[base + 2 * page] = deformCountWord(list?.[page])
-      outputs[base + 2 * page + 1] = deformOutputWord(list?.[page])
-    }
-  }
-  s.outputsUsed = used
+  s.outputsBase.fill(-1, from, placements)
+  for (let rank = from; rank < placements; rank++) layResults(s, rank)
   s.laid = placements
-  s.outputsDirty ||= !from || used > held
 }
 /** The records of the placements from `from` on marked to be made again. */
 const markRange = (s: InfoTables, placements: number, from = 0) => {
@@ -278,6 +298,7 @@ export function createPlacementInfo() {
     outputsBase: new Int32Array(1).fill(-1),
     outputsUsed: 0,
     laid: 0,
+    spare: new Map(),
     dirty: createChangedRuns(),
     outputsDirty: true,
     grown: true,
@@ -292,6 +313,7 @@ export function createPlacementInfo() {
     /** Placement `rank` made or changed: its record is made again and sent at the next flush. */
     mark(rank: number) {
       fit(s, rank + 1)
+      if (rank < s.laid) layResults(s, rank)
       s.dirty.mark(rank)
     },
     /** The placements `[0, placements)` all made again, their results laid out again. */

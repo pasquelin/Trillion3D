@@ -10,6 +10,7 @@ import {
   objectOffsetRow,
   switchesOfObject,
 } from '../../geometry/rows/page/offsetRow.ts'
+import { ANY_RANK, rootsRevision, writtenRank } from '../../geometry/selection/rootsRevision.ts'
 import { placementCell } from '../../geometry/partition/rowCells.ts'
 import type { GraphRasters } from '../../materials/graph/graphRasters.ts'
 import { wpoProgramOf } from '../../materials/graph/wpoProgram.ts'
@@ -101,6 +102,8 @@ interface Scanned {
   revision: number
   switches: number
   rasters: GraphRasters
+  /** The root writes followed (`rootsRevision`). */
+  writes: number
 }
 const scanned = new WeakMap<object, Scanned>()
 
@@ -129,6 +132,7 @@ function staleFrom(rt: WebgpuPagesRuntime, epoch: number) {
     revision,
     switches,
     rasters,
+    writes: from ? last!.writes : rootsRevision(),
   })
   return from
 }
@@ -149,6 +153,9 @@ export function offsetsMoved(rt: WebgpuPagesRuntime, pages: readonly PageRec[]) 
 export function followOffsets(rt: WebgpuPagesRuntime) {
   const from = staleFrom(rt, rt.vis.materialTable.offsetEpoch)
   if (!from || from < rt.layout.selectionRoots.length) readRoots(rt, from)
+  if (from) followWritten(rt)
+  // What those reads wrote themselves is no change to follow.
+  scanned.get(rt.vis.rootOffsets)!.writes = rootsRevision()
   for (const rank of rt.vis.rootOffsets.always())
     if (!(rt.lights.mobility.words[rank] & MOBILITY_SHADOWLESS)) noteDeformed(rt, rank, 0)
 }
@@ -167,53 +174,103 @@ function switchesOfRoot(root: ClusterRoot<PageRec>, node: Object3D | undefined) 
  *  into its own field): its row carries the order, which the coplanar layers read (`../../placement/coplanar/`). */
 const ordered = (node: Object3D | undefined) => (node?.renderOrder ?? 0) !== 0
 
-/** Reads the roots from rank `from` on: which wear an offset the session holds, their reach, the bits of their objects
- *  and the words of their rows — those of a root whose words changed written again. */
-function readRoots(rt: WebgpuPagesRuntime, from: number) {
-  const { rootOffsets: held, rasters, materialTable } = rt.vis,
-    { viewHidden } = rt.layout,
-    roots = rt.layout.selectionRoots,
-    epoch = materialTable.offsetEpoch
-  for (let rank = from; rank < roots.length; rank++) {
-    const root = roots[rank]!,
-      facts = factsOf(root.pages, epoch, rasters)
-    const node = rootSource(root),
-      switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
-    // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
-    // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its light groups, takes no
-    // tyre mark, what its views see of it), its marked depth — a node that holds no switch has none of them —, its
-    // order (`ordered`), or that a body that moves carries it (`carriedByMovingBody`): it takes no tyre mark.
-    const carried = carriedByMovingBody(node)
-    const row =
-      facts ||
-      switches?.shadowCache === 'always' ||
-      (switches && (objectBits(switches) !== 0 || switches.renderMarkedDepth)) ||
-      ordered(node) ||
-      carried
-        ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches, carried)
-        : undefined
-    // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own
-    // switch off, no surface always evaluating, they do not.
-    const reaches = !!facts && (row!.evaluate || row!.always)
-    const grew = holdOffsetReach(rt, rank, reaches ? facts.most / smallestScale(root) : 0)
-    const changed = held.hold(rank, row)
-    // What its views see of it: the roots they may not draw follow it (`hiddenFromViews`); a bit already so changes nothing.
-    viewHidden.setViewed(rank, ((row?.bits ?? 0) & OBJECT_VIEW_BITS) !== 0)
-    // The words of its clusters changed — the switches of its object are its placement's record —,
-    // or its reach: no pose moved.
-    if (changed) {
-      rt.layout.clusters.placementInfo.mark(rank)
-      // The shadow raster reads the object's switches in the placement's mobility words.
-      rt.lights.mobility.touch(rank)
-      // Its order decides which of the placements lying in one plane with it shows.
-      rt.vis.coplanar?.looked(rank)
-    }
-    if (grew || changed) markRootEntries(rt, root, 0, root.pages.length - 1)
+/** Whether root `rank`, written, may say otherwise of its offsets: its reach follows its scale, and a body that moves carries it
+ *  or no more (`carriedByMovingBody`). */
+function saysOtherwise(rt: WebgpuPagesRuntime, rank: number) {
+  const root = rt.layout.selectionRoots[rank],
+    row = rt.vis.rootOffsets.rowOf(rank)
+  if (!root || root.left) return !!row
+  if (row?.most) return true
+  const node = rootSource(root)
+  if (node === carriedNode.node) return carriedNode.carried !== !!row?.carried
+  carriedNode.node = node
+  carriedNode.carried = carriedByMovingBody(node)
+  return carriedNode.carried !== !!row?.carried
+}
+/** The last node `saysOtherwise` asked of: an instanced mesh's roots, written together, ask once. */
+const carriedNode: { node: Object3D | undefined; carried: boolean } = {
+  node: undefined,
+  carried: false,
+}
+
+/** The roots written since the last image that may say otherwise of their offsets, read again. */
+function followWritten(rt: WebgpuPagesRuntime) {
+  const last = scanned.get(rt.vis.rootOffsets)!,
+    to = rootsRevision()
+  if (last.writes === to) return
+  let read = false
+  const look = (rank: number) => {
+    if (!saysOtherwise(rt, rank)) return
+    readRoot(rt, rank)
+    read = true
   }
-  // The roots the session no longer holds keep no row.
-  held.shrink(roots.length)
-  viewHidden.trim(roots.length)
-  // The transparent items carry the same words in their records.
+  for (let write = last.writes; write < to; write++) {
+    const rank = writtenRank(write)
+    if (rank !== ANY_RANK) {
+      look(rank)
+      continue
+    }
+    // A write no longer kept, or one that names no root: every root is looked at.
+    for (let each = 0; each < rt.layout.selectionRoots.length; each++) look(each)
+    break
+  }
+  carriedNode.node = undefined
+  if (read) followBlendRecords(rt)
+}
+
+/** The transparent items carry the words of their roots in their records. */
+function followBlendRecords(rt: WebgpuPagesRuntime) {
   const { blendState, gpu } = rt
   if (gpu.device && blendState.blendGpu.length) followBlendScene(rt, gpu.device)
+}
+
+/** Reads root `rank`: whether it wears an offset the session holds, its reach, the bits of its object
+ *  and the words of its row, written again where they changed. One let go for good says nothing. */
+function readRoot(rt: WebgpuPagesRuntime, rank: number) {
+  const { rootOffsets: held, rasters, materialTable } = rt.vis,
+    { viewHidden, selectionRoots: roots } = rt.layout
+  const root = roots[rank]!,
+    facts = root.left ? undefined : factsOf(root.pages, materialTable.offsetEpoch, rasters)
+  const node = root.left ? undefined : rootSource(root),
+    switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
+  // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
+  // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its light groups, takes no
+  // tyre mark, what its views see of it), its marked depth — a node that holds no switch has none of them —, its
+  // order (`ordered`), or that a body that moves carries it (`carriedByMovingBody`): it takes no tyre mark.
+  const carried = carriedByMovingBody(node)
+  const row =
+    facts ||
+    switches?.shadowCache === 'always' ||
+    (switches && (objectBits(switches) !== 0 || switches.renderMarkedDepth)) ||
+    ordered(node) ||
+    carried
+      ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches, carried)
+      : undefined
+  // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own
+  // switch off, no surface always evaluating, they do not.
+  const reaches = !!facts && (row!.evaluate || row!.always)
+  const grew = holdOffsetReach(rt, rank, reaches ? facts.most / smallestScale(root) : 0)
+  const changed = held.hold(rank, row)
+  // What its views see of it: the roots they may not draw follow it (`hiddenFromViews`); a bit already so changes nothing.
+  viewHidden.setViewed(rank, ((row?.bits ?? 0) & OBJECT_VIEW_BITS) !== 0)
+  // The words of its clusters changed — the switches of its object are its placement's record —,
+  // or its reach: no pose moved.
+  if (changed) {
+    rt.layout.clusters.placementInfo.mark(rank)
+    // The shadow raster reads the object's switches in the placement's mobility words.
+    rt.lights.mobility.touch(rank)
+    // Its order decides which of the placements lying in one plane with it shows.
+    rt.vis.coplanar?.looked(rank)
+  }
+  if (grew || changed) markRootEntries(rt, root, 0, root.pages.length - 1)
+}
+
+/** Reads the roots from rank `from` on (`readRoot`). */
+function readRoots(rt: WebgpuPagesRuntime, from: number) {
+  const { length } = rt.layout.selectionRoots
+  for (let rank = from; rank < length; rank++) readRoot(rt, rank)
+  // The roots the session no longer holds keep no row.
+  rt.vis.rootOffsets.shrink(length)
+  rt.layout.viewHidden.trim(length)
+  followBlendRecords(rt)
 }

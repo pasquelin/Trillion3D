@@ -27,7 +27,7 @@ test('a root that joins is read alone, and gives another list only where its obj
     }
   }
   const roots = [rootOf(true), rootOf(false)]
-  const layout = { selectionRoots: roots, ranksEpoch: 0 }
+  const layout = { selectionRoots: roots, ranksEpoch: 0, rootsLeft: 0 }
   const rt = { layout } as never
   const objects = () => capsuleObjectsOf(rt)
   const first = objects()
@@ -46,7 +46,14 @@ test('a root that joins is read alone, and gives another list only where its obj
   )
   assert.notEqual(objects(), first)
   assert.equal(reads, 2 * alone, 'each joined root alone')
+  // One let go for good casts no more, before any compaction, a root joining or not.
+  Object.assign(roots[0], { left: true })
+  layout.rootsLeft++
+  assert.deepEqual(
+    objects().map(({ node }) => node),
+    [roots[3].node],
+  )
   layout.ranksEpoch++
   roots.length = 1
-  assert.equal(objects().length, 1)
+  assert.equal(objects().length, 0)
 })

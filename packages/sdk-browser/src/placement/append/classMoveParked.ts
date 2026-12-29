@@ -24,6 +24,7 @@ import { rootBlends } from '../../geometry/selection/collectBlend.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { forgetRowRoots, rootsOfRows } from '../update.ts'
 import { settleRoot } from '../hidden.ts'
+import { forgetEntry } from '../../frame/render/movedNode.ts'
 import { flipWorld, updateWebgpuPlacements } from '../webgpuPlacements.ts'
 import { handOverComposed } from '../compose/gpuCompose.ts'
 import { noteKeyRecord } from '../../blend/keyRecords.ts'
@@ -146,6 +147,7 @@ function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'ro
   for (const rank of items) {
     const item = rt.blendState.blendGpu[rank]
     item.left = true
+    forgetEntry(rt.blendState.blendIndex, rank)
     item.pageBox = item.worldBox = item.bounds = undefined
     if (item.copy) item.copy.localBox = undefined
   }
@@ -157,6 +159,7 @@ function letGoForGood(rt: WebgpuPagesRuntime, { roots, items }: Pick<Parked, 'ro
     root.worn = undefined
     root.localBox = undefined
     rootWritten(rank)
+    forgetEntry(rt.layout.rootIndex, rank)
     if (!root.left) rt.layout.rootsLeft++
     root.left = true
     // Its records are its primitive's, let go once: thousands of placements of thousands of pages

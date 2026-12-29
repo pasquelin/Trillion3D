@@ -135,6 +135,37 @@ function listNamed(
   sortFirst(listed.list, listed.count)
 }
 
+/** `item`, read from `owners`, out of `chains`, `last`, read from `lastOwners`, taking its number. */
+function leave(
+  chains: Chains,
+  item: number,
+  owners: readonly number[],
+  last: number,
+  lastOwners: readonly number[],
+) {
+  for (const owner of owners) unlink(chains, item, owner)
+  if (last === item) return
+  for (const owner of lastOwners) {
+    const moved = linkOf(chains, last, owner)
+    if (moved >= 0) chains.item[moved] = item
+  }
+}
+
+/** `item` in `chains` read from `owners`, no more from those of `before` that are none of them. */
+function hand(chains: Chains, item: number, before: readonly number[], owners: readonly number[]) {
+  for (const owner of before) if (!owners.includes(owner)) unlink(chains, item, owner)
+  for (const owner of owners)
+    if (owner >= 0 && linkOf(chains, item, owner) < 0) link(chains, item, owner)
+}
+
+/** The item of `chains` read from `owner` that `is` tells, -1 for none. */
+function itemRead(chains: Chains, owner: number, is: (item: number) => boolean) {
+  if (owner < 0 || owner >= chains.first.length) return -1
+  let held = chains.first[owner]
+  while (held >= 0 && !is(chains.item[held])) held = chains.next[held]
+  return held < 0 ? -1 : chains.item[held]
+}
+
 /** What a reader keeps to list the items its writes name. */
 export function createWrittenItems() {
   const chains = createChains()
@@ -159,27 +190,16 @@ export function createWrittenItems() {
      *  the chains, where they stand, still hold every item. */
     lost(item: number, owners: readonly number[], last: number, lastOwners: readonly number[]) {
       if (indexed < 0) return
-      for (const owner of owners) unlink(chains, item, owner)
-      if (last !== item)
-        for (const owner of lastOwners) {
-          const moved = linkOf(chains, last, owner)
-          if (moved >= 0) chains.item[moved] = item
-        }
+      leave(chains, item, owners, last, lastOwners)
       indexed--
     },
     /** `item` is read from `owners` from now, no more from those of `before` that are none of them. */
     handed(item: number, before: readonly number[], owners: readonly number[]) {
-      if (indexed < 0) return
-      for (const owner of before) if (!owners.includes(owner)) unlink(chains, item, owner)
-      for (const owner of owners)
-        if (owner >= 0 && linkOf(chains, item, owner) < 0) link(chains, item, owner)
+      if (indexed >= 0) hand(chains, item, before, owners)
     },
     /** The item read from `owner` that `is` tells, -1 where the chains hold none. */
     itemOf(owner: number, is: (item: number) => boolean) {
-      if (indexed < 0 || owner < 0 || owner >= chains.first.length) return -1
-      let held = chains.first[owner]
-      while (held >= 0 && !is(chains.item[held])) held = chains.next[held]
-      return held < 0 ? -1 : chains.item[held]
+      return indexed < 0 ? -1 : itemRead(chains, owner, is)
     },
     /** Lists the `count` items the writes `from` to `to`, less one, name, `eachOwner` naming each
      *  one's owners where the chains are made again; false where the poll of them all is due: no

@@ -10,8 +10,10 @@ import { packClusterSpheres } from '../../lighting/shadows/casters/spheres.fixtu
 import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
+import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { followOffsets } from '../../frame/render/offsetReach.ts'
 import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { MOBILITY_SHADOWLESS } from '../../lighting/shadows/mobilityBits.ts'
@@ -133,6 +135,27 @@ test('a root that joins has its offsets read alone', () => {
   followOffsets(rt)
   assert.ok(rt.vis.rootOffsets.rowOf(1), 'the root that joined holds a row')
   assert.equal(read, 0, 'the other is not read again')
+})
+
+test('a root written follows its scale, the body that carries it and its leaving, no other root joining', () => {
+  const { rt, root, node } = offsetRoot(sway)
+  followOffsets(rt)
+  assert.equal(root.reach, 2)
+  root.world.elements.set([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5])
+  rootWritten(0)
+  followOffsets(rt)
+  assert.equal(root.reach, 4, 'in its own units')
+  assert.ok(!rt.vis.rootOffsets.rowOf(0)!.carried)
+  const body = object.group()
+  body.physics = { type: 'dynamic', shape: { type: 'box', halfExtents: [1, 1, 1] } }
+  body.add(node)
+  rootWritten(0)
+  followOffsets(rt)
+  assert.ok(rt.vis.rootOffsets.rowOf(0)!.carried, 'carried by a body')
+  Object.assign(root, { left: true })
+  rootWritten(0)
+  followOffsets(rt)
+  assert.equal(rt.vis.rootOffsets.rowOf(0), undefined, 'one let go for good holds no row')
 })
 
 test('the object’s switches decide: off it reaches nothing; only `always` is declared to the scheduler', () => {
