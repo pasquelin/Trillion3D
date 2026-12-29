@@ -21,8 +21,8 @@ the manifest's `distanceFields` section.
 - `distanceFields.bin` also holds one field per HLOD cell whose layer allows one
   (`layers[].allowDistanceField`, [HLOD](hlod.md#hlod)), built from the level-0 triangles of all the
   cell's actors together, in world space. Its voxel is the same on every axis: the longest axis of the
-  cell sets it, a flat cell does not hold more bricks along its height. A cell whose sphere exceeds `meshFieldMaxObjectRadius` (100 000 cm) is
-  left out at run time. Version 2 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
+  cell sets it, so a flat cell holds no more bricks along its height. A cell whose sphere exceeds
+  `meshFieldMaxObjectRadius` (100 000 cm) is left out at run time. Version 4 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
 
 ```json
 {
