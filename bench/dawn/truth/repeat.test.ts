@@ -98,6 +98,8 @@ test('run.ts is handed an absolute truth folder: it runs from the repository roo
   assert.equal(dir, resolve('out', 'idle-1'))
   assert.deepEqual(args.slice(1, 4), ['page', '--scenario', 's'])
   assert.equal(args.at(-1), '--dirty')
+  const file = drawArgs({ ...options, scenario: join('out', 'views.json') }, 'out')
+  assert.equal(file[file.indexOf('--scenario') + 1], resolve('out', 'views.json'), 'its file too')
 })
 
 test('a scenario given as a file names its folder by its own name, never by its path', () => {

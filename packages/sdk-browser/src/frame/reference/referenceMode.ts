@@ -33,7 +33,8 @@ export type ReferenceOptions =
       /** Samples per pixel and axis, a power of two: the image is the mean of `factor²` frames.
        *  @defaultValue 8 */
       factor?: number
-      /** The most frames a capture draws waiting for the view to hold. @defaultValue 600 */
+      /** The most frames a capture draws waiting for the view to hold, two at least: it holds once two
+       *  running say so. @defaultValue 600 */
       holdFrames?: number
       /** The most seconds a capture waits for the view to hold. @defaultValue 60 */
       holdSeconds?: number
@@ -76,14 +77,19 @@ export interface ExactModeKeep {
   keep(record: NonNullable<ExactMode['last']>): void
 }
 
-/** A whole number from 1 up (a power of two when `twos`), the default where none is asked; any
+/** A whole number from `least` up (a power of two when `twos`), the default where none is asked; any
  *  other is refused by name. */
-function count(asked: number | undefined, fallback: number, name: string, twos = false) {
+function count(
+  asked: number | undefined,
+  fallback: number,
+  name: string,
+  { least = 1, twos = false } = {},
+) {
   if (asked === undefined) return fallback
-  if (!Number.isInteger(asked) || asked < 1 || (twos && (asked & (asked - 1)) !== 0))
+  if (!Number.isInteger(asked) || asked < least || (twos && (asked & (asked - 1)) !== 0))
     throw new EngineError(
       'INVALID_REFERENCE',
-      `The reference's ${name} is a whole number from 1 up${twos ? ', a power of two' : ''}`,
+      `The reference's ${name} is a whole number from ${least} up${twos ? ', a power of two' : ''}`,
     )
   return asked
 }
@@ -99,12 +105,12 @@ function seconds(asked: number | undefined, fallback: number, name: string) {
 /** The mode `asked` describes, read only, and the keep its captures record by. */
 function createExactMode(asked: Exclude<ReferenceOptions, false>): ExactModeKeep {
   const given = typeof asked === 'object' ? asked : {}
-  const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', true)
+  const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', { twos: true })
   let last: ExactMode['last'] = null
   const mode: ExactMode = Object.freeze({
     factor,
     samples: factor * factor,
-    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames'),
+    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames', { least: 2 }),
     holdSeconds: seconds(given.holdSeconds, REFERENCE_DEFAULTS.holdSeconds, 'holdSeconds'),
     samplesSeconds: seconds(
       given.samplesSeconds,

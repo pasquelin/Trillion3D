@@ -85,7 +85,7 @@ samples' start or at a sample),
 temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on), `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
-not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
+not a power of two, a `holdFrames` below 2, seconds not above 0 — is refused when the world opens
 (`INVALID_REFERENCE`).
 
 A reference drawn twice on one machine is the same image, to the bit. Each of its frames, of the
@@ -97,7 +97,7 @@ Readbacks still in flight at the hold's `holdSeconds` refuse the capture as `REF
 at the samples' `samplesSeconds` as `REFERENCE_SAMPLE_NOT_DRAWN`. The hold begins the view's light
 again — its histories, the surface atlas, the probes and the world's distance field —, so a
 reference does not keep what the images before it left, and ends once two frames running hold the
-view: a `holdFrames` of 1 always refuses. A world opened in reference mode seats its meshes in the
+view. A world opened in reference mode seats its meshes in the
 order they were added and gives the pages of its light in one order, never in the order the device
 runs its threads: this costs a reference some time, and a play nothing. The bench's `--truth-from`
 prints the spread between its plays, the A/A spread a difference must pass, and

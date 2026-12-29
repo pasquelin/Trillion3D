@@ -120,13 +120,13 @@ export const processesBusy = (
 /** The machine's load: the 1-minute average and the processes past half a core. */
 const loadNow = () => `load ${loadavg()[0]!.toFixed(1)}, ${processesBusy()} processes busy`
 
-/** The command line of `run.ts` drawing the truth into `dir`, made absolute: `run.ts` runs from
- *  the repository's root, where a relative folder would name another. */
+/** The command line of `run.ts` drawing the truth into `dir`, made absolute, as a scenario given as
+ *  a file is: `run.ts` runs from the repository's root, where a relative path would name another. */
 export const drawArgs = (options: ReturnType<typeof repeatOptions>, dir: string) => [
   join(REPOSITORY_ROOT, 'bench/dawn/run.ts'),
   options.page,
   '--scenario',
-  options.scenario,
+  options.scenario.endsWith('.json') ? resolve(options.scenario) : options.scenario,
   '--truth',
   '--truth-dir',
   resolve(dir),
