@@ -16,6 +16,7 @@ import { stopped } from '../../frame/io/lost.ts'
 import { reportUncaught } from '../../session/thrown.ts'
 import { compactionOf } from '../ranks/compactSession.ts'
 import { growing } from './growthOf.ts'
+import { dropLeaving } from './leavingRoots.ts'
 
 /** THE GROWN CUT STARTED (`webgpuGrowth.ts`), at frame entry: the roots appended in place into a
  *  cut's room — the running one's, or one made beside it for fewer roots —, which join that very
@@ -57,6 +58,8 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
  *  roots let go for good come to outnumber those that stay (`compactionDue`). True when they wait
  *  in a cut's room for this image's adoption (`adoptGrownCut`). */
 export function startGrownCut(rt: WebgpuPagesRuntime) {
+  // Those left may fit where the device refused them beside those that left.
+  if (dropLeaving(rt)) rt.growth!.asked = true
   const due = compactionDue(rt)
   if (due) growing(rt)
   const growth = rt.growth
@@ -108,6 +111,7 @@ export function cutAhead(rt: WebgpuPagesRuntime) {
   const growth = rt.growth,
     cut = rt.run.gpuSelection
   if (!growth || growth.making || !cut || stopped(rt)) return growth?.making
+  dropLeaving(rt)
   const added = growth.roots.slice(growth.appended)
   const lacking = lacksWorldRows(rt.context, cut)
   if (!added.length && !lacking) return undefined
@@ -204,6 +208,9 @@ function dropLanded(
  *  the running one, one at a time (`growth.making`): it takes the pool's residency at the swap
  *  (`../webgpuGrownCut.ts`), which lets the ranks of the roots it left out go. */
 async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<void> {
+  // One landed over roots let go since goes first: they leave the wait before this one packs it.
+  if (growth.leaving) dropLanded(rt, growth)
+  dropLeaving(rt)
   const kept = rt.layout.selectionRoots.filter((root) => !root.left),
     roots = [...kept, ...growth.roots]
   // A cut made for other roots, landed but never adopted, is no cut this one can wait for: its

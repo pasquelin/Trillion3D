@@ -298,6 +298,18 @@ export function widenCutOrder(order: CutOrder, mesh: Mesh) {
   }
   return order
 }
+/** The own cut of a mesh whose stand-in was asked, `quick`, `shown` once landed: what `quick` answered
+ *  where the store kept it (`../../geometry/work/task.ts`, `runCut`), else what `cut` makes in turn. */
+async function ownCut(
+  state: CutsState,
+  order: CutOrder,
+  { quick, shown }: { quick?: Promise<RuntimePrimitive | null>; shown?: Promise<Cut | null> },
+  cut: () => Promise<RuntimePrimitive>,
+) {
+  const kept = await quick
+  return kept && kept.standIn === undefined ? kept : afterStandIns(state, order, shown, cut)
+}
+
 /** What `mesh`, of the content that `pending` cuts, draws of it: the workers see where every mesh
  *  of it stands. Never a stand-in let go — its last mesh left before its cut landed —: the cut,
  *  awaited, ranked as any other as nothing draws the mesh any more; that cut failed, the stand-in
@@ -338,15 +350,17 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
   }
   const order = widenCutOrder({ view: state.view }, mesh)
   const bytes = packed ?? packDrawn(drawn, blended, levels)
-  // A large static surface shows its stand-in first.
-  const shown =
+  // A large static surface shows its stand-in first, or its own cut at once where the store kept it.
+  const quick =
     sharedTriangles(bytes) >= STAND_IN_TRIANGLES
-      ? cutRuntimePrimitive(bytes.slice(0), drawn, order, true).then(
-          (runtime) => newResource({ key: `${key}#standIn`, drawn, doubleSided }, runtime),
-          () => null,
-        )
+      ? cutRuntimePrimitive(bytes.slice(0), drawn, order, true).catch(() => null)
       : undefined
-  const cut: Promise<Cut | null> = afterStandIns(state, order, shown, () =>
+  const shown = quick?.then((runtime) =>
+    runtime?.standIn === undefined
+      ? null
+      : newResource({ key: `${key}#standIn`, drawn, doubleSided }, runtime),
+  )
+  const cut: Promise<Cut | null> = ownCut(state, order, { quick, shown }, () =>
     cutRuntimePrimitive(bytes, drawn, order),
   ).then(
     (runtime) => (
