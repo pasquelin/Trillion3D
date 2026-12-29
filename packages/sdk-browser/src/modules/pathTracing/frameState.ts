@@ -127,6 +127,7 @@ function stateOf(rt: WebgpuPagesRuntime): PathTracingState {
           size: [0, 0],
           scene: 0,
           poses: 0,
+          stirs: 0,
           lights: 0,
           camera: new Float64Array(32),
           sky: new Float64Array(0),

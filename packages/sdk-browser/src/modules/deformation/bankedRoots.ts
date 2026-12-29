@@ -69,7 +69,7 @@ function renumberBanked(
 }
 
 /** A track of the session's banks: its record's entry, and its mark, another at each image that poses it otherwise. */
-export type PlayedTrack = BankTrack & { readonly entry: number; readonly mark: number }
+export type PlayedTrack = BankTrack & { readonly entry: number; readonly poseMark: number }
 
 /** The record the rows of `banked` name now: that of the track of `tracks` it plays, its own, -1 for none; `undefined` for no banked root. */
 function namedOf(banked: BankedRoot | undefined, tracks: readonly { readonly entry: number }[]) {
@@ -130,7 +130,7 @@ export function createBankedRoots(
     /** How far the pages of root `rank` reach past their rest boxes this frame (`BankedRoot.reach`), 0 for a root that plays no
      *  track. */
     reachOf: (rank: number) => byRank[rank]?.reach ?? 0,
-    /** The track root `rank` plays this frame, `mark` another once it is posed otherwise; none while it plays none. */
+    /** The track root `rank` plays this frame, `poseMark` another once it is posed otherwise; none while it plays none. */
     trackOf(rank: number) {
       const reads = byRank[rank]?.reads ?? OWN
       return reads >= 0 ? t.tracks[reads] : undefined

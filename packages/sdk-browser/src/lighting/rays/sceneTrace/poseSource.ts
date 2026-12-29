@@ -4,7 +4,7 @@ import type { BankTrack } from '../../../../../sdk-core/src/scene/core/animation
 // What the writer of the poses (`sceneTracePoses.ts`) reads: the placements that may have one, where their poses come from and the room they take.
 
 /** A track a placement plays, and its mark, another once it is posed otherwise. */
-type PosedTrack = BankTrack & { readonly mark: number }
+type PosedTrack = BankTrack & { readonly poseMark: number }
 
 /** The poses of the cut's roots by rank (`tracedPoseSource`), of a root whose tree deforms (`deforms`) or whose waves alone move it:
  *  the words one takes, 0 for none, and its writing, which returns the float of the float pool its palette is copied from where the

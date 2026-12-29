@@ -1,3 +1,4 @@
+import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { floorPow2 } from '../../../../../math/src/scalar/integers.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
@@ -119,39 +120,54 @@ function poseBudget(rt: WebgpuPagesRuntime) {
   return left < 4 ? 0 : floorPow2(Math.min(POSE_BYTES_MOST, left)) / 4
 }
 
-/** The images a view keeps the choice of the poses for once it stops drawing, and those it chooses again after. */
-const CHOICE_KEPT = 4
+/** The images a view still counts among a session's after it drew, and those the choice of the poses holds for where no view moves. */
+const VIEW_KEPT = 4
 const CHOICE_AGE = 60
 
-/** The placements by distance, once a session's poses pass their room: the ranks read, the eye that chose, when, and when that eye drew last. */
+/** The placements by distance, once a session's poses pass their room: the ranks read, the eye of each view that draws and when it drew last, and when they were chosen. */
 type NearChoice = {
   from: readonly number[]
-  eye: Float64Array
+  eyes: Map<object, { eye: Float64Array; drawn: number }>
   chosen: number
-  drawn: number
   near: readonly number[]
 }
 const nearHeld = new WeakMap<WebgpuPagesRuntime, NearChoice>()
 
-/** The placements of `ranks`, the nearest to the eye first. The views of a session share the poses, so that one eye alone chooses for all: that of a view
- *  that stands still keeps the choice while it draws, chosen again now and then for what moves before it. */
+/** Notes in `eyes` that the view `rt` draws is at its eye now, and lets go those that draw no more: whether the eyes are others. */
+function eyesMoved({ eyes }: NearChoice, rt: WebgpuPagesRuntime) {
+  const { eye } = rt.run.gate.cam,
+    { frame } = rt.run,
+    key = viewKey(rt.gpu)
+  const last = eyes.get(key)
+  let moved = !last || distanceSqVector3(last.eye, eye) > 0
+  if (moved) eyes.set(key, { eye: Float64Array.from(eye), drawn: frame })
+  else last!.drawn = frame
+  for (const [of, { drawn }] of eyes) if (frame - drawn > VIEW_KEPT) moved = eyes.delete(of)
+  return moved
+}
+
+/** The placements of `ranks`, the nearest to an eye first: that of any view that draws, for the views of a session share the poses. Chosen again as soon as one
+ *  moves, and now and then for what moves before them. */
 function nearestFirst(rt: WebgpuPagesRuntime, ranks: readonly number[]) {
   const roots = rt.layout.selectionRoots,
-    { eye } = rt.run.gate.cam,
     { frame } = rt.run
-  const held = nearHeld.get(rt)
-  if (held?.from === ranks) {
-    const own = distanceSqVector3(held.eye, eye) === 0
-    if (own) held.drawn = frame
-    if (own ? frame - held.chosen < CHOICE_AGE : frame - held.drawn <= CHOICE_KEPT) return held.near
-  }
-  const far = (rank: number) => distanceSqVector3(roots[rank].world.elements, eye, 12)
-  const near = ranks
+  let held = nearHeld.get(rt)
+  if (!held) nearHeld.set(rt, (held = { from: ranks, eyes: new Map(), chosen: 0, near: [] }))
+  const moved = eyesMoved(held, rt)
+  if (!moved && held.from === ranks && frame - held.chosen < CHOICE_AGE) return held.near
+  const eyes = [...held.eyes.values()]
+  const far = (rank: number) =>
+    eyes.reduce(
+      (least, { eye }) => Math.min(least, distanceSqVector3(roots[rank].world.elements, eye, 12)),
+      Infinity,
+    )
+  held.from = ranks
+  held.chosen = frame
+  held.near = ranks
     .map((rank) => ({ rank, far: far(rank) }))
     .sort((a, b) => a.far - b.far || a.rank - b.rank)
     .map(({ rank }) => rank)
-  nearHeld.set(rt, { from: ranks, eye: Float64Array.from(eye), chosen: frame, drawn: frame, near })
-  return near
+  return held.near
 }
 
 /** @internal The placements of `ranks` whose poses the table has room for, all of them or the nearest, and the words they take (`posesWithin`). */

@@ -660,6 +660,8 @@ function tracedScene(
     },
     /** Another number once a pose the rays meet is another, 0 where the table holds none: what an image that adds its samples up starts over at. */
     poseRevision: () => poses?.revision() ?? 0,
+    /** Another number once a pose is another by more than its waves. */
+    stirRevision: () => poses?.stirred() ?? 0,
     /** Copies on `encoder` the palettes of the placements that play a bank's track, which the GPU posed into the float pool `pool`
      *  this image, into their poses: after the bank pass, before any ray is cast. */
     copyPoses(encoder: GPUCommandEncoder, pool: GPUBuffer | undefined) {
