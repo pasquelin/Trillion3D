@@ -18,6 +18,7 @@ import { sceneBindEntries } from './sceneBindings.ts'
 import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
 import type { Vec3 } from './regionBounds.ts'
+import { createLitSurfaces } from './litSurfaces.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
@@ -89,6 +90,8 @@ type SceneParts = {
   streaming: ReturnType<typeof createStreaming>
   budget: ReturnType<typeof createBudget>
   group: ReturnType<typeof createSceneGroup>
+  /** The surfaces written since the last frame that began or stopped giving light. */
+  readonly lights: ReturnType<typeof createLitSurfaces>
   /** How many frames changed what the passes read of the fields: a placement added, moved or gone, a mip's records or bricks written. */
   revision: number
   /** The placements the last frame had. */
@@ -117,7 +120,8 @@ function updateScene(
     // Fields replaced are another shape of the scene: its roots are read again as a whole, once.
     frame.epoch + 2 * scene.replaced,
     maxRadius,
-    frame.revision,
+    // A surface that began or stopped giving light names no root: every placement is polled.
+    scene.lights.changed() ? NaN : frame.revision,
     frame.writtenRank,
     frame.ranksEpoch,
     frame.barrier,
@@ -189,6 +193,7 @@ function createSceneParts(
     streaming: createStreaming(device, sceneLayout),
     budget: createBudget(),
     group: createSceneGroup(device, sceneLayout, objects),
+    lights: createLitSurfaces(),
     revision: 0,
     placed: 0,
   }
@@ -234,8 +239,7 @@ export function createMeshFieldScene(
     /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */
     bindEntries: (first: number) => sceneBindEntries(first, scene.gpu!, objects),
-    /** Starts the builds of the fields of `roots` cut at run time and places nothing
-     *  (`objectTracker.ts` `ask`): an image whose global field cannot place them yet. */
+    /** Starts the builds of the fields of `roots` cut at run time and places nothing (`objectTracker.ts` `ask`): an image whose global field cannot place them yet. */
     ask: (roots: readonly TrackedRoot[], epoch: number) => tracker.ask(roots, epoch),
     /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
     update: (encoder: GPUCommandEncoder, frame: MeshFieldFrame, settings: WorldFieldSettings) =>
@@ -251,6 +255,7 @@ export function createMeshFieldScene(
     dispose() {
       streaming.dispose()
       objects.dispose()
+      scene.lights.dispose()
       scene.gpu?.dispose()
     },
   }

@@ -1,3 +1,5 @@
+import type { VisMaterial } from '../../visibility/materialType.ts'
+import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
@@ -19,6 +21,14 @@ import type { PlacementOf } from '../../placement/rows/rows.ts'
  * each change names for the global field to composite again. A placement is added to the atlas's meshes
  * (`AtlasState.reference`), a mesh freed when its last placement is gone.
  */
+
+/** What the placements read of a surface a root wears. */
+interface WornSurface {
+  readonly version: number
+  readonly transparent: boolean
+  readonly emissive: readonly number[]
+  readonly graph?: VisMaterial['graph']
+}
 
 /** What the tracker reads of a cut's root. */
 export interface TrackedRoot {
@@ -49,6 +59,8 @@ export interface TrackedRoot {
   readonly left?: boolean
   /** The root's mark (`MARK_BITS`): how it casts, whether it is an HLOD actor. */
   readonly mark?: number
+  /** The surface its placement wears (`ClusterRoot.worn`): whether it gives light (`surfaceEmitsLight`) flags its records. */
+  readonly worn?: { readonly surface: WornSurface }
   /** The distances it is drawn at, as its records take them (`ObjectSource.drawDistance`). */
   readonly drawDistance?: ObjectSource['drawDistance']
   /** The row it reads: a copy of a model's instances carries its fade group and its whole copy's
@@ -76,6 +88,8 @@ export interface TrackedObject {
   /** The root's mark, and the distances it is drawn at, as the record last took them. */
   mark: number
   drawDistance: TrackedRoot['drawDistance']
+  /** Whether a root that places it wore a surface that gives light (`emitsOf`), as the record last took it. */
+  emits: boolean
   /** The world box, centimetres, and the world matrix, as the records last took them: the entry's
    *  own, written over in place, so read and never kept past a call. A whole read of the roots
    *  finds the placement it stands for at that world (`placedIndex.ts`). */
@@ -117,16 +131,33 @@ const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark:
  *  (`NO_DISTANCE_FIELD_ROOT`). */
 export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
 
-/** Whether `root`'s flags, mark and draw distances are those `entry` took: each read once, as a
+const givesLight = (root: TrackedRoot | undefined) =>
+  !!root?.worn && surfaceEmitsLight(root.worn.surface)
+
+/** Whether one of the roots that place a placement — `root` and those of `roots` at the ranks `others`, the primitives of
+ *  one mesh — wears a surface that gives light. */
+export function emitsOf(
+  root: TrackedRoot,
+  others: TrackedObject['others'],
+  roots: readonly TrackedRoot[],
+) {
+  if (givesLight(root)) return true
+  if (others) for (let k = 0; k < others.length; k++) if (givesLight(roots[others[k]])) return true
+  return false
+}
+
+/** Whether the flags, mark and draw distances of `root`, and the light it and the others of `roots` that place `entry` give, are
+ *  those `entry` took: each read once, as a
  *  frame's poll of a scene's roots of many shapes pays for each read. A root drawn at other
  *  distances holds another record of them (`followDrawDistance`): it is told apart by identity. */
-export function flagsLevel(root: TrackedRoot, entry: TrackedObject) {
+export function flagsLevel(root: TrackedRoot, entry: TrackedObject, roots: readonly TrackedRoot[]) {
   const { parked } = root
   const mark = root.mark ?? 0
   return (
     !!parked === entry.parked &&
     mark === entry.mark &&
     root.drawDistance === entry.drawDistance &&
+    emitsOf(root, entry.others, roots) === entry.emits &&
     inScene(parked, root.hidden, mark) === entry.visible
   )
 }
@@ -244,7 +275,7 @@ export function removeObject(table: ObjectTable, at: number, roots: readonly Tra
   }
 }
 
-/** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
+/** `root`'s placement of `field`, at rank `rank` of `roots`, those at `others` with it, and in `box`, which it keeps and writes
  *  over, added to the table: its region named, or, where its mesh's first field `landed` over more than a few copies, looked at
  *  with those of the meshes that took a mip. */
 export function addObject(
@@ -256,6 +287,7 @@ export function addObject(
   moving: boolean,
   landed = false,
   others?: readonly number[],
+  roots: readonly TrackedRoot[] = [],
 ) {
   const entry: TrackedObject = {
     root,
@@ -271,6 +303,7 @@ export function addObject(
     parked: !!root.parked,
     mark: root.mark ?? 0,
     drawDistance: root.drawDistance,
+    emits: emitsOf(root, others, roots),
     // Copied whole: a call for each number is five times as long, over the copies of a mesh that lands.
     world: new Float64Array(root.world.elements),
   }
@@ -301,10 +334,11 @@ function noteCaches(table: ObjectTable, flipped: boolean, moving: boolean, box: 
   note(table, cacheOf(moving), box)
 }
 
-/** The regions a change of `entry` to `box`, `visible`, `parked`, `moving` and `instance` names: the box
+/** The regions a change of `entry` to `box`, `visible`, `parked`, `moving`, `instance` and `emits` names: the box
  *  that holds both its places if they are near, else both; in both kinds of cache where it began or
  *  stopped moving. One that stands where it stood names its box where anything the field holds of it
- *  changed: its kind of cache, whether it is in the scene, the instance the object grid names it by. */
+ *  changed: its kind of cache, whether it is in the scene, the instance the object grid names it by,
+ *  whether it gives light — a lamp under the size the clipmaps keep is in their field for its light alone. */
 function noteChange(
   table: ObjectTable,
   entry: TrackedObject,
@@ -313,6 +347,7 @@ function noteChange(
   parked: boolean,
   moving: boolean,
   instance: number,
+  emits: boolean,
 ) {
   const flipped = entry.moving !== moving
   // Any change of world names its regions, none rounded away: a slow turn's steps, each under a
@@ -323,7 +358,8 @@ function noteChange(
       flipped ||
       entry.visible !== visible ||
       entry.parked !== parked ||
-      entry.instance !== instance
+      entry.instance !== instance ||
+      entry.emits !== emits
     )
       noteCaches(table, flipped, moving, box)
   } else if (holding(both, entry.box, box)) noteCaches(table, flipped, moving, both)
@@ -333,7 +369,7 @@ function noteChange(
   }
 }
 
-/** `entry`, object `at`, taken to the state of its root, at rank `rank` and as `moving` says; false
+/** `entry`, object `at`, taken to the state of its root, at rank `rank` of `roots` and as `moving` says; false
  *  where the scene no longer keeps it, which leaves it as it was. */
 export function updateObject(
   table: ObjectTable,
@@ -342,13 +378,15 @@ export function updateObject(
   rank: number,
   moving: boolean,
   maxRadius: number,
+  roots: readonly TrackedRoot[],
 ) {
   const { root } = entry
   if (!measureInto(measured, root, entry.field, maxRadius)) return false
   const visible = rootVisible(root)
   const parked = !!root.parked
   const instance = gridInstance(root, rank)
-  noteChange(table, entry, measured, visible, parked, moving, instance)
+  const emits = emitsOf(root, entry.others, roots)
+  noteChange(table, entry, measured, visible, parked, moving, instance, emits)
   entry.world.set(root.world.elements)
   entry.box.set(measured)
   entry.rank = rank
@@ -359,6 +397,7 @@ export function updateObject(
   entry.moving = moving
   entry.mark = root.mark ?? 0
   entry.drawDistance = root.drawDistance
+  entry.emits = emits
   table.upload.add(at)
   return true
 }

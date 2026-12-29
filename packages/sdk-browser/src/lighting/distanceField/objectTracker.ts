@@ -124,7 +124,7 @@ function resync(placing: Placing, read: RootsRead, landed: Landed) {
         entry.root = roots[rank]
         entry.others = otherRanks(index, same, entry.others)
         index.claimed[same] = 1
-        if (!updateObject(table, entry, at, rank, moving(rank), maxRadius))
+        if (!updateObject(table, entry, at, rank, moving(rank), maxRadius, roots))
           takeOut(table, at, roots)
       }
     }
@@ -260,9 +260,13 @@ function pollAt(table: ObjectTable, at: number, read: RootsRead) {
   if (root.retired) return (handOver(table, entry, at, read), true)
   if (entry.others) shed(table, entry, at, read)
   const mv = moving(entry.rank)
-  if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
+  if (
+    (root.worldAt ?? 0) === entry.version &&
+    flagsLevel(root, entry, roots) &&
+    mv === entry.moving
+  )
     return true
-  if (!updateObject(table, entry, at, entry.rank, mv, maxRadius)) takeOut(table, at, roots)
+  if (!updateObject(table, entry, at, entry.rank, mv, maxRadius, roots)) takeOut(table, at, roots)
   return true
 }
 

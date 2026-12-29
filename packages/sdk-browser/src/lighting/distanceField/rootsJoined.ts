@@ -5,6 +5,7 @@ import {
   ownerOf,
   ownersOf,
   removeObject,
+  emitsOf,
   updateObject,
   type ObjectTable,
   type TrackedObject,
@@ -75,7 +76,7 @@ export function addListed(
   if (box) {
     const just = landed === true || !!landed?.has(roots[rank]),
       at = table.objects.length
-    addObject(table, rank, roots[rank], field, box, moving(rank), just, others)
+    addObject(table, rank, roots[rank], field, box, moving(rank), just, others, roots)
     if (others) table.written.handed(at, [], ownersOf(table.objects[at], roots))
     return
   }
@@ -124,7 +125,8 @@ export function handOver(table: ObjectTable, entry: TrackedObject, at: number, r
   else {
     for (const r of ranks) if (roots[r]?.retired) idleRank(table.idle, r, roots[r])
     placedBy(table, entry, at, roots, rank, others)
-    if (!updateObject(table, entry, at, rank, moving(rank), maxRadius)) takeOut(table, at, roots)
+    if (!updateObject(table, entry, at, rank, moving(rank), maxRadius, roots))
+      takeOut(table, at, roots)
   }
   for (const r of drawn)
     if (r !== rank && !standing.has(r)) {
@@ -163,7 +165,9 @@ function claim({ table, index }: Placing, entry: TrackedObject, read: RootsRead)
     lead,
     ranks.filter((rank) => rank !== lead),
   )
-  if (!kept && !updateObject(table, entry, at, lead, moving(lead), maxRadius))
+  // One it is read from now may give light where none of them did.
+  const level = kept && emitsOf(entry.root, entry.others, roots) === entry.emits
+  if (!level && !updateObject(table, entry, at, lead, moving(lead), maxRadius, roots))
     takeOut(table, at, roots)
 }
 
