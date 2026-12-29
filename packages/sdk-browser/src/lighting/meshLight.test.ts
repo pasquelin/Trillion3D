@@ -139,3 +139,16 @@ test('the fields begun again take the places a session that opened with them giv
   assert.deepEqual(layout(joined), layout(opened))
   assert.equal(meshes.generation, generation + 1, 'what binds them binds them again')
 })
+
+test('fields read by parts are not begun again: a capture asks the network for no mip the play had read (#1573)', async () => {
+  const { rt, settled, image } = world(6, 'both')
+  await settled()
+  const { meshes } = rt.distanceFields!.scene,
+    { atlas } = meshes
+  const [mip] = atlas.assets[0]!.field.mips
+  let asked = 0
+  Object.assign(mip!, { read: () => (asked++, new Promise(() => {})) })
+  rt.distanceFields!.scene.restart()
+  await image()
+  assert.deepEqual([meshes.atlas === atlas, asked], [true, 0])
+})

@@ -3,7 +3,7 @@ import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worl
 import { createAtlasGpu, type AtlasGpu } from './atlasGpu.ts'
 import type { LandingGate } from '../deferred/compileLedger.ts'
 import { stepAtlas } from './atlasRequests.ts'
-import { createAtlasState, type HeldReads } from './atlasState.ts'
+import { createAtlasState } from './atlasState.ts'
 import { createHlodObjects, type HlodDraws } from './hlodObjects.ts'
 import { createObjectBuffers } from './objectBuffers.ts'
 import {
@@ -19,7 +19,6 @@ import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
 import type { Vec3 } from './regionBounds.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { readbackFlying } from '../../gpu/core/readbackLandings.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
@@ -104,6 +103,12 @@ type SceneParts = {
   /** The roots the last frame placed: the cut's, then the stand-ins of the HLOD cells' actors. */
   roots?: readonly TrackedRoot[]
 }
+
+/** Whether the bytes of every mip `scene` holds are in memory: its fields begun again as the first frame found them, the places their mips
+ *  and their placements took by the images before forgotten, then read nothing. Those of a file read by parts, let go once uploaded, stay
+ *  as they stand: a capture asks the network for nothing it had. */
+const inMemory = ({ atlas }: SceneParts) =>
+  atlas.assets.every((asset) => !asset?.field.mips.some((mip) => mip.read))
 
 /** The fields of `scene` begun again: no mip in the atlas, no placement, no ask on its way home; what the image drew with is let go after it. */
 function beginAgain(device: GPUDevice, scene: SceneParts) {
@@ -199,12 +204,8 @@ function createSceneParts(
 ): SceneParts {
   const meshes = tilesOf(new Map(), fields)
   const objects = createObjectBuffers(device)
-  // A reference's fields are begun again with no read, and its frames wait for those they start.
-  const reads: HeldReads | undefined = ordered
-    ? { held: new Map(), started: (read) => readbackFlying(device, read) }
-    : undefined
   const empty = () => {
-    const atlas = createAtlasState(reads)
+    const atlas = createAtlasState()
     return {
       atlas,
       tracker: createObjectTracker(meshes, atlas, runtime, ended),
@@ -286,9 +287,8 @@ export function createMeshFieldScene(
     /** The compiled meshes' fields are `fields` from the next frame on: a placement that keeps its
      *  field stays as it stands, one that gains or loses its own is placed or let go. */
     setFields: (fields: readonly MeshField[]) => replaceFields(scene, fields),
-    /** The fields begun again at the next frame, as the first one found them: the places their mips and their placements took by the images
-     *  before are forgotten (`restartLight`). */
-    restart: () => void (scene.anew = true),
+    /** The fields begun again at the next frame (`restartLight`, `inMemory`). */
+    restart: () => void (scene.anew = inMemory(scene)),
     submitted: () => scene.streaming.submitted(),
     dispose: () => disposeScene(scene),
   }
