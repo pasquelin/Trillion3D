@@ -90,6 +90,79 @@ const listed = (placed: ReadonlyMap<RayTracingTree, PlacedTree>): RuntimeTree[] 
     tree,
   }))
 
+/** What the roots read place. */
+interface Placing {
+  readonly placed: Map<RayTracingTree, PlacedTree>
+  /** By rank, the tree its root was counted for and what it asked. */
+  trees: (RayTracingTree | undefined)[]
+  asked: Uint8Array
+  /** The trees whose first root places them no more: named again by the next. */
+  readonly unnamed: Set<RayTracingTree>
+  /** Whether a root came to a tree none placed. */
+  came: boolean
+}
+
+/** What the root at `rank` was counted for counted no more. */
+function forget({ placed, trees, asked, unnamed }: Placing, rank: number) {
+  const tree = trees[rank],
+    held = tree && placed.get(tree)
+  if (!held || asked[rank] === LEFT) return
+  count(held, asked[rank], -1)
+  if (held.rank === rank) unnamed.add(tree)
+}
+
+/** `held` named by `root`, at `rank`. */
+function name(held: PlacedTree, root: TracedRoot, rank: number) {
+  held.rank = rank
+  held.mesh = root.mesh!
+  held.primitive = root.primitive!
+}
+
+/** `root`, at `rank`, counted for the tree it places and what it asks of it. */
+function read(p: Placing, root: TracedRoot, rank: number) {
+  const { placed, trees, asked } = p,
+    tree = placesTree(root) ? root.rayTracing : undefined,
+    asks = !tree || root.left ? LEFT : asksOf(root),
+    joins = trees[rank] !== tree
+  if (!joins && asked[rank] === asks) return
+  forget(p, rank)
+  trees[rank] = tree
+  asked[rank] = asks
+  if (!tree) return
+  const held = placed.get(tree) ?? unasked(root, rank)
+  placed.set(tree, held)
+  if (asks === LEFT) return
+  if (joins && !held.roots) {
+    p.came = true
+    name(held, root, rank)
+  }
+  count(held, asks, 1)
+}
+
+/** The tree `root`, at `rank`, places, no root counted yet. */
+const unasked = (root: TracedRoot, rank: number): PlacedTree => ({
+  rank,
+  mesh: root.mesh!,
+  primitive: root.primitive!,
+  roots: 0,
+  asks: [0, 0, 0, 0],
+  flags: 0,
+})
+
+/** The trees whose first root left named by the next, and where one came, those none places any more let go. */
+function settle(p: Placing, roots: readonly TracedRoot[]) {
+  const { placed, trees, asked, unnamed } = p
+  for (const tree of unnamed) {
+    const held = placed.get(tree)
+    if (!held?.roots) continue
+    const rank = trees.findIndex((placing, at) => placing === tree && asked[at] !== LEFT)
+    name(held, roots[rank], rank)
+  }
+  if (unnamed.size) unnamed.clear()
+  if (p.came) for (const [tree, { roots: live }] of placed) if (!live) placed.delete(tree)
+  p.came = false
+}
+
 /**
  * THE TREES OF THE RUN-TIME PRIMITIVES THE CUT'S ROOTS PLACE, each once, counted by the roots that place it: a root that joins,
  * leaves or is written is read alone (`createLookedRanks`), every one where a surface was written. A root let go for good asks
@@ -97,65 +170,17 @@ const listed = (placed: ReadonlyMap<RayTracingTree, PlacedTree>): RuntimeTree[] 
  * made of the trees is made again whole, which a departure alone never asks.
  */
 export function createPlacedTrees() {
-  const placed = new Map<RayTracingTree, PlacedTree>(),
-    looked = createLookedRanks(),
-    /** The trees whose first root places them no more: named again by the next. */
-    unnamed = new Set<RayTracingTree>()
-  /** By rank, the tree its root was counted for and what it asked. */
-  let trees: (RayTracingTree | undefined)[] = [],
-    asked = new Uint8Array(0),
-    surfaces = -1,
+  const p: Placing = {
+      placed: new Map(),
+      trees: [],
+      asked: new Uint8Array(0),
+      unnamed: new Set(),
+      came: false,
+    },
+    looked = createLookedRanks()
+  let surfaces = -1,
     named = -1,
-    came = false,
     list: readonly TracedRoot[] | undefined
-  const forget = (rank: number) => {
-    const tree = trees[rank],
-      held = tree && placed.get(tree)
-    if (!held || asked[rank] === LEFT) return
-    count(held, asked[rank], -1)
-    if (held.rank === rank) unnamed.add(tree)
-  }
-  const read = (root: TracedRoot, rank: number) => {
-    const tree = placesTree(root) ? root.rayTracing : undefined,
-      asks = !tree || root.left ? LEFT : asksOf(root)
-    if (trees[rank] === tree && asked[rank] === asks) return
-    const joins = trees[rank] !== tree
-    forget(rank)
-    trees[rank] = tree
-    asked[rank] = asks
-    if (!tree) return
-    let held = placed.get(tree)
-    if (!held)
-      placed.set(
-        tree,
-        (held = {
-          rank,
-          mesh: root.mesh!,
-          primitive: root.primitive!,
-          roots: 0,
-          asks: [0, 0, 0, 0],
-          flags: 0,
-        }),
-      )
-    if (asks === LEFT) return
-    if (joins && !held.roots) {
-      came = true
-      held.rank = rank
-      held.mesh = root.mesh!
-      held.primitive = root.primitive!
-    }
-    count(held, asks, 1)
-  }
-  const rename = (roots: readonly TracedRoot[]) => {
-    for (const tree of unnamed) {
-      const held = placed.get(tree)
-      if (!held?.roots) continue
-      held.rank = trees.findIndex((placing, rank) => placing === tree && asked[rank] !== LEFT)
-      held.mesh = roots[held.rank].mesh!
-      held.primitive = roots[held.rank].primitive!
-    }
-    unnamed.clear()
-  }
   /** The trees of `roots`, whose ranks name them since `index` (the layout's `ranksEpoch`), with what their surfaces ask at
    *  `revision` (`surfacesRevision`). */
   return (
@@ -167,16 +192,13 @@ export function createPlacedTrees() {
     if (roots !== list || index !== named) {
       list = roots
       named = index
-      placed.clear()
-      trees = []
+      p.placed.clear()
+      p.trees = []
     }
-    asked = resized(asked, roots.length)
-    looked(roots, roots.length, index, revision !== surfaces, (rank) => read(roots[rank], rank))
+    p.asked = resized(p.asked, roots.length)
+    looked(roots, roots.length, index, revision !== surfaces, (rank) => read(p, roots[rank], rank))
     surfaces = revision
-    if (unnamed.size) rename(roots)
-    if (came) for (const [tree, { roots: live }] of placed) if (!live) placed.delete(tree)
-    came = false
-    if (!placed.size) return NO_TREES
-    return listed(placed)
+    settle(p, roots)
+    return p.placed.size ? listed(p.placed) : NO_TREES
   }
 }
