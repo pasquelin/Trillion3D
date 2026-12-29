@@ -50,6 +50,19 @@ export function compactionDue({ layout, growth }: Pick<WebgpuPagesRuntime, 'layo
   )
 }
 
+/** The roots that stay for each let go for good past which a cut made beside for another cause — its room short — keeps the
+ *  ranks as they are: a compaction reads every root that stays again in one image, which a few ranks held never pay. */
+const KEPT_PER_LEFT = 128
+
+/** Whether a cut made beside the running one lets the session's ranks go of the roots let go for good: always in a small
+ *  session, in a large one once enough of them left (`KEPT_PER_LEFT`).
+ *  @internal */
+export const compactionWorth = ({
+  rootsLeft,
+  selectionRoots,
+}: Pick<WebgpuPagesRuntime['layout'], 'rootsLeft' | 'selectionRoots'>) =>
+  rootsLeft * KEPT_PER_LEFT >= selectionRoots.length - rootsLeft
+
 /** At frame entry: the roots the growths since the last image brought, appended in place into the
  *  room of a cut made beside the running one for fewer roots (`takenBeside`), or of the running
  *  one, or a cut over every root made beside it at a grown capacity — one asked too where the
@@ -200,7 +213,9 @@ function dropLanded(
  *  the running one, one at a time (`growth.making`): it takes the pool's residency at the swap
  *  (`../webgpuGrownCut.ts`), which lets the ranks of the roots it left out go. */
 async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<void> {
-  const kept = rt.layout.selectionRoots.filter((root) => !root.left),
+  // Refused by the device once, a cut lets go of all it can.
+  const compacts = growth.refusedPages !== undefined || compactionWorth(rt.layout)
+  const kept = rt.layout.selectionRoots.filter((root) => !compacts || !root.left),
     roots = [...kept, ...growth.roots]
   // A cut made for other roots, landed but never adopted, is no cut this one can wait for: its
   // tables are released before this one's are asked.
@@ -223,6 +238,11 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   // one draws: its adoption seats those of the cells that moved since alone (`adoptCut`).
   if (cut && !stopped(rt)) await runInSlices(seatSteps(rt.context, cut))
   if (stopped(rt)) return cut?.dispose()
+  // A cut that kept the roots let go for good is asked again without them.
+  if (!cut && !compacts && rt.layout.rootsLeft) {
+    growth.refusedPages ??= Infinity
+    return makeCut(rt, growth)
+  }
   // The scene's roots no longer fit a cut this device holds: as an open would be, it is refused.
   // The running cut goes on and the roots wait parked, as for any content the session cannot take:
   // said by name by the owner (`onContentRefused`), never a lost device.
