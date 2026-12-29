@@ -151,7 +151,7 @@ function made(
   at.diffuse = holdsDiffuse(t, run)
   const landed = (seen: Parameters<typeof sightLanded>[1]) =>
     sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c], begun.drawing)
-  // Counted on the device till it lands: a reference capture's frames wait for it (`readbacksLanded`).
+  // Counted on the session till it lands: a reference capture's frames wait for it (`readbacksLanded`).
   if (read)
     readbackFlying(
       s.device,
