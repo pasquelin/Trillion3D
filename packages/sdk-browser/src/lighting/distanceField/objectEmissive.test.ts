@@ -9,7 +9,7 @@ import { OBJECT_FLAGS } from './layout.ts'
 import { createLitSurfaces } from './litSurfaces.ts'
 import { createMeshFieldScene, type MeshFieldFrame } from './meshFieldScene.ts'
 import { globalPipelinesOf } from './globalPipelines.ts'
-import type { TrackedObject } from './objectTable.ts'
+import { emitsOf, type TrackedObject, type TrackedRoot } from './objectTable.ts'
 import { field, rootAt, tracked } from './objectTracker.fixture.ts'
 import { WORLD_FIELD_RULES } from '../../../../sdk-core/src/contracts/worldFieldOptions.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
@@ -25,6 +25,19 @@ function wearing(surface?: ReturnType<typeof surfaceOf>) {
   root.worn = surface && { surface }
   sync()
   return { tracker, sync, flagged: () => (flags() & OBJECT_FLAGS.emissive) !== 0 }
+}
+
+/** One placement of two primitives, one held till its programs land, the other a lit `bulb`: whether it `emits` by what it did. */
+function heldBeside() {
+  const [waiting, bulb] = [surfaceOf(0, 0, 0), surfaceOf(0, 0, 60)]
+  const rootsOf: TrackedRoot[] = [waiting, bulb].map((surface) => ({
+    ...rootAt(0),
+    worn: { surface },
+  }))
+  const shared = { root: rootsOf[0], others: [1] }
+  const held = (surface: object) => surface === waiting
+  const emits = (before: boolean) => emitsOf({ held }, { ...shared, emits: before }, rootsOf)
+  return { rootsOf, shared, bulb, emits }
 }
 
 test('a placement whose root wears a surface that gives light is flagged emissive; a dark one, or one that wears none, is not', () => {
@@ -65,6 +78,18 @@ test('a mesh one of whose primitives gives light is flagged emissive, whichever 
   bulb.emissive = [0, 0, 60]
   sync()
   assert.equal(flags() & OBJECT_FLAGS.emissive, OBJECT_FLAGS.emissive, 'the bulb switched on')
+})
+
+test('a mesh is flagged emissive by the primitive the image shows lit, while another waits for its programs', () => {
+  const { rootsOf, shared, bulb, emits } = heldBeside()
+  assert.equal(emits(false), true, 'the bulb lit, the other held')
+  bulb.emissive = [0, 0, 0]
+  assert.equal(emits(false), false, 'dark, the other held: as it was')
+  assert.equal(emits(true), true, 'as it was')
+  rootsOf.reverse()
+  shared.root = rootsOf[0]
+  bulb.emissive = [0, 0, 60]
+  assert.equal(emits(false), true, 'whichever of them its placement follows')
 })
 
 test('the surfaces written tell once where one began or stopped giving light, and nothing while only its colour moves', () => {
