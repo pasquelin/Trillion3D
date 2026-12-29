@@ -11,7 +11,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { availableParallelism, loadavg } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
@@ -150,9 +150,13 @@ function draw(options: ReturnType<typeof repeatOptions>, root: string, load: str
   return dir
 }
 
+/** The name of the folder a repeat draws in: its page's, and its scenario's, that of its file where it is given as one. */
+export const folderOf = ({ page, scenario }: { page: string; scenario: string }) =>
+  `${page}-${basename(scenario, '.json')}`
+
 function main() {
   const options = repeatOptions(process.argv.slice(2))
-  const root = resolve(measureOutput('truth-repeat', `${options.page}-${options.scenario}`))
+  const root = resolve(measureOutput('truth-repeat', folderOf(options)))
   const drawings: string[] = []
   for (const load of options.loads)
     for (let n = 1; n <= options.times; n++) drawings.push(draw(options, root, load, n))
