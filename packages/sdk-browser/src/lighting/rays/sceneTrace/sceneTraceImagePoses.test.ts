@@ -93,25 +93,25 @@ test('the poses past the room of the table are the farthest from the eye, said o
   assert.deepEqual(roomedPoses(rt, [0, 2], source), { ranks: [0, 2], room: 200 })
   roomedPoses(rt, [0, 1, 2, 3], source)
   assert.deepEqual(said, [{ posed: 2, asked: 4 }])
-  // The views of a session share the choice, by the nearest of their eyes; a view that jumps is followed at once, one that draws no more counts no more.
+  // Each view chooses by its own eye, a capture as another view, and leaves the others' choice alone.
   const all = [0, 1, 2, 3]
   const main = rt.gpu
   const side = { ...main, viewKey: {} }
-  const drawnAt = (frame: number, gpu: object, eye: number[]) => {
+  const drawnAt = (frame: number, gpu: object, x: number) => {
     Object.assign(rt, { gpu })
-    Object.assign(rt.run, { frame, gate: { cam: { eye } } })
+    Object.assign(rt.run, { frame, gate: { cam: { eye: [x, 0, 0] } } })
     return roomedPoses(rt, all, source).ranks
   }
-  assert.deepEqual(drawnAt(2, main, [0, 0, 0]), [1, 3])
-  assert.deepEqual(drawnAt(3, side, [50, 0, 0]), [1, 3], 'a capture, once, chooses nothing')
-  assert.deepEqual(drawnAt(4, main, [0, 0, 0]), [1, 3])
-  drawnAt(20, side, [50, 0, 0])
-  const both = drawnAt(30, main, [0, 0, 0])
-  for (let turn = 0; turn < 6; turn++) {
-    assert.deepEqual(drawnAt(40 + 12 * turn, side, [50, 0, 0]), both, 'the same for the two')
-    assert.deepEqual(drawnAt(46 + 12 * turn, main, [0, 0, 0]), both)
-  }
-  assert.deepEqual(drawnAt(170, main, [0, 0, 0]), [1, 3], 'the side view gone')
-  assert.deepEqual(drawnAt(171, main, [50, 0, 0]), [0, 2], 'a jump followed at once')
-  assert.deepEqual(drawnAt(172, main, [49.9, 0, 0]), [0, 2])
+  assert.deepEqual(drawnAt(2, main, 0), [1, 3])
+  assert.deepEqual(drawnAt(3, side, 50), [0, 2])
+  assert.deepEqual(drawnAt(4, main, 0), [1, 3])
+  // 30 m to the first left out: the eye may go 7.5 m, then the choice is made again at once, the image a camera stops on included.
+  assert.deepEqual(drawnAt(5, main, -7), [1, 3])
+  const { elements } = (rt.layout.selectionRoots as never as ReturnType<typeof at>[])[0].world
+  elements[12] = 0
+  assert.deepEqual(drawnAt(6, main, 7.4), [1, 3], 'as it was')
+  assert.deepEqual(drawnAt(7, main, 7.6), [0, 1], 'the eye went too far')
+  elements[12] = 100
+  assert.deepEqual(drawnAt(66, main, 7.6), [0, 1])
+  assert.deepEqual(drawnAt(67, main, 7.6), [1, 3], 'what moved is seen now and then')
 })

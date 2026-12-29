@@ -119,7 +119,8 @@ test('the poses past their share are left out, from the first that does not fit'
 test('the waves held stay those written last, their reach with them; the world goes on', () => {
   const { device } = fakeDevice()
   const words = poseWordsOf(0, 0, 1)
-  let time = 1
+  let time = 1,
+    reach = 0
   const source: PoseSource = {
     trackOf: () => undefined,
     poseWords: () => words,
@@ -128,6 +129,7 @@ test('the waves held stay those written last, their reach with them; the world g
       out[o + POSE_AT.waves] = 1
       poseFloats.fill(time, o + POSE_AT.palette, o + words)
       poseFloats[o + POSE_AT.waveReach] = time
+      poseFloats[o + POSE_AT.reach] = reach
       return -1
     },
   }
@@ -152,4 +154,11 @@ test('the waves held stay those written last, their reach with them; the world g
   assert.equal(read(words - 1), 2)
   assert.notEqual(writer.revision(), held)
   assert.equal(writer.stirred(), stirred, 'the waves alone moved')
+  // Waves that swell move how far the whole reaches: they are waves still. Held as they fall, the boxes hold where they stand.
+  reach = 5
+  writer.write(roots, [0], source)
+  assert.deepEqual([read(POSE_AT.reach), writer.stirred()], [5, stirred])
+  reach = 1
+  writer.write(roots, [0], source, true)
+  assert.equal(read(POSE_AT.reach), 5)
 })

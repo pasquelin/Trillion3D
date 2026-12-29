@@ -120,76 +120,46 @@ function poseBudget(rt: WebgpuPagesRuntime) {
   return left < 4 ? 0 : floorPow2(Math.min(POSE_BYTES_MOST, left)) / 4
 }
 
-/** The images of a session a view still counts for after it drew, more than its views take turns by. */
-const VIEW_KEPT = 32
-/** The images the choice of the poses holds for: where an eye moves, and where none does, for what moves before them. */
-const CHOICE_AGE = 8
-const CHOICE_AGE_AT_REST = 60
+/** The images a choice of the poses holds for while the eye stays: what deforms may come nearer to it. */
+const CHOICE_IMAGES = 60
 
-/** A view that draws: its eye, the eye the choice was made by (none: it had no part in it), its last image, and whether it drew more than once — a capture alone chooses nothing. */
-type ChoosingView = { eye: Float64Array; by?: Float64Array; drawn: number; again: boolean }
-/** The placements by distance, once a session's poses pass their room: the ranks read, the views, the square of half the middle one's distance, and when they were chosen. */
+/** A view's choice of the poses, once they pass their room: the ranks read, the nearest to its eye first, the eye and the image it was made by, and the
+ *  square of how far that eye may move before it is made again. */
 type NearChoice = {
   from: readonly number[]
-  views: Map<object, ChoosingView>
-  jump: number
-  chosen: number
   near: readonly number[]
+  eye: Float64Array
+  chosen: number
+  slack: number
 }
-const nearHeld = new WeakMap<WebgpuPagesRuntime, NearChoice>()
+const nearHeld = new WeakMap<object, NearChoice>()
 
-/** Notes in `held` that the view `rt` draws is at its eye now: the images the choice made by the eyes it holds is good for, none where one of them jumped. */
-function choiceAge({ views, jump }: NearChoice, rt: WebgpuPagesRuntime) {
-  const { eye } = rt.run.gate.cam,
-    { frame } = rt.run,
-    key = viewKey(rt.gpu)
-  const view = views.get(key)
-  if (!view) views.set(key, { eye: Float64Array.from(eye), drawn: frame, again: false })
-  else {
-    view.again ||= view.drawn !== frame
-    view.eye.set(eye)
-    view.drawn = frame
-  }
-  let age = CHOICE_AGE_AT_REST
-  for (const [of, { eye, by, drawn, again }] of views) {
-    if (frame - drawn > VIEW_KEPT) {
-      views.delete(of)
-      if (by) age = Math.min(age, CHOICE_AGE)
-    } else if (again || by) {
-      const moved = by ? distanceSqVector3(eye, by) : 1
-      if (moved > 0) age = by && moved > jump ? 0 : Math.min(age, CHOICE_AGE)
-      if (!age) return 0
-    }
-  }
-  return age
-}
-
-/** The placements of `ranks`, the nearest to an eye first: that of any view that draws, for the views of a session share the poses. Chosen again now and then
- *  while one moves, at once where it jumps. */
+/** The placements of `ranks`, the nearest to the eye of the view `rt` draws first: each view's own choice, a capture's as another's. Made again once the
+ *  eye moved a quarter of the distance of the first placement left out: all that is within three quarters of it has its pose, the view still or not. */
 function nearestFirst(rt: WebgpuPagesRuntime, ranks: readonly number[]) {
   const roots = rt.layout.selectionRoots,
-    { frame } = rt.run
-  let held = nearHeld.get(rt)
-  if (!held) nearHeld.set(rt, (held = { from: [], views: new Map(), jump: 0, chosen: 0, near: [] }))
-  const age = choiceAge(held, rt)
-  if (held.from === ranks && frame - held.chosen < age) return held.near
-  const all = [...held.views.values()],
-    drawing = all.filter((view) => view.again || view.by)
-  const by = drawing.length ? drawing : all
-  for (const view of by) view.by = Float64Array.from(view.eye)
-  const far = (rank: number) =>
-    by.reduce(
-      (least, { eye }) => Math.min(least, distanceSqVector3(roots[rank].world.elements, eye, 12)),
-      Infinity,
-    )
+    { frame, gate } = rt.run,
+    { eye } = gate.cam,
+    key = viewKey(rt.gpu)
+  const held = nearHeld.get(key)
+  if (
+    held?.from === ranks &&
+    frame - held.chosen < CHOICE_IMAGES &&
+    distanceSqVector3(eye, held.eye) <= held.slack
+  )
+    return held
   const sorted = ranks
-    .map((rank) => ({ rank, far: far(rank) }))
+    .map((rank) => ({ rank, far: distanceSqVector3(roots[rank].world.elements, eye, 12) }))
     .sort((a, b) => a.far - b.far || a.rank - b.rank)
-  held.from = ranks
-  held.chosen = frame
-  held.jump = sorted[sorted.length >> 1].far / 4
-  held.near = sorted.map(({ rank }) => rank)
-  return held.near
+  const choice: NearChoice = {
+    from: ranks,
+    near: sorted.map(({ rank }) => rank),
+    eye: Float64Array.from(eye),
+    chosen: frame,
+    slack: 0,
+  }
+  nearHeld.set(key, choice)
+  return choice
 }
 
 /** @internal The placements of `ranks` whose poses the table has room for, all of them or the nearest, and the words they take (`posesWithin`). */
@@ -199,8 +169,10 @@ export function roomedPoses(rt: WebgpuPagesRuntime, ranks: readonly number[], so
     budget = poseBudget(rt)
   const all = posesWithin(roots, ranks, source, budget)
   if (all.count === ranks.length) return { ranks, room: all.room }
-  const near = nearestFirst(rt, ranks)
+  const choice = nearestFirst(rt, ranks),
+    { near } = choice
   const { count, room } = posesWithin(roots, near, source, budget)
+  choice.slack = distanceSqVector3(roots[near[count]].world.elements, choice.eye, 12) / 16
   if (!roomPassed.has(rt)) {
     roomPassed.add(rt)
     rt.diag.engineDiagnostic(
@@ -212,8 +184,14 @@ export function roomedPoses(rt: WebgpuPagesRuntime, ranks: readonly number[], so
   return { ranks: near.slice(0, count).sort((a, b) => a - b), room }
 }
 
-/** An image's poses: the frame they were read for, their source, the ranks that may have one and the words they take. */
-type ImagePoses = { frame: number; source: PoseSource; ranks: readonly number[]; room: number }
+/** An image's poses: the view and the frame they were read for, their source, the ranks that may have one and the words they take. */
+type ImagePoses = {
+  view: object
+  frame: number
+  source: PoseSource
+  ranks: readonly number[]
+  room: number
+}
 const imagePosesHeld = new WeakMap<WebgpuPagesRuntime, ImagePoses>()
 
 /** The poses of `rt`'s placements its traces read this image (`ImagePoses`), measured once an image whatever the traces that read
@@ -221,11 +199,12 @@ const imagePosesHeld = new WeakMap<WebgpuPagesRuntime, ImagePoses>()
 function imagePoses(rt: WebgpuPagesRuntime) {
   const deformation = rt.vis.deformation
   if (!deformation?.any) return undefined
+  const view = viewKey(rt.gpu)
   let held = imagePosesHeld.get(rt)
-  if (held?.frame !== rt.run.frame) {
+  if (held?.frame !== rt.run.frame || held.view !== view) {
     const source = posesOf(rt)!
     const { ranks, room } = roomedPoses(rt, posedRanks(rt, deformation), source)
-    imagePosesHeld.set(rt, (held = { frame: rt.run.frame, source, ranks, room }))
+    imagePosesHeld.set(rt, (held = { view, frame: rt.run.frame, source, ranks, room }))
   }
   return held.ranks.length ? held : undefined
 }
