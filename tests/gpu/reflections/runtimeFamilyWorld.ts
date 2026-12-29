@@ -4,7 +4,6 @@
 // that its colour sends back (`runtimeFamilyLight.ts`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
-import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -13,6 +12,7 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
+import { boundSkeleton } from '../rays/deformedPost.ts'
 import type { FamilyCase, Rgb, Shape } from './runtimeFamilyCases.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
@@ -114,7 +114,7 @@ export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
     const bones = [object.group(), object.group()]
     for (const bone of bones) bone.position.set(...s.centre)
     for (const bone of bones) world.scene.add(bone)
-    meshes[k].skeleton = animation.skeleton(bones)
+    meshes[k].skeleton = boundSkeleton(meshes[k], bones)
     uppers.set(k, bones[1])
   })
   world.scene.add(floor)

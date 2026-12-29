@@ -4,11 +4,14 @@
 // `twin-posed`) is the same post, no skin and no target, its vertices where the pose puts them, computed on the CPU as the stage
 // computes them — the target's move, then the joints' blend —, its normals the post's own, which neither a translation nor a target
 // without normals changes.
+import { invertMatrix4 } from '../../../packages/math/src/matrix/matrix4Inverse.ts'
+import { multiplyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
 import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
+import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 
 type Material = Parameters<typeof object.mesh>[1]
@@ -62,6 +65,20 @@ function postGeometry(deformed: boolean, posed: boolean): Geometry {
   return g
 }
 
+/** The skeleton of `bones` bound to `mesh` where both stand now: each inverse takes a vertex of the mesh, in its own frame, to its bone's — the bones' own
+ *  inverses alone would take the mesh's frame for the world's, and draw it off by its place. */
+export function boundSkeleton(mesh: Object3D, bones: Object3D[]) {
+  const inverses = new Float64Array(16 * bones.length)
+  mesh.updateMatrixWorld(true)
+  bones.forEach((bone, j) => {
+    bone.updateMatrixWorld(true)
+    const bind = inverses.subarray(16 * j, 16 * j + 16)
+    invertMatrix4(bind, bone.matrixWorld.elements)
+    multiplyMatrix4(bind, bind.slice(), Float64Array.from(mesh.matrixWorld.elements))
+  })
+  return animation.skeleton(bones, inverses)
+}
+
 /** The post of `kind` in `world`, drawn with `surface`: a deformed one's two joints at its centre, the upper carried by `MOVE` and
  *  its target at weight 1 where posed. */
 export function deformedPost(
@@ -79,7 +96,7 @@ export function deformedPost(
     bone.position.set(...CENTRE)
     world.scene.add(bone)
   }
-  mesh.skeleton = animation.skeleton(bones)
+  mesh.skeleton = boundSkeleton(mesh, bones)
   if (posed) {
     bones[1].position.set(CENTRE[0] + MOVE[0], CENTRE[1] + MOVE[1], CENTRE[2] + MOVE[2])
     mesh.morphTargetInfluences![0] = 1
