@@ -1,6 +1,7 @@
 import { releaseAll } from '../../../../sdk-core/src/runtime/releasable.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { retire } from './frameRetire.ts'
+import { flightDropped, flightLanded, flightSent, ringFlight } from './readbackLandings.ts'
 
 /** `GPUMapMode.READ`, or its value where a test device leaves the enum empty. */
 const mapRead = () => (globalThis as { GPUMapMode?: { READ: number } }).GPUMapMode?.READ ?? 1
@@ -38,6 +39,8 @@ interface Staging<T> {
   tag: T
   /** The reference capture's watch it was made under (`watchRingGrowth`), none outside one. */
   grownUnder?: RingGrowth
+  /** Its mapping's number among the ring's while it is in flight, 0 once home (`RingFlight`). */
+  seq: number
   /** The mapping's callbacks, made once with the buffer: a frame allocates no closure. */
   mapped(): void
   failed(): void
@@ -79,8 +82,8 @@ type RingOptions<T> = {
   used?: (tag: T) => number
 }
 
-/** What a ring's mappings share: whether it is destroyed, and the mappings in flight. */
-type RingState = { destroyed: boolean; flying: number }
+/** What a ring's mappings share: whether it is destroyed. */
+type RingState = { destroyed: boolean }
 
 /** The staging buffer `buffer` of a ring: once mapped, read over the range it took and freed; once
  *  its mapping failed, freed. Neither frees it past the ring's end; each tells the ring it landed. */
@@ -89,25 +92,26 @@ function stagingOf<T>(
   state: RingState,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
   free: Staging<T>[],
-  landed: () => void,
+  landed: (staging: Staging<T>) => void,
 ) {
   const staging: Staging<T> = {
     buffer,
     tag: undefined as T,
+    seq: 0,
     mapped() {
-      if (state.destroyed) return landed()
+      if (state.destroyed) return landed(staging)
       try {
         // A mapping of a range is read over that range: asking the whole buffer of it is an `OperationError`.
         read(buffer.getMappedRange(0, staging.range), buffer, staging.tag)
       } finally {
         buffer.unmap()
         free.push(staging)
-        landed()
+        landed(staging)
       }
     },
     failed() {
       if (!state.destroyed) free.push(staging)
-      landed()
+      landed(staging)
     },
   }
   return staging
@@ -199,10 +203,11 @@ function setAside<T>(
   })
 }
 
-/** The buffers of a ring: the free ones, all made, how a mapping lands, and how a free buffer of a
- *  size is found or made. */
+/** The buffers of a ring: the free ones, all made, how a mapping is sent and lands — counted on
+ *  its session's landings while one is in flight (`RingFlight`) —, and how a free buffer of a size
+ *  is found or made. */
 function createStagingPool<T>(
-  device: Pick<GPUDevice, 'createBuffer'>,
+  device: GPUDevice,
   options: RingOptions<T>,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
   /** Where the bytes of the buffers made are counted: the ring's own field. */
@@ -211,10 +216,11 @@ function createStagingPool<T>(
   const free: Staging<T>[] = [],
     all: Staging<T>[] = [],
     waiting: Array<() => void> = [],
-    state: RingState = { destroyed: false, flying: 0 }
-  const landed = () => {
-    if (--state.flying > 0) return
-    releaseAll(waiting)
+    state: RingState = { destroyed: false },
+    flight = ringFlight(device, all)
+  const landed = (staging: Staging<T>) => {
+    flightLanded(flight, staging)
+    if (flight.flying === 0) releaseAll(waiting)
   }
   const make = (bytes: number) => {
     let buffer: GPUBuffer
@@ -251,7 +257,7 @@ function createStagingPool<T>(
     // Taken in the order made; each one read is the next taken.
     appendAll(free, all.slice().reverse())
   }
-  return { free, all, waiting, state, landed, room, freeOf }
+  return { free, all, waiting, state, flight, landed, room, freeOf }
 }
 
 /** Settles the buffers taken, `pending` — `buffer` alone, else all — by `act`, in the order taken. */
@@ -270,11 +276,11 @@ function settle<T>(
 /** The chained read of `staging`: mapped behind the caller's work, read, given back. */
 async function mapThenRead<T>(
   state: RingState,
-  landed: () => void,
+  landed: (staging: Staging<T>) => void,
   staging: Staging<T>,
   used?: (tag: T) => number,
 ) {
-  if (state.destroyed) return landed()
+  if (state.destroyed) return landed(staging)
   try {
     staging.range = used?.(staging.tag)
     await mapStaging(staging.buffer, 0, staging.range)
@@ -313,7 +319,7 @@ export function createReadbackRing<T = number>(
   const pending: Staging<T>[] = []
   const { chain } = options
   const map = (staging: Staging<T>) => {
-    state.flying++
+    flightSent(flight, staging)
     if (chain) chain(() => mapThenRead(state, landed, staging, options.used), staging.tag)
     else staging.buffer.mapAsync(mapRead()).then(staging.mapped, staging.failed)
   }
@@ -339,21 +345,22 @@ export function createReadbackRing<T = number>(
     },
     available: () =>
       !state.destroyed && ((!chain && pending.length > 0) || free.length > 0 || room()),
-    held: () => pending.length + state.flying,
+    held: () => pending.length + flight.flying,
     pending: () => pending.length,
     submitted: (buffer) => settle(pending, buffer, map),
     dropped: (buffer) => settle(pending, buffer, back),
     settled: () =>
-      state.flying > 0 ? new Promise<void>((resolve) => waiting.push(resolve)) : SETTLED,
+      flight.flying > 0 ? new Promise<void>((resolve) => waiting.push(resolve)) : SETTLED,
     destroy() {
       state.destroyed = true
       for (const staging of all)
         if (pending.includes(staging)) retire(device, staging.buffer)
         else staging.buffer.destroy()
       all.length = free.length = pending.length = ring.bytes = 0
+      flightDropped(flight)
     },
   }
-  const { free, all, waiting, state, landed, room, freeOf } = createStagingPool(
+  const { free, all, waiting, state, flight, landed, room, freeOf } = createStagingPool(
     device,
     options,
     read,

@@ -26,6 +26,7 @@ import {
   type CaptureHeld,
 } from './schedule.ts'
 import { encodeSeenRead, landSeen } from './seenRead.ts'
+import { readbackFlying } from '../../gpu/core/readbackLandings.ts'
 import type { CaptureTargets } from './targets.ts'
 import { copyDistances } from './distances.ts'
 import type { CaptureRun, CaptureState } from './captureState.ts'
@@ -150,15 +151,19 @@ function made(
   at.diffuse = holdsDiffuse(t, run)
   const landed = (seen: Parameters<typeof sightLanded>[1]) =>
     sightLanded(at, seen, s.look, c, s.latest?.captures ?? [c], begun.drawing)
+  // Counted on the session till it lands: a reference capture's frames wait for it (`readbacksLanded`).
   if (read)
-    landSeen(
-      read,
-      at.layer,
-      s.seenReads,
-      at,
-      captureEye(c),
-      () => !s.disposed && s.held.get(c.id) === at,
-      landed,
+    readbackFlying(
+      s.device,
+      landSeen(
+        read,
+        at.layer,
+        s.seenReads,
+        at,
+        captureEye(c),
+        () => !s.disposed && s.held.get(c.id) === at,
+        landed,
+      ),
     )
   else {
     // Its layer's read-back still in flight, of the cube before: none for this one, its reach standing in.
