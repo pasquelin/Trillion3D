@@ -154,10 +154,10 @@ function withoutLent(
 }
 
 /** The light the images before the stand left begun again, as a session's first image finds it: the surface atlas and the probes' pool
- *  emptied, the world field composited whole. Which image a mesh's field, a page or a cut landed at gave their pages other places, and
+ *  emptied, the meshes' fields and the world's begun anew. Which image a mesh's field, a page or a cut landed at gave their pages other places, and
  *  two drawings another rounding of each read (#1573). */
 function restartLight(rt: WebgpuPagesRuntime) {
-  rt.distanceFields?.scene.field.restart()
+  rt.distanceFields?.scene.restart()
   restartSurfaceAtlas(rt)
   rt.bounce.anew = true
 }
