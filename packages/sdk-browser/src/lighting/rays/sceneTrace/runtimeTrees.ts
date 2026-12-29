@@ -79,6 +79,7 @@ export function createPlacedTrees() {
   let trees: (RayTracingTree | undefined)[] = [],
     asked = new Uint8Array(0),
     surfaces = -1,
+    named = -1,
     list: readonly TracedRoot[] | undefined
   const count = (tree: PlacedTree, asks: number, by: 1 | -1) => {
     tree.roots += by
@@ -114,8 +115,10 @@ export function createPlacedTrees() {
     index: number,
     revision: number,
   ): readonly RuntimeTree[] => {
-    if (roots !== list || roots.length < trees.length) {
+    // Ranks that name other roots: the first to place a tree, which names its primitive, may be another.
+    if (roots !== list || index !== named) {
       list = roots
+      named = index
       placed.clear()
       trees = []
     }
