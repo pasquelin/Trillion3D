@@ -246,7 +246,7 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
  *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucent light volume's own cache's and the diffuse grid's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
  *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
- *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
+ *  (`../../lighting/reflections/census.ts`), the entries the meshes' grids were asked (`gridCount.ts`), the shadow pages and what the pass slots' code copied
  *  (`slotsSubmitted`), the sampled lighting's debug counts and the debug views' readbacks among
  *  it. */
 function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
@@ -258,6 +258,8 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.bounce.translucency?.probes?.submitted()
   rt.bounce.diffuseGrid?.probes?.submitted()
   rt.gpu.reflection?.census.submitted()
+  rt.bounce.screen?.meshes.grid.view?.counts?.submitted()
+  rt.gpu.reflection?.traced.meshes.grid.view?.counts?.submitted()
   rt.gpu.exposure?.submitted()
   rt.gpu.particles?.submitted()
   imprintCaptureSubmitted(rt.run)
