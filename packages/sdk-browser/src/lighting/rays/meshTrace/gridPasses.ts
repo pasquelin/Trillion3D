@@ -29,6 +29,7 @@ import {
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
 } from './cullWgsl.ts'
+import { gridCountReader, type GridShort } from './gridCount.ts'
 import {
   gridCellCount,
   gridEntryCapacity,
@@ -188,6 +189,8 @@ interface MeshGridView {
   readonly standIn: ViewTexture
   /** The bind groups the passes were made over, kept while what they name is the same. */
   groups: { over: unknown[]; made: Record<Program, GPUBindGroup> } | undefined
+  /** What reads back the entries the scatter was asked, made with the first image encoded. */
+  counts?: ReturnType<typeof gridCountReader>
   readonly bytes: number
   dispose(): void
 }
@@ -218,12 +221,12 @@ function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): Mesh
   const sizes = sizesOf(key)
   const { sized: buffer, texture, dispose } = viewResources(device, LABEL, sizes)
   const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-  return {
+  const view: MeshGridView = {
     key,
     params: buffer('params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
     culledObjects: buffer('culledObjects', STORAGE),
     objectArgs: buffer('objectArgs', STORAGE | GPUBufferUsage.INDIRECT),
-    scatterCount: buffer('scatterCount', STORAGE),
+    scatterCount: buffer('scatterCount', STORAGE | GPUBufferUsage.COPY_SRC),
     scatterEntries: buffer('scatterEntries', STORAGE),
     cells: buffer('cells', STORAGE),
     compactArgs: buffer('compactArgs', STORAGE | GPUBufferUsage.INDIRECT),
@@ -236,8 +239,12 @@ function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): Mesh
     ),
     groups: undefined,
     bytes,
-    dispose,
+    dispose() {
+      view.counts?.dispose()
+      dispose()
+    },
   }
+  return view
 }
 
 /** The meshes field trace's views: a view keeps a copy of the key it is made for. */
@@ -392,7 +399,7 @@ function encodeGridPasses(
 }
 
 /** What a view keeps of its grid: the resources, and the lists the last encode made with the encoder and the inputs it was made for (`encodeMeshGrid`). */
-export interface MeshGridHeld {
+export interface MeshGridHeld extends GridShort {
   view: MeshGridView | undefined
   why: string | undefined
   encoded?: {
@@ -493,6 +500,8 @@ export function encodeMeshGrid(
   encoder.clearBuffer(view.cells, 0, gridCellBytes(gridCellCount(shape.cells)))
   const groups = groupsOf(device, programs, view, inputs)
   if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count)) return undefined
+  view.counts ??= gridCountReader(device, held, view.key.entries)
+  view.counts.sample(encoder, view.scatterCount)
   const lists = { params: view.params, cells: view.cells, shape }
   held.encoded = { encoder, key, lists }
   return lists
