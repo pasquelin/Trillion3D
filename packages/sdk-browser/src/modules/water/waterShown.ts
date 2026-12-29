@@ -62,7 +62,8 @@ function surfaceRect(out: Float64Array, rt: WebgpuPagesRuntime, item: WaterItem)
 }
 
 /** The share of the image the rectangles about the waters it may show cover, each counted whole: never less than what the water itself covers, and past 1
- *  where they lie one over another. */
+ *  where they lie one over another.
+ *  @internal Shared with the module's tests. */
 export function waterRectShare(rt: WebgpuPagesRuntime) {
   const { waterItems } = rt.blendState,
     [width, height] = rt.gpu.targetSize
