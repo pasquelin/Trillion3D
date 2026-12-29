@@ -127,24 +127,26 @@ async function flatFacesFor(drawn: DrawnTriangles) {
   return flatFacesOf(hostGeometry(drawn))
 }
 
-/** The stand-in of the drawn triangles `source` packs (`standInOf`), cut in one level with its
- *  error, in milliseconds: no tree — rays meet the mesh once its own cut lands. Its flat faces are
- *  those of its own coarse triangles, the ones its pages draw: a pass over a few thousand triangles,
- *  where the mesh's would hold it for seconds, and a mesh's plane stays its plane in it, so what
- *  lies on that plane is layered over it from its first image (`placement/coplanar`). */
+/** Triangles under which a stand-in's flat faces are the mesh's own, tens of milliseconds: a ledge
+ *  its roots lose has a decal on it fight the ledge its finest level draws. */
+const WHOLE_FACES = 65_536
+
+/** The stand-in of the drawn triangles `source` packs, cut with the quick levels in a second or
+ *  less (`geometry-rust/src/runtime/quick.rs`): no tree — rays meet the mesh once its own cut lands.
+ *  Its flat faces are the mesh's, which its finest level draws, under `WHOLE_FACES` triangles; past
+ *  them, those its roots draw: a pass over a few thousand triangles, where the mesh's would hold it
+ *  for a second, and a mesh's large plane stays its plane in them, so what lies on that plane is
+ *  layered over it from its first image (`placement/coplanar`). */
 async function standInCutOf(source: ArrayBuffer) {
-  const [{ unpackDrawn }, { standInOf }, { cutDrawnTriangles, sharesCut }] = await Promise.all([
+  const [{ unpackDrawn }, { cutDrawnTriangles }] = await Promise.all([
     import('../runtime/runtimePack.ts'),
-    import('../runtime/standIn.ts'),
     import('../runtime/runtimeCut.ts'),
   ])
-  const { drawn, faces, blended } = unpackDrawn(source)
-  const shown = standInOf(drawn)
-  if (!shown) throw new Error('RUNTIME_STAND_IN_EMPTY')
-  const cut = await cutDrawnTriangles(shown.drawn, faces, blended, false)
-  cut.standIn = shown.error
-  if (sharesCut(drawn, faces, blended)) cut.flatFaces = await flatFacesFor(shown.drawn)
-  return cut
+  const { drawn, faces, blended, levels } = unpackDrawn(source)
+  const { roots, ...cut } = await cutDrawnTriangles(drawn, faces, blended, levels, true)
+  const whole = drawn.indices.length < 3 * WHOLE_FACES
+  if (whole || roots) cut.flatFaces = await flatFacesFor(whole ? drawn : roots!.drawn)
+  return { ...cut, standIn: 0 }
 }
 
 /** The roots and placements `source` packs (`packAssembly`), assembled. */
@@ -167,10 +169,22 @@ function cutTransfer({ pages, roots, parents, rayTracing, flatFaces }: PageCutPa
   return [...buffers] as ArrayBuffer[]
 }
 
+/** Triangles from which a cut asks the store: fewer are cut in milliseconds, while a worker's first
+ *  ask opens the store, seconds on a loaded machine, each worker then held as a dense world opened
+ *  (#1606). */
+const STORED_TRIANGLES = 2048
+
+/** How long a stand-in waits for the store's answer, ms: past it the store is slower than the quick
+ *  cut, which shows the mesh meanwhile. */
+const STORE_WAIT_MS = 250
+
 /** The cut (`cut`) or the assembly (`assemble`) `request` carries, or the one the store kept for
- *  the same source (`cutStore.ts`); a transient one asks no store. */
+ *  the same source (`cutStore.ts`); a transient one asks no store, nor a small one. A stand-in's ask
+ *  is answered by the mesh's own cut where the store kept it: on a second opening, a stand-in and its
+ *  own cut a moment later both sought places for the 48 000 copies of a mesh, past what the device
+ *  holds, and all that joined after them waited for good (#1606). */
 async function runCut(request: PageTaskRequest, started: number) {
-  const { keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
+  const { keptCut, keptOrMade, cutStores } = await import('../runtime/cutStore.ts')
   const { op, source, transient, share = [], standIn } = request
   const made = () =>
     op === 'assemble'
@@ -179,7 +193,18 @@ async function runCut(request: PageTaskRequest, started: number) {
         ? standInCutOf(source)
         : cutOf(source, transient, share)
   try {
-    const cut = await keptOrMade(op, source, made, transient || standIn ? null : cutStores.thread())
+    const own =
+      standIn && !transient
+        ? await Promise.race([
+            keptCut(op, source, cutStores.thread()),
+            new Promise<void>((late) => setTimeout(late, STORE_WAIT_MS)),
+          ])
+        : undefined
+    if (own) return done(request, started, { cut: own }, cutTransfer(own))
+    const { packedTriangles } = await import('../runtime/runtimePack.ts')
+    const kept =
+      !transient && !standIn && (op !== 'cut' || packedTriangles(source) >= STORED_TRIANGLES)
+    const cut = await keptOrMade(op, source, made, kept ? cutStores.thread() : null)
     return done(request, started, { cut }, cutTransfer(cut))
   } finally {
     // A cut the store kept, or one that failed, dismisses the helpers it was given all the same.

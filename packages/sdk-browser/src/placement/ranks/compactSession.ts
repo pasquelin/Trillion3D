@@ -75,7 +75,7 @@ export function compactSession(rt: WebgpuPagesRuntime, map: RankMap) {
   setup.roots.length = partitionBy(setup.roots, setup.roots.length, (root) => !root.left)
   forgetRowRoots(roots)
   postPackedBases(roots, layout.placement)
-  layout.clusters.instances.rebuild()
+  layout.clusters.rebuild()
   layout.blendedPageCount = blendedPageCountOf(roots)
   compactCatalogue(rt)
   giveBackKeys(rt)

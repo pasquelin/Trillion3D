@@ -21,7 +21,7 @@ export type RuntimePrimitive = {
   /** The weights its skin named on joints its skeleton does not have, left out of its pages
    *  (`PageCutPayload.unknownJoints`). */
   unknownJoints?: PageCutPayload['unknownJoints']
-  /** A stand-in's (`standIn.ts`): the error of its coarse triangles, in the mesh's units. */
+  /** A stand-in's (`../work/task.ts`, `standInCutOf`): how far it strays past the pixel error. */
   standIn?: number
   /** Its triangles' flat faces, made where they were cut (`PageCutPayload.flatFaces`). */
   flatFaces?: PageCutPayload['flatFaces']
@@ -121,7 +121,7 @@ export function servePrimitive(cut: PageCutPayload, kind: DrawnShape, boxes?: Fl
  * same budgets, evicted by the same rules; only their bytes come from memory, never the network.
  * A deformed one's reach is its cut's, measured over what its pages decode (`PageCutPayload`).
  * The workers take it in its `order` (`CutOrder`): where it stands in the view, how much it matters.
- * With `standIn`, the triangles' coarse version is cut instead (`standIn.ts`), its error said.
+ * With `standIn`, their quick cut is made instead (`../work/task.ts`, `standInCutOf`).
  */
 export async function cutRuntimePrimitive(
   packed: ArrayBuffer,

@@ -40,6 +40,7 @@ export function createPageRecords(
       moved: undefined,
       // A run-time cut's cover page, its root page once packed (`packRuntimeCover`): one shape.
       rootUnit: undefined,
+      streamUnit: undefined,
       role: page.role,
       level: cut.level,
       lodError: cut.lodError,
