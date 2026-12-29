@@ -1,5 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createReadbackRing } from './readbackRing.ts'
+import { commitOnSubmit, onSettled } from './frameRetire.ts'
 
 /**
  * Frames between two samples. A sample is a diagnostic: frames in between copy nothing and map
@@ -7,15 +8,11 @@ import { createReadbackRing } from './readbackRing.ts'
  */
 const READ_EVERY_IMAGES = 15
 
-/** Whether no sample of `ring` is mapping. One whose copy is still pending at a later frame was copied in an image never
- *  submitted (`submitted` follows each submit): it is let go, its buffer taken again by the next copy. */
-const free = (ring: ReturnType<typeof createReadbackRing>) =>
-  ring.held() === ring.pending() && ring.available()
-
 /**
  * Periodic sample of counters the GPU wrote, one frame in fifteen. The caller samples a frame,
  * encodes the copy of what it wrote, then signals submission: mapping is requested only after,
- * otherwise that submission would carry a mapped buffer. One sample is in flight at a time, and
+ * otherwise that submission would carry a mapped buffer. The sample of an image dropped is let go with
+ * its encoder: nothing was copied, so nothing is read. One sample is in flight at a time, and
  * `read` receives the mapped range, to be read in place before it is unmapped.
  *
  * A device loss or a dispose cancels the mapping: counters keep their last frame, nothing is
@@ -29,12 +26,14 @@ export function createGpuPeriodicReadback(
 ) {
   let bytes = 0,
     ready = false,
-    disposed = false,
     lastSampledFrame = -READ_EVERY_IMAGES
   const ring = createReadbackRing(device, { ...options, count: 1 }, (mapped) => {
     read(mapped)
     ready = true
   })
+  // Made once: a sampled frame makes no closure.
+  const map = () => ring.submitted(),
+    drop = () => ring.dropped()
 
   return joined({
     /** True once a sample has returned, until dispose. */
@@ -46,12 +45,16 @@ export function createGpuPeriodicReadback(
     get bytes() {
       return ring.bytes
     },
-    /** True when the interval has elapsed and no sample is still mapping (`free`). */
-    due: (frame: number) => frame - lastSampledFrame >= READ_EVERY_IMAGES && free(ring),
-    /** Notes the sampled frame: the interval runs from it, and its first copy lands at the buffer's start. */
+    /** True when the interval has elapsed and no sample is still mapping. A copy still pending then is of an image never
+     *  submitted: it is let go. */
+    due(frame: number) {
+      if (frame - lastSampledFrame < READ_EVERY_IMAGES) return false
+      drop()
+      return ring.available()
+    },
+    /** Notes the sampled frame: the interval runs from it. */
     sampled(frame: number) {
       lastSampledFrame = frame
-      bytes = 0
     },
     /** True while frame `frame`'s sample is encoded and not yet submitted: its copies join it. */
     open(frame: number) {
@@ -65,16 +68,16 @@ export function createGpuPeriodicReadback(
       const target = ring.take()
       if (!target) return false
       encoder.copyBufferToBuffer(source, offset, target, at, size)
+      if (!at) {
+        commitOnSubmit(encoder, map)
+        onSettled(encoder, drop)
+      }
       bytes = at + size
       return true
     },
     /** Requests mapping of the encoded copy. No effect on a frame that encoded none. */
-    submitted() {
-      if (disposed) return
-      ring.submitted()
-    },
+    submitted: map,
     dispose() {
-      disposed = true
       ready = false
       ring.destroy()
     },
