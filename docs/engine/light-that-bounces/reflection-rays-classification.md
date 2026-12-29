@@ -30,7 +30,7 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   shown by the last image), else the imprints' (`reflectionLitHolds`, `reflectionHardwareHit`). A hit no imprint lights takes the
   sky's light on a mean grey (`reflectionUncardedLight`), and the forward sun's beside it where the object is too small on the
   screen to hold an imprint — a pebble, a blade of grass far from the eye, which would else show a sunlit ground almost black — and
-  a shadow ray from the hit reaches the sun (`hitSunWgsl.ts`; one grid texel in sixteen casts it, one in four on a small thing alone, in a pass between the trace and the answer, an answer serving three images on the same thing, the others take the answers around them, nearest hits first); such an object keeps its own base colour where one constant makes
+  a shadow ray from the hit reaches the sun (`hitSunWgsl.ts`; one grid texel in sixteen casts it, one in four on a small thing alone, in a pass between the trace and the answer, an answer serving three images on the same thing while the sun stands and nothing moves between them, the others take the answers around them, nearest hits first); such an object keeps its own base colour where one constant makes
   it. No sun is sought where the lit image shows the hit, on an unlit material, nor where clouds or a light pattern shade the sun.
   The outline of what a mirror
   shows is thus one stage's at every pixel and every image: the screen's raster — a pixel off the shape as the jitter moves its

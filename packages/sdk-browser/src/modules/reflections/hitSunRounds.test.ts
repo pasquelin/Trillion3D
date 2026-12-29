@@ -32,8 +32,16 @@ test('the rounds of the own rays, no pass to the sun after them, keep what the r
   assert.equal(after([ground, { far: 60 }]), 1)
 })
 
+type Vec3 = [number, number, number]
+type Moved = [Vec3, Vec3][]
+/** A box a metre wide round `at`. */
+const boxAt = (at: Vec3): [Vec3, Vec3] => [
+  at.map((v) => v - 0.5) as Vec3,
+  at.map((v) => v + 0.5) as Vec3,
+]
+
 // Mutants, each red: every answer cast again at each image; one never cast again; one kept past an image without a ray; one kept for another object, or for a hit far
-// behind; the cells' turns at the beat of the jitter, four images.
+// behind; the cells' turns at the beat of the jitter, four images; what moved read now alone, or before alone, or wherever it stands, or under the thing; the sun's turn let go.
 test('an answer serves the images after it on the same thing, one cell of texels in three casting its rays again at each', () => {
   const sun: Sun = { half: 0.01, blocked: true }
   const thing = { ...HIT }
@@ -42,12 +50,12 @@ test('an answer serves the images after it on the same thing, one cell of texels
   const casts = (
     image: number,
     texel: readonly [number, number] = CASTS,
-    { object = 9, far }: { object?: number; far?: number } = {},
+    { object = 9, far, moved }: { object?: number; far?: number; moved?: Moved } = {},
   ) => {
     const before = ray.share(texel)
     Object.assign(sun, { far, blocked: before !== 0 })
     Object.assign(thing, { object })
-    ray.atImage(image)
+    ray.atImage(image, moved)
     ray(0, 0.05, [0, 1, 0], false, texel)
     return ray.share(texel) !== before
   }
@@ -69,13 +77,28 @@ test('an answer serves the images after it on the same thing, one cell of texels
   assert.equal(cells.filter((cell) => casts(202, cell)).length, 1)
   // At an image its cell has no turn at, after its turn's.
   const turn = 300 + turns.indexOf(true) + (((100 % 3) - (300 % 3) + 3) % 3)
+  // The hit stands at [13.5, 2, 3], the sun straight above it.
+  const over = boxAt([13.5, 40, 3]),
+    away = boxAt([-30, 40, 3]),
+    under = boxAt([13.5, -40, 3])
   for (const [k, why, met] of [
     [0, 'a ray cast at the turn', {}],
     [3, 'the image before had no ray here', {}],
     [6, 'another thing', { object: 7 }],
     [9, 'far behind', { far: 60 }],
+    [12, 'something came between it and the sun', { moved: [over, away] }],
+    [15, 'something left from there', { moved: [away, over] }],
   ] as const) {
     if (k !== 3) casts(turn + k)
     assert.equal(casts(turn + k + 1, CASTS, met), k > 0, why)
   }
+  // At an image without a turn, after the one of its turn.
+  casts(turn + 18)
+  assert.ok(!casts(turn + 19, CASTS, { moved: [away, under] }), 'something moved elsewhere')
+  const { sunLight } = ray
+  sunLight.directionCone = [0.001, -1, 0, 0]
+  assert.ok(!casts(turn + 20), 'the sun goes with the hours')
+  casts(turn + 21)
+  sunLight.directionCone = [0.1, -0.99, 0, 0]
+  assert.ok(casts(turn + 22), 'the sun turned')
 })
