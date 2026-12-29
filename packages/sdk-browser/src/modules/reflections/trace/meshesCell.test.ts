@@ -169,12 +169,12 @@ test('a pane’s ray meets the meshes of its own cell, which the scatter fills f
   const open = paneRay(5)
   assert.equal(open.stores.length, 0)
   assert.ok(Math.abs(floatOf(open.entry[1]!) - 0.02) < 1e-6, `${floatOf(open.entry[1]!)}`)
-  // One that passed 5 cm off a mesh goes on past its box, grown by a voxel: the field holds that mesh that much thicker, and would stop it there.
+  // One that passed 5 cm off a mesh goes on past its box, grown by a voxel, and a voxel on: the field holds that mesh thicker, its march widens it, and would stop it there.
   const [x, , z] = toward(30)
   const beside = { centre: [40 * x! + 15, 0, 40 * z!], half: 10 }
   const slot = paneRay(5, Infinity, 1, [beside])
   assert.equal(slot.stores.length, 0)
-  const leaves = (40 * x! + 15 + 10 + 250 / 7) / x! / 100 - BIAS
+  const leaves = ((40 * x! + 15 + 10 + 250 / 7) / x! + 250 / 7) / 100 - BIAS
   assert.ok(Math.abs(floatOf(slot.entry[1]!) - leaves) < 1e-3, `${floatOf(slot.entry[1]!)}`)
 })
 

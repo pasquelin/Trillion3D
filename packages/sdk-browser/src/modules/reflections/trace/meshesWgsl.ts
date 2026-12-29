@@ -361,17 +361,18 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  var hit=MsdfHit(traced.maxTrace,0u);
  // A pane's ray that neared no mesh the cell lists (\`reflectionPaneTrace\`) is the field's from where the screen left it: what the meshes do
  // not hold, a landscape before the pane, is met. One that neared a mesh and missed it is taken up by the field past
- // the boxes of those it neared, which holds them thicker.
+ // the boxes of those it neared, grown by the voxel it holds them thicker by, and one voxel on, which its march widens them by.
  var neared=true;
  let at=(own.P+R*told)*100.0;
  let grow=select(-1.0,reflectionMetBack(own.P,R,entry.y)*100.0,met);
  var boxed=false;
  if(REFLECTION_LAYER==1u){
-  let pane=reflectionPaneTrace(traced,cell,reflectionPaneVoxel(own.P),listed>>25u,at,grow);
+  let voxel=reflectionPaneVoxel(own.P);
+  let pane=reflectionPaneTrace(traced,cell,voxel,listed>>25u,at,grow);
   boxed=pane.boxed;
   hit=pane.hit;
   neared=pane.neared;
-  handover=min(handover,pane.past*0.01);
+  handover=min(handover,(pane.past+voxel)*0.01);
  }else{
   hit=msdfTraceCell(traced,cell);
  }
