@@ -164,7 +164,7 @@ function restartLight(rt: WebgpuPagesRuntime) {
 
 /** The noise of a reference's samples, counted on from their start (`begin`), told again before each image (`keep`): a term unsettled and
  *  settled again meanwhile, the probes' for one, would make one of them the view's final image, drawn on its first index again
- *  (`beginNoiseImage`): samples alike. */
+ *  (`beginNoiseImage`): samples alike. Told no more once the stand is released (`end`): a wait refused lands after it, in a play. */
 function samplesNoise({ run }: WebgpuPagesRuntime) {
   const { noise } = run.gate.hold
   let from: number | undefined
@@ -172,7 +172,11 @@ function samplesNoise({ run }: WebgpuPagesRuntime) {
     if (from !== undefined)
       Object.assign(noise, { anchor: from, final: true, calmAt: noise.changedAt })
   }
-  return { keep, begin: () => ((from = run.viewImages), keep()) }
+  return {
+    keep,
+    begin: () => ((from = run.viewImages), keep()),
+    end: () => void (from = undefined),
+  }
 }
 
 /**
@@ -234,6 +238,7 @@ export function standReference(
         throw atScaleOne(bounds) ? drawnBelowOne(drawn) : settingsChanged('renderScale')
     },
     release() {
+      noise.end()
       hold.asks = asks
       releaseSettings()
       main.overrides = withoutLent(main.overrides, overrides, { jitter, mean })
