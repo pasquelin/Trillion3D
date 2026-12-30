@@ -10,7 +10,7 @@ import {
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
-import { DEFAULT_FIELD_MAX_RADIUS } from './distanceFieldAbi.ts'
+import { FIELD_MAX_RADIUS } from './distanceFieldAbi.ts'
 
 /**
  * The world field's run-time settings, as `./settingRules.ts` says: the clipmaps that
@@ -228,10 +228,7 @@ export const WORLD_FIELD_RULES = /* @__PURE__ */ (() =>
     ),
     /** A placement whose bounding sphere is larger (centimetres) is left out of the scene's fields;
      *  100000 by default. Takes a finite number of at least 0. @defaultValue 100000 */
-    meshFieldMaxObjectRadius: nonNegativeSetting(
-      'meshFieldMaxObjectRadius',
-      DEFAULT_FIELD_MAX_RADIUS,
-    ),
+    meshFieldMaxObjectRadius: nonNegativeSetting('meshFieldMaxObjectRadius', FIELD_MAX_RADIUS),
     /** The share of a voxel a mesh's surface is expanded by when a distance is taken; 0.25 by
      *  default. Takes a finite number of at least 0. @defaultValue 0.25 */
     meshFieldSurfaceBiasExpand: nonNegativeSetting('meshFieldSurfaceBiasExpand', 0.25),

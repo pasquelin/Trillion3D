@@ -79,7 +79,7 @@
   },
   {
     "function": "packages/sdk-core/src/contracts/worldFieldOptions.ts::WORLD_FIELD_RULES",
-    "lines": 193,
+    "lines": 156,
     "complexity": 1,
     "reason": "A table, one rule a world field setting: no logic to split, only entries."
   },
