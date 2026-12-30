@@ -138,12 +138,12 @@ export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
 }
 
 /** Whether a deformation may have moved this image's vertices: a placement whose record moved (`DeformationFrame.moving`,
- *  what the hold's `deforming` reads), or any bank's track, whose roots the GPU moves. A deformed placement at rest is as
- *  still as any other. */
+ *  what the hold's `deforming` reads), or a root that plays a bank's track posed otherwise than at the last image
+ *  (`BankedRoot.moved`). A deformed placement at rest, or a track that stands, is as still as any other. */
 function deformationMoving({ vis }: WebgpuPagesRuntime) {
   const deformation = vis.deformation
   if (!vis.deformationCompute || !deformation) return false
-  if (deformation.tracks.count > 0) return true
+  for (const { moved } of deformation.tracks.playing) if (moved) return true
   return deformation.frame.moving.includes(1)
 }
 

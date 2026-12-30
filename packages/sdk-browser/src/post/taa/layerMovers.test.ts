@@ -15,14 +15,14 @@ import { runtime } from './frame.fixture.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 
 /** Image 5's verdict: the image an item's pose last moved in, whether an item is deformed or offset,
- *  and whether a deformation moves (a bank's track playing); no offset reads a clock. */
+ *  and whether a deformation moves (a bank’s track posed otherwise: one that stands is still); no offset reads a clock. */
 const verdict = (movedAt: number, unposed: boolean, deforming: boolean) =>
   layerMovers({
     blendState: { posesMovedAt: movedAt, unposed },
     run: { frame: 5 },
     vis: {
       deformationCompute: {},
-      deformation: { tracks: { count: deforming ? 1 : 0 }, frame: { moving: [] } },
+      deformation: { tracks: { count: 1, playing: [{ moved: deforming }] }, frame: { moving: [] } },
       drawnClasses: createPresentClasses(),
     },
   } as unknown as WebgpuPagesRuntime)
@@ -32,7 +32,7 @@ test('a see-through surface moves by itself where an item’s pose moved this im
   assert.equal(verdict(4, false, false), false, 'it moved the image before, and stands')
   assert.equal(verdict(4, false, true), false, 'a deformed opaque body moves, no item deformed')
   assert.equal(verdict(4, true, true), true, 'an item deformed while a deformation moves')
-  assert.equal(verdict(4, true, false), false, 'an item deformed, no deformation moving')
+  assert.equal(verdict(4, true, false), false, 'an item deformed, its track stands')
 })
 
 test('the velocity stage tells a see-through surface’s motion apart from the image’s: an opaque placement moving moves none, a pane’s pose moved this image does', () => {
