@@ -71,7 +71,11 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   const rt = {
     blendState: { waterItems: [] },
     gpu: { targetSize: [16, 16] },
-    run: { gate: { cam: {} } },
+    run: {
+      gate: {
+        cam: { viewProjection: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) },
+      },
+    },
   }
   const frame = {
     ...{ rt, encoder },

@@ -28,7 +28,7 @@ function cells(session: Session, settings: Partial<typeof VALUES> = {}, pixels =
     rt = Object.create(session.rt, { gpu: { value: gpu } }) as Session['rt'],
     window = new Uint32Array(4)
   cellsRead(window, rt, { ...VALUES, ...settings }, { x, y })
-  return { window: [...window], whole: [0, 0, x, y], rect: waterRect(new Float64Array(4), rt) }
+  return { window: [...window], whole: [0, 0, x, y], rect: waterRect(new Float64Array(4), rt, 8) }
 }
 
 test('the water alone asks the cells its light is made of: those it reads, those the filter averages about them, two more for the history; another reader all of them', async () => {
