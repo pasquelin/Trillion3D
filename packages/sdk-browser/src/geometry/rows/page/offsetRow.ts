@@ -30,6 +30,8 @@ import {
  * nothing for takes the defaults of the switches.
  */
 export interface RootOffsetRow {
+  /** Whether a body that moves carries the object (`carriedByMovingBody`). */
+  carried?: boolean
   evaluate: boolean
   velocity: boolean
   /** In metres, 0 for never. */
@@ -138,6 +140,7 @@ export function objectOffsetRow(
     always: facts?.always === true,
     cache: s.shadowCache,
     bits: objectBits(s) | (carried ? PLACEMENT_NO_MARKS : 0),
+    carried,
     markedDepth: markedDepthWord(
       s.renderMarkedDepth,
       s.markedDepthStencilValue,

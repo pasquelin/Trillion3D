@@ -116,7 +116,12 @@ export function startHeldProbes(
     { boxes: () => NO_PLACEMENT_BOXES },
     () => rt.lights.buffer!,
     () => hold.settings!,
-    { shape: hold.shape, phase: () => lightingPhase(rt), ...options },
+    {
+      shape: hold.shape,
+      phase: () => lightingPhase(rt),
+      ordered: !!rt.context.reference,
+      ...options,
+    },
   )
   settleMaking(hold, making, () => rt.gpu.device === device, {
     kept(probes) {

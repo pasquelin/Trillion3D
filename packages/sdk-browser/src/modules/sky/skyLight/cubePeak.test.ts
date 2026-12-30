@@ -10,6 +10,7 @@ import { cubemapMipCount } from '../../../../../sdk-core/src/scene/core/fogCubem
 import { assertProgramAssembles } from '../../../gpu/core/wgslNames.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { abandonCubePeak, cubePeak, takeFloatCube } from './cubePeak.ts'
+import { readbacksLanded } from '../../../gpu/core/readbackLandings.ts'
 import { cubePeakKernel } from './cubePeak.fixture.ts'
 import {
   CUBE_DOWNSAMPLE_MAX_ENTRY,
@@ -177,6 +178,24 @@ test('a measure shared by two owners is destroyed when the last lets go, not the
   assert.ok(!gpu.destroyed.includes(measure), 'the other owner still waits for it')
   abandonCubePeak(gpu.device, cube, other)
   assert.ok(gpu.destroyed.includes(measure))
+})
+
+test('a measure given up once its peak landed, never asked again, lets its staging ring go', async () => {
+  const gpu: ReturnType<typeof fakeDevice> = fakeDevice({
+    ...BACKEND,
+    kernel: cubePeakKernel(() => gpu.textureWrites),
+  })
+  const cube = cubeOfFour(1)
+  for (let image = 0; image < 10_000 && !gpu.dispatches.length; image++) {
+    cubePeak(gpu.device, NO_GATE, cube, OWNER)
+    await new Promise((resolve) => setTimeout(resolve))
+  }
+  const staging = gpu.buffers.find(
+    (buffer) => buffer.label === 'Trillion3D cube peak' && buffer.usage & GPUBufferUsage.MAP_READ,
+  )!
+  await readbacksLanded(gpu.device)
+  abandonCubePeak(gpu.device, cube, OWNER)
+  assert.ok(gpu.destroyed.includes(staging), 'its staging buffer destroyed')
 })
 
 test('the float cube is kept for an owner that asks for it and handed over once, the peak back: it goes up once for both', async () => {

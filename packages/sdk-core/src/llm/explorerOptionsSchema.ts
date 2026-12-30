@@ -3,7 +3,7 @@ import { choiceOrFlag, int } from './schemaParts.ts'
 import { ASSET_SCOPES, DEFAULT_SCOPE } from '../contracts/base.ts'
 import { EXPLORER_ONLY_OPTIONS, explorerSwitchDefault } from '../runtime/explorerSwitches.ts'
 import { DEFAULT_PIXEL_ERROR } from '../lod/policy.ts'
-import { REFERENCE_DEFAULTS } from '../contracts/referenceDefaults.ts'
+import { LEAST_HOLD_FRAMES, REFERENCE_DEFAULTS } from '../contracts/referenceDefaults.ts'
 import { DEFAULT_TEMPORAL_AA_LEVEL, TEMPORAL_AA_LEVELS } from '../contracts/compilerAbi.ts'
 import {
   DEFAULT_GEOMETRY_POOL_BUDGET,
@@ -39,8 +39,8 @@ const REFERENCE_OPTION: JsonSchemaProperty = {
           1,
         ),
         holdFrames: int(
-          `The most frames a capture draws waiting for the view to hold (default ${REFERENCE_DEFAULTS.holdFrames}).`,
-          1,
+          `The most frames a capture draws waiting for the view to hold, ${LEAST_HOLD_FRAMES} at least (default ${REFERENCE_DEFAULTS.holdFrames}).`,
+          LEAST_HOLD_FRAMES,
         ),
         holdSeconds: {
           type: 'number',

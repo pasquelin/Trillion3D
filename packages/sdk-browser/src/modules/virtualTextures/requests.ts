@@ -16,9 +16,12 @@ export type TileWanted = { readonly list: readonly TileRequest[]; from: number; 
 /** The tiles a pass may take beside the feedback (`ask`). */
 const TILES_ASKED = 64
 
-const byWeight = (a: TileRequest, b: TileRequest) => b.weight - a.weight
-
 const idOf = (atlas: WebgpuTileAtlas, key: TileKey) => atlasKeyOf(atlas.kind, tileId(key))
+
+/** Heaviest first, equal weights by their tile: the feedback lists them as the device ran its threads, and a tile's turn decides its
+ *  place in the pool, so two drawings of a reference would read it from two places (#1573). */
+const byWeight = (a: TileRequest, b: TileRequest) =>
+  b.weight - a.weight || idOf(a.atlas, a.key) - idOf(b.atlas, b.key)
 
 const newRecord = (atlas: WebgpuTileAtlas): TileRequest => ({
   atlas,

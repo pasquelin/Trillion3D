@@ -61,9 +61,39 @@ const REDUCE = [32, 16, 8, 4, 2]
   )
   .join('\n')
 
-/** `allocatePages`: the scene in group 0, the pass's own bindings in group 1. */
-export const ALLOCATE_SHADER = wgslProgram(
-  `${CONSTANTS}
+/** What a page's group does once it knows whether its page `holds` something: the page taken from the free list or listed as
+ *  returned, and its tile listed for the composition, each at the place an atomic gives, in the order the device runs the groups. */
+const GIVE = ` let coord=pageTableCoord(grid);
+ var page=unpackGdfPage(textureLoad(pageTable,coord).x);
+ if(holds&&!page.valid){
+  let taken=takeFreePage();
+  if(taken!=GDF_INVALID_PAGE){
+   page=GdfPage(taken,true,false);
+   textureStore(pageTable,coord,vec4u(packGdfPage(page)));
+  }
+ }else if(!holds&&page.valid){
+  let at=atomicAdd(&control[GDF_RETURN_ALLOCATOR],1u);
+  lists[clip.maxPages+at]=page.index;
+  page.valid=false;
+  textureStore(pageTable,coord,vec4u(packGdfPage(page)));
+ }
+ if((clip.flags&FLAG_PARENT)!=0u){
+  var combined=page;
+  if(!combined.valid){combined=unpackGdfPage(textureLoad(parentTable,coord,0).x);}
+  textureStore(combinedTable,coord,vec4u(packGdfPage(combined)));
+ }
+ if(page.valid){
+  let at=atomicAdd(&control[GDF_COMPOSED_TILES],1u);
+  atomicAdd(&control[CONTROL_UPDATED],1u);
+  tiles[clip.tiles.y+at]=packRankTile(grid,clip.packed);
+ }
+`
+
+/** `allocatePages`: the scene in group 0, the pass's own bindings in group 1; what a group does of its page is `give`, and
+ *  `more` the entries written after it. */
+export const allocateShader = (give: string, more = '') =>
+  wgslProgram(
+    `${CONSTANTS}
 @group(1) @binding(1) var<storage,read_write> tiles:array<u32>;
 @group(1) @binding(2) var pageTable:texture_storage_3d<r32uint,read_write>;
 @group(1) @binding(3) var combinedTable:texture_storage_3d<r32uint,write>;
@@ -109,33 +139,11 @@ ${REDUCE}
  if(thread!=0u){return;}
  let nearest=min(minDistances[0],minDistances[1]);
  let holds=nearest+clip.pageWorldRadius>=-clip.influenceRadius&&nearest-clip.pageWorldRadius<=clip.influenceRadius;
- let coord=pageTableCoord(grid);
- var page=unpackGdfPage(textureLoad(pageTable,coord).x);
- if(holds&&!page.valid){
-  let taken=takeFreePage();
-  if(taken!=GDF_INVALID_PAGE){
-   page=GdfPage(taken,true,false);
-   textureStore(pageTable,coord,vec4u(packGdfPage(page)));
-  }
- }else if(!holds&&page.valid){
-  let at=atomicAdd(&control[GDF_RETURN_ALLOCATOR],1u);
-  lists[clip.maxPages+at]=page.index;
-  page.valid=false;
-  textureStore(pageTable,coord,vec4u(packGdfPage(page)));
- }
- if((clip.flags&FLAG_PARENT)!=0u){
-  var combined=page;
-  if(!combined.valid){combined=unpackGdfPage(textureLoad(parentTable,coord,0).x);}
-  textureStore(combinedTable,coord,vec4u(packGdfPage(combined)));
- }
- if(page.valid){
-  let at=atomicAdd(&control[GDF_COMPOSED_TILES],1u);
-  atomicAdd(&control[CONTROL_UPDATED],1u);
-  tiles[clip.tiles.y+at]=packRankTile(grid,clip.packed);
- }
-}`,
-  [meshFieldWgsl(0), clipmapCommonWgsl(1, 0), squaredDistanceBetweenBoxes],
-)
+${give}}${more}`,
+    [meshFieldWgsl(0), clipmapCommonWgsl(1, 0), squaredDistanceBetweenBoxes],
+  )
+
+export const ALLOCATE_SHADER = allocateShader(GIVE)
 
 /** The list entries, in group 0. */
 export const LISTS_SHADER = wgslProgram(
