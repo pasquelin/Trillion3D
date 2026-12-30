@@ -38,16 +38,12 @@ The world report (`worldRoots` in the compile result) gains `actorFields`, the n
 that got a field; the cook's step timings (`metrics.hlodStepMs`) gain `distanceField`.
 
 What a cell's field costs: 200 bytes of `distanceFields.bin`, and its bricks, which are files of
-their own, loaded one level of detail at a time. Measured on two districts:
+their own, loaded one level of detail at a time. A cell too large for the engine to place costs
+nothing: it gets no field ([its radius](../distance-fields.md#distance-fields)).
 
-| District                         | Cells with a field | `distanceFields.bin` | Bricks   | Processor instructions of the compile |
-| -------------------------------- | ------------------ | -------------------- | -------- | ------------------------------------- |
-| long blocks, up to 1.9 km a cell | 67                 | + 13 400 bytes       | + 51 MB  | + 3 %                                 |
-| towers on a coast, dense meshes  | 366                | + 73 200 bytes       | + 125 MB | + 36 %                                |
-
-On the GPU the bricks share the atlas of every field, which doubles when it is full, up to the bound
-`meshFieldBrickAtlasDepth` sets: 134 to 268 MB on the second district. A layer pays none of it with
-`allowDistanceField: false`; its cells are then in no reflection once they are off the screen.
+On the GPU the bricks share the atlas of every field. It grows by 4 layers of bricks (33.5 MB at the
+default side) when it is full, up to the bound `meshFieldBrickAtlasDepth` sets. A layer pays none of
+it with `allowDistanceField: false`; its cells are then in no reflection once they are off the screen.
 
 A world compiled before this default opens and draws as before: its merged cells hold no field, so
 they stay out of the reflections. Compile it again to give them one. The new compiler reads no cell

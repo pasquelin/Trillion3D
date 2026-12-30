@@ -8,11 +8,13 @@ pub const DISTANCE_FIELD_SCALE_SETTING: &str = "distanceFieldScale";
 pub const DISTANCE_FIELD_TWO_SIDED_SETTING: &str = "distanceFieldTwoSided";
 pub const DISTANCE_FIELD_DENSITY_SETTING: &str = "distanceFieldDensity";
 pub const DISTANCE_FIELD_MAX_RESOLUTION_SETTING: &str = "distanceFieldMaxResolution";
+pub const DISTANCE_FIELD_MAX_CELL_RADIUS_SETTING: &str = "distanceFieldMaxCellRadius";
 pub const DEFAULT_DISTANCE_FIELD: bool = true;
 pub const DEFAULT_DISTANCE_FIELD_SCALE: f64 = 1.0;
 pub const DEFAULT_DISTANCE_FIELD_TWO_SIDED: bool = false;
 pub const DEFAULT_DISTANCE_FIELD_DENSITY: f64 = 0.2;
 pub const DEFAULT_DISTANCE_FIELD_MAX_RESOLUTION: u32 = 256;
+pub const DEFAULT_DISTANCE_FIELD_MAX_CELL_RADIUS: f64 = 100000.0;
 /// The range of the density: any finite number.
 pub const DISTANCE_FIELD_DENSITY_RANGE: (f64, f64) = (f64::MIN, f64::MAX);
 /// The length unit per metre, the brick, the band, the mips and the magic of

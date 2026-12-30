@@ -4,7 +4,7 @@
 use super::brick::{Brick, BRICK_VOXELS};
 use super::build::build;
 use super::encode::{Owner, Placed};
-use super::grid::{even_settings, most_bricks};
+use super::grid::most_bricks;
 use super::ray_tree::RAY_TREE_TRIANGLE_BYTES;
 use super::scene::Scene;
 use super::DistanceFieldSettings;
@@ -84,9 +84,9 @@ pub(crate) fn actors_scene(
     Scene::of_triangles(&triangles, flags, &kept, as_if_two_sided)
 }
 
-/// The field of the actors `parts` of HLOD cell `cell`, built as `settings` say, its voxels as long on
-/// every axis as on the cell's longest (`even_settings`): none when they ask for none, or when no
-/// triangle is left to query.
+/// The field of the actors `parts` of HLOD cell `cell`, built as `settings` say: none when they ask
+/// for none, when no triangle is left to query, or when the cell is larger than they give one to
+/// (`max_cell_radius`) — the runtime would never place it.
 pub(crate) fn actors_field(
     cell: usize,
     parts: &[ActorTriangles<'_>],
@@ -96,12 +96,15 @@ pub(crate) fn actors_field(
         return None;
     }
     let scene = actors_scene(parts, settings.as_if_two_sided, false)?;
+    let half = [0, 1, 2].map(|k| 0.5 * (scene.high[k] - scene.low[k]));
+    if half.iter().map(|h| h * h).sum::<f64>().sqrt() > settings.max_cell_radius {
+        return None;
+    }
     // A cell's field is built with the world's actors, which take no cancel token: never raised.
     let never = std::sync::atomic::AtomicBool::new(false);
-    let even = even_settings(scene.low, scene.high, settings);
     Some(Placed {
         owner: Owner::HlodCell(cell as u32),
-        field: build(&scene, &even, &never).expect("a token never raised refuses nothing"),
+        field: build(&scene, settings, &never).expect("a token never raised refuses nothing"),
     })
 }
 
@@ -164,28 +167,54 @@ mod tests {
         assert_eq!(record(&sided).1, two_sided);
     }
 
-    // Behaviour: a scene that builds every triangle as two-sided builds a cell's so, whatever the
-    // material its actor wears: the rays leave no triangle's back face to count as inside.
-    #[test]
-    fn a_wide_flat_cell_holds_its_height_in_the_bricks_its_width_gives_a_voxel() {
-        let bricks = |high: [f32; 3]| {
-            let (positions, indices) = slab([0.0; 3], high);
-            let part = ActorTriangles {
-                positions: &positions,
-                indices: &indices,
-                two_sided: false,
-                blended: false,
-            };
-            let placed = actors_field(3, &[part], &DistanceFieldSettings::default());
-            placed.expect("a field").field.mips[0].bricks
+    /// The bricks at mip 0 of the field of a cell of one closed box from the origin to `high`, metres.
+    fn bricks(high: [f32; 3], settings: DistanceFieldSettings) -> Option<[usize; 3]> {
+        let (positions, indices) = slab([0.0; 3], high);
+        let part = ActorTriangles {
+            positions: &positions,
+            indices: &indices,
+            two_sided: false,
+            blended: false,
         };
-        // Eighteen bricks of 22 m along its width and one along its height, where a density held on
-        // each axis apart gave eighteen.
-        assert_eq!(bricks([400.0, 20.0, 400.0]), [18, 1, 18]);
-        // A cell the resolution holds keeps the density asked: a voxel of 5 cm.
-        assert_eq!(bricks([6.0, 3.0, 6.0]), [17, 9, 17]);
+        actors_field(3, &[part], &settings).map(|placed| placed.field.mips[0].bricks)
     }
 
+    // Behaviour: a merged cell, wide and flat, takes the voxel of its width on its height too, never
+    // under four bricks; the density asked holds each axis apart where the field is not even.
+    #[test]
+    fn a_wide_flat_cell_holds_its_height_in_the_bricks_its_width_gives_a_voxel() {
+        let asked = DistanceFieldSettings::default();
+        let even = DistanceFieldSettings {
+            even: true,
+            ..asked
+        };
+        let (wide, low) = ([400.0, 20.0, 400.0], [6.0, 3.0, 6.0]);
+        assert_eq!(bricks(wide, asked), Some([18; 3]));
+        assert_eq!(bricks(wide, even), Some([18, 4, 18]));
+        assert_eq!(bricks([400.0, 200.0, 400.0], even), Some([18, 9, 18]));
+        // A side the density gives less than four bricks keeps those.
+        assert_eq!(bricks([400.0, 0.7, 400.0], even), Some([18, 2, 18]));
+        // A cell the resolution holds keeps the density asked: a voxel of 5 cm.
+        assert_eq!(bricks(low, even), Some([17, 9, 17]));
+        assert_eq!(bricks(low, even), bricks(low, asked));
+    }
+
+    // Behaviour: a cell the runtime leaves out for its size has no field, till the job asks for larger.
+    #[test]
+    fn a_cell_larger_than_the_runtime_places_gets_no_field_unless_the_job_raises_the_radius() {
+        let settings = DistanceFieldSettings::default();
+        // Bounding radii of 990 and 1 131 m.
+        assert!(bricks([1400.0, 10.0, 1400.0], settings).is_some());
+        assert!(bricks([1600.0, 10.0, 1600.0], settings).is_none());
+        let raised = DistanceFieldSettings {
+            max_cell_radius: 120_000.0,
+            ..settings
+        };
+        assert!(bricks([1600.0, 10.0, 1600.0], raised).is_some());
+    }
+
+    // Behaviour: a scene that builds every triangle as two-sided builds a cell's so, whatever the
+    // material its actor wears: the rays leave no triangle's back face to count as inside.
     #[test]
     fn a_scene_that_asks_for_two_sided_builds_every_triangle_of_a_cell_so() {
         let (positions, indices) = cube([0.0; 3], 2.0);

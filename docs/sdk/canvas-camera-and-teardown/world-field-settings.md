@@ -51,7 +51,8 @@ centimetres.
 
 ## The atlas and run-time fields
 
-- `meshFieldMaxObjectRadius` (`100000`), `meshFieldSurfaceBiasExpand` (`0.25`),
+- `meshFieldMaxObjectRadius` (`100000`; HLOD cells: raise the compiler's `distanceFieldMaxCellRadius`
+  as much), `meshFieldSurfaceBiasExpand` (`0.25`),
   `meshFieldBrickAtlasSize` (`128`, power of two, read at atlas creation),
   `meshFieldBrickAtlasDepth` (`32`), `meshFieldUploadKiB` (`8192`),
   `meshFieldBlockBricks` (`16`, read at atlas creation), `meshFieldForceMips` (`0`:
