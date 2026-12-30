@@ -102,9 +102,12 @@ export function createPartRead<R extends TrackedRoot, E extends Entry<R>>(
     read(cache: SurfaceAtlas, roots: readonly R[], head = -1) {
       listed = resized(listed, roots.length)
       const left = new Set(head < 0 ? [] : last.slice(head))
-      if (head >= 0)
+      if (head >= 0) {
         for (let place = head; place < roots.length; place++)
           listed[place] = Number(left.delete(roots[place]))
+        // The list may be shorter now: a root added past its end later was not read.
+        listed.fill(0, roots.length)
+      }
       const named = known && polls.named()
       const places = named && ranker.placesIn(roots)
       const reach = places && reachOf(state, placedBy, roots, places, named, listed, left)

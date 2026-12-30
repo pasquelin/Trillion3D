@@ -159,3 +159,42 @@ test('whatever turns, moves and hides in one image, the tables hold what a whole
   }
   assert.ok(turned > 300, `${turned} actors turned`)
 })
+
+test('roots added once the stand-ins left are placed, and those added while they stand', () => {
+  const { roots, turn, join } = scene(100),
+    engine = tables(),
+    list = () => join(roots.length) as readonly Root[]
+  const syncs = () => {
+    const now = list(),
+      fresh = tables()
+    engine.sync(now)
+    fresh.sync(now)
+    assert.deepEqual(heldBy(engine, now), heldBy(fresh, now))
+    return engine.placements.count
+  }
+  const add = (x: number) =>
+    roots.push({ mesh: 7, world: { elements: translation(x) }, worldAt: 0 } as Root)
+  assert.equal(syncs(), 100)
+  turn(0, 3)
+  assert.equal(syncs(), 101)
+  turn(0, 3)
+  assert.equal(syncs(), 100)
+  add(200)
+  add(201)
+  assert.equal(syncs(), 102, 'added once they left')
+  turn(1, 4)
+  syncs()
+  add(202)
+  add(203)
+  assert.equal(syncs(), 105, 'added while one stands')
+})
+
+test('a radius changed while nothing moves is read again: roots over it leave, and come back', () => {
+  const { roots } = scene(10),
+    { tracker } = tables()
+  const held = (maxRadius: number) => {
+    tracker.sync(roots, () => false, 0, maxRadius, rootsRevision(), writtenRank)
+    return tracker.objects.length
+  }
+  assert.deepEqual([1e9, 0.5, 0.5, 1e9].map(held), [10, 0, 0, 10])
+})
