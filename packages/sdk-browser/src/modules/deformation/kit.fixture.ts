@@ -16,7 +16,15 @@ export * as deformationCode from './deformationCode.ts'
 export { deformationRuntime, unitRoot } from './deformationRuntime.fixture.ts'
 export { createDeformationFrame, type Deformed } from './frame.ts'
 export * as deformationLabels from './labels/pass.ts'
-export { KIND_MORPH, KIND_SKIN, KIND_SOFT, KIND_WAVE, RECORD_HEAD, recordLayout } from './layout.ts'
+export {
+  KIND_MORPH,
+  KIND_SKIN,
+  KIND_SOFT,
+  KIND_WAVE,
+  RECORD_HEAD,
+  RECORD_WORD,
+  recordLayout,
+} from './layout.ts'
 export { placementDeformation } from './placementSource.ts'
 export { createSessionDeformation } from './session.ts'
 export { createSkinPalettes } from './skinPalettes.ts'

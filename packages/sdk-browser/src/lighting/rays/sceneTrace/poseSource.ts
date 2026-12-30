@@ -12,6 +12,8 @@ type PosedTrack = BankTrack & { readonly poseMark: number }
 export interface PoseSource {
   /** The track placement `rank` plays, whose palette the GPU poses, and its mark; none for any other. */
   trackOf(rank: number): PosedTrack | undefined
+  /** The mark of the record placement `rank` reads: the same mark, the same pose; none where it is not known. */
+  markOf(rank: number): number | undefined
   poseWords(rank: number, deforms: boolean): number
   writePose(
     rank: number,
@@ -22,20 +24,20 @@ export interface PoseSource {
   ): number
 }
 
-/** A root of the cut that places a run-time tree, which its pose may move: where the tree deforms, its nodes, their sets and its
+/** A root of the cut that places a run-time tree, which its pose may move: where the tree deforms, its nodes' sets and its
  *  joints' balls at rest (`RayTracingDeformation`). */
 export interface PosedRoot {
   readonly rayTracing?: {
-    readonly deformation?: Pick<RayTracingDeformation, 'nodes' | 'nodeSets' | 'balls'>
+    readonly deformation?: Pick<RayTracingDeformation, 'sets' | 'nodeSets' | 'balls'>
   }
 }
 
-/** The words the pose of the placement `rank` takes: the source's (`poseWords`), and a float a node of a tree that deforms; none for a pose
+/** The words the pose of the placement `rank` takes: the source's (`poseWords`), and a float a set of the nodes of a tree that deforms; none for a pose
  *  of none nor for a root that places no run-time tree. */
 function wordsOfPose(root: PosedRoot | undefined, rank: number, source: PoseSource) {
   const tree = root?.rayTracing
   const pose = tree ? source.poseWords(rank, !!tree.deformation) : 0
-  return pose && pose + (tree?.deformation?.nodes ?? 0)
+  return pose && pose + (tree?.deformation?.sets ?? 0)
 }
 
 /** How many of `ranks`, from the first, have poses that fit `budget` words together (`wordsOfPose`; `ranks` the placements that may have one, `posedRanks`), and the words those take: past them a

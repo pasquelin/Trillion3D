@@ -13,9 +13,10 @@ import {
 import type { BankBake, BankTrack } from '../../../../../sdk-core/src/scene/core/animationBanks.ts'
 import { JOINT_REACH, ROUND_UP } from './sceneTraceReaches.ts'
 
-/** How far a track of an animation bank carries each joint's vertices, over its whole clip (`jointReaches`' floats), and the most of them. */
+/** How far a track of an animation bank carries each joint's vertices, over its whole clip (`jointReaches`' floats, none while they are not
+ *  measured), and the most of them. */
 export interface TrackReaches {
-  readonly joints: Float32Array
+  readonly joints: Float32Array | undefined
   readonly most: number
 }
 
@@ -93,37 +94,73 @@ function reachOfJoint(
   return most + step
 }
 
-/** The reaches of `track` over the balls at rest `balls`, measured (`trackReaches`). */
-function measure({ banks, item }: BankTrack, balls: Float32Array): TrackReaches {
-  const { pool } = banks,
-    bake = banks.bakes[banks.items[item].bake]
-  const { joints: count, inverseAt } = bake
-  const joints = new Float32Array(count * JOINT_REACH.floats)
-  let most = 0
-  for (let j = 0; j < count; j++) {
-    const at = j * JOINT_REACH.floats,
-      r = balls[4 * j + 3]
-    // A turn stretches nothing: a joint's stretch is its inverse bind's, whatever the key.
-    const stretch = maxStretch(pool, inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS)
-    joints[at + JOINT_REACH.stretch] = stretch * ROUND_UP
-    if (!(r >= 0)) continue
-    joints[at + JOINT_REACH.reach] = reachOfJoint(pool, bake, j, balls, stretch) * ROUND_UP
-    most = Math.max(most, joints[at + JOINT_REACH.reach])
-  }
-  return { joints, most }
+/** The keys the images measure at most, one each: a clip of a few seconds in one image, a long one or many over the next.
+ *  @internal Read by trackReaches.test.ts. */
+export const KEYS_AN_IMAGE = 4000
+let keysLeft = KEYS_AN_IMAGE
+
+/** An image begins: it measures `KEYS_AN_IMAGE` keys again (`trackReaches`). */
+export function allowTrackKeys() {
+  keysLeft = KEYS_AN_IMAGE
 }
 
-const measured = new WeakMap<Float32Array, WeakMap<BankTrack, TrackReaches>>()
+/** The measure of a track over a mesh's balls: the joints measured so far and the most of them, and what stands for them until all are. */
+type Measure = { next: number; joints: Float32Array; most: number; answer: TrackReaches }
+
+/** The farthest a vertex of `balls` can be from its rest place while the clip stays in its `bounds`: the diagonal of the box of both. */
+function boundsSpan(bounds: ArrayLike<number>, balls: Float32Array) {
+  let square = 0
+  for (let a = 0; a < 3; a++) {
+    let low = bounds[a],
+      high = bounds[a + 3]
+    for (let j = 0; j < balls.length; j += 4) {
+      if (!(balls[j + 3] >= 0)) continue
+      low = Math.min(low, balls[j + a] - balls[j + 3])
+      high = Math.max(high, balls[j + a] + balls[j + 3])
+    }
+    square += (high - low) ** 2
+  }
+  return Math.sqrt(square) * ROUND_UP
+}
+
+/** Measures the next joints of `track` into `m`, while the image has keys left to read. */
+function measureOn(m: Measure, { banks, item }: BankTrack, balls: Float32Array) {
+  const { pool } = banks,
+    bake = banks.bakes[banks.items[item].bake]
+  for (; m.next < bake.joints && keysLeft > 0; m.next++) {
+    const j = m.next,
+      at = j * JOINT_REACH.floats
+    // A turn stretches nothing: a joint's stretch is its inverse bind's, whatever the key.
+    const stretch = maxStretch(pool, bake.inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS)
+    m.joints[at + JOINT_REACH.stretch] = stretch * ROUND_UP
+    if (!(balls[4 * j + 3] >= 0)) continue
+    keysLeft -= bake.frames
+    m.joints[at + JOINT_REACH.reach] = reachOfJoint(pool, bake, j, balls, stretch) * ROUND_UP
+    m.most = Math.max(m.most, m.joints[at + JOINT_REACH.reach])
+  }
+  if (m.next === bake.joints) m.answer = { joints: m.joints, most: m.most }
+}
+
+const measured = new WeakMap<Float32Array, WeakMap<BankTrack, Measure>>()
 
 /**
  * HOW FAR A BANK'S TRACK MOVES THE VERTICES OF EACH JOINT, whatever second it is at (`balls`, the joints' balls at rest,
  * `RayTracingDeformation.balls`): the palette is the GPU's, so no image can measure its pose, and the walk grows each box by what the clip
- * moves at most. The most over its keys, and between two keys what the blend can pass them by. Measured once a track and a mesh.
+ * moves at most. The most over its keys, and between two keys what the blend can pass them by. Measured once a track and a mesh, no image
+ * held for it: `KEYS_AN_IMAGE` keys an image, all tracks together (`allowTrackKeys`), the clip's own bounds standing for the measure until it
+ * is whole — boxes too large, the same image.
  */
-export function trackReaches(track: BankTrack, balls: Float32Array) {
+export function trackReaches(track: BankTrack, balls: Float32Array): TrackReaches {
   let tracks = measured.get(balls)
   if (!tracks) measured.set(balls, (tracks = new WeakMap()))
-  let reaches = tracks.get(track)
-  if (!reaches) tracks.set(track, (reaches = measure(track, balls)))
-  return reaches
+  let m = tracks.get(track)
+  if (!m) {
+    const { bakes, items } = track.banks,
+      { bake, bounds } = items[track.item]
+    const joints = new Float32Array(bakes[bake].joints * JOINT_REACH.floats)
+    const answer = { joints: undefined, most: boundsSpan(bounds, balls) }
+    tracks.set(track, (m = { next: 0, joints, most: 0, answer }))
+  }
+  if (!m.answer.joints) measureOn(m, track, balls)
+  return m.answer
 }

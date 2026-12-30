@@ -3,16 +3,22 @@ import { length3 } from '../../../math/src/vector/vector.ts'
 /**
  * HOW FAR EACH NODE OF A DEFORMED TREE CAN MOVE (#1867): a ray's walk grows each box of the tree by how far the pose can move the
  * triangles under it, not by how far it moves the whole mesh — on a character whose hand moves a metre, the boxes of its foot stay
- * tight. A node's reach is measured on its set, once a pose, on the CPU (`sceneTraceReaches.ts`), the walk reading one float a node:
+ * tight. A node's reach is measured on its set, once a pose, on the CPU (`sceneTraceReaches.ts`), the walk reading one float:
  * the joints that weigh a vertex under it, whether the blend leaves a vertex under it in place (its weights total no more than zero:
  * its moves are carried unstretched), and, for each target that moves one, the largest move it makes there; the pose gives each joint
  * how far it carries the vertices it weighs (`jointBallsOf`: the ball of those vertices at rest, which the pose's joint carries) and
  * each target its weight.
+ *
+ * The cost law: a pose measures the sets, never the nodes. Nodes of the same joints and moves share one set, the moves rounded up to
+ * powers of two so that they do; a mesh has `NODE_SETS_MOST` sets at most, a node past them taking its parent's, which holds its own.
  */
 
 /** The words of a node's set before its joints, by name: its joint count, its target count, and whether the blend leaves a vertex under
  *  it in place (`loose`, 1 or 0: its weights total no more than zero). */
 export const NODE_SET_AT = { joints: 0, targets: 1, loose: 2, items: 3 } as const
+
+/** The most sets a mesh's nodes share: what a pose measures and writes at most, whatever the triangles. */
+export const NODE_SETS_MOST = 256
 
 /** The words of a move: its target, then its displacement. */
 export const DEFORMATION_MOVE_WORDS = 4
@@ -43,7 +49,7 @@ interface VertexTable {
   readonly targets: number
 }
 
-/** The joints, whether the blend leaves a vertex in place, and the largest moves of a node: what `nodeSetWords` lays. */
+/** The joints, whether the blend leaves a vertex in place, and the largest moves of a node: what `nodeSetsOf` lays. */
 type NodeSet = { joints: Set<number>; loose: boolean; moves: Map<number, number> }
 
 /** The joints that weigh vertex `vertex`, whether the blend leaves it in place, and the length of each move it makes, by target,
@@ -71,16 +77,11 @@ function addVertex(table: VertexTable, floats: Float32Array, vertex: number, set
   }
 }
 
-/** The words a node's set takes (`nodeSetWords`): its word, its head, its joints, two a target. */
-const setWords = ({ joints, moves }: NodeSet) =>
-  1 + NODE_SET_AT.items + joints.size + 2 * moves.size
-
 /** The set of each node of `spans` (`TreeNodeSpan`, breadth first): the vertices of its leaves' triangles (`table`'s corners), and its
- *  children's sets; with the words they take (`setWords`), or those counted alone once past `room`, no more set made. */
-function setsOf(table: VertexTable, spans: readonly TreeNodeSpan[], room: number) {
+ *  children's sets. */
+function setsOf(table: VertexTable, spans: readonly TreeNodeSpan[]) {
   const floats = new Float32Array(table.words.buffer, table.words.byteOffset, table.words.length)
   const sets: NodeSet[] = new Array(spans.length)
-  let words = 0
   for (let n = spans.length - 1; n >= 0; n--) {
     const set: NodeSet = { joints: new Set(), loose: false, moves: new Map() }
     for (const [first, count] of spans[n].leaves)
@@ -94,36 +95,71 @@ function setsOf(table: VertexTable, spans: readonly TreeNodeSpan[], room: number
         set.moves.set(target, Math.max(set.moves.get(target) ?? 0, length))
     }
     sets[n] = set
-    words += setWords(set)
-    if (words > room) return words
   }
-  return { sets, words }
+  return sets
+}
+
+/** The exponent of the power of two a displacement of `length` metres is rounded up to, below a metre too: -∞ for none, whose power is 0. */
+const moveExponent = (length: number) => Math.ceil(Math.log2(length))
+
+/** The items of `set` as its words hold them: its joints, increasing, then each target and its largest move, rounded up to a power of
+ *  two. */
+const itemsOfSet = ({ joints, moves }: NodeSet) => [
+  ...[...joints].sort((a, b) => a - b),
+  ...[...moves]
+    .sort(([a], [b]) => a - b)
+    .flatMap(([target, length]) => [target, 2 ** moveExponent(length)]),
+]
+
+/** The sets `sets` as words: a word a set — where it begins among them —, then each: its head (`NODE_SET_AT`), its joints, then for each
+ *  target the target and its largest move (an `f32`, metres). */
+function setWords(sets: readonly { readonly set: NodeSet; readonly items: readonly number[] }[]) {
+  const words = new Uint32Array(
+    sets.reduce((sum, { items }) => sum + 1 + NODE_SET_AT.items + items.length, 0),
+  )
+  const floats = new Float32Array(words.buffer)
+  let next = sets.length
+  sets.forEach(({ set: { joints, loose, moves }, items }, rank) => {
+    words[rank] = next
+    words[next + NODE_SET_AT.joints] = joints.size
+    words[next + NODE_SET_AT.targets] = moves.size
+    words[next + NODE_SET_AT.loose] = Number(loose)
+    next += NODE_SET_AT.items
+    items.forEach((item, k) => {
+      const move = k >= joints.size && (k - joints.size) % 2 === 1
+      ;(move ? floats : words)[next + k] = item
+    })
+    next += items.length
+  })
+  return words
 }
 
 /**
- * The sets of the nodes of `spans` as words (`RayTracingDeformation.nodeSets`): a word a node — where its set begins among them —, then
- * each set: its head (`NODE_SET_AT`), its joints, then for each target the target and its largest move (an `f32`, metres). Past `room`
- * words, the words counted when they passed it, and none laid: the sets of a mesh never take more than its budget leaves them
- * (`treeDeformationOf`).
+ * The sets the nodes of `spans` share (the header's cost law), as words (`setWords`), and the rank among them of each node's, written
+ * into `ofNode`: the first `NODE_SETS_MOST` met from the root down, a node whose own is none of them taking its parent's.
  */
-export function nodeSetWords(table: VertexTable, spans: readonly TreeNodeSpan[], room = Infinity) {
-  const made = setsOf(table, spans, room)
-  if (typeof made === 'number') return made
-  const words = new Uint32Array(made.words)
-  const floats = new Float32Array(words.buffer)
-  let next = spans.length
-  made.sets.forEach(({ joints, loose, moves }, n) => {
-    words[n] = next
-    words[next++] = joints.size
-    words[next++] = moves.size
-    words[next++] = Number(loose)
-    for (const joint of joints) words[next++] = joint
-    for (const [target, length] of moves) {
-      words[next++] = target
-      floats[next++] = length
+export function nodeSetsOf(
+  table: VertexTable,
+  spans: readonly TreeNodeSpan[],
+  ofNode: Uint32Array,
+) {
+  const sets = setsOf(table, spans)
+  const ranks = new Map<string, number>(),
+    kept: { set: NodeSet; items: number[] }[] = []
+  // A node comes after its parent, whose rank it finds at its own place.
+  spans.forEach(({ children: [child, children] }, n) => {
+    const set = sets[n],
+      items = itemsOfSet(set),
+      name = `${set.loose} ${set.joints.size} ${items.join(' ')}`
+    let rank = ranks.get(name)
+    if (rank === undefined && kept.length < NODE_SETS_MOST) {
+      ranks.set(name, (rank = kept.length))
+      kept.push({ set, items })
     }
+    ofNode[n] = rank ??= ofNode[n]
+    ofNode.fill(rank, child, child + children)
   })
-  return words
+  return setWords(kept)
 }
 
 /**

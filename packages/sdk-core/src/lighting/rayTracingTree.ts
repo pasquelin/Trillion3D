@@ -563,11 +563,6 @@ export function rayTracingTreeOf(
     deformation &&
     size &&
     treeDeformationOf(words, indices, positions, deformation, spansOf(wide), size.moves)
-  // Its nodes' sets past what the budget leaves them: no tree either, said with the bytes counted.
-  if (typeof deformed === 'number') {
-    refused?.(deformed)
-    return undefined
-  }
   return {
     nodes: nodeWords(wide),
     triangles: words,

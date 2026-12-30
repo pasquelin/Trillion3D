@@ -11,7 +11,7 @@ import {
   skinBlendFn,
   type PaletteSource,
 } from '../../../geometry/cluster/skinBlendWgsl.ts'
-import { POSE_AT, POSE_WORLD_FLOATS } from './sceneTracePoseLayout.ts'
+import { POSE_AT, POSE_PLACE, POSE_WORLD_FLOATS } from './sceneTracePoseLayout.ts'
 import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { waveOffsetOf } from '../../../geometry/cluster/waveTermsWgsl.ts'
 
@@ -38,6 +38,7 @@ export const ST_DEFORM_WGSL = `${wgslConsts({
   ST_DEFORM_TARGETS: DEFORMATION_HEAD_AT.targets,
   ST_DEFORM_VERTICES: DEFORMATION_HEAD_AT.verticesAt,
   ST_DEFORM_MOVES: DEFORMATION_HEAD_AT.movesAt,
+  ST_DEFORM_NODES: DEFORMATION_HEAD_AT.nodesAt,
   ST_MOVE_WORDS: DEFORMATION_MOVE_WORDS,
   ST_POSE_JOINTS: POSE_AT.joints,
   ST_POSE_TARGETS: POSE_AT.targets,
@@ -45,22 +46,24 @@ export const ST_DEFORM_WGSL = `${wgslConsts({
   ST_POSE_PALETTE: POSE_AT.palette,
   ST_POSE_WAVES: POSE_AT.waves,
   ST_POSE_WAVE_REACH: POSE_AT.waveReach,
-  ST_POSE_NODES: POSE_AT.nodes,
+  ST_POSE_SETS: POSE_AT.sets,
+  ST_POSE_PLACE: POSE_PLACE,
   ST_POSE_WORLD: POSE_WORLD_FLOATS,
   ST_PALETTE_FLOATS: PALETTE_FLOATS,
   ST_WAVE_FLOATS: WAVE_FLOATS,
 })}
 /** How the triangles of a placement's record move: the record's part of the deformation table, the placement's pose (NO_INDEX for
- *  none: the rest triangles) and how far the pose moves a vertex, which the tree's boxes are grown by. */
-struct StDeform{part:u32,pose:u32,reach:f32,}
+ *  none: the rest triangles), how far the pose moves a vertex, which the tree's boxes are grown by, and the words where the ranks of
+ *  the nodes' sets and the reaches of the sets begin, of a record that deforms (stNodeReach). */
+struct StDeform{part:u32,pose:u32,reach:f32,nodes:u32,sets:u32,}
 /** No deformation: the rest triangles, the boxes not grown. */
-fn stNoDeform()->StDeform{return StDeform(NO_INDEX,NO_INDEX,0.0);}
+fn stNoDeform()->StDeform{return StDeform(NO_INDEX,NO_INDEX,0.0,0u,0u);}
 /** The deformation of the record record met through the placement placement: none where the placement has no pose, or the record
  *  is none (NO_INDEX: the world's directory); a record whose tree does not deform (part NO_INDEX) moved by its pose's waves alone,
  *  none where it has none. */
 fn stDeformOf(placement:u32,record:u32)->StDeform{
  if(stParams.poseWord==NO_INDEX||record==NO_INDEX||placement>=stParams.placements){return stNoDeform();}
- let pose=stTable[stParams.poseWord+placement];
+ let pose=stTable[stParams.poseWord+placement]&ST_POSE_PLACE;
  if(pose==0u){return stNoDeform();}
  let at=stParams.poseWord+pose;
  var part=NO_INDEX;
@@ -68,8 +71,10 @@ fn stDeformOf(placement:u32,record:u32)->StDeform{
   let own=stTable[stParams.deformWord+record];
   if(own!=0u){part=stParams.deformWord+own;}
  }
- if(part==NO_INDEX&&stTable[at+ST_POSE_WAVES]==0u){return stNoDeform();}
- return StDeform(part,at,bitcast<f32>(stTable[at+ST_POSE_REACH]));
+ let reach=bitcast<f32>(stTable[at+ST_POSE_REACH]);
+ if(part!=NO_INDEX){return StDeform(part,at,reach,part+ST_DEFORM_HEAD+stTable[part+ST_DEFORM_NODES],at+stTable[at+ST_POSE_SETS]);}
+ if(stTable[at+ST_POSE_WAVES]==0u){return stNoDeform();}
+ return StDeform(part,at,reach,0u,0u);
 }
 /** The 4×4 matrix at word at of the table, column by column. */
 fn stPoseMatrix(at:u32)->mat4x4f{
@@ -126,13 +131,13 @@ fn stSkinnedPoint(d:StDeform,corner:u32,rest:vec3f)->vec3f{
  if(influences>0u&&joints>0u){p=stPoseSkin(at,influences,d.pose+ST_POSE_PALETTE,joints,vec4f(p,1.0));}
  return p;
 }
-/** How far the pose d can move the triangles under node node of the record (its rank among the record's nodes), measured once a pose
- *  on the CPU (sceneTraceReaches.ts), one float a node from the pose's word ST_POSE_NODES; a record whose tree does not deform, by its
+/** How far the pose d can move the triangles under node node of the record (its rank among the record's nodes): the reach of the
+ *  node's set, measured once a pose on the CPU (sceneTraceReaches.ts), a float a set from the pose's word ST_POSE_SETS; a record whose tree does not deform, by its
  *  waves alone, no farther than the whole pose. None at rest. */
 fn stNodeReach(d:StDeform,node:u32)->f32{
  if(d.pose==NO_INDEX){return 0.0;}
  if(d.part==NO_INDEX){return min(bitcast<f32>(stTable[d.pose+ST_POSE_WAVE_REACH]),d.reach);}
- return bitcast<f32>(stTable[d.pose+stTable[d.pose+ST_POSE_NODES]+node]);
+ return bitcast<f32>(stTable[d.sets+stTable[d.nodes+node]]);
 }
 /** The three corners of a triangle, in its placement's space. */
 struct StTrianglePoints{a:vec3f,b:vec3f,c:vec3f,}

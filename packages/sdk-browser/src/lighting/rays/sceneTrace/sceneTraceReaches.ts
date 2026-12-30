@@ -6,11 +6,12 @@ import { wordsOf } from '../../../gpu/core/wordViews.ts'
 import { POSE_AT } from './sceneTracePoseLayout.ts'
 
 /**
- * HOW FAR A POSE MOVES THE TRIANGLES UNDER EACH NODE OF A DEFORMED TREE (#1867), measured once a pose on the CPU, so that the walk reads
- * one float a node (`stNodeReach`) and grows each box by it alone: the joints of the node's set carry the vertices they weigh at most as
+ * HOW FAR A POSE MOVES THE TRIANGLES UNDER EACH NODE OF A DEFORMED TREE (#1867), measured once a pose on the CPU for each set the nodes
+ * share (`nodeSetsOf`: a few hundred whatever the triangles), so that the walk reads
+ * one float a node (`stNodeReach`) and grows each box by it alone: the joints of the set carry the vertices they weigh at most as
  * far as each one's reach, and stretch the targets' moves at most by each one's stretch (`jointReaches`); a vertex the blend leaves in
  * place (its weights total no more than zero, `NODE_SET_AT.loose`) moves by its targets unstretched; the waves carry every vertex as far as the pose's wave reach. A node no farther than the whole pose
- * (`POSE_AT.reach`), nor nearer than what can be known: a palette the GPU poses (a bank's track) and a node naming a joint past the
+ * (`POSE_AT.reach`), nor nearer than what can be known: a bank's track not measured yet (`trackReaches.ts`) and a set naming a joint past the
  * pose's palette (which the blend reads as its last) reach as far as the whole pose.
  */
 
@@ -73,10 +74,10 @@ function floatsOf(sets: Uint32Array) {
   return floats
 }
 
-/** How far a pose moves the triangles under the node whose set begins at `set` of `sets`, `posed` its joints and their reaches
+/** How far a pose moves the triangles under the nodes whose set begins at `set` of `sets`, `posed` its joints and their reaches
  *  `reaches` (`jointReaches`), `weighed` its targets and their weights from `weights` of `floats`, `waves` its wave reach: `NaN` where
  *  the set names a joint past the pose's palette. */
-function nodeReach(
+function setReach(
   floats: Float32Array,
   posed: number,
   weighed: number,
@@ -106,21 +107,21 @@ function nodeReach(
 }
 
 /**
- * Writes, from `at` of `floats`, how far the pose at `o` moves the triangles under each of the `nodes` nodes of a tree whose sets are
- * `sets` (`RayTracingDeformation.nodeSets`), its joints' reaches `reaches` (`jointReaches`; none where the GPU poses its palette, `gpu`):
+ * Writes, from `at` of `floats`, how far the pose at `o` moves the triangles under the nodes of each of the `count` sets of `sets`
+ * (`RayTracingDeformation.nodeSets`), its joints' reaches `reaches` (`jointReaches`; none where they are not known):
  * each no farther than the whole pose, as far as the whole pose where it cannot be told nearer.
  */
-export function writeNodeReaches(
+export function writeSetReaches(
   floats: Float32Array,
   o: number,
   at: number,
-  nodes: number,
+  count: number,
   sets: Uint32Array,
   reaches: Float32Array | undefined,
 ) {
   const whole = floats[o + POSE_AT.reach]
   if (!reaches) {
-    floats.fill(whole, at, at + nodes)
+    floats.fill(whole, at, at + count)
     return
   }
   const words = wordsOf(floats)
@@ -129,8 +130,8 @@ export function writeNodeReaches(
     weights = o + POSE_AT.palette + posed * PALETTE_FLOATS,
     waves = floats[o + POSE_AT.waveReach]
   const setFloats = floatsOf(sets)
-  for (let n = 0; n < nodes; n++) {
-    const reach = nodeReach(
+  for (let n = 0; n < count; n++) {
+    const reach = setReach(
       floats,
       posed,
       weighed,

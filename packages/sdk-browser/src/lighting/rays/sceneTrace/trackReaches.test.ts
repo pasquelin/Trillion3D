@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { trackOfKeys, type BankKey } from './bankTrack.fixture.ts'
 import { JOINT_REACH } from './sceneTraceReaches.ts'
-import { trackReaches } from './trackReaches.ts'
+import { allowTrackKeys, KEYS_AN_IMAGE, trackReaches } from './trackReaches.ts'
 
 /** A joint turned by `angle` about z at the origin. */
 const turned = (angle: number): BankKey => [0, 0, 0, 0, 0, Math.sin(angle / 2), Math.cos(angle / 2)]
@@ -15,7 +15,7 @@ test('an arm brought down along the body reaches as far as it goes at every seco
   const track = trackOfKeys(angles.map((angle) => [STILL, turned(angle)]))
   const balls = new Float32Array([0, 0, 0, 0.3, 0.8, 0, 0, 0.1])
   const { joints, most } = trackReaches(track, balls)
-  const reachOf = (joint: number) => joints[joint * JOINT_REACH.floats + JOINT_REACH.reach]!
+  const reachOf = (joint: number) => joints![joint * JOINT_REACH.floats + JOINT_REACH.reach]!
   assert.equal(reachOf(0), 0, 'the body stays')
   assert.equal(most, reachOf(1))
   let farthest = 0
@@ -52,4 +52,30 @@ test('a foot planted while its joint turns around it leaves its place between tw
   )
   const middle = 1 - Math.cos(Math.PI / 6)
   assert.ok(most >= middle + 0.05 * 2 * Math.sin(Math.PI / 12), `${most}`)
+})
+
+// Review of #1874, #7 (#1867): a clip was measured whole in the image that met it, tens of milliseconds for a long one. The cost law: an
+// image reads `KEYS_AN_IMAGE` keys and one joint's more at most, all clips together; until the measure is whole the clip's own bounds stand
+// for it, never short of it. Red before: every joint measured by the first call.
+test('a long clip is measured over several images, its bounds standing for it meanwhile', () => {
+  const joints = 8,
+    frames = KEYS_AN_IMAGE / 4
+  const track = trackOfKeys(
+    Array.from({ length: frames }, (_, k) =>
+      Array.from({ length: joints }, () => turned(0.5 * Math.sin(k / 50))),
+    ),
+  )
+  track.banks.items[0].bounds.set([-1, -1, -1, 1, 1, 1])
+  const balls = new Float32Array(
+    Array.from({ length: joints }, (_, j) => [0.1 * j, 0, 0, 0.1]).flat(),
+  )
+  allowTrackKeys()
+  const first = trackReaches(track, balls)
+  assert.equal(first.joints, undefined, 'four joints of eight: not whole')
+  assert.equal(trackReaches(track, balls), first, 'nothing more in the same image')
+  allowTrackKeys()
+  const whole = trackReaches(track, balls)
+  assert.ok(whole.joints, 'whole at the second image')
+  assert.ok(whole.most > 0 && whole.most <= first.most, `${whole.most} within ${first.most}`)
+  assert.equal(trackReaches(track, balls), whole, 'kept')
 })

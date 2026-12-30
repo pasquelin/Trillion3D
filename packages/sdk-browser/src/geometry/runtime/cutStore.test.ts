@@ -145,7 +145,7 @@ test('a cut is kept under the answer’s layout, the store’s version, the modu
 /** The shape a kept cut's deformed tree has under each version of the store: its deformation's fields, then the words of a node's
  *  set before its joints (`NODE_SET_AT`). */
 const DEFORMED_TREE_SHAPE: Readonly<Record<number, string>> = {
-  8: 'balls,influences,movesAt,nodeSets,nodes,targets,verticesAt,words / joints,targets,loose,items',
+  9: 'balls,influences,movesAt,nodeSets,nodesAt,sets,targets,verticesAt,words / joints,targets,loose,items',
 }
 
 // Review (#1867): a deformed tree's nodes went from `nodesAt` to `nodes` and `nodeSets`, a set's head gained `loose`, under the same

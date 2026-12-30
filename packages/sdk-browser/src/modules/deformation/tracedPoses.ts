@@ -29,7 +29,7 @@ import {
 /** What a traced pose reads of a session's deformation (`SessionDeformation`): its records, the record of each root, the tracks of its
  *  banks — the record a root plays and which track it is —, and the block's first float in the float pool. */
 export interface PosedDeformation {
-  readonly frame: Pick<Records, 'block' | 'words' | 'bases' | 'reach' | 'waveReach'>
+  readonly frame: Pick<Records, 'block' | 'words' | 'bases' | 'reach' | 'waveReach' | 'marks'>
   entryOf(rank: number): number
   readonly tracks: {
     named(rank: number): number | undefined
@@ -134,6 +134,8 @@ function writeTracedPose(
  *  (`sceneTracePoses.ts`). */
 export const tracedPoseSource = (deformation: PosedDeformation) => ({
   trackOf: (rank: number) => deformation.tracks.trackOf(rank),
+  // None before a frame wrote the record.
+  markOf: (rank: number) => deformation.frame.marks[readOf(deformation, rank)] || undefined,
   poseWords: (rank: number, deforms: boolean) => tracedPoseWords(deformation, rank, deforms),
   writePose: (
     rank: number,

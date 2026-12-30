@@ -9,7 +9,7 @@ import { skinnedGeometry } from '../../../geometry/runtime/skinnedSheet.fixture.
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { cast, IDENTITY, shifted } from './sceneTraceDeform.fixture.ts'
 import { POSE_AT, poseWordsOf } from './sceneTracePoseLayout.ts'
-import { jointReaches, writeNodeReaches } from './sceneTraceReaches.ts'
+import { jointReaches, writeSetReaches } from './sceneTraceReaches.ts'
 import { NODE_SET_AT } from '../../../../../sdk-core/src/lighting/rayTracingDeformationNodes.ts'
 
 const SEGMENTS = 64
@@ -101,7 +101,7 @@ function setOf(joints: number[], loose: boolean, moves: [number, number][]) {
 /** How far `pose` moves the triangles under the one node of `set`, its joints' reaches measured on `balls`, or the GPU's palette. */
 function nodeReachOf(pose: Float32Array, set: Uint32Array, balls: Float32Array, gpu = false) {
   const at = pose.length - 8
-  writeNodeReaches(
+  writeSetReaches(
     pose,
     0,
     at,

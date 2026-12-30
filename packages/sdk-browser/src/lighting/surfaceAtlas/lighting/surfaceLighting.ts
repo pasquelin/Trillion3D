@@ -38,9 +38,9 @@ import {
   type SceneTrace,
   type SceneTraceWords,
 } from '../../rays/sceneTrace/sceneTraceResources.ts'
+import { imagePoseRoom } from '../../rays/sceneTrace/imagePoses.ts'
 import {
   cullTracedPlacements,
-  imagePoseRoom,
   imageSceneTrace,
   maskHoldReport,
 } from '../../rays/sceneTrace/sceneTraceImage.ts'

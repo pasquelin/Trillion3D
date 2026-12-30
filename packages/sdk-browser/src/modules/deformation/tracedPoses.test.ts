@@ -22,10 +22,10 @@ import { trackOfKeys, type BankKey } from '../../lighting/rays/sceneTrace/bankTr
 
 const SHAPE = { joints: 2, targets: 1, waves: 0 }
 const TRACK = { joints: 3, targets: 0, waves: 0 }
-/** A tree that deforms, of one node whose set names nothing. */
+/** A tree that deforms, its nodes sharing one set that names nothing. */
 const deforms = {
   rayTracing: {
-    deformation: { nodes: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(12) },
+    deformation: { sets: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(12) },
   },
 }
 const rigid = { rayTracing: {} }
@@ -76,7 +76,10 @@ function noted(size: number) {
   const writes: [number, number][] = []
   const write = device.queue.writeBuffer.bind(device.queue)
   device.queue.writeBuffer = ((buffer, offset, data, dataOffset, length) => {
-    const count = length ?? (data as Uint32Array).length - (dataOffset ?? 0)
+    // A view's lengths are its elements, a buffer's its bytes.
+    const count = ArrayBuffer.isView(data)
+      ? (length ?? (data as Uint32Array).length - (dataOffset ?? 0))
+      : length! / 4
     writes.push([offset / 4, offset / 4 + count])
     write(buffer, offset, data, dataOffset, length)
   }) as GPUQueue['writeBuffer']
@@ -92,7 +95,7 @@ test("a deformed placement's pose is this frame's palette and weights of its rec
   const { source, palette } = posed()
   const roots = [rigid, deforms, rigid]
   const room = posesWithin(roots, every(roots), source, Infinity).room
-  // The pose, then a float a node of its tree: its one node's reach.
+  // The pose, then a float a set of its tree's nodes: its one set's reach.
   assert.equal(room, poseWordsOf(SHAPE.joints, SHAPE.targets) + 1)
   const at = 4,
     { device, table, writes, read } = noted(at + 3 + room)
@@ -112,7 +115,7 @@ test("a deformed placement's pose is this frame's palette and weights of its rec
   assert.deepEqual([...floats.slice(POSE_AT.palette, weight)], [...palette], "this frame's palette")
   assert.equal(floats[weight], 0.75, "this frame's weight")
   assert.deepEqual(writes, [
-    [at, at + 3],
+    [at + 1, at + 2],
     [at + 3, at + 3 + room],
   ])
   writes.length = 0

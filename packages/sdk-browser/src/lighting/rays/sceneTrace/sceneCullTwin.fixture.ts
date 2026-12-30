@@ -62,6 +62,8 @@ export interface Placed {
   mark?: number
   /** The world the previous image drew it at: `m`, by default — it did not move. */
   before?: number[]
+  /** The word of its pose in the table (`stParams.poseWord`), none where the table holds no poses. */
+  pose?: number
 }
 
 /**
@@ -140,6 +142,7 @@ const scopeOf = (p: Placed, c: Culling, parked = false) => {
       (c.instances ? SCENE_CULL_FLAGS.instanceDrawDistance : 0),
     viewDirection: c.direction,
     viewDistanceScale: c.scale,
+    poseWord: p.pose === undefined ? NO_INDEX : SCENE_CULL_WORDS,
   }
   return {
     stParams: params,
@@ -175,7 +178,7 @@ export function shipped(p: Placed, c: Culling) {
 
 /** The words the kernel writes of the placement `p`: its word, then its box's corners as the floats they are. */
 export function kept(p: Placed, c: Culling, parked = false) {
-  const stCulled = new Array<number>(SCENE_CULL_WORDS).fill(0)
+  const stCulled = [...new Array<number>(SCENE_CULL_WORDS).fill(0), p.pose ?? 0]
   const kernel = shaderRun<{ cullPlacements(g: number[], n: number[]): void }>(
     SCENE_CULL_WGSL,
     [SCENE_CULL_ENTRY],

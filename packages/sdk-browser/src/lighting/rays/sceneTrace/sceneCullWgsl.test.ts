@@ -16,6 +16,7 @@ import {
   sceneCullLayoutEntries,
   sceneCullTablesLayoutEntries,
 } from './sceneCullWgsl.ts'
+import { POSE_MOVED } from './sceneTracePoseLayout.ts'
 import { SCENE_CULL_MOVED, SCENE_CULL_UNDRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
@@ -226,6 +227,15 @@ test('an object no traced ray meets is left out of every ray’s walk, whatever 
     assert.equal(kept(near, { ...DEFAULTS, mode }).word, SCENE_CULL_UNDRAWN, `mode ${mode}`)
   node.visibleInRayTracing = true
   assert.equal(kept({ ...near, mark: nodeCasting(node) }, DEFAULTS).word, 0, 'met again')
+})
+
+// Review of #1874, #3 (#1867): a character animated in place keeps its world, so the culling told it still, and the probes that keep only the
+// still world (`ST_SKIP_MOVING`) met it. Its pose's word says it moved (`POSE_MOVED`). Red before: the word 0.
+test('a placement whose pose moved in place is told moved beside its word; one whose pose stands, or a table with no poses, tells nothing', () => {
+  const still = cube(10, 1)
+  assert.equal(kept({ ...still, pose: 7 }, DEFAULTS).word, 0, 'a pose that stands')
+  assert.equal(kept({ ...still, pose: POSE_MOVED + 7 }, DEFAULTS).word, SCENE_CULL_MOVED)
+  assert.equal(kept(still, DEFAULTS).word, 0, 'no poses')
 })
 
 test('a placement the previous image drew elsewhere is told moved beside its word, kept or culled, whatever the mode; a still one keeps its word, one no ray meets and a parked one tell nothing', () => {

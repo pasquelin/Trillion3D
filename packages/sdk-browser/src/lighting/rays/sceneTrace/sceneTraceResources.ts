@@ -3,7 +3,7 @@ import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracing
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { DEG2RAD, FLOAT32_MAX, NO_INDEX } from '../../../../../math/src/constants.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
-import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
+import { ceilDiv, floorPow2, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { instanceOf, isWorldRoot } from '../../../geometry/dag/worlds/worldLinks.ts'
 import {
   askedKey,
@@ -13,6 +13,7 @@ import {
   type HeldSet,
 } from '../../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
@@ -178,6 +179,29 @@ export const sceneTraceWords = (
   poses = 0,
   copies = false,
 ): SceneTraceWords => tableWords(file, shapeOf(file, placements, world, undefined, copies, poses))
+
+/**
+ * The words the poses may take in the trace `ensureSceneTrace` would make for the same ask, `held` given back: what a binding of `device`
+ * leaves past the rest of the table, and its budget past the rest of the trace, a power of two as their room is; never less than those the trace
+ * keeps. 0 where the rest alone does not fit: the refusal is then the scene's, not its poses'.
+ */
+export function poseRoomLeft(
+  held: SceneTrace | undefined,
+  device: GPUDevice,
+  file: RayTracing,
+  placements: number,
+  world: TracedWorld | undefined,
+  copies: boolean,
+) {
+  const kept = held?.key[0] === file ? held.shape : undefined
+  const shape = shapeOf(file, placements, world, kept, copies)
+  // The placements' own words, which come with the first pose, counted.
+  const { geometry, table } = tableWords(file, { ...shape, poses: 1 })
+  const bound = storageBufferCap(device.limits) / 4 - table,
+    budget = (ledgerRoom(device) + (held?.bytes ?? 0)) / 4 - table - geometry
+  const left = Math.min(bound, budget - SCENE_TRACE_PARAMS.words)
+  return Math.max(left < 1 ? 0 : floorPow2(Math.min(left, 2 ** 30)), shape.poses)
+}
 
 const tableWords = (file: RayTracing, shape: TableShape): SceneTraceWords => ({
   geometry: geometryBases(file).vectors * 4,

@@ -56,7 +56,7 @@ test("a deformed run-time tree's corners are a part of the scene's deformation t
   const own = deformed.deformation!
   assert.deepEqual(
     [...table.subarray(at, at + DEFORMATION_HEAD_WORDS)],
-    [2, 1, own.verticesAt, own.movesAt],
+    [2, 1, own.verticesAt, own.movesAt, own.nodesAt],
   )
   assert.deepEqual([...table.subarray(at + DEFORMATION_HEAD_WORDS)], [...own.words])
   assert.equal(own.verticesAt, 6, 'a word a corner')
@@ -121,6 +121,7 @@ test('a trace with room for poses holds them last, a word for each placement the
   assert.equal(params[P.poseWord], end)
   const source = {
     trackOf: () => undefined,
+    markOf: () => undefined,
     poseWords: (rank: number) => (rank === 1 ? poseWordsOf(0, 0) : 0),
     writePose: (
       _rank: number,
