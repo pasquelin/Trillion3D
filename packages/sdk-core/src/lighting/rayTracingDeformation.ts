@@ -1,32 +1,29 @@
 import { RAY_TRACING_TRIANGLE_AT } from '../contracts/rayTracingAbi.ts'
 import { RAY_TRACING_TRIANGLE_WORDS as TRIANGLE_WORDS } from './rayTracingFile.ts'
 import type { DrawnDeformation } from '../world/geometry/drawnDeformation.ts'
-import {
-  DEFORMATION_MOVE_WORDS,
-  DEFORMATION_VERTEX,
-  deformationVertexWords,
-  jointBallsOf,
-  nodeSetsOf,
-  NODE_SET_AT,
-  NODE_SETS_MOST,
-  type TreeNodeSpan,
-} from './rayTracingDeformationNodes.ts'
 
-export { DEFORMATION_MOVE_WORDS, DEFORMATION_VERTEX }
+/** The words of a move: its target, then its displacement. */
+export const DEFORMATION_MOVE_WORDS = 4
+/** The words of a vertex in a deformation's words: `corner`, a corner of the triangles that names it, two for each of its `perInfluence` joints
+ *  (the joint, its weight), and `moves` for its first move and their count where there are targets. */
+export const DEFORMATION_VERTEX = { corner: 1, perInfluence: 2, moves: 2 } as const
+/** The words of a vertex of `influences` joints in a mesh of `targets` targets (`DEFORMATION_VERTEX`).
+ *  @internal Read by rayTracingDeformation.fixture.ts. */
+export const deformationVertexWords = (influences: number, targets: number) =>
+  DEFORMATION_VERTEX.corner +
+  DEFORMATION_VERTEX.perInfluence * influences +
+  (targets ? DEFORMATION_VERTEX.moves : 0)
 
 /**
  * HOW THE TRIANGLES OF A TREE DEFORM: the tree of a mesh that deforms (a skin, morph targets) is built over its rest pose, and each
- * corner of its triangles names what moves it, so that a ray's walk can deform the triangles it meets. One run of words (`words`):
+ * corner of its triangles names what moves it, so that the pass that poses the mesh for the rays (`tracedMeshes.ts`) moves each vertex once. One run of words (`words`):
  * - the corners, three a triangle in the order the leaves hold the triangles (`RayTracingTree.triangles`), each its vertex;
- * - from `verticesAt`, the vertices, `deformationVertexWords` each: the joints that skin it (`influences` `u32`), their weights
+ * - from `verticesAt`, the vertices, `deformationVertexWords` each: a corner that names it, where its rest point is read, the joints that skin it (`influences` `u32`), their weights
  *   (`influences` `f32`), then, where the mesh has targets, the first of its moves and how many;
  * - from `movesAt`, the moves, `DEFORMATION_MOVE_WORDS` each: a target and its displacement of the vertex (three `f32`, metres) — only
  *   those that move it: a face's blend shapes move a few vertices each, so a vertex lists only its own;
- * - from `nodesAt`, the nodes of the tree, a word each: the rank of its set.
  * They take at most `deformationWords`: past `RAY_TRACING_DEFORMATION_BUDGET` bytes a mesh gets no tree (`deformationFits`), never one that
- * takes the rays from the whole scene (`tracedRaysFit`). Beside them, on the CPU alone, the sets the nodes share (`nodeSets`)
- * and each joint's ball at rest (`balls`), what each pose measures how far it moves the triangles under each node by
- * (`sceneTraceReaches.ts`).
+ * takes the rays from the whole scene (`tracedRaysFit`).
  */
 export interface RayTracingDeformation {
   /** The joints that skin a vertex, 0 for a mesh without a skin. */
@@ -37,17 +34,10 @@ export interface RayTracingDeformation {
   readonly verticesAt: number
   /** Where the moves begin in `words`. */
   readonly movesAt: number
-  /** Where the nodes' words begin in `words`. */
-  readonly nodesAt: number
-  /** The corners, the vertices, the moves, then the nodes: the scene trace's table holds them. */
+  /** The vertices. */
+  readonly vertices: number
+  /** The corners, the vertices, then the moves: the scene trace's table holds them. */
   readonly words: Uint32Array
-  /** The sets the nodes of the tree share, `NODE_SETS_MOST` at most: the floats a pose writes of how far it moves them. */
-  readonly sets: number
-  /** Those sets, on the CPU (`nodeSetsOf`, `rayTracingDeformationNodes.ts`): the joints and the largest moves under their nodes. */
-  readonly nodeSets: Uint32Array
-  /** The ball at rest of the vertices each joint weighs, `[x, y, z, radius]` (`jointBallsOf`): what the pose's reach of each joint is
-   *  measured on, on the CPU; not in the scene trace's table. */
-  readonly balls: Float32Array
 }
 
 /** The words of a deformation of `triangles` triangles over `vertices` vertices, `influences` joints a vertex, `targets` targets and
@@ -61,22 +51,22 @@ export const deformationWords = (
   targets: number,
   moves: number,
 ) =>
-  4 * triangles +
+  3 * triangles +
   vertices * deformationVertexWords(influences, targets) +
   DEFORMATION_MOVE_WORDS * moves
 
-/** The most bytes a mesh's deformation takes: its words in the scene trace's table and its nodes' sets on the CPU
+/** The most bytes a mesh's deformation takes: its words in the scene trace's table
  *  (`deformationSize`, asked before any tree is built). Past it, the mesh gets no ray tree, and is said (`PageCutPayload.deformedTreeRefused`). */
 export const RAY_TRACING_DEFORMATION_BUDGET = 16 * 2 ** 20
 
 /** The words before a record's part in a scene's deformation table (`sceneDeformations`), by name: its `influences`, its `targets`,
- *  where its vertices, its moves and its nodes begin in its words. */
+ *  where its vertices and its moves begin in its words, and how many `vertices` it has. */
 export const DEFORMATION_HEAD_AT = {
   influences: 0,
   targets: 1,
   verticesAt: 2,
   movesAt: 3,
-  nodesAt: 4,
+  vertices: 4,
 } as const
 /** The words of that head. */
 export const DEFORMATION_HEAD_WORDS = Object.keys(DEFORMATION_HEAD_AT).length
@@ -97,14 +87,14 @@ export function sceneDeformations(
   const table = new Uint32Array(words)
   let at = records
   for (const { record, deformation } of deformed) {
-    const { influences, targets, verticesAt, movesAt, nodesAt } = deformation
+    const { influences, targets, verticesAt, movesAt, vertices } = deformation
     const H = DEFORMATION_HEAD_AT
     table[record] = at
     table[at + H.influences] = influences
     table[at + H.targets] = targets
     table[at + H.verticesAt] = verticesAt
     table[at + H.movesAt] = movesAt
-    table[at + H.nodesAt] = nodesAt
+    table[at + H.vertices] = vertices
     table.set(deformation.words, at + DEFORMATION_HEAD_WORDS)
     at += DEFORMATION_HEAD_WORDS + deformation.words.length
   }
@@ -134,16 +124,8 @@ function movesOf(deformation: DrawnDeformation, vertices: number) {
   return count
 }
 
-/** The joints the weights of `deformation` may name: its skeleton's, every one named where none is known. */
-function jointsOf({ joints = NO_FLOATS, skinJoints }: DrawnDeformation) {
-  let count = 0
-  for (const joint of joints) count = Math.max(count, joint + 1)
-  return Math.min(count, skinJoints ?? Infinity)
-}
-
 /** The size of the deformation of a mesh of `indices` over `vertices` vertices that `deformation` moves, counted before anything is
- *  built: its moves, and the bytes its words (`deformationWords`) and its nodes' sets — each naming every joint and target — take at
- *  most, which the budget a mesh has is asked of (`deformationFits`). */
+ *  built: its moves, and the bytes its words take at most (`deformationWords`), which the budget a mesh has is asked of (`deformationFits`). */
 export function deformationSize(
   indices: ArrayLike<number>,
   vertices: number,
@@ -152,11 +134,7 @@ export function deformationSize(
   const { influences, targets } = shapeOf(deformation),
     triangles = indices.length / 3
   const moves = movesOf(deformation, vertices)
-  const set = 1 + NODE_SET_AT.items + (influences && jointsOf(deformation)) + 2 * targets
-  const words =
-    deformationWords(triangles, vertices, influences, targets, moves) +
-    Math.min(triangles, NODE_SETS_MOST) * set
-  return { moves, bytes: 4 * words }
+  return { moves, bytes: 4 * deformationWords(triangles, vertices, influences, targets, moves) }
 }
 
 /** Whether a deformation of `bytes` bytes fits the budget a mesh's has (`RAY_TRACING_DEFORMATION_BUDGET`). */
@@ -180,7 +158,7 @@ function writeVertices(
   const known = deformation.skinJoints ?? Infinity
   let move = 0
   for (let v = 0; v < vertices; v++) {
-    const own = at + v * stride
+    const own = at + v * stride + DEFORMATION_VERTEX.corner
     for (let k = 0; k < influences; k++) {
       const joint = joints[v * influences + k]
       if (joint >= known) continue
@@ -201,11 +179,10 @@ function writeVertices(
 }
 
 /**
- * The deformation of the tree whose triangles are `triangles` (`RayTracingTree.triangles`) and whose wide nodes are `spans`
- * (`TreeNodeSpan`, breadth first), built over `indices` of a mesh at rest at `positions` that `deformation` moves
+ * The deformation of the tree whose triangles are `triangles` (`RayTracingTree.triangles`), built over `indices` of a mesh at rest at `positions` that `deformation` moves
  * (`DrawnTriangles.deformation`, one entry a vertex) in `moves` moves (`deformationSize`): each corner of each triangle in the leaves'
  * order naming its vertex, each vertex's
- * joints, weights and moves, each node's set (the layout above), and each joint's ball at rest. None for a deformation that moves
+ * joints, weights and moves (the layout above). None for a deformation that moves
  * nothing.
  */
 export function treeDeformationOf(
@@ -213,7 +190,6 @@ export function treeDeformationOf(
   indices: ArrayLike<number>,
   positions: ArrayLike<number>,
   deformation: DrawnDeformation,
-  spans: readonly TreeNodeSpan[],
   moves: number,
 ): RayTracingDeformation | undefined {
   const { influences, targets } = shapeOf(deformation)
@@ -222,27 +198,25 @@ export function treeDeformationOf(
     vertices = positions.length / 3
   const verticesAt = 3 * count,
     movesAt = verticesAt + vertices * deformationVertexWords(influences, targets),
-    nodesAt = movesAt + DEFORMATION_MOVE_WORDS * moves
+    end = movesAt + DEFORMATION_MOVE_WORDS * moves
   // Its words at their size at once, the budget asked before (`deformationSize`): nothing is built twice.
-  const base = new Uint32Array(nodesAt + spans.length)
+  const base = new Uint32Array(end)
+  const stride = deformationVertexWords(influences, targets)
   for (let t = 0; t < count; t++) {
     const rank = triangles[TRIANGLE_WORDS * t + RAY_TRACING_TRIANGLE_AT.triangle]
-    for (let c = 0; c < 3; c++) base[3 * t + c] = indices[3 * rank + c]
+    for (let corner = 3 * t; corner < 3 * t + 3; corner++) {
+      base[corner] = indices[3 * rank + corner - 3 * t]
+      base[verticesAt + base[corner] * stride] = corner
+    }
   }
   writeVertices(base, verticesAt, movesAt, vertices, deformation)
-  const table = { words: base, verticesAt, movesAt, influences, targets }
-  const nodeSets = nodeSetsOf(table, spans, base.subarray(nodesAt))
-  const balls = jointBallsOf(table, vertices, positions)
   return {
     influences,
     targets,
     verticesAt,
     movesAt,
-    nodesAt,
+    vertices,
     words: base,
-    sets: nodeSets[0],
-    nodeSets,
-    balls,
   }
 }
 

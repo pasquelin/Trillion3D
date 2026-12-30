@@ -66,8 +66,6 @@ test('a sheared placement reaches its crest over its least singular value, past 
     crest = model.amplitude[0] + model.lateral[0],
     column = minOf([0, 4, 8].map((k) => Math.hypot(...elements.slice(k, k + 3))))
   assert.ok(Math.abs(frame.reach[0] / (4 * crest) - 1) < 1e-12, `${frame.reach[0]} vs ${4 * crest}`)
-  // The waves' own share, the one measure the scene trace's poses read (`tracedPoses.ts`, review #4 of #1867).
-  assert.equal(frame.waveReach[0], frame.reach[0])
   // Every vertex the drawn waves move stays within the reach; the shortest column's would not.
   const at = frame.bases[0] - 1 + recordLayout(placed.shape).wave
   const deformWaves = waveShader(frame.block)
@@ -89,5 +87,4 @@ test('a sheared placement reaches its crest over its least singular value, past 
   elements.set(IDENTITY_MATRIX4)
   frame.update()
   assert.equal(frame.reach[0], crest)
-  assert.equal(frame.waveReach[0], crest)
 })

@@ -13,13 +13,18 @@ import { admittedPoses, imagePoseRoom, posedRanks, roomedPoses } from './imagePo
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import { fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
+/** A tree of no node and no triangle: its posed mesh takes no word. */
+const NO_TREE = { nodes: new Uint32Array(0), triangles: new Uint32Array(0) }
+/** The pass that poses the meshes, its kernels compiled. */
+const traced = { ready: () => true }
+
 /** `count` roots, those of `trees` placing a run-time tree, every read of a root's tree counted. */
 function rootsOf(count: number, trees: readonly number[]) {
   const reads = { count: 0 }
   const roots = Array.from({ length: count }, (_, rank) => ({
     get rayTracing() {
       reads.count++
-      return trees.includes(rank) ? { deformation: undefined } : undefined
+      return trees.includes(rank) ? NO_TREE : undefined
     },
   }))
   return { roots, reads }
@@ -66,7 +71,7 @@ test('an image measures the room of its poses once, whatever the traces that rea
     gpu: { device: { limits: { maxStorageBufferBindingSize: 2 ** 27 } } },
     // Its file still read: no structure takes a part of the table.
     context: { rayTracingFile: 'read' },
-    vis: { deformation },
+    vis: { deformation, deformationCompute: { traced } },
     run: { frame: 1 },
     layout: { selectionRoots: roots, ranksEpoch: 0 },
   } as unknown as WebgpuPagesRuntime
@@ -80,10 +85,29 @@ test('an image measures the room of its poses once, whatever the traces that rea
   assert.equal(reads.count, once + 2, 'the next image reads the two posed roots alone')
 })
 
+// Mutant, red: the poses admitted before the kernels that pose the meshes run, the rays then reading boxes nothing wrote; the kernels asked by a scene
+// with no placement to pose.
+test('the placements are met at rest until the pass that poses their meshes runs, asked by the first of them', () => {
+  const { rt } = crowdOf()
+  const landing = { asked: 0, landed: false }
+  Object.assign(rt.vis, {
+    deformationCompute: { traced: { ready: () => (landing.asked++, landing.landed) } },
+  })
+  assert.equal(imagePoseRoom(rt), 0, 'compiling')
+  assert.equal(landing.asked, 1)
+  landing.landed = true
+  assert.ok(imagePoseRoom(rt) > 0, 'landed')
+  Object.assign(rt.vis, { deformation: deformationOf([], []) })
+  rt.run.frame++
+  landing.asked = 0
+  assert.equal(imagePoseRoom(rt), 0)
+  assert.equal(landing.asked, 0, 'nothing deforms: nothing compiles')
+})
+
 test('the poses past the room of the table are the farthest from the eye, said once', () => {
   const said: unknown[] = []
   const at = (x: number) => ({
-    rayTracing: {},
+    rayTracing: { ...NO_TREE },
     world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1] },
   })
   const rt = {
@@ -130,7 +154,7 @@ test('the poses past the room of the table are the farthest from the eye, said o
 // Review of #1874, #8 (#1867): a placement let go for good, or parked by a class move, kept its pose and its room. Red before: both listed.
 test('a placement let go for good or parked has no pose; drawn again, it has', () => {
   const roots: { rayTracing: object; left?: true; retired?: boolean }[] = [0, 1, 2].map(() => ({
-    rayTracing: {},
+    rayTracing: { ...NO_TREE },
   }))
   const layout = { selectionRoots: roots, ranksEpoch: 0, rootsLeft: 0 }
   const deformation = Object.assign(deformationOf([0, 1], [2]), { rests: () => 0 })
@@ -148,12 +172,12 @@ test('a placement let go for good or parked has no pose; drawn again, it has', (
 })
 
 /** Sixty-four placements some thousand words a pose, on a device whose memory budget is `budget`, and the trace each image makes of them. */
-function crowdOf(t: Parameters<typeof testHold>[0]) {
+function crowdOf(t?: Parameters<typeof testHold>[0]) {
   const { device } = fakeDevice()
   const budget = { bytes: 0 }
   installGpuDeviceLedger(device, { limit: () => budget.bytes })
   const roots = Array.from({ length: 64 }, (_, rank) => ({
-    rayTracing: {},
+    rayTracing: { ...NO_TREE },
     world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 64 - rank, 0, 0, 1] },
   }))
   const words = 1000
@@ -173,12 +197,12 @@ function crowdOf(t: Parameters<typeof testHold>[0]) {
   Object.assign(deformation.frame, { block, words: head, bases: at, marks: new Float64Array(64) })
   for (const root of roots)
     Object.assign(root.rayTracing, {
-      deformation: { sets: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(4) },
+      deformation: { vertices: 0 },
     })
   const rt = {
     gpu: { device },
     context: { rayTracingFile: 'read' },
-    vis: { deformation, drawsCopies: false },
+    vis: { deformation, deformationCompute: { traced }, drawsCopies: false },
     run: { frame: 1, gate: { cam: { eye: [0, 0, 0] } } },
     layout: { selectionRoots: roots, ranksEpoch: 0, rootsLeft: 0 },
     diag: { engineDiagnostic: () => {} },
@@ -192,7 +216,7 @@ function crowdOf(t: Parameters<typeof testHold>[0]) {
       file,
       roots.length,
       undefined,
-      testHold(t),
+      testHold(t!),
       rt.vis.drawsCopies,
       poses.room,
     )

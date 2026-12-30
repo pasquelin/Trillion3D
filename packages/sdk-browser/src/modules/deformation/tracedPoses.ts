@@ -2,10 +2,8 @@
  * THE POSES THE SCENE TRACE READS (#1867): a ray that meets a mesh that deforms moves the triangles it tests by the pose of the
  * placement it entered, so each image the trace's table holds, for each deformed placement, the pose of the record its rows read this
  * frame (`../../lighting/rays/sceneTrace/sceneTracePoseLayout.ts` lays it out, `POSE_AT`): its joints and targets — none of a source the
- * record does not draw this frame (`KIND_SKIN`, `KIND_MORPH`, `KIND_WAVE`) —, how far it moves a vertex, its palette and its morph
- * weights, and its waves: how far they move a vertex (the frame's own measure, `Records.waveReach`), the placement's world, its
- * inverse and the waves of this frame. The
- * record the rows read is the root's own (`frameRecords.ts`, written by the CPU) or the track of an animation bank it plays
+ * record does not draw this frame (`KIND_SKIN`, `KIND_MORPH`, `KIND_WAVE`) —, its palette and its morph
+ * weights, and its waves: the placement's world, its inverse and the waves of this frame. The record the rows read is the root's own (`frameRecords.ts`, written by the CPU) or the track of an animation bank it plays
  * (`bankTracks.ts`): that palette the GPU's bank pass poses into the float pool, so the trace copies it from there on the GPU.
  */
 import type { PlayedTrack } from './bankedRoots.ts'
@@ -29,7 +27,7 @@ import {
 /** What a traced pose reads of a session's deformation (`SessionDeformation`): its records, the record of each root, the tracks of its
  *  banks — the record a root plays and which track it is —, and the block's first float in the float pool. */
 export interface PosedDeformation {
-  readonly frame: Pick<Records, 'block' | 'words' | 'bases' | 'reach' | 'waveReach' | 'marks'>
+  readonly frame: Pick<Records, 'block' | 'words' | 'bases' | 'marks'>
   entryOf(rank: number): number
   readonly tracks: {
     named(rank: number): number | undefined
@@ -86,7 +84,7 @@ function tracedPoseWords(d: PosedDeformation, rank: number, deforms: boolean) {
 }
 
 /**
- * Writes the traced pose of root `rank` into `words` and `floats` (one buffer) from `o`: its counts, its reach (0 for a track's: `trackReaches` knows it), this frame's weights,
+ * Writes the traced pose of root `rank` into `words` and `floats` (one buffer) from `o`: its counts, this frame's weights,
  * and, of a record the CPU writes, its palette. Returns the float of the float pool its palette is copied from where the root plays a
  * bank's track — the GPU poses that one alone —, -1 otherwise: a root that can play a track but plays none reads its own record
  * (`bankedRoots.ts`, `named` its own entry), which the CPU wrote.
@@ -118,10 +116,7 @@ function writeTracedPose(
   words[o + POSE_AT.joints] = joints
   words[o + POSE_AT.targets] = targets
   words[o + POSE_AT.waves] = waves
-  // Always written: a pose's buffer is reused from one image to the next, and the walk reads it whatever the waves.
-  floats[o + POSE_AT.waveReach] = waves ? frame.waveReach[entry] : 0
   if (waves) writeWaves(frame, at, layout, shape, floats, o)
-  floats[o + POSE_AT.reach] = track ? 0 : frame.reach[entry]
   const palette = at + layout.palette,
     weights = o + POSE_AT.palette + joints * PALETTE_FLOATS
   floats.set(frame.block.subarray(at + layout.weights, at + layout.weights + targets), weights)

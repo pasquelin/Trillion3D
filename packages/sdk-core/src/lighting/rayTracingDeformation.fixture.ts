@@ -1,13 +1,18 @@
 // What a tree's deformation (`rayTracingDeformation.ts`) gives a corner, read back as the trace reads it: the joints and weights of its
 // vertex, and each target's displacement of it — zero for a target that lists no move of it.
-import { DEFORMATION_MOVE_WORDS, type RayTracingDeformation } from './rayTracingDeformation.ts'
-import { deformationVertexWords } from './rayTracingDeformationNodes.ts'
+import {
+  DEFORMATION_MOVE_WORDS,
+  DEFORMATION_VERTEX,
+  deformationVertexWords,
+  type RayTracingDeformation,
+} from './rayTracingDeformation.ts'
 
 /** Corner `k` of `deformation` (three a triangle, in the leaves' order). */
 export function cornerOf(deformation: RayTracingDeformation, k: number) {
   const { influences, targets, verticesAt, movesAt, words } = deformation
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
-  const at = verticesAt + words[k] * deformationVertexWords(influences, targets)
+  const at =
+    verticesAt + words[k] * deformationVertexWords(influences, targets) + DEFORMATION_VERTEX.corner
   const deltas = new Array<number>(3 * targets).fill(0)
   if (targets) {
     const first = words[at + 2 * influences],

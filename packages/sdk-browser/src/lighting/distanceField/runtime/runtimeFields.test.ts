@@ -55,11 +55,8 @@ test('a tree that deforms gets no field and starts no build', async () => {
       targets: 1,
       verticesAt: 0,
       movesAt: 0,
-      nodesAt: 0,
-      sets: 1,
-      nodeSets: new Uint32Array(0),
+      vertices: 0,
       words: corners,
-      balls: new Float32Array(0),
     },
   }
   assert.equal(fields.fieldOf(root(deformed)), undefined)

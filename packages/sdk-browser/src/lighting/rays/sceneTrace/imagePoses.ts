@@ -201,7 +201,9 @@ function imagePoses(rt: WebgpuPagesRuntime) {
     const { ranks, room } = roomedPoses(rt, posedRanks(rt, deformation), source)
     imagePosesHeld.set(rt, (held = { view, frame: rt.run.frame, source, ranks, room }))
   }
-  return held.ranks.length ? held : undefined
+  // Met at rest until the pass that poses the meshes runs: its compile starts with the first placement that asks it.
+  if (!held.ranks.length || !rt.vis.deformationCompute?.traced.ready(rt.run.gate)) return undefined
+  return held
 }
 
 /** The words the poses of `rt`'s deformed placements take in its traces (`posesWithin`): none where the session deforms nothing. */

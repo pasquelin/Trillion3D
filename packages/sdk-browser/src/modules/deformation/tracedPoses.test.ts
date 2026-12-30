@@ -1,5 +1,5 @@
 // #1867, the poses of the deformed placements in the scene trace's table (`sceneTracePoses.ts`): each image, a skinned and morphed
-// placement's palette and weights of this frame as its record holds them (`frameRecords.ts`, `layout.ts`), its reach, and nothing for
+// placement's palette and weights of this frame as its record holds them (`frameRecords.ts`, `layout.ts`), and nothing for
 // a rigid one; a placement that plays a bank's track has its palette copied from the float pool, where the GPU posed it. Mutants, each
 // red: the last frame's palette or weights taken; a pose written for a rigid placement; the placements' words or poses written again
 // though unchanged; a word of a placement pointing at another's pose; a played track's palette read off the CPU's block (zeros).
@@ -12,23 +12,16 @@ import { appendRecords, deformationRecords } from './frameRecords.ts'
 import type { Deformed } from './frame.ts'
 import { KIND_MORPH, KIND_SKIN, RECORD_WORD, recordLayout } from './layout.ts'
 import { tracedPoseSource } from './tracedPoses.ts'
-import { createDeformationFrame } from './frame.ts'
-import { deformedOf } from './source.ts'
-import { WaterSurface } from '../../../../sdk-core/src/fluids/waterSurface.ts'
 import { POSE_AT, poseWordsOf } from '../../lighting/rays/sceneTrace/sceneTracePoseLayout.ts'
 import { posesWriter } from '../../lighting/rays/sceneTrace/sceneTracePoses.ts'
 import { posesWithin } from '../../lighting/rays/sceneTrace/poseSource.ts'
+import { MESH, RIGID_TREE, TREE } from '../../lighting/rays/sceneTrace/sceneTracePoses.fixture.ts'
 import { trackOfKeys, type BankKey } from '../../lighting/rays/sceneTrace/bankTrack.fixture.ts'
 
 const SHAPE = { joints: 2, targets: 1, waves: 0 }
 const TRACK = { joints: 3, targets: 0, waves: 0 }
-/** A tree that deforms, its nodes sharing one set that names nothing. */
-const deforms = {
-  rayTracing: {
-    deformation: { sets: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(12) },
-  },
-}
-const rigid = { rayTracing: {} }
+const deforms = { rayTracing: TREE },
+  rigid = { rayTracing: RIGID_TREE }
 /** Every rank of `roots`: each may have a pose. */
 const every = (roots: readonly unknown[]) => roots.map((_, rank) => rank)
 /** The track root 3 plays: every joint 0.5 m along x, all along. */
@@ -56,7 +49,6 @@ function posed() {
   r.block.set(palette, at + layout.palette)
   r.block.fill(-1, at + layout.palette + palette.length, at + layout.weights)
   r.block.set([0.75, 0.125], at + layout.weights)
-  r.reach[1] = 0.25
   const source = tracedPoseSource({
     frame: r,
     entryOf: (rank) => (rank === 3 ? -1 : rank),
@@ -95,8 +87,7 @@ test("a deformed placement's pose is this frame's palette and weights of its rec
   const { source, palette } = posed()
   const roots = [rigid, deforms, rigid]
   const room = posesWithin(roots, every(roots), source, Infinity).room
-  // The pose, then a float a set of its tree's nodes: its one set's reach.
-  assert.equal(room, poseWordsOf(SHAPE.joints, SHAPE.targets) + 1)
+  assert.equal(room, poseWordsOf(SHAPE.joints, SHAPE.targets) + MESH)
   const at = 4,
     { device, table, writes, read } = noted(at + 6 + room)
   const write = posesWriter(device, table, at, 3, room)
@@ -109,14 +100,14 @@ test("a deformed placement's pose is this frame's palette and weights of its rec
   )
   const pose = table1.slice(at + 6, at + 6 + room)
   const floats = new Float32Array(pose.buffer, pose.byteOffset, pose.length)
-  assert.deepEqual([...pose.slice(0, POSE_AT.reach)], [SHAPE.joints, SHAPE.targets])
-  assert.equal(floats[POSE_AT.reach], 0.25, 'its reach')
+  assert.deepEqual([...pose.slice(0, 3)], [SHAPE.joints, SHAPE.targets, 0])
+  assert.equal(pose[POSE_AT.mesh], 6 + room - MESH, 'its posed mesh, at the end of the room')
   const weight = POSE_AT.palette + palette.length
   assert.deepEqual([...floats.slice(POSE_AT.palette, weight)], [...palette], "this frame's palette")
   assert.equal(floats[weight], 0.75, "this frame's weight")
   assert.deepEqual(writes, [
     [at + 1, at + 2],
-    [at + 6, at + 6 + room],
+    [at + 6, at + 6 + room - MESH],
   ])
   writes.length = 0
   write.write(roots, every(roots), source)
@@ -137,14 +128,12 @@ test("a placement that plays a bank's track has its palette copied from the floa
   const { source, track } = posed()
   const roots = [rigid, rigid, rigid, deforms]
   const room = posesWithin(roots, every(roots), source, Infinity).room
-  assert.equal(room, poseWordsOf(TRACK.joints, 0) + 1)
+  assert.equal(room, poseWordsOf(TRACK.joints, 0) + MESH)
   const { device, table, read } = noted(8 + room)
   const write = posesWriter(device, table, 0, 4, room)
   write.write(roots, every(roots), source)
   const pose = read().slice(8, 8 + room)
-  assert.deepEqual([...pose.slice(0, POSE_AT.reach)], [TRACK.joints, 0])
-  const { [POSE_AT.reach]: reach } = new Float32Array(pose.buffer, pose.byteOffset, 4)
-  assert.ok(reach >= 0.5 && reach < 0.501, `the track's reach: ${reach}`)
+  assert.deepEqual([...pose.slice(0, 3)], [TRACK.joints, 0, 0])
   // The table holds the same words, but the GPU's palette is another once the track goes on: said so.
   const before = write.revision()
   write.write(roots, every(roots), source)
@@ -169,8 +158,8 @@ test("a placement that plays a bank's track has its palette copied from the floa
 // Review #1: a root that can play a bank's track but plays none reads its own record (`bankedRoots.ts`, `named` gives its own entry):
 // the CPU wrote that record, its weights after its palette's two frames (`recordLayout`). Mutant, red: such a root taken as GPU-posed —
 // its palette and weights left unwritten, a copy of its palette's and weights' floats in one run off the pool (its weights read where
-// the last frame's palette lies), the track's reach.
-test('an idle bank root with morph targets is posed off its own record by the CPU: its palette, its weights, its own reach', () => {
+// the last frame's palette lies).
+test('an idle bank root with morph targets is posed off its own record by the CPU: its palette, its weights', () => {
   const r = deformationRecords()
   appendRecords(r, [{ shape: SHAPE } as unknown as Deformed])
   const at = r.bases[0] - 1,
@@ -180,7 +169,6 @@ test('an idle bank root with morph targets is posed off its own record by the CP
   r.block.set(palette, at + layout.palette)
   r.block.fill(-1, at + layout.palette + palette.length, at + layout.weights)
   r.block.set([0.75, 0.125], at + layout.weights)
-  r.reach[0] = 0.25
   const source = tracedPoseSource({
     frame: r,
     entryOf: () => 0,
@@ -194,7 +182,6 @@ test('an idle bank root with morph targets is posed off its own record by the CP
   write.write(roots, every(roots), source)
   const pose = read().slice(2, 2 + room)
   const floats = new Float32Array(pose.buffer, pose.byteOffset, pose.length)
-  assert.equal(floats[POSE_AT.reach], 0.25, 'its own reach, not the track’s')
   const weight = POSE_AT.palette + palette.length
   assert.deepEqual(
     [...floats.slice(POSE_AT.palette, weight)],
@@ -210,36 +197,4 @@ test('an idle bank root with morph targets is posed off its own record by the CP
     {} as GPUBuffer,
   )
   assert.deepEqual(copies, [], 'nothing copied off the pool')
-})
-
-// Review #1 and #4: how far a pose's waves move a vertex is written for every pose, 0 for one without waves — the poses' buffer is
-// reused from one image to the next, and the walk reads it whatever the waves —, and is the frame's own measure of it. Mutants, each
-// red: written only with waves (a pose without them keeps the last image's float); measured again by another formula.
-test('a pose writes how far its waves reach, 0 without waves, the frame’s own measure with them', () => {
-  const garbage = () => {
-    const words = new Uint32Array(64).fill(0x40e00000) // 7.0 as a float
-    return { words, floats: new Float32Array(words.buffer) }
-  }
-  const { source } = posed()
-  const still = garbage()
-  source.writePose(1, true, still.words, still.floats, 0)
-  assert.equal(still.floats[POSE_AT.waveReach], 0, 'no waves, no reach: never the last image’s')
-  const surface = new WaterSurface({
-    level: 0,
-    waves: [{ direction: [1, 0], wavelength: 8, amplitude: 0.5, steepness: 0.2 }],
-  })
-  const world = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
-  const frame = createDeformationFrame([deformedOf({ waves: surface }, undefined, world)!])
-  frame.update()
-  const waved = tracedPoseSource({
-    frame,
-    entryOf: () => 0,
-    tracks: { named: () => undefined, trackOf: () => undefined },
-    base: 0,
-  })
-  const pose = garbage()
-  waved.writePose(0, false, pose.words, pose.floats, 0)
-  assert.equal(pose.words[POSE_AT.waves], 1)
-  assert.equal(pose.floats[POSE_AT.waveReach], Math.fround(frame.waveReach[0]))
-  assert.ok(frame.waveReach[0] > 0)
 })

@@ -27,7 +27,7 @@ import { indexedDbCutStore } from './cutStoreIndexedDb.ts'
  * never read.
  * @internal Read by cutStore.test.ts.
  */
-export const CUT_STORE_VERSION = 9
+export const CUT_STORE_VERSION = 10
 
 /** What the store keeps under a key: a cut, and the digest of the whole of it (`entryDigest`),
  *  written with it and checked when it is read back.

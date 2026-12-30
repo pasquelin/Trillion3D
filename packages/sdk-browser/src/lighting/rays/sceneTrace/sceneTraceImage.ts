@@ -108,14 +108,14 @@ export function imageSceneTrace(
 
 /** The placements the rays of `rt`'s image can meet through `sceneTrace`, over the cut's tables `views`, chosen on `encoder` once, before
  *  any ray is cast (`SceneTrace.cullPlacements`): after the palettes the bank pass posed this image are copied into the poses of the
- *  placements that play them (`copyPoses`). */
+ *  placements that play them, and the meshes of the poses that changed are posed (`copyPoses`). */
 export function cullTracedPlacements(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
   sceneTrace: SceneTrace,
   views: DagReadTables,
 ) {
-  sceneTrace.copyPoses(encoder, rt.vis.concatPos)
+  sceneTrace.copyPoses(encoder, rt.vis.concatPos, rt.vis.deformationCompute?.traced.encode)
   sceneTrace.cullPlacements(
     encoder,
     views,
