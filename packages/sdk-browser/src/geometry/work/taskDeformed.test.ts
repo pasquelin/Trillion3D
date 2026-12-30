@@ -111,13 +111,8 @@ for (const [name, make, influences, targets] of [
       [...drawn.positions.subarray(3 * first, 3 * first + 3)],
       'at rest',
     )
-    // Review round 2, #5: its words, its nodes' sets and its joints' balls cross with it, each moved, never copied.
-    for (const array of [tree.deformation.words, tree.deformation.nodeSets, tree.deformation.balls])
-      // An empty one (a mesh with no skin has no balls) has nothing to cross.
-      assert.ok(
-        !array.length || transfer.includes(array.buffer as ArrayBuffer),
-        'its deformation crosses',
-      )
+    // Review round 2, #5: its words cross with it, moved, never copied.
+    assert.ok(transfer.includes(tree.deformation.words.buffer as ArrayBuffer), 'its words cross')
   })
 
 // The tree of a mesh that does not deform is the one built before the deformation was carried: its words, pinned.

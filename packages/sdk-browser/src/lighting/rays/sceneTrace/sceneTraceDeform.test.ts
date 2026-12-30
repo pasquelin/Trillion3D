@@ -4,6 +4,7 @@
 // pointing past its part, the parameter left at zero, the actors' words not moved past it, a scene with no deformation changed.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { MESH, TREE } from './sceneTracePoses.fixture.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
@@ -56,7 +57,7 @@ test("a deformed run-time tree's corners are a part of the scene's deformation t
   const own = deformed.deformation!
   assert.deepEqual(
     [...table.subarray(at, at + DEFORMATION_HEAD_WORDS)],
-    [2, 1, own.verticesAt, own.movesAt, own.nodesAt],
+    [2, 1, own.verticesAt, own.movesAt, own.vertices],
   )
   assert.deepEqual([...table.subarray(at + DEFORMATION_HEAD_WORDS)], [...own.words])
   assert.equal(own.verticesAt, 6, 'a word a corner')
@@ -110,11 +111,11 @@ test('a trace with room for poses holds them last, two words for each placement 
   const { device } = fakeDevice()
   const file = fileOf()
   const bare = ensureTrace(hold, undefined, device, file, 2).sceneTrace!
-  const trace = ensureSceneTrace(bare, device, file, 2, undefined, hold, false, 6).sceneTrace!
+  const trace = ensureSceneTrace(bare, device, file, 2, undefined, hold, false, 20).sceneTrace!
   assert.notEqual(trace, bare, 'room for poses is another trace')
-  assert.equal(trace.shape.poses, 8, 'its room a power of two')
+  assert.equal(trace.shape.poses, 32, 'its room a power of two')
   const end = sceneTraceWords(file, 2).table
-  assert.equal(sceneTraceWords(file, 2, undefined, 6).table, end + 2 * 2 + 8)
+  assert.equal(sceneTraceWords(file, 2, undefined, 20).table, end + 2 * 2 + 32)
   trace.writeParams(VIEW)
   const P = SCENE_TRACE_PARAMS.at
   const params = words((trace.params as unknown as { data: Uint8Array }).data)
@@ -129,12 +130,23 @@ test('a trace with room for poses holds them last, two words for each placement 
       out: Uint32Array,
       _floats: Float32Array,
       o: number,
-    ) => (out.set([0, 0, 9], o), -1),
+    ) => (out.set([0, 0, 0], o), -1),
   }
-  // Its tree does not deform: no node's reach after its pose.
-  trace.writePoses([{ rayTracing: {} }, { rayTracing: {} }], [0, 1], source)
+  // Its posed mesh ends with the room: a box, and three floats a vertex.
+  trace.writePoses([{ rayTracing: TREE }, { rayTracing: TREE }], [0, 1], source)
   const table = words((trace.table as unknown as { data: Uint8Array }).data)
-  assert.deepEqual([...table.slice(end, end + 4 + 6)], [0, 4, 0, 0, 0, 0, 9, 0, 0, 0])
+  assert.deepEqual([...table.slice(end, end + 4 + 4)], [0, 4, 0, 0, 0, 0, 0, 4 + 32 - MESH])
+  // The pass that poses the meshes: this image's encoder and this trace's own buffers. Mutant, red: never run.
+  const encoder = device.createCommandEncoder(),
+    posed: unknown[][] = []
+  const pose = (
+    on: unknown,
+    { table: into }: { table: unknown },
+    list: readonly { rank: number }[],
+  ) => void posed.push([on === encoder, into === trace.table, list.map(({ rank }) => rank)])
+  trace.copyPoses(encoder, undefined, pose)
+  trace.copyPoses(encoder, undefined, pose)
+  assert.deepEqual(posed, [[true, true, [1]]], 'once, the pose that is new')
   bare.writeParams(VIEW)
   const none = words((bare.params as unknown as { data: Uint8Array }).data)
   assert.equal(none[P.poseWord], NO_INDEX, 'no room, no poses')

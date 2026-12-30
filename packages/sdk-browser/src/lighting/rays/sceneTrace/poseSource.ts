@@ -1,4 +1,7 @@
-import type { RayTracingDeformation } from '../../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
+import type { RayTracingTree } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { posedMeshWords } from './sceneTracePoseLayout.ts'
+import { RAY_TRACING_NODE_BYTES } from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
+import { treeTriangles } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { BankTrack } from '../../../../../sdk-core/src/scene/core/animationBanks.ts'
 
 // What the writer of the poses (`sceneTracePoses.ts`) reads: the placements that may have one, where their poses come from and the room they take.
@@ -24,21 +27,56 @@ export interface PoseSource {
   ): number
 }
 
-/** A root of the cut that places a run-time tree, which its pose may move, and how far its mark tells it reaches (`ClusterRoot.reach`): where the tree deforms, its nodes' sets and its
- *  joints' balls at rest (`RayTracingDeformation`). */
-export interface PosedRoot {
-  readonly reach?: number
-  readonly rayTracing?: {
-    readonly deformation?: Pick<RayTracingDeformation, 'sets' | 'nodeSets' | 'balls'>
-  }
+/** The scene trace's buffers a posed mesh is made from and written into. */
+export interface PosedInto {
+  readonly device: GPUDevice
+  readonly params: GPUBuffer
+  readonly geometry: GPUBuffer
+  readonly table: GPUBuffer
 }
 
-/** The words the pose of the placement `rank` takes: the source's (`poseWords`), and a float a set of the nodes of a tree that deforms; none for a pose
- *  of none nor for a root that places no run-time tree. */
+/** What a posed mesh reads of a run-time tree: its nodes and its triangles, and the vertices of one that deforms. */
+export type PosedTree = Pick<RayTracingTree, 'nodes' | 'triangles'> & {
+  readonly deformation?: Pick<NonNullable<RayTracingTree['deformation']>, 'vertices'>
+}
+
+/** A placement whose posed mesh is to be written: its rank, and its tree. */
+export interface PosedMesh {
+  readonly rank: number
+  readonly tree: PosedTree
+}
+
+/** Writes on an encoder the posed meshes of placements whose pose, or whose mesh's place, is another (`modules/deformation/tracedMeshes.ts`). */
+export type PoseMeshes = (
+  encoder: GPUCommandEncoder,
+  into: PosedInto,
+  posed: readonly PosedMesh[],
+) => void
+
+/** The nodes of `tree`.
+ *  @internal Read by tracedMeshes.test.ts. */
+export const posedNodes = ({ nodes }: PosedTree) => nodes.length / (RAY_TRACING_NODE_BYTES / 4)
+
+/** The vertices a pose of `tree` moves: a mesh the waves alone move names none, each corner its own. */
+export const posedVertices = (tree: PosedTree) =>
+  tree.deformation?.vertices ?? 3 * treeTriangles(tree as RayTracingTree)
+
+/** A root of the cut that places a run-time tree, which its pose may move, and how far its mark tells it reaches (`ClusterRoot.reach`). */
+export interface PosedRoot {
+  readonly reach?: number
+  readonly rayTracing?: PosedTree
+}
+
+/** The words of `tree`'s posed mesh. */
+export const meshWordsOf = (tree: PosedTree) =>
+  posedMeshWords(posedNodes(tree), posedVertices(tree))
+
+/** The words the pose of the placement `rank` takes: the source's (`poseWords`), and its posed mesh; none for a pose of none nor for a
+ *  root that places no run-time tree. */
 function wordsOfPose(root: PosedRoot | undefined, rank: number, source: PoseSource) {
   const tree = root?.rayTracing
   const pose = tree ? source.poseWords(rank, !!tree.deformation) : 0
-  return pose && pose + (tree?.deformation?.sets ?? 0)
+  return pose && pose + meshWordsOf(tree!)
 }
 
 /** How many of `ranks`, from the first, have poses that fit `budget` words together (`wordsOfPose`; `ranks` the placements that may have one, `posedRanks`), and the words those take: past them a

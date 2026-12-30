@@ -15,7 +15,6 @@ import {
   treeDeformationOf,
   type RayTracingDeformation,
 } from './rayTracingDeformation.ts'
-import type { TreeNodeSpan } from './rayTracingDeformationNodes.ts'
 
 /**
  * THE TREE OF A MESH THE COMPILER DID NOT BUILD, built where the mesh is made: the structure a ray walks (`rayTracingFile.ts`),
@@ -410,19 +409,6 @@ function collapse({ nodes, order }: ReturnType<typeof build>, opening: Opening) 
   return { wide, triangles }
 }
 
-/** The spans of the nodes of `wide` (`TreeNodeSpan`): the range of their children with children, the ranges of their leaves'
- *  triangles. */
-function spansOf(wide: WideNode[]): TreeNodeSpan[] {
-  return wide.map(({ childBase, triangleBase, slots }) => {
-    const leaves: [number, number][] = []
-    let inner = 0
-    for (const slot of slots)
-      if (slot.kind === 'inner') inner++
-      else if (slot.kind === 'leaf') leaves.push([triangleBase + slot.offset, slot.count])
-    return { children: [childBase, inner] as const, leaves }
-  })
-}
-
 /** The most nodes the walk's stack holds going down `wide`: at a node every internal child but the nearest, and the most of its children's. */
 function stackNeed(wide: WideNode[]) {
   const need = new Array<number>(wide.length).fill(0)
@@ -560,9 +546,7 @@ export function rayTracingTreeOf(
   const box = binary.nodes[0].box
   const words = triangleWords(positions, indices, triangles)
   const deformed =
-    deformation &&
-    size &&
-    treeDeformationOf(words, indices, positions, deformation, spansOf(wide), size.moves)
+    deformation && size && treeDeformationOf(words, indices, positions, deformation, size.moves)
   return {
     nodes: nodeWords(wide),
     triangles: words,
@@ -594,14 +578,12 @@ export function treePositions(tree: RayTracingTree) {
   return positions
 }
 
-/** The arrays `tree` holds — its nodes and triangles, and its deformation's words, nodes' sets and joints' balls —: what a cut hands
+/** The arrays `tree` holds — its nodes and triangles, and its deformation's words —: what a cut hands
  *  across a thread and what a kept cut weighs. */
 export function treeArrays(
   tree: RayTracingTree | undefined,
 ): readonly (Uint32Array | Float32Array)[] {
   if (!tree) return []
   const { nodes, triangles, deformation } = tree
-  return deformation
-    ? [nodes, triangles, deformation.words, deformation.nodeSets, deformation.balls]
-    : [nodes, triangles]
+  return deformation ? [nodes, triangles, deformation.words] : [nodes, triangles]
 }

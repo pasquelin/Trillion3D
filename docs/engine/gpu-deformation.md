@@ -67,27 +67,27 @@ puts it, as the rasters draw it. Its ray tree is built over its rest pose, each 
 its joints, weights and morph displacements (`sdk-core/src/lighting/rayTracingDeformation.ts`);
 the scene trace's table holds that deformation, a word per record locating its part, and each
 image the pose of every deformed placement: this frame's palette and morph weights of the record
-its rows read and how far it moves a vertex (`modules/deformation/tracedPoses.ts`,
+its rows read (`modules/deformation/tracedPoses.ts`,
 `lighting/rays/sceneTrace/sceneTracePoses.ts`). A placement that plays a track of an animation
 bank has its palette copied on the GPU from the float pool, where the bank pass posed it, before
-any ray is cast. The trace moves each triangle it tests — the targets first, then the joints,
-the palette's blend shared with the stage (`geometry/cluster/skinBlendWgsl.ts`) — and grows the tree's
-boxes by the pose's reach (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); its hit's normal is
-the deformed triangle's. Such a mesh has no distance field (`fieldTreeOf`): a field built over
+any ray is cast. A compute pass then poses the meshes, in the same image and before any ray is cast
+(`modules/deformation/tracedMeshes.ts`): each vertex once — the targets first, then the joints, then
+the waves, the blend shared with the stage (`geometry/cluster/skinBlendWgsl.ts`) —, then the box of
+each node, a depth at a time from the deepest to the root. The tree keeps the order it has at rest.
+The rays test those boxes and those triangles (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); a
+hit's normal is the deformed triangle's. The pass's kernels compile when the first deformed placement
+enters the scene the rays walk: until they land, it is met at rest. Such a mesh has no distance field
+(`fieldTreeOf`): a field built over
 its rest pose would stand where it no longer is.
 
 What an image pays follows what moved, not the crowd:
 
-- the nodes of a tree share sets of what moves them, 256 at most whatever its triangles
-  (`sdk-core/src/lighting/rayTracingDeformationNodes.ts`): a pose measures its reach once a set. Near
-  displacements share a set, rounded up to a power of two, so a box may be larger than its own
-  vertices ask, never smaller;
+- a mesh is posed again only where its pose is another, or its place in the table: six floats a node
+  and three a vertex, within the memory the poses have;
+- a ray visits at most `ST_MOST_WORK` nodes and triangles in all, whatever a pose does to a tree: past
+  it, it answers as a ray that cannot conclude does (`stComplete`);
 - a placement whose record no frame wrote since the last image is not read, and only the blocks of 64
-  words that changed are uploaded (`lighting/rays/sceneTrace/keptPoses.ts`);
-- how far a track moves each joint is measured once, over several images for a long clip. A bound made
-  of the clip's bounds and of how far each joint's vertices lie from it stands for it meanwhile
-  (`lighting/rays/sceneTrace/trackReaches.ts`); a clip whose `boundsScale` is under one may pass it
-  until its measure is whole, when the path tracer starts its samples over.
+  words that changed are uploaded (`lighting/rays/sceneTrace/keptPoses.ts`).
 
 A pose that moved marks its placement moved for the culling, even where its world stands, so the
 surface atlas's probes leave a mesh animated in place out as they do one that travels. The movers' list

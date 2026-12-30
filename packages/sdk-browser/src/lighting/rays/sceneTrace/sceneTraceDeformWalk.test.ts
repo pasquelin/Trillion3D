@@ -1,7 +1,7 @@
 // #1867, a ray against a mesh that deforms (`sceneTraceDeformWgsl.ts`, the shipped `stEnter` run in JavaScript over the words the scene
-// trace's resources write): the tree is built over the rest pose, the trace moves each triangle it tests by the placement's pose, and
-// grows the tree's boxes by the pose's reach. A skinned pole bent by its upper joint is met where the pose puts it and no more where it
-// stood at rest; a sphere a morph target stretches, the same. Mutants, each red: the corners read at rest; the boxes not grown (the
+// trace's resources write, the mesh posed by the shipped kernels of `tracedMeshesWgsl.ts`): the tree is built over the rest pose, and the
+// trace meets each triangle and each box where the placement's pose puts them. A skinned pole bent by its upper joint is met where the pose puts it and no more where it
+// stood at rest; a sphere a morph target stretches, the same. Mutants, each red: the corners read at rest; the boxes left at rest (the
 // walk passes the deformed triangles by); the targets applied after the joints; the weights not renormalised.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,9 +9,9 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { cast, IDENTITY, shifted } from './sceneTraceDeform.fixture.ts'
-import { ST_DEFORM_WGSL } from './sceneTraceDeformWgsl.ts'
+import { TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { deformationVertexWords } from '../../../../../sdk-core/src/lighting/rayTracingDeformationNodes.ts'
+import { deformationVertexWords } from '../../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 
 /** A pole two metres high (y from -1 to 1), 10 cm in radius, skinned by two joints: the lower one's weight falling and the upper
  *  one's rising with the height. */
@@ -33,7 +33,7 @@ function pole() {
 
 test('a ray meets a skinned pole where its bent pose puts it, and no more where it stood at rest', (t) => {
   // The upper joint carries its vertices 3 m along x: at 90 cm up the pole leans 2.85 m over (95 % of the upper joint).
-  const bent = { palette: [...IDENTITY, ...shifted(3)], weights: [], reach: 3 }
+  const bent = { palette: [...IDENTITY, ...shifted(3)], weights: [] }
   const atRest = [0, 0.9, -5]
   const rest = cast(t, pole(), undefined, atRest, [0, 0, 1])
   assert.ok(rest.hit, 'at rest the ray meets it')
@@ -67,7 +67,7 @@ function stretched() {
 }
 
 test('a ray meets a morphed sphere where its stretched pose puts it, and no more where it stood at rest', (t) => {
-  const pose = { palette: [], weights: [1], reach: 1 }
+  const pose = { palette: [], weights: [1] }
   const top = [0, 0.8, -5]
   assert.ok(cast(t, stretched(), undefined, top, [0, 0, 1]).hit, 'at rest the ray meets it')
   assert.equal(
@@ -114,13 +114,11 @@ test('a ray meets a ground its waves carry where the waves put it, as the stage 
   const waved = {
     palette: [],
     weights: [],
-    reach: 0.5,
     waves: {
       world: MATRIX_IDENTITY,
       inverse: MATRIX_IDENTITY,
       // dirX, dirZ, k, amplitude, lateral, phase.
       terms: [[1, 0, Math.PI, 0.5, 0, 0]],
-      reach: 0.5,
     },
   }
   const crest = [0.5, 5, 0.5],
@@ -131,25 +129,14 @@ test('a ray meets a ground its waves carry where the waves put it, as the stage 
   assert.ok(Math.abs(cast(t, ground(), waved, trough, down).distance - 5.5) < 1e-4, 'in the trough')
 })
 
-// Review round 2, #8 and #9: a triangle the waves carry has the world and its inverse read once, not once a corner; the waves' terms
-// print their displacement alone (no normal the trace reads); a vertex's words in the trace are the one rule's (`deformationVertexWords`).
-// Mutants, each red: the matrices read at each corner; the normal's terms printed; the stride written apart from its rule.
-test('the waves read their matrices once a triangle and print no normal; a vertex is as many words as the one rule says', (t) => {
-  const waved = {
-    ...{ palette: [], weights: [], reach: 0.5 },
-    waves: {
-      ...{ world: MATRIX_IDENTITY, inverse: MATRIX_IDENTITY, reach: 0.5 },
-      terms: [[1, 0, Math.PI, 0.5, 0, 0]],
-    },
-  }
-  const ray = cast(t, ground(), waved, [0.5, 5, 0.5], [0, -1, 0], {}, 'stPoseMatrix')
-  assert.ok(ray.hit && ray.tested > 0)
-  assert.equal(ray.calls, 2 * ray.tested, 'the world and its inverse, once a triangle')
-  const waves = ST_DEFORM_WGSL.slice(ST_DEFORM_WGSL.indexOf('fn stPoseWaves'))
+// The waves' terms print their displacement alone (no normal the trace reads); a vertex's words in the pass are the one rule's
+// (`deformationVertexWords`). Mutants, each red: the normal's terms printed; the stride written apart from its rule.
+test('the waves print no normal; a vertex is as many words as the one rule says', () => {
+  const waves = TRACED_MESH_WGSL.slice(TRACED_MESH_WGSL.indexOf('fn tmWaves'))
   assert.doesNotMatch(waves.slice(0, waves.indexOf('\n}\n')), /n-=|var n/)
-  const { stVertexWords } = shaderRun<{ stVertexWords(i: number, t: number): number }>(
-    ST_DEFORM_WGSL,
-    ['stVertexWords'],
+  const { tmVertexWords } = shaderRun<{ tmVertexWords(i: number, t: number): number }>(
+    TRACED_MESH_WGSL,
+    ['tmVertexWords'],
     {},
   )
   for (const [influences, targets] of [
@@ -158,7 +145,7 @@ test('the waves read their matrices once a triangle and print no normal; a verte
     [0, 3],
     [2, 52],
   ])
-    assert.equal(stVertexWords(influences, targets), deformationVertexWords(influences, targets))
+    assert.equal(tmVertexWords(influences, targets), deformationVertexWords(influences, targets))
 })
 
 // Mutant: "no child kept yet" said by a span a metre past the best hit's distance, which 1e30 swallows: the walk then stacks node 0 of the file at each
@@ -173,5 +160,5 @@ test('a ray without an end, a path’s, visits the nodes one of 10 km visits', (
   })
   assert.ok(near.hit && far.hit)
   assert.equal(far.distance, near.distance)
-  assert.equal(far.nodeVisits, near.nodeVisits)
+  assert.equal(far.spent, near.spent)
 })

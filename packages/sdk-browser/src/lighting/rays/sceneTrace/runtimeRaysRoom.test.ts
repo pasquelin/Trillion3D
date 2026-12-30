@@ -16,12 +16,8 @@ const root = (mesh: number, rayTracing: typeof tree) => ({
 const deformed = (words: number) => ({
   ...tree,
   deformation: {
-    ...{ influences: 1, targets: 0, verticesAt: 0, movesAt: 0, nodesAt: 0, sets: 1 },
-    ...{
-      nodeSets: new Uint32Array(0),
-      balls: new Float32Array(0),
-      words: new Uint32Array(words),
-    },
+    ...{ influences: 1, targets: 0, verticesAt: 0, movesAt: 0, vertices: 0 },
+    words: new Uint32Array(words),
   },
 })
 

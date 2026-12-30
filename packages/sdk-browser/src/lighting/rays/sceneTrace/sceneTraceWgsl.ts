@@ -57,6 +57,9 @@ const BLAS_STACK = RAY_TRACING_STACK
 /** The boxes of the trees a ray that asks it (`ST_SHORT_WALK`, in a program of `sceneTraceWgsl`'s `shortWalk`) tests, the placement tree's children and the primitives' nodes together: a pass waits for its
  *  slowest ray, and a ray that grazes a street walks the trees of every block along it, milliseconds on any machine. Past it the trace is incomplete: a nearer triangle may stay untested. */
 const ST_MOST_NODES = 512
+/** The nodes and the triangles of the primitives' trees a trace goes through at most (`stSpend`), counted together: forty times what the costliest
+ *  ray of a crowd of thirty deformed bodies of 25 000 triangles takes (219), and little enough that a bad tree never costs the device. */
+const ST_MOST_WORK = 8192
 
 /** A cell's word in the table (`sceneTraceResources.ts`): the bit that says the cut draws the cell's actor, and under it
  *  (`SCENE_TRACE_CELL_OBJECT_MASK`) the object a hit on the actor is told to a hit table by (`StHit.object`), plus one: zero for an
@@ -226,6 +229,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_CELL_DRAWN: SCENE_TRACE_CELL_DRAWN,
   ST_OBJECT_MASK: SCENE_TRACE_CELL_OBJECT_MASK,
   ST_WIDTH: RAY_TRACING_WIDTH,
+  ST_MOST_WORK,
   ST_LEAF_TRIANGLES: RAY_TRACING_LEAF_TRIANGLES,
   ST_LEAF_COUNT_SHIFT: RAY_TRACING_LEAF_COUNT_SHIFT,
   ST_LEAF_OFFSET_MASK: RAY_TRACING_LEAF_OFFSET_MASK,
@@ -293,6 +297,8 @@ var<private> stRay:StRay;
 var<private> stDone:bool;
 var<private> stComplete:bool;
 var<private> stSteps:u32;
+/** The nodes visited and the triangles tested in the primitives' trees by the trace in progress. */
+var<private> stWork:u32;
 /** Whether the trace in progress leaves out the primitive of the record flags flags: its mesh is translucent whole (ST_ALL_TRANSLUCENT),
  *  whatever the image asks, unless the ray meets translucent geometry (ST_MEET_TRANSLUCENT); or it is translucent, the ray asks it (ST_SKIP_TRANSLUCENT) and the image tests the mesh sections' visibility;
  *  or it wears a sky material (ST_SKY) and the ray does not meet it (ST_MEET_SKY, a path tracer's camera ray): the project excludes the sky (excludesSky), or the ray is a path tracer's (ST_PATH_RAY), which ignores that setting. */
@@ -315,7 +321,13 @@ fn stLeavesOut(placement:u32,record:u32,flags:u32)->bool{
 const ST_REACHED = 'var<private> stReached:f32;'
 
 /** The reads of a node of the file, of a child's box and of the table's floats, and the step a triangle met costs. */
-const ST_NODE_READS = `/** A triangle met, a step of the trace: false, the trace done and incomplete, once the bound is spent. */
+const ST_NODE_READS = `/** A node of a primitive's tree visited, or a triangle tested, whether the ray meets it or not: past ST_MOST_WORK the trace is done and
+ *  incomplete, whatever tree and whatever pose it walks, so that no ray holds the GPU. */
+fn stSpend(){
+ stWork++;
+ if(stWork>ST_MOST_WORK){stComplete=false;stDone=true;}
+}
+/** A triangle met, a step of the trace: false, the trace done and incomplete, once the bound is spent. */
 fn stStep()->bool{
  if(stSteps>=stParams.maxIterations){stComplete=false;stDone=true;return false;}
  stSteps++;
@@ -344,16 +356,17 @@ fn stNodeOpen(nd:StNode,rank:u32)->StNode{
  let links=stGeometry[at+1u];
  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stGeometry[at+2u],stGeometry[at+3u],stGeometry[at+4u]);
 }
-/** The grid the node's children are quantised on, its corner to 255 quanta, grown by the slack and by reach, how far the instance's
- *  pose can move the triangles under the node (stNodeReach, none at rest): a box that holds every child's. */
-fn stNodeBox(nd:StNode,reach:f32)->Box{
- let grow=nd.slack+vec3f(reach);
- return Box(nd.corner-grow,nd.corner+nd.scale*255.0+grow);
+/** The box of the node nd, of rank node among those of its record: the posed mesh's (d) where it has one, else the grid its children are
+ *  quantised on, its corner to 255 quanta, grown by the slack: a box that holds every child's. */
+fn stNodeBox(nd:StNode,d:StDeform,node:u32)->Box{
+ if(d.boxes!=NO_INDEX){return stPosedBox(d,node);}
+ return Box(nd.corner-nd.slack,nd.corner+nd.scale*255.0+nd.slack);
 }
-/** Child slot of the node nd of an instance: its box, the quantised corners on the node's grid, grown by
- *  the slack and reach, the node's (a child's own is no more than its node's); the rank in the file of the node it is — the record's first, the node's link and the internal children
- *  before its slot —, or of the first triangle it holds and how many it holds; none for an empty slot. */
-fn stChild(nd:StNode,slot:u32,inst:StInstance,reach:f32)->WideChild{
+/** Child slot of the node nd of an instance, whose own box is frame: its box — the quantised corners on the node's grid, grown by the slack,
+ *  or, in a posed mesh, a child node's own and the node's for the triangles of a leaf —; the rank in the file of the node it is — the
+ *  record's first, the node's link and the internal children before its slot —, or of the first triangle it holds and how many it holds;
+ *  none for an empty slot. */
+fn stChild(nd:StNode,slot:u32,inst:StInstance,frame:Box)->WideChild{
  let shift=(slot&3u)*8u;
  let upper=slot>=4u;
  let code=(select(nd.metas.x,nd.metas.y,upper)>>shift)&255u;
@@ -363,9 +376,13 @@ fn stChild(nd:StNode,slot:u32,inst:StInstance,reach:f32)->WideChild{
  let inner=(nd.internal&bit)!=0u;
  let node=inst.firstNode+nd.childBase+countOneBits(nd.internal&(bit-1u));
  let triangle=inst.firstTriangle+nd.triangleBase+(code&ST_LEAF_OFFSET_MASK);
- let grow=nd.slack+vec3f(reach);
+ var box=Box(nd.corner+nd.scale*low-nd.slack,nd.corner+nd.scale*high+nd.slack);
+ if(inst.deform.boxes!=NO_INDEX){
+  box=frame;
+  if(inner){box=stPosedBox(inst.deform,node-inst.firstNode);}
+ }
  return WideChild(
-  Box(nd.corner+nd.scale*low-grow,nd.corner+nd.scale*high+grow),
+  box,
   select(triangle,node,inner),
   select(code>>ST_LEAF_COUNT_SHIFT,0u,inner),
   inner||code!=0u);
@@ -420,6 +437,8 @@ const stTriangleWgsl = (
  *  the test met it at are what the any-hit test
  *  reads, divided for it alone, and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps, as sides divided at the trace's end. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
+ stSpend();
+ if(stDone){return best;}
  let corners=stTrianglePoints(ti,inst.firstTriangle,inst.deform);
  let a=corners.a;
  let b=corners.b;
@@ -455,12 +474,12 @@ function stInstanceWalk(name: string, test: string, visit: string) {
     empty: '',
     root: 'inst.firstNode',
     steps: 'inst.nodes',
-    box: 'stNodeBox(nd,reach)',
-    child: 'stChild(nd,slot,inst,reach)',
+    box: 'stNodeBox(nd,inst.deform,node-inst.firstNode)',
+    child: 'stChild(nd,slot,inst,frame)',
     children: 'ST_WIDTH',
     leaf: 'ST_LEAF_TRIANGLES',
     stack: BLAS_STACK,
-    load: 'var nd=stNodeHead(node);let reach=stNodeReach(inst.deform,node-inst.firstNode);',
+    load: 'var nd=stNodeHead(node);',
     open: 'nd=stNodeOpen(nd,node);',
     visit,
     stop: 'if(stDone){break;}',
@@ -472,7 +491,7 @@ function stInstanceWalk(name: string, test: string, visit: string) {
 
 /** The walk of one primitive's structure, the engine's wide traversal. */
 const stBlasWgsl = (visit: string) =>
-  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', visit)
+  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', `stSpend();${visit}`)
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
@@ -542,10 +561,11 @@ fn stEnterRecord(w:u32,record:u32,cells:u32,best:StHit)->StHit{
  if((stRay.flags&ST_ONLY_TRANSLUCENT)!=0u&&(stTable[stParams.materialWord+w*ST_MATERIAL_WORDS+ST_MATERIAL_FLAGS_AT]&ST_MATERIAL_TRANSLUCENT)==0u){return best;}
  let entry=placementEnter(w,stParams.eyeXY,stParams.eyeZ,stRay.origin,stRay.direction);
  if(!entry.found||((stRay.flags&ST_SHADOW)!=0u&&(entry.mark&ST_CASTS_NO_SHADOW)!=0u)||((stRay.flags&ST_MEET_WORLD_SPACE)==0u&&(entry.mark&ST_WORLD_SPACE_ROOT)!=0u)){return best;}
- // A deformed placement's triangles where its pose puts them, its record's box grown by how far the pose moves a vertex.
+ // A deformed placement's triangles where its pose puts them, in the box of its posed mesh.
  let deform=stDeformOf(w,select(record,NO_INDEX,world));
- let grow=vec3f(deform.reach);
- if(rayBoxFrom(stVec3(at+ST_RECORD_BOX_MIN)-grow,stVec3(at+ST_RECORD_BOX_MAX)+grow,entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
+ var bound=Box(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX));
+ if(deform.boxes!=NO_INDEX){bound=stPosedBox(deform,0u);}
+ if(rayBoxFrom(bound.low,bound.high,entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
  let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags),deform);
  // @cut triangles -> best keep: if(bitcast<f32>(inst.firstNode^inst.firstTriangle^inst.cells)+entry.origin.x+entry.direction.y<-1e30){stDone=true;}
  var hit:StHit;
@@ -575,6 +595,7 @@ fn stTrace(ray:StRay)->StHit{
  stDone=false;
  stComplete=true;
  stSteps=0u;
+ stWork=0u;
 ${shortWalk ? ` stBoxesLeft=select(0xffffffffu,${ST_MOST_NODES}u,(ray.flags&ST_SHORT_WALK)!=0u);\n` : ''}${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),1.0,false,false,false);
 ${placementTreeCast({
   eyeXY: 'stParams.eyeXY',
@@ -658,7 +679,8 @@ ${placementTreeCast({
  * exponents and met by the slab test, the node's own box the grid its children are quantised on.
  * Every triangle the ray meets nearer than the best hit is a step of `params.maxIterations`, before
  * the ray's `tMin` and its culling and skipping flags judge it: the bound spent, the trace stops with the hit it holds and is
- * incomplete. The walks of a ray are bounded by their structures: the tree's boxes
+ * incomplete. Every node visited and every triangle tested counts too, whether the ray meets it or not: past `ST_MOST_WORK` the trace
+ * stops the same way. The walks of a ray are bounded by their structures: the tree's boxes
  * (`TREE_STEPS`) and the record's nodes, each visited once; a ray that asks a short walk (`ST_SHORT_WALK`) stops
  * the same way after `ST_MOST_NODES` boxes, whichever tree they are of. The stack of a structure's walk holds as many nodes as
  * the compiler lets any walk need (`RAY_TRACING_STACK`, `stack_need`: at a node the walk keeps the hit internal

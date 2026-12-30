@@ -13,24 +13,25 @@ import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
 import { ensureSceneTrace } from './sceneTraceResources.ts'
 import { POSE_AT, POSE_WORLD_FLOATS, poseWavesAt, poseWordsOf } from './sceneTracePoseLayout.ts'
-import { posesWithin, type PoseSource } from './poseSource.ts'
+import { posesWithin, type PosedTree, type PoseSource } from './poseSource.ts'
+import { tracedJobs } from '../../../modules/deformation/kit.fixture.ts'
+import { TRACED_JOB_WORDS, TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
 import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { CULLING, testHold } from './sceneTraceTable.fixture.ts'
 
 export type StHit = { distance: number; hit: boolean; normal: number[]; triangle: number }
 
-/** A pose: its palette (twelve floats a joint, the three rows of each), its morph weights, its reach, and its waves where it has
- *  some: the placement's world and its inverse (sixteen floats each, column by column), each wave's `WAVE_FIELDS`, how far they reach. */
+/** A pose: its palette (twelve floats a joint, the three rows of each), its morph weights, and its waves where it has some: the placement's world and
+ *  its inverse (sixteen floats each, column by column), then each wave's `WAVE_FIELDS`. */
 export type Pose = {
   palette: number[]
   weights: number[]
-  reach: number
-  waves?: { world: number[]; inverse: number[]; terms: number[][]; reach: number }
+  waves?: { world: number[]; inverse: number[]; terms: number[][] }
 }
 
-/** The source of the one placement's pose: its nodes' reaches the trace's writer measures (`sceneTraceReaches.ts`). */
-const sourceOf = ({ palette, weights, reach, waves }: Pose): PoseSource => ({
+/** The source of the one placement's pose. */
+const sourceOf = ({ palette, weights, waves }: Pose): PoseSource => ({
   trackOf: () => undefined,
   markOf: () => undefined,
   poseWords: () => poseWordsOf(palette.length / 12, weights.length, waves?.terms.length ?? 0),
@@ -38,11 +39,9 @@ const sourceOf = ({ palette, weights, reach, waves }: Pose): PoseSource => ({
     const joints = palette.length / 12
     out[o + POSE_AT.joints] = joints
     out[o + POSE_AT.targets] = weights.length
-    floats[o + POSE_AT.reach] = reach
     floats.set([...palette, ...weights], o + POSE_AT.palette)
     if (waves) {
       out[o + POSE_AT.waves] = waves.terms.length
-      floats[o + POSE_AT.waveReach] = waves.reach
       const at = o + poseWavesAt(joints, weights.length)
       floats.set([...waves.world, ...waves.inverse], at)
       waves.terms.forEach((terms, w) => floats.set(terms, at + POSE_WORLD_FLOATS + w * WAVE_FLOATS))
@@ -55,10 +54,33 @@ export const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
 /** A joint that moves along `x` (and `y`). */
 export const shifted = (x: number, y = 0) => [1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, 0]
 
+/** Writes the posed mesh of placement 0 into `stTable`, as the shipped kernels do over the jobs the pass lists (`tracedJobs`), each dispatch reading
+ *  what the ones before it wrote. */
+function poseMesh(tree: PosedTree, stTable: number[], reads: Record<string, unknown>) {
+  const { jobs, ranges } = tracedJobs([{ rank: 0, tree }], 65535)
+  type Kernels = {
+    tmMeshOf(placement: number): unknown
+    tmPosed(mesh: unknown, vertex: number): number[]
+    tmWrite(at: number, p: number[]): void
+    tmBox(mesh: unknown, node: number): void
+  }
+  const run = shaderRun<Kernels>(TRACED_MESH_WGSL, ['tmMeshOf', 'tmPosed', 'tmWrite', 'tmBox'], {
+    ...reads,
+    stTable,
+  })
+  const mesh = run.tmMeshOf(0) as { vertices: number }
+  for (const { first, count, vertices } of ranges)
+    for (let job = first; job < first + count; job++) {
+      const [, from, items] = jobs.slice(TRACED_JOB_WORDS * job)
+      for (let k = from; k < from + items; k++)
+        if (vertices) run.tmWrite(mesh.vertices + 3 * k, run.tmPosed(mesh, k))
+        else run.tmBox(mesh, k)
+    }
+}
+
 /** The ray from `origin` along `direction` against the one placement of `g`'s run-time tree, posed by `pose` (at rest where none):
- *  the nearest hit, as the trace's `stEnter` gives it, the triangles the walk tested (`stTrianglePoints`), the nodes whose reach it
- *  read (`stNodeReach`) and the table's words those reads took, and the calls of the shipped function `counted`. `scope` replaces what the run
- *  reads. */
+ *  the nearest hit, as the trace's `stEnter` gives it, the triangles the walk tested (`stTrianglePoints`), the nodes and triangles it went through
+ *  (`stNodeHead`) and the calls of the shipped function `counted`. `scope` replaces what the run reads. */
 export function cast(
   t: TestContext,
   g: Geometry,
@@ -107,20 +129,13 @@ export function cast(
   const stGeometry = Array.from({ length: geometryWords.length / 4 }, (_, k) =>
     geometryWords.slice(4 * k, 4 * k + 4),
   )
-  // The table's words read while a node's reach is (`stNodeReach`), counted.
-  let reading = false,
-    nodeReads = 0,
-    nodeVisits = 0
-  const stTable = new Proxy(read(trace.table), {
-    get(target, key, receiver) {
-      if (reading && typeof key === 'string' && /^\d+$/.test(key)) nodeReads++
-      return Reflect.get(target, key, receiver) as unknown
-    },
-  })
+  const stTable = read(trace.table)
+  if (source) poseMesh(tree, stTable, { stParams, stGeometry })
   const reads = {
     stDone: false,
     stComplete: true,
     stSteps: 0,
+    stWork: 0,
     stRay: { origin, direction, tMin: 0, tMax: 1e4, flags: 0 },
     stParams,
     stTable,
@@ -133,10 +148,9 @@ export function cast(
     ...scope,
   }
   type Points = (...args: unknown[]) => unknown
-  // The node's reach (`stNodeReach`) and the shipped function `counted`, run around their counters.
   const plain = shaderRun<Record<string, Points>>(
     SCENE_TRACE_PROBE,
-    ['stNodeReach', ...(counted ? [counted] : [])],
+    ['stNodeHead', ...(counted ? [counted] : [])],
     reads,
   )
   let calls = 0
@@ -147,21 +161,16 @@ export function cast(
     ...reads,
     ...watch,
   }).stTrianglePoints
-  const reach = plain.stNodeReach
-  let tested = 0
-  const run = shaderRun<{ stEnter(w: number, best: StHit): StHit }>(
-    SCENE_TRACE_PROBE,
-    ['stEnter'],
+  let tested = 0,
+    spent = 0
+  const run = shaderRun<{ stEnter(w: number, best: StHit): StHit; walkedWhole(): boolean }>(
+    `${SCENE_TRACE_PROBE}
+fn walkedWhole()->bool{return stComplete;}`,
+    ['stEnter', 'walkedWhole'],
     {
-      stNodeReach: (...args: unknown[]) => {
-        nodeVisits++
-        reading = true
-        const answer = reach(...args)
-        reading = false
-        return answer
-      },
       ...reads,
       ...watch,
+      stNodeHead: (...args: unknown[]) => (spent++, plain.stNodeHead(...args)),
       stTrianglePoints: (...args: unknown[]) => (tested++, shipped(...args)),
     },
   )
@@ -175,5 +184,6 @@ export function cast(
     ...{ object: NO_INDEX, normal: [0, 0, 0], bary: [0, 0] },
     ...{ frontFace: false, twoSided: false, hit: false },
   }
-  return Object.assign(run.stEnter(0, far), { tested, nodeReads, nodeVisits, calls })
+  const hit = run.stEnter(0, far)
+  return Object.assign(hit, { tested, spent: spent + tested, calls, whole: run.walkedWhole() })
 }

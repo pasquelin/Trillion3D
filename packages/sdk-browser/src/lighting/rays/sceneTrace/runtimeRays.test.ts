@@ -47,11 +47,8 @@ test('a run-time tree that deforms is in the scene the rays are cast through, wi
       targets: 1,
       verticesAt: 0,
       movesAt: 0,
-      nodesAt: 0,
-      sets: 1,
-      nodeSets: new Uint32Array(0),
+      vertices: 0,
       words: corners,
-      balls: new Float32Array(0),
     },
   }
   const rt = scene([root(4, deformed)])

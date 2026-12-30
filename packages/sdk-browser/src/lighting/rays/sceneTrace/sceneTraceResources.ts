@@ -29,7 +29,7 @@ import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { copiesWriter } from './sceneCopyWords.ts'
-import type { PosedRoot, PoseSource } from './poseSource.ts'
+import type { PosedRoot, PoseMeshes, PoseSource } from './poseSource.ts'
 import { posesWriter } from './sceneTracePoses.ts'
 import { SCENE_CULL_WORDS, SCENE_TRACE_CELL_DRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 
@@ -696,9 +696,10 @@ function tracedScene(
     /** The word of the table the placements' pose words begin at (`POSE_MOVED`, then how far each that moved reached) where the last image written moved one, else none. */
     movingPoses: () => (poses?.moving() ? at : undefined),
     /** Copies on `encoder` the palettes of the placements that play a bank's track, which the GPU posed into the float pool `pool`
-     *  this image, into their poses: after the bank pass, before any ray is cast. */
-    copyPoses(encoder: GPUCommandEncoder, pool: GPUBuffer | undefined) {
+     *  this image, into their poses, then writes by `pose` the meshes of the poses that changed: after the bank pass, before any ray is cast. */
+    copyPoses(encoder: GPUCommandEncoder, pool: GPUBuffer | undefined, pose?: PoseMeshes) {
       if (pool) poses?.copy(encoder, pool)
+      if (pose) poses?.pose(encoder, pose, buffers)
     },
   })
 }
