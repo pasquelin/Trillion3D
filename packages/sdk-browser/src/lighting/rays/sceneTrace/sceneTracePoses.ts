@@ -243,6 +243,8 @@ export function posesWriter(
     revision: () => revision,
     /** Another number once one is another by more than its waves. */
     stirred: () => stirred,
+    /** Whether the last image written moved a pose by more than its waves (`POSE_MOVED` in the index). */
+    moving: () => held.differs === POSE_DIFFERS.stirred && held.image > 1,
     /** Writes the poses (the header); where `holdWaves`, a placement written before keeps the waves it had, at its place of this image,
      *  until the water's settings change. */
     write(

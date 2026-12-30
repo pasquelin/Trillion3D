@@ -12,6 +12,7 @@ import { DAG_BINDING, DAG_READ_TABLES_WGSL } from '../../geometry/dag/shader/bin
 import { worldAtEyeWgsl } from '../../geometry/dag/shader/worldPoseWgsl.ts'
 import { eyeAsSingle } from '../../geometry/dag/tree/treeWalkWgsl.ts'
 import { worldTableWgsl } from '../../geometry/dag/worlds/worldTable.ts'
+import { POSE_MOVED } from '../rays/sceneTrace/sceneTracePoseLayout.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
 import { NO_RAY_TRACING_ROOT } from '../../visibility/shader/castingMark.ts'
 
@@ -21,8 +22,9 @@ import { NO_RAY_TRACING_ROOT } from '../../visibility/shader/castingMark.ts'
  * world's reads: the view probes (their rays traced through a mover past their reach, the mover's level, `../bounce/viewProbes/`) and the
  * reflections. One listing an image, whoever reads it (`moverList.ts`), from what every path that draws holds: the cut's own tables (its
  * roots' nodes, frames and worlds, `DAG_READ_TABLES_WGSL`) and the poses the last drawn frame drew (`previous`, `../../geometry/dag/previousPoses.ts`)
- * — no table of the scene trace's, so a world whose rays are marched through the world field lists its movers as one cast through
- * the triangles does. No ray tests every placement: it tests the clusters, `MOVER_CLUSTERS` at most.
+ * —, so a world whose rays are marched through the world field lists what travels as one cast through the triangles does. Those cast
+ * through the triangles meet what deforms in its pose (#1867): where a pose moved, its placement is listed too, its world still or not, by the
+ * word the scene trace's table holds of it (`POSE_MOVED`, from `placements.y`; none, `NO_INDEX`, without a trace or a pose that moved). No ray tests every placement: it tests the clusters, `MOVER_CLUSTERS` at most.
  *
  * Listed once an image a pose moved, a thread a placement (`listMovers`), past the list's clearing (`clearMovers`). A placement with a root,
  * one traced rays may meet (`NO_RAY_TRACING_ROOT` down) and of a bounded reach, whose world at the eye is not the one the last drawn frame drew
@@ -45,12 +47,12 @@ const MOVER_LIST_HEAD = 4
 const MOVER_CLUSTER_WORDS = 16
 /** The words of the list. */
 export const MOVER_LIST_WORDS = MOVER_LIST_HEAD + MOVER_CLUSTERS * MOVER_CLUSTER_WORDS
-/** The words of the listing's parameters: the eye's three doubles (`eyeXY`, `eyeZ`), then the placements the cut's tables hold. */
+/** The words of the listing's parameters: the eye's three doubles (`eyeXY`, `eyeZ`), then the placements the cut's tables hold and the word their poses' begin at. */
 export const MOVER_PARAMS_WORDS = 12
 
 /** The listing's bindings, its one group: the cut's tables at the culling's bindings (`DAG_BINDING`), the poses the last drawn frame drew, the
  *  list written and its parameters. */
-export const MOVER_LIST_BINDING = { list: 20, params: 21 } as const
+export const MOVER_LIST_BINDING = { list: 20, params: 21, poses: 22 } as const
 
 /** The listing's entries: the clearing of the list, then the listing a thread a placement. */
 export const CLEAR_MOVERS = 'clearMovers',
@@ -66,6 +68,7 @@ const MOVER_LIST_CONSTS = wgslBlock(
 const MOVER_LIST_WRITE = `@group(0) @binding(${MOVER_LIST_BINDING.list}) var<storage,read_write> moverWords:array<atomic<u32>>;
 struct MoverParams{eyeXY:vec4u,eyeZ:vec4u,placements:vec4u,}
 @group(0) @binding(${MOVER_LIST_BINDING.params}) var<uniform> moverParams:MoverParams;
+@group(0) @binding(${MOVER_LIST_BINDING.poses}) var<storage,read> moverPoses:array<u32>;
 struct MoverBox{low:vec3f,high:vec3f,}
 fn moverOrder(x:f32)->u32{
  let bits=bitcast<u32>(x);
@@ -104,6 +107,7 @@ export const MOVER_LIST_WGSL = wgslProgram(
     ML_MARK_WORD: MARK_WORD,
     ML_NO_RAY_TRACING: NO_RAY_TRACING_ROOT,
     ML_WORDS: MOVER_LIST_WORDS,
+    ML_POSE_MOVED: POSE_MOVED,
   })}
 ${MOVER_LIST_WRITE}
 fn moverPlacement(w:u32){
@@ -113,7 +117,8 @@ fn moverPlacement(w:u32){
  if((mark&ML_NO_RAY_TRACING)!=0u||reachUnbounded(mark)){return;}
  let now=worldsWorldAtEye(w,moverParams.eyeXY,moverParams.eyeZ);
  let before=previousWorldAtEye(w,moverParams.eyeXY,moverParams.eyeZ);
- if(all(now[0]==before[0])&&all(now[1]==before[1])&&all(now[2]==before[2])&&all(now[3]==before[3])){return;}
+ let posed=moverParams.placements.y!=NO_INDEX&&(moverPoses[moverParams.placements.y+w]&ML_POSE_MOVED)!=0u;
+ if(!posed&&all(now[0]==before[0])&&all(now[1]==before[1])&&all(now[2]==before[2])&&all(now[3]==before[3])){return;}
  let eye=${eyeAsSingle('moverParams.eyeXY', 'moverParams.eyeZ.xy')};
  let reach=vec3f(markReach(mark));
  let low=nodesLow(root)-reach;

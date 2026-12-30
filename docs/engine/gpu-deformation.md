@@ -88,8 +88,9 @@ What an image pays follows what moved, not the crowd:
   bounds stand for it meanwhile (`lighting/rays/sceneTrace/trackReaches.ts`).
 
 A pose that moved marks its placement moved for the culling, even where its world stands, so the
-surface atlas's probes leave a mesh animated in place out as they do one that travels. Waves alone
-mark nothing.
+surface atlas's probes leave a mesh animated in place out as they do one that travels. The movers' list
+(`lighting/movers/`) holds it too where the rays are cast through the triangles, so that the
+reflections drop the light its last pose left. Waves alone mark nothing.
 
 Its limits, each said once by a diagnostic where it leaves something out:
 
