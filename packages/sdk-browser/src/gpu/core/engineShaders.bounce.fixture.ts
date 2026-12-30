@@ -11,6 +11,7 @@ import {
   irradianceProgram,
   occlusionProgram,
   POOL_FINISH_SHADER,
+  POOL_ORDERED_SHADER,
   POOL_SHADER,
 } from '../../modules/bounce/kit.fixture.ts'
 import { indirectWordsProgram } from '../../lighting/bounce/screen/indirectWordsWgsl.ts'
@@ -26,6 +27,7 @@ const CACHE_SPLAT_PROGRAM = cacheSplatProgramOf(WORD_LIGHT_FORMAT)
 
 export const BOUNCE_SHADERS: Record<string, string> = {
   POOL_SHADER,
+  POOL_ORDERED_SHADER,
   POOL_FINISH_SHADER,
   MARK_IMAGE_SHADER,
   MARK_PROBES_SHADER,

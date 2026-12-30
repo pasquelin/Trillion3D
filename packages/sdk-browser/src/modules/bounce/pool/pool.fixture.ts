@@ -17,6 +17,7 @@ import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { PROBE_QUEUE_WORDS } from '../probes/probeQueueWgsl.ts'
 import { viewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { POOL_SHADER } from './poolWgsl.ts'
+import { POOL_ORDERED_SHADER, runsInOrder } from './poolOrderedWgsl.ts'
 import {
   POOL_ADAPTIVE,
   POOL_SLOT,
@@ -99,6 +100,8 @@ export function simulatedPool(
   adaptive = false,
   /** Whether each kernel's threads run last first: no result may follow the order the card runs them in. */
   reversed = false,
+  /** Whether the kernels are a reference's, which take their slots and the budget in order (`POOL_ORDERED_SHADER`). */
+  ordered = false,
 ) {
   const slots = new Uint32Array(slotCount * POOL_SLOT.words)
   const shape = poolShapeOf(cascades)
@@ -127,7 +130,7 @@ export function simulatedPool(
     viewTurned: 0,
   }
   const kit = shaderRun<Record<(typeof NAMES)[number], (id?: number[]) => void>>(
-    POOL_SHADER,
+    ordered ? POOL_ORDERED_SHADER : POOL_SHADER,
     [...NAMES],
     {
       ...ATLAS_CALLS,
@@ -146,6 +149,7 @@ export function simulatedPool(
     },
   )
   const over = (name: (typeof NAMES)[number], threads: number) => {
+    if (ordered && runsInOrder(name)) return void kit[name]()
     for (let k = 0; k < threads; k++) kit[name]([reversed ? threads - 1 - k : k, 0, 0])
   }
   /** A kernel a slot, over the groups `sizeSlots` writes from `high`. */
@@ -248,10 +252,10 @@ export const CITY_REACH = 7
 /** A city-sized scene read around an eye: every cell within `CITY_REACH` of the cell the eye is in, in the two
  *  finest levels, marked; the pool run as its shipped kernels, and a pass of it (`image`) answering the probes it queued —
  *  each its slot, its level, whether it is a first trace, its cell. */
-export function cityPool(eye: number[]) {
+export function cityPool(eye: number[], reversed = false, ordered = false) {
   const cascades = createBounceCascades([0, 0, 0, 200, 30, 200])
   cascades.follow(eye)
-  const pool = simulatedPool(cascades, cascades.probes)
+  const pool = simulatedPool(cascades, cascades.probes, undefined, false, reversed, ordered)
   const read = () => {
     for (let level = 0; level < 2; level++) {
       const base = cascades.levels[level].spacing

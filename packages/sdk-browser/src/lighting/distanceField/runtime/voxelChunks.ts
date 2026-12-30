@@ -7,6 +7,7 @@ import type {
 import { DISTANCE_FIELD_KERNEL_WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import { withTimestamps } from '../../../diagnostic/time/gpu/encoder.ts'
 import { gpuCapsOf } from '../../../gpu/core/gpuCaps.ts'
+import { readbackFlying } from '../../../gpu/core/readbackLandings.ts'
 
 /**
  * A RUN-TIME FIELD KERNEL'S CHUNKS (`voxelKernel.ts`): what a build makes on the device for them, how one is sent and landed, and how the
@@ -203,6 +204,8 @@ export function sendChunk(chunks: Chunks, job: VoxelJob, first: number, count: n
   device.queue.submit([encoder.finish()])
   const sent: Sent = { chunks, first, count, land, read, sendMs: performance.now() - began }
   sent.mapped = mapped(sent)
+  // Counted on the session till it lands: a reference capture's frames wait for it (`readbacksLanded`).
+  readbackFlying(device, sent.mapped)
   return sent
 }
 

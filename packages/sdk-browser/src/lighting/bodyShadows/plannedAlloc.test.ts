@@ -25,7 +25,11 @@ function castingSession() {
     views = [{}, {}, {}, {}, {}, {}]
   return {
     context: {},
-    layout: { selectionRoots: [{ pages: [{ drawSource: { node } }] }], ranksEpoch: 0 },
+    layout: {
+      selectionRoots: [{ pages: [{ drawSource: { node } }] }],
+      ranksEpoch: 0,
+      rootIndex: { revision: 0 },
+    },
     vis: { gpuHiz: { depth: () => depth } },
     gpu: { device, surfaces: { views: () => views } },
     run: { depthDrawn: false },
