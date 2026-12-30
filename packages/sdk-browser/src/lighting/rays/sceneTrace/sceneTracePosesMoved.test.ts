@@ -75,14 +75,12 @@ test('a pose that draws back is told with the reach it had, one that stretches w
 // Red before: the same revision.
 test('a track whose measure is whole is another pose for the samples gathered, not for the light', () => {
   const { device } = fakeDevice()
-  const { root } = placement()
+  const { root: one } = placement()
   // A clip too long for one image's keys, standing on one pose.
   const key = [0, 0, 0, 0, 0, 0, 1] as const
   const track = trackOfKeys(Array.from({ length: KEYS_AN_IMAGE }, () => [key, key]))
-  root.rayTracing!.deformation = {
-    ...root.rayTracing!.deformation!,
-    balls: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]),
-  }
+  const balls = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1])
+  const root = { rayTracing: { deformation: { ...one.rayTracing!.deformation!, balls } } }
   const source: PoseSource = {
     ...sourceOf({ x: 0 }),
     trackOf: () => track,
