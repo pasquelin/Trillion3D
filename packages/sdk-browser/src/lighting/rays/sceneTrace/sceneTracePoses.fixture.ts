@@ -81,7 +81,8 @@ export function seaWriter() {
   })
   const writer = posesWriter(device, table, 0, 1, SEA_WORDS)
   const read = (at: number) => floats((table as unknown as { data: Uint8Array }).data)[2 + at]
-  const write = (hold = false) => writer.write([{ rayTracing: {} }], [0], seaSource, hold)
+  const write = (hold = false) =>
+    writer.write([{ rayTracing: {}, reach: sea.reach }], [0], seaSource, hold)
   const wave = (field: (typeof WAVE_FIELDS)[number]) =>
     read(SEA_WORDS - WAVE_FLOATS + WAVE_FIELDS.indexOf(field))
   return { writer, read, write, wave }
@@ -101,7 +102,7 @@ export function crowd(count: number, marked = false) {
       return sourceOf(poses[rank]).writePose(rank, ...args)
     },
   }
-  const roots = poses.map(() => one.root),
+  const roots = poses.map(() => ({ ...one.root, reach: 10 })),
     ranks = roots.map((_, rank) => rank)
   const { room } = posesWithin(roots, ranks, source, Infinity)
   const table = device.createBuffer({

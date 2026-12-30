@@ -24,9 +24,10 @@ export interface PoseSource {
   ): number
 }
 
-/** A root of the cut that places a run-time tree, which its pose may move: where the tree deforms, its nodes' sets and its
+/** A root of the cut that places a run-time tree, which its pose may move, and how far its mark tells it reaches (`ClusterRoot.reach`): where the tree deforms, its nodes' sets and its
  *  joints' balls at rest (`RayTracingDeformation`). */
 export interface PosedRoot {
+  readonly reach?: number
   readonly rayTracing?: {
     readonly deformation?: Pick<RayTracingDeformation, 'sets' | 'nodeSets' | 'balls'>
   }

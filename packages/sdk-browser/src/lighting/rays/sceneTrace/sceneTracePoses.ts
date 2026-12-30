@@ -17,8 +17,8 @@ import { allowTrackKeys, trackReaches } from './trackReaches.ts'
 /**
  * THE POSES OF THE PLACEMENTS A POSE MOVES IN THE SCENE TRACE'S TABLE (#1867), from `stParams.poseWord`: a word for each placement the
  * table has room for — where its pose lies from `poseWord`, zero for a placement that has none: its tree neither deforms nor is carried
- * by waves, or it draws at rest —, with whether the pose moved since the last image (`POSE_MOVED`), its loss too; a word for each: how far the pose
- * that moved reached at most in this image and the last; then the poses, each image's, end to
+ * by waves, or it draws at rest —, with whether the pose moved since the last image (`POSE_MOVED`), its loss too; a word for each: how far the mark
+ * of one that moved reached at most in this image and the last; then the poses, each image's, end to
  * end, laid out as `sceneTracePoseLayout.ts` says: the head (`POSE_AT`), the palette and the morph weights of the record its rows read this frame (`../../../modules/deformation/tracedPoses.ts`
  * writes them), the world, its inverse and the waves for a record the waves move, then, for a tree that deforms, how far the pose moves
  * the triangles under the nodes of each of its sets (a float a set, `sceneTraceReaches.ts`), which the walk grows each box by (`stNodeReach`). The palette of a placement that plays a track of an animation bank, which the GPU's bank pass poses into the
@@ -42,6 +42,8 @@ type PosesHeld = {
   readonly placements: number
   readonly room: number
   readonly index: Uint32Array<ArrayBuffer>
+  /** The words of the index after the placements', how far each that moved reached. */
+  readonly reaches: Float32Array<ArrayBuffer>
   readonly written: Uint32Array<ArrayBuffer>
   readonly poses: Uint32Array<ArrayBuffer>
   readonly floats: Float32Array
@@ -109,8 +111,6 @@ function placePose(
     sets = deformation?.sets ?? 0
   const mark = source.markOf(rank),
     last = held.kept.get(rank)
-  // Kept before the pose kept is written over: its reach in bits, which order as the reaches do, none negative.
-  const before = last?.words[POSE_AT.reach] ?? 0
   const laid = poseStands(last, mark, deformation?.nodeSets, words + sets, used)
   // A pose that stands lies among the poses already; a track's tells where the pool holds its palette all the same: the pool may move.
   const from = laid && !last!.gpu ? -1 : source.writePose(rank, !!deformation, poses, floats, used)
@@ -123,38 +123,41 @@ function placePose(
       ? { differs: POSE_DIFFERS.none, last: last! }
       : layPose(held, rank, deformation, { words, sets, gpu, track, mark })
   kept.image = held.image
-  if (!played || kept.poseMark === played.poseMark) return { differs, from, before }
+  if (!played || kept.poseMark === played.poseMark) return { differs, from, kept }
   kept.poseMark = played.poseMark
-  return { differs: POSE_DIFFERS.stirred, from, before }
+  return { differs: POSE_DIFFERS.stirred, from, kept }
 }
 
-/** The placement `rank` moved since the last image by its pose, which reached `reach` (its bits) at most in this image and the last: nothing in the first
+/** The placement `rank` moved since the last image by its pose, its mark reaching `reach` at most in this image and the last — how far its box went, which a track's
+ *  bound over its whole clip (`trackReaches.ts`) passes by far —: nothing in the first
  *  image, which has none before it. */
 function noteMoved(held: PosesHeld, rank: number, reach: number) {
   if (held.image === 1) return
   held.index[rank] += POSE_MOVED
-  held.index[held.placements + rank] = reach
+  held.reaches[rank] = reach
 }
 
-/** The pose of the placement `rank`, whose run-time tree is given, its word in the index and its palette's copy noted where the GPU
+/** The pose of the placement `rank`, whose root is given, its word in the index and its palette's copy noted where the GPU
  *  poses it. */
 function poseOf(
   held: PosesHeld,
   rank: number,
-  { deformation }: NonNullable<PosedRoot['rayTracing']>,
+  { rayTracing, reach = 0 }: PosedRoot,
   source: PoseSource,
 ) {
-  const { used, room } = held
+  if (!rayTracing) return
+  const { deformation } = rayTracing,
+    { used, room } = held
   const words = source.poseWords(rank, !!deformation)
   if (!words) return
   const end = used + words + (deformation?.sets ?? 0)
   if (end > room) throw new Error(`scene trace poses: past the room of ${room} words`)
-  const { differs, from, before } = placePose(held, rank, deformation, words, source)
+  const { differs, from, kept } = placePose(held, rank, deformation, words, source)
   held.used = end
   held.differs = Math.max(held.differs, differs)
   held.index[rank] = 2 * held.placements + used
-  if (differs === POSE_DIFFERS.stirred)
-    noteMoved(held, rank, Math.max(before, held.poses[used + POSE_AT.reach]))
+  if (differs === POSE_DIFFERS.stirred) noteMoved(held, rank, Math.max(kept.reach, reach))
+  kept.reach = reach
   if (from >= 0) notePalette(held, used, from)
 }
 
@@ -166,7 +169,7 @@ function forget(held: PosesHeld) {
     const pose = held.kept.get(rank)
     if (!pose || pose.image === held.image) continue
     held.kept.delete(rank)
-    noteMoved(held, rank, pose.words[POSE_AT.reach])
+    noteMoved(held, rank, pose.reach)
     held.differs = POSE_DIFFERS.stirred
     lost.push(rank)
   }
@@ -188,8 +191,8 @@ function layPoses(
   held.differs = POSE_DIFFERS.none
   allowTrackKeys()
   for (const rank of ranks) {
-    const tree = roots[rank]?.rayTracing
-    if (tree) poseOf(held, rank, tree, source)
+    const root = roots[rank]
+    if (root) poseOf(held, rank, root, source)
   }
   const lost = forget(held)
   return lost.length ? ranks.concat(lost) : ranks
@@ -230,14 +233,16 @@ function sendIndex(
 
 /** What a writer of `room` words of poses after `placements` words at `at` holds before its first image. */
 function newHeld(at: number, placements: number, room: number): PosesHeld {
-  const poses = new Uint32Array(room)
+  const poses = new Uint32Array(room),
+    index = new Uint32Array(2 * placements)
   return {
     at,
     placements,
     room,
     poses,
     floats: new Float32Array(poses.buffer),
-    index: new Uint32Array(2 * placements),
+    index,
+    reaches: new Float32Array(index.buffer, placements * 4),
     written: new Uint32Array(2 * placements),
     copies: new Uint32Array(3 * placements),
     blocks: new Int32Array(ceilDiv(room, POSE_BLOCK)),

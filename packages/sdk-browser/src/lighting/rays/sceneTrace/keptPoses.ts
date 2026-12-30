@@ -8,7 +8,7 @@ import type { TrackReaches } from './trackReaches.ts'
 
 /** A placement's pose as written last (`posesWriter`): its tree's sets, whether the GPU poses its palette, where it lay among the poses,
  *  its words then its sets' reaches, the mark of the record they were read from (`PoseSource.markOf`, none where they are not that record's), and
- *  the image it was written for. */
+ *  the image it was written for, its root's reach then (`PosedRoot.reach`). */
 export type KeptPose = {
   sets: Uint32Array | undefined
   gpu: boolean
@@ -19,6 +19,7 @@ export type KeptPose = {
   words: Uint32Array
   recordMark: number | undefined
   image: number
+  reach: number
 }
 
 /** What a pose differs from the one written last by: nothing; how far its boxes grow alone, which moves no triangle; its waves; or the rest
@@ -111,6 +112,7 @@ export function keepPose(
         words: own,
         recordMark: mark,
         image,
+        reach: 0,
       }
       kept.set(rank, last)
     }
