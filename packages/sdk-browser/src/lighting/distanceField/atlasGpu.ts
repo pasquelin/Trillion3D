@@ -22,16 +22,20 @@ import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
  * along its first two axes, growing along the third), the buffer of the indirection tables, the
  * buffer of the meshes' records and the block of the scene. Each is made when the atlas first needs
  * it and again, larger, when it outgrows it — a buffer of a power of two of words, the texture of
- * the depth the blocks asked for (a power of two of bricks while it stays within the budget's depth,
- * a multiple of four past it) —, the one it replaces retired for the frame, and the texture's
+ * the depth the blocks asked for (`atlasDepth`) —, the one it replaces retired for the frame, and the texture's
  * bricks copied across before the frame's writes land. The host keeps a copy of the tables and the
  * records, so a buffer made again is written whole.
  */
 
-/** The depth of the atlas, in bricks, `bricks` being what the blocks have held at once. */
-function atlasDepth(bricks: number, budget: AtlasBudget) {
-  const wanted = Math.max(1, ceilDiv(bricks, budget.sizeXY * budget.sizeXY))
-  return wanted <= budget.maxDepth ? nextPow2(wanted) : ceilDiv(wanted, 4) * 4
+/** The layers of bricks the texture grows by: 33.5 MB of a budget of 128 bricks a side. */
+const DEPTH_STEP = 4
+
+/** @internal The depth of the atlas, in bricks, `bricks` being what the blocks have held at once: a
+ *  multiple of `DEPTH_STEP`, a power of two under it. A depth doubled would take up to twice what the
+ *  bricks need, and nothing reads the third side as a power of two (`meshFieldWgsl.ts`). */
+export function atlasDepth(bricks: number, { sizeXY }: Pick<AtlasBudget, 'sizeXY'>) {
+  const wanted = Math.max(1, ceilDiv(bricks, sizeXY * sizeXY))
+  return wanted < DEPTH_STEP ? nextPow2(wanted) : ceilDiv(wanted, DEPTH_STEP) * DEPTH_STEP
 }
 
 /** The texture of the bricks, of `sizeXY` bricks a side and as many deep as asked. */
