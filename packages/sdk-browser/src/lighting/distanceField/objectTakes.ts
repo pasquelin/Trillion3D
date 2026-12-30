@@ -78,6 +78,8 @@ export function frameTakes(table: ObjectTable) {
   // instance's culled it.
   let scaleWritten = 1,
     instancesWritten = true
+  // The share of a voxel their surfaces were told off by, none before the first record.
+  let shareWritten: number | undefined
   const refined: RefinedCopies = (mark) => takeRefined(table, mark)
   const allRefined: RefinedCopies = (mark) => takeRefined(table, mark, Infinity)
   return {
@@ -89,6 +91,14 @@ export function frameTakes(table: ObjectTable) {
       scaleWritten = scale
       instancesWritten = instances
       for (let at = 0; at < objects.length; at++) if (objects[at].drawDistance) table.upload.add(at)
+    },
+    /** The share of a voxel the records tell their surfaces off by from now on
+     *  (`meshFieldSurfaceBiasExpand`): another writes every record again. */
+    surfaceShare(share: number) {
+      if (share === shareWritten) return
+      if (shareWritten !== undefined)
+        for (let at = 0; at < objects.length; at++) table.upload.add(at)
+      shareWritten = share
     },
     /** The record indices to write, ascending; the list is emptied. */
     takeUpload: () => takeUpload(table),

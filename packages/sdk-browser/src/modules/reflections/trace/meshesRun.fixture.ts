@@ -35,6 +35,8 @@ export type MeshBox = {
   field?: (p: readonly number[]) => number
   /** How far its surface is told off, centimetres (`surfaceBias`), none by default: the coarser its voxel, the farther. */
   bias?: number
+  /** The centimetres from the ray's start at which it meets this mesh, in place of the ray's own `meets`: `Infinity` never. */
+  meets?: number
 }
 
 export const bitsOf = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
@@ -190,7 +192,8 @@ export function meshRayRun(ray: MeshRay) {
     ) => {
       reaches.push(traced.maxTrace)
       begins.push(traced.minTrace)
-      return ray.meets < hit.distance ? { distance: ray.meets, object } : hit
+      const meets = boxes[object]?.meets ?? ray.meets
+      return meets < Math.min(hit.distance, traced.maxTrace) ? { distance: meets, object } : hit
     },
     msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
     view: ray.view ?? { camera: [0, -10, 0, 1] },
