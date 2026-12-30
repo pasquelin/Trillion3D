@@ -11,6 +11,7 @@ import {
   putScaledRows,
   putWorldToView,
 } from '../../distanceField/viewParams.ts'
+import { surfaceShareOf } from '../../distanceField/layout.ts'
 import { MESH_GRID_FLAG, MESH_GRID_PARAMS, gridCellBytes } from './layout.ts'
 
 const CM = CENTIMETRES_PER_METRE
@@ -151,7 +152,7 @@ export function writeMeshGridParams(
     settings.notCoveredExpandSurfaceScale,
     settings.notCoveredMinStepScale,
     settings.ditheredTransparencyStepThreshold,
-    scene.biasShare,
+    surfaceShareOf(scene.biasShare),
   )
   words[at.counts + 1] = scene.objects
   words[at.counts + 2] = scene.sphereIndices
