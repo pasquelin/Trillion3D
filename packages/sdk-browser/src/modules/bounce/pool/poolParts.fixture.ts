@@ -17,6 +17,7 @@ export function poolParts(device: GPUDevice, surfaceMarks: boolean) {
     queue: device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE }),
     surfaceMarks,
     adaptive: false,
+    ordered: false,
   }
   const cascades = { ...createBounceCascades([0, 0, 0, 10, 10, 10]), probes: 64 }
   return { parts, cascades }

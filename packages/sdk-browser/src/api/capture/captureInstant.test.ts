@@ -124,6 +124,7 @@ async function referenceWorld(scene: Scene, physics: Physics) {
         (drawn = 0),
         {
           settleExposure() {},
+          landed: async () => {},
           beginSamples: async () => void (sampling = true),
           sample() {},
           sampleDrawn() {},
@@ -195,7 +196,8 @@ test('a capture between two frames moves nothing of the world, and the frames af
   const timeline = installTimeline(t)
   const live = await play(timeline)
   const shot = await play(timeline, CAPTURED_AT)
-  assert.equal(shot.held, HOLD, 'the capture held the view, then drew its samples')
+  // Held at its frame `HOLD`, and still at the next: the hold ends at two running.
+  assert.equal(shot.held, HOLD + 1, 'the capture held the view, then drew its samples')
   assert.notDeepEqual(
     live.poses[FRAMES - 1],
     live.poses[CAPTURED_AT],

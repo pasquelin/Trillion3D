@@ -37,7 +37,8 @@ const changedGreatly = (before: number, now: number) => {
  * times, up or down, is a big change of the lighting, and the probes it left are of a lighting that
  * was. Where the setting allows (`surfaceAtlasPropagateGlobalLightingChange`), the cache the probes
  * hold is discarded and the image traces every probe it reads at no budget (`probes.discard`), and
- * the view probes read no history in it (`bounce.historyLost`). The colours are kept either way.
+ * the view probes read no history in it (`bounce.historyLost`); so does a reference's first image (`bounce.anew`). The colours are
+ * kept either way.
  */
 export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard(): void }) {
   const { bounce, lights } = rt
@@ -49,6 +50,8 @@ export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard()
   bounce.sunColour = sun
   bounce.skyColour = sky
   bounce.historyLost =
-    changed && readSurfaceAtlasSetting(rt, 'surfaceAtlasPropagateGlobalLightingChange')
+    bounce.anew ||
+    (changed && readSurfaceAtlasSetting(rt, 'surfaceAtlasPropagateGlobalLightingChange'))
+  bounce.anew = false
   if (bounce.historyLost) probes.discard()
 }

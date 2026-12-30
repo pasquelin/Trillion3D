@@ -1,3 +1,6 @@
+/** The least `holdFrames` asked: a view holds once two frames running say so. */
+export const LEAST_HOLD_FRAMES = 2
+
 /** The supersampled capture's defaults (`WorldOptions.reference`): what the engine draws with
  *  where the page asks none, and what the options' schema says it draws with — one number, read
  *  by both. */

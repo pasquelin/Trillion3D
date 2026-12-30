@@ -63,6 +63,7 @@ function session(
       log.push('stand'),
       {
         settleExposure: () => void log.push('exposure jumps'),
+        landed: async () => {},
         beginSamples: async () => void ((sampling = true), log.push('samples')),
         sample(next: SampleOffset) {
           offset = next
@@ -82,21 +83,22 @@ test('a capture holds the view, the exposure jumping at each frame, then draws o
   const { inputs, log, offsets, frames } = session(3)
   const image = await referenceCapture(reference, inputs)()
   assert.deepEqual(
-    log.slice(0, 10),
+    log.slice(0, 13),
     [
       ...['stand', 'exposure jumps', 'hold frame', 'settle', 'exposure jumps', 'hold frame'],
-      ...['settle', 'exposure jumps', 'hold frame', 'samples'],
+      ...['settle', 'exposure jumps', 'hold frame', 'settle', 'exposure jumps', 'hold frame'],
+      'samples',
     ],
-    'held over three frames, the exposure settled before each, then the samples',
+    'held at the third frame and still at the next, the exposure settled before each, then the samples',
   )
-  assert.equal(frames(), 3 + 4, 'three to hold, a new frame for each of the four samples')
+  assert.equal(frames(), 4 + 4, 'four to hold, a new frame for each of the four samples')
   assert.deepEqual(offsets, sampleOffsets(2), 'each sample at its offset, in the net’s order')
   assert.deepEqual(
     log.slice(-2),
     ['read', 'release'],
     'one read, the last sample shown, then the view given back',
   )
-  assert.deepEqual(reference.mode.last, { holdFrames: 3, holdSeconds: 0, width: 4, height: 1 })
+  assert.deepEqual(reference.mode.last, { holdFrames: 4, holdSeconds: 0, width: 4, height: 1 })
   // The pixel at x 2 covers the edge at 2.3: two of its four samples lit.
   const lit = (x: number) => image[x * 4]
   assert.deepEqual([lit(0), lit(1), lit(3)], [0, 0, 255])
@@ -114,12 +116,12 @@ test('a frame drawn only for a clock that stands holds the view; a frame drawn f
   // A reader that draws a still view forces every frame (`forced`): the hold's image all the same.
   const forced = session(99, (frame) => (frame >= 2 ? { drawnBecause: 'forced' } : {}))
   await referenceCapture(modeOf(), forced.inputs)()
-  assert.equal(forced.frames(), 2 + 4)
+  assert.equal(forced.frames(), 3 + 4)
   // Mutant, either way the view holds: a view beside still awaited for its light not waited for, red.
   for (const drawnBecause of ['forced', null] as const) {
     const beside = session(1, (frame) => ({ drawnBecause, besideAwaited: frame < 3 }))
     await referenceCapture(modeOf(), beside.inputs)()
-    assert.equal(beside.frames(), 3 + 4, `${drawnBecause}: held once none is awaited beside`)
+    assert.equal(beside.frames(), 4 + 4, `${drawnBecause}: held once none is awaited beside`)
   }
   const loading = session(99)
   await assert.rejects(referenceCapture(modeOf(), loading.inputs)(), {
@@ -127,6 +129,15 @@ test('a frame drawn only for a clock that stands holds the view; a frame drawn f
     details: { frames: 5, seconds: 0, reason: 'texturesPending', verdict: 'drawn' },
   })
   assert.equal(loading.frames(), 5, 'bounded in frames')
+})
+
+test('a view held till the answers of its own frame ask it drawn again is not held yet', async () => {
+  // Mutant: the first frame held ends the hold, red: the samples begin on a light still tracing (#1573).
+  const reopened = session(99, (frame) => ({
+    drawnBecause: frame === 2 || frame >= 4 ? 'forced' : 'bounceProbes',
+  }))
+  await referenceCapture(modeOf(), reopened.inputs)()
+  assert.equal(reopened.frames(), 5 + 4, 'held at the fourth frame and still at the fifth')
 })
 
 test('the hold is bounded in seconds too, and the refusal names the reason the view was still drawn for', async () => {
@@ -186,13 +197,13 @@ test('a sample frame that drew no image is waited for and never counted; one tha
 
 test('a sample withheld from the screen, its light summed all the same, refuses the capture by name, never drawn again', async () => {
   const withheld = session(1, (frame, sampling) =>
-    sampling && frame === 3 ? { frameVerdict: 'withheld' } : {},
+    sampling && frame === 4 ? { frameVerdict: 'withheld' } : {},
   )
   await assert.rejects(referenceCapture(modeOf(), withheld.inputs)(), {
     code: 'REFERENCE_NOT_HELD',
     details: { sample: 1, reason: null, verdict: 'withheld' },
   })
-  assert.equal(withheld.frames(), 3, 'no frame drawn again at the withheld sample’s offset')
+  assert.equal(withheld.frames(), 4, 'no frame drawn again at the withheld sample’s offset')
   assert.equal(withheld.log.at(-1), 'release')
 })
 

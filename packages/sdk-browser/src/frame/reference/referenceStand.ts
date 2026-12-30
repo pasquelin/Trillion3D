@@ -1,3 +1,4 @@
+import { readbacksLanded } from '../../gpu/core/readbackLandings.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createLentJitter, type ViewOverrides } from '../backend/state/viewOverrides.ts'
 import { scalesTargets, setMainRenderScale, taaDraws } from '../backend/state/renderScale.ts'
@@ -10,6 +11,8 @@ import { planarMirrorInView } from '../../modules/planarReflections/engine.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { watchRingGrowth } from '../../gpu/core/readbackRing.ts'
 import { mainWrites } from '../backend/state/mainWrites.ts'
+import { restartImageSequences } from '../render/imageSequences.ts'
+import { restartSurfaceAtlas } from '../../lighting/surfaceAtlas/frame.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -30,6 +33,11 @@ export interface ReferenceStand {
    *  stand on (`WebgpuTimingState.forced`), so a frame the view would hold still draws its image all the same: the jump
    *  is metered whether the view already held or not, a meter caught mid-adaptation brought to its target. */
   settleExposure(): void
+  /** After each frame the capture draws, and each settle: held once every readback the session had in flight has landed
+   *  — the exposure meter's, the texture feedback's, the surface atlas's requests, the probes', the cut's and the
+   *  distance field's chunks —, another world's on the device never, whatever the machine's load, so the next frame
+   *  reads all their answers and the capture takes the same path each time it is drawn (`readbacksLanded`, #1573). */
+  landed(stop: { readonly aborted: boolean }): Promise<void>
   /** After the hold: the exposure it settled and its pre-exposure are kept for every sample, each forced frame a new
    *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
    *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
@@ -145,10 +153,37 @@ function withoutLent(
   return { ...rest, ...(back && { jitter: back }), ...(mean !== lent.mean && mean && { mean }) }
 }
 
+/** The light the images before the stand left begun again, as a session's first image finds it: the surface atlas and the probes' pool
+ *  emptied, the meshes' fields and the world's begun anew. Which image a mesh's field, a page or a cut landed at gave their pages other places, and
+ *  two drawings another rounding of each read (#1573). */
+function restartLight(rt: WebgpuPagesRuntime) {
+  rt.distanceFields?.scene.restart()
+  restartSurfaceAtlas(rt)
+  rt.bounce.anew = true
+}
+
+/** The noise of a reference's samples, counted on from their start (`begin`), told again before each image (`keep`): a term unsettled and
+ *  settled again meanwhile, the probes' for one, would make one of them the view's final image, drawn on its first index again
+ *  (`beginNoiseImage`): samples alike. Told no more once the stand is released (`end`): a wait refused lands after it, in a play. */
+function samplesNoise({ run }: WebgpuPagesRuntime) {
+  const { noise } = run.gate.hold
+  let from: number | undefined
+  const keep = () => {
+    if (from !== undefined)
+      Object.assign(noise, { anchor: from, final: true, calmAt: noise.changedAt })
+  }
+  return {
+    keep,
+    begin: () => ((from = run.viewImages), keep()),
+    end: () => void (from = undefined),
+  }
+}
+
 /**
  * Stands the main view for a reference capture: drawn at render scale 1 — set wherever the page
  * has not asked 1 itself (`asksScaleOne`), so a view the page asked at 1 keeps its hold — with no
- * temporal antialiasing, the hold asking its standing terms (`ReferenceStand`). Refused by name,
+ * temporal antialiasing, the hold asking its standing terms (`ReferenceStand`), its histories dropped, its noise's
+ * clock new (`restartImageSequences`) and its light begun again (`restartLight`), whatever images it drew before (#1573). Refused by name,
  * before anything is stood, while a planar mirror is in view, and so are the samples where one
  * came into view during the hold or is in a sample's own image (`REFERENCE_PLANAR_MIRROR`), drawn
  * as the stand does not (`REFERENCE_SETTINGS_CHANGED`), or drawn below 1 though 1 is asked, its
@@ -172,9 +207,13 @@ export function standReference(
   hold.asks = STANDING_ASKS
   const releaseRings = watchRingGrowth(rt.gpu.device)
   const releaseForced = rt.timing.forced.ask(1)
+  restartImageSequences(rt)
+  restartLight(rt)
   let mean: Awaited<ReturnType<typeof meanOf>> | undefined
+  const noise = samplesNoise(rt)
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
+    landed: (stop) => readbacksLanded(rt.gpu.device, stop).then(noise.keep),
     async beginSamples() {
       refuseMirror(rt, mirrorInView)
       refuseTemporal(rt)
@@ -182,7 +221,7 @@ export function standReference(
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       mean = await meanOf(rt)
       main.overrides = { ...main.overrides, mean }
-      rt.run.gate.hold.noise.anchor = rt.run.viewImages
+      noise.begin()
     },
     sample({ x, y }) {
       jitter.offset[0] = x
@@ -199,6 +238,7 @@ export function standReference(
         throw atScaleOne(bounds) ? drawnBelowOne(drawn) : settingsChanged('renderScale')
     },
     release() {
+      noise.end()
       hold.asks = asks
       releaseSettings()
       main.overrides = withoutLent(main.overrides, overrides, { jitter, mean })
