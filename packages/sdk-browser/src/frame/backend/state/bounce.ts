@@ -88,6 +88,8 @@ export interface WebgpuBounceState {
   /** Whether this image saw a big change of the lighting that the bounce follows at once: the view probes read no history in it
    *  (`../../prepare/globalLighting.ts`, `followGlobalLighting`; refilled each image). */
   historyLost: boolean
+  /** Whether the next image that bounces starts the light again, whatever the sun and the sky did (`restartLight`). */
+  anew: boolean
   /** What the probe pass this image holds back until its view probes are placed is encoded with (`../../render/encodeLights.ts`,
    *  `encodeBounce`, `encodeQueuedBounce`); none once encoded, or where the image casts no view probe. */
   queued?: QueuedBounce
@@ -198,6 +200,7 @@ export function createWebgpuBounceState(
     sunColour: 0,
     skyColour: 0,
     historyLost: false,
+    anew: false,
     firstFrameLogged: false,
   }
 }

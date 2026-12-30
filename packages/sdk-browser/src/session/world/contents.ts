@@ -450,7 +450,15 @@ async function resolve(state: ContentsState, landed?: () => void, counted?: Coun
   // (`cutContent.ts`, `createReadTurns`), each mesh landing as its own resource does: one whose read
   // fails lands refused (`createWorldCuts.of`), nothing to draw, what waits on it waiting no more.
   // Anything else that throws leaves the meshes not landed yet to the next resolution.
-  await Promise.all(reading.map(async (mesh) => land(mesh, await cutOf(mesh))))
+  // In a reference's world each lands after those read before it: its roots stand in one order, whatever the workers took.
+  const inOrder = state.hooks.inOrder?.()
+  let turn: Promise<void> | undefined
+  const landing = async (mesh: Mesh, before = inOrder ? turn : undefined) => {
+    const cut = await cutOf(mesh)
+    if (before) await before
+    land(mesh, cut)
+  }
+  await Promise.all(reading.map((mesh) => (turn = landing(mesh))))
     .catch((error) => {
       waiting.forEach((mesh) => stale.add(mesh))
       read.total -= waiting.size

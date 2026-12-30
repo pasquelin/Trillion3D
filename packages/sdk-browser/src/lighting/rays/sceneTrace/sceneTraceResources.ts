@@ -389,8 +389,10 @@ function cutoutWriters(
       maskOf: TracedMaskReader<Root | Actor> | undefined,
       actors: readonly Actor[],
       copiesOf: TracedCopyReader<Root> | undefined,
+      index: number | undefined,
     ) {
-      if (roots.length <= shape.placements) placementMaterials.write(roots, roots.length, maskOf)
+      if (roots.length <= shape.placements)
+        placementMaterials.write(roots, roots.length, maskOf, index)
       copies(roots, copiesOf)
       if (file.actorRanks > 0) actorMaterials.write(actors, file.actorRanks, maskOf)
     },
@@ -416,7 +418,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     writeCarriers = carriersWriter(device, table, worldWord)
   let synced = 0,
     carriers = new Uint32Array(0),
-    rootsAt = 0,
+    rootsAt: number | undefined,
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
   return {
@@ -440,10 +442,10 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       maskOf?: TracedMaskReader<Root | Actor>,
       actors: readonly Actor[] = [],
       copiesOf?: TracedCopyReader<Root>,
-      index = 0,
+      index?: number,
     ) {
       writeCells(world, roots, cacheRoots)
-      cutouts.write(roots, maskOf, actors, copiesOf)
+      cutouts.write(roots, maskOf, actors, copiesOf, index)
       // The cut's roots grow by appending, each with its mesh and primitive fixed: the list, its length and the roots its ranks
       // name (`index`) name the table. Ranks naming other roots — a compaction of the ranks — are placements the rays meet
       // otherwise: what an accumulation over the traced image restarts at (`moved`).

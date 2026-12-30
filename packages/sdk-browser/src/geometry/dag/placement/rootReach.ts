@@ -147,6 +147,10 @@ export function holdOffsetReach(rt: WebgpuPagesRuntime, rank: number, reach: num
   return sendReach(rt.run.gpuSelection, rank, root)
 }
 
+/** Whether root `rank`'s offsets are held to move a vertex up to `reach` (`holdOffsetReach`). */
+export const holdsOffsetReach = ({ offsetReach }: ClusterRoot<PageRec>, reach: number) =>
+  offsetReach === boundedReach(reach)
+
 /** The reach a mark word carries (`rootMark`), read in WGSL: infinite past every finite one. */
 export const markReachWgsl = wgslFn(
   'markReach',
