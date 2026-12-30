@@ -79,3 +79,21 @@ test('a long clip is measured over several images, its bounds standing for it me
   assert.ok(whole.most > 0 && whole.most <= first.most, `${whole.most} within ${first.most}`)
   assert.equal(trackReaches(track, balls), whole, 'kept')
 })
+
+// Second review of #1874, A (#1867): what stands for a track not measured yet was the bounds' diagonal, which count no turn: 3.47 m for the
+// tip of a bar of 2 m whose half turn carries it 4 m, and pieces were missing in the reflections. Red before: 3.47.
+test('what stands for a track not measured yet holds the turns its bounds do not count', () => {
+  const track = trackOfKeys([[STILL], [turned(Math.PI)]])
+  // The mesh's box, which no translation grows, about its one joint at the origin; its ball holds the bar.
+  track.banks.items[0].bounds.set([0, -1, -1, 2, 1, 1])
+  const balls = new Float32Array([1, 0, 0, 1])
+  allowTrackKeys()
+  // Another track takes the image's keys.
+  trackReaches(trackOfKeys(Array.from({ length: KEYS_AN_IMAGE }, () => [STILL])), balls)
+  const stand = trackReaches(track, balls)
+  assert.equal(stand.joints, undefined, 'not measured')
+  assert.ok(stand.most >= 4, `${stand.most} for 4 m`)
+  allowTrackKeys()
+  const whole = trackReaches(track, balls)
+  assert.ok(whole.joints && whole.most >= 4, `${whole.most}`)
+})

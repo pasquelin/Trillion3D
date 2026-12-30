@@ -84,20 +84,26 @@ What an image pays follows what moved, not the crowd:
   vertices ask, never smaller;
 - a placement whose record no frame wrote since the last image is not read, and only the blocks of 64
   words that changed are uploaded (`lighting/rays/sceneTrace/keptPoses.ts`);
-- how far a track moves each joint is measured once, over several images for a long clip; the clip's
-  bounds stand for it meanwhile (`lighting/rays/sceneTrace/trackReaches.ts`).
+- how far a track moves each joint is measured once, over several images for a long clip. A bound made
+  of the clip's bounds and of how far each joint's vertices lie from it stands for it meanwhile
+  (`lighting/rays/sceneTrace/trackReaches.ts`); a clip whose `boundsScale` is under one may pass it
+  until its measure is whole, when the path tracer starts its samples over.
 
 A pose that moved marks its placement moved for the culling, even where its world stands, so the
 surface atlas's probes leave a mesh animated in place out as they do one that travels. The movers' list
-(`lighting/movers/`) holds it too where the rays are cast through the triangles, so that the
-reflections drop the light its last pose left. Waves alone mark nothing.
+(`lighting/movers/`) holds it too where the rays are cast through the triangles, its box before as far
+as the pose reached at the last image, so that the reflections start their history over near it. A
+placement that loses its pose is marked for one image. Waves alone mark nothing. The listing reads the
+scene trace's table for it, one more buffer it binds; where no pose moved, its own parameters stand in,
+and no word of them is read as a pose.
 
 Its limits, each said once by a diagnostic where it leaves something out:
 
 - the poses take what the binding and the memory budget leave, 64 MiB at most
   (`lighting/rays/sceneTrace/imagePoses.ts`). Past it the placements farthest from the eye are met at
   rest (`traced-poses-room`);
-- the deformations of all the meshes share the table of the rays: those past seven eighths of a
-  binding are left out of the rays whole (`traced-deformations-room`), as a mesh past its own budget is;
+- the deformations of all the meshes share the table of the rays: those past seven eighths of
+  what the rest of the table leaves of a binding are left out of the rays whole
+  (`traced-deformations-room`), as a mesh past its own budget is, until the table has more room;
 - the path tracer holds the waves' phase while the view stands still, so that its samples converge: the
   water it shows does not move until the view does. Any other setting of the water is taken at once.

@@ -161,9 +161,14 @@ function shapeOf(
   out.cells = cells
   out.instances = kept?.cells === cells ? Math.max(kept.instances, instances) : instances
   out.copies = copies || !!kept?.copies ? room : 0
-  // The poses' room grows by powers of two, as the placements': a pose that grows a little makes nothing again. A table made again for more
-  // placements takes the poses it is asked alone: what the binding leaves them is less.
-  out.poses = Math.max(kept?.placements === room ? kept.poses : 0, poses ? nextPow2(poses) : 0)
+  // The poses' room grows by powers of two, as the placements': a pose that grows a little makes nothing again. A table made again for anything
+  // else takes the poses it is asked alone: what the binding leaves them is less.
+  const same =
+    kept?.placements === room &&
+    kept.cells === cells &&
+    kept.instances === out.instances &&
+    kept.copies === out.copies
+  out.poses = Math.max(same ? kept.poses : 0, poses ? nextPow2(poses) : 0)
   return out
 }
 
@@ -182,8 +187,8 @@ export const sceneTraceWords = (
 
 /**
  * The words the poses may take in the trace `ensureSceneTrace` would make for the same ask, `held` given back: what a binding of `device`
- * leaves past the rest of the table, and its budget past the rest of the trace, a power of two as their room is; never less than those the trace
- * keeps. 0 where the rest alone does not fit: the refusal is then the scene's, not its poses'.
+ * leaves past the rest of the table, and its budget past the rest of the trace, a power of two as their room is; never less than those a trace
+ * that is not made again keeps. 0 where the rest alone does not fit: the refusal is then the scene's, not its poses'.
  */
 export function poseRoomLeft(
   held: SceneTrace | undefined,
@@ -235,7 +240,7 @@ function tableAt(file: RayTracing, shape: TableShape) {
     copyWord,
     // None where no placement has a pose: the trace reads no placement's word.
     poseWord: shape.poses ? poseWord : NO_INDEX,
-    end: Math.max(poseWord + (shape.poses ? shape.placements + shape.poses : 0), 1),
+    end: Math.max(poseWord + (shape.poses ? 2 * shape.placements + shape.poses : 0), 1),
   }
 }
 
@@ -688,7 +693,7 @@ function tracedScene(
     poseRevision: () => poses?.revision() ?? 0,
     /** Another number once a pose is another by more than its waves. */
     stirRevision: () => poses?.stirred() ?? 0,
-    /** The word of the table the placements' poses begin at (`POSE_MOVED`) where the last image written moved one, else none. */
+    /** The word of the table the placements' pose words begin at (`POSE_MOVED`, then how far each that moved reached) where the last image written moved one, else none. */
     movingPoses: () => (poses?.moving() ? at : undefined),
     /** Copies on `encoder` the palettes of the placements that play a bank's track, which the GPU posed into the float pool `pool`
      *  this image, into their poses: after the bank pass, before any ray is cast. */

@@ -105,7 +105,7 @@ test('a scene with no deformation keeps its table, its parameters saying none de
 // #1867, the poses: a trace asked with room for the deformed placements' poses holds it last, after the copy words, the parameters
 // naming where (`poseWord`); one asked with none holds none and says so. Mutants: the room left out of the key (a trace kept too
 // small), the parameter left at zero, the poses written over the materials.
-test('a trace with room for poses holds them last, a word for each placement then the poses, its parameters naming where', (t) => {
+test('a trace with room for poses holds them last, two words for each placement then the poses, its parameters naming where', (t) => {
   const hold = testHold(t)
   const { device } = fakeDevice()
   const file = fileOf()
@@ -114,7 +114,7 @@ test('a trace with room for poses holds them last, a word for each placement the
   assert.notEqual(trace, bare, 'room for poses is another trace')
   assert.equal(trace.shape.poses, 8, 'its room a power of two')
   const end = sceneTraceWords(file, 2).table
-  assert.equal(sceneTraceWords(file, 2, undefined, 6).table, end + 2 + 8)
+  assert.equal(sceneTraceWords(file, 2, undefined, 6).table, end + 2 * 2 + 8)
   trace.writeParams(VIEW)
   const P = SCENE_TRACE_PARAMS.at
   const params = words((trace.params as unknown as { data: Uint8Array }).data)
@@ -134,7 +134,7 @@ test('a trace with room for poses holds them last, a word for each placement the
   // Its tree does not deform: no node's reach after its pose.
   trace.writePoses([{ rayTracing: {} }, { rayTracing: {} }], [0, 1], source)
   const table = words((trace.table as unknown as { data: Uint8Array }).data)
-  assert.deepEqual([...table.slice(end, end + 2 + 6)], [0, 2, 0, 0, 9, 0, 0, 0])
+  assert.deepEqual([...table.slice(end, end + 4 + 6)], [0, 4, 0, 0, 0, 0, 9, 0, 0, 0])
   bare.writeParams(VIEW)
   const none = words((bare.params as unknown as { data: Uint8Array }).data)
   assert.equal(none[P.poseWord], NO_INDEX, 'no room, no poses')

@@ -7,7 +7,7 @@ import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracing
 import { tracedPoseSource, type SessionDeformation } from '../../../modules/deformation/engine.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { posesWithin, type PoseSource } from './poseSource.ts'
-import { rayTracingOf } from './runtimeRays.ts'
+import { leftOutOf, rayTracingOf } from './runtimeRays.ts'
 import { poseRoomLeft, sceneTraceWords, type SceneTrace } from './sceneTraceResources.ts'
 
 // The placements whose poses an image's traces read, and how many of them the device has room for (`sceneTraceImage.ts`).
@@ -34,6 +34,7 @@ type PosedHeld = {
   left: number
   records: number
   rests: number
+  leftOut: ReturnType<typeof leftOutOf>
   playing: readonly unknown[]
   ranks: readonly number[]
 }
@@ -42,8 +43,8 @@ const posedHeld = new WeakMap<SessionDeformation, PosedHeld>()
 /**
  * The ranks of `rt`'s roots that may have a pose: those that place a run-time tree and read a record — their own
  * (`SessionDeformation.recordRanks`) or a bank's track (`tracks.playing`) —, increasing. None let go for good (`ClusterRoot.left`) nor
- * parked by a class move (`ClusterRoot.retired`). Read again only once the roots grew, left, were
- * compacted, or the records or the banked roots changed: no image walks the cut's roots for them.
+ * parked by a class move (`ClusterRoot.retired`), nor whose tree the rays leave out (`leftOutOf`). Read again only once the roots grew, left, were
+ * compacted, or the records, the banked roots or the trees left out changed: no image walks the cut's roots for them.
  * @internal Read by sceneTraceImagePoses.test.ts.
  */
 export function posedRanks(
@@ -54,7 +55,8 @@ export function posedRanks(
     { ranksEpoch: epoch, rootsLeft: left } = rt.layout,
     records = deformation.recordRanks,
     playing = deformation.tracks.playing,
-    rests = deformation.rests()
+    rests = deformation.rests(),
+    leftOut = leftOutOf(rt.layout)
   const held = posedHeld.get(deformation)
   if (
     held?.roots === roots &&
@@ -63,13 +65,15 @@ export function posedRanks(
     held.left === left &&
     held.records === records.length &&
     held.rests === rests &&
+    held.leftOut === leftOut &&
     held.playing === playing
   )
     return held.ranks
   const ranks = new Set<number>()
   const add = (rank: number) => {
     const root = roots[rank]
-    if (root?.rayTracing && !root.left && !root.retired) ranks.add(rank)
+    const tree = root?.rayTracing
+    if (tree && !root.left && !root.retired && !leftOut?.has(tree)) ranks.add(rank)
   }
   records.forEach(add)
   for (const { rank } of playing) add(rank)
@@ -81,6 +85,7 @@ export function posedRanks(
     left,
     records: records.length,
     rests,
+    leftOut,
     playing,
     ranks: sorted,
   })
@@ -215,15 +220,8 @@ export function admittedPoses(
 ) {
   const poses = imagePoses(rt)
   if (!poses || !rt.vis.deformation) return poses
-  const { selectionRoots } = rt.layout
-  if (
-    held?.key[0] === file &&
-    held.capacity >= selectionRoots.length &&
-    held.shape.poses >= poses.room
-  )
-    return poses
-  const { gpuSelection } = rt.run
-  const placements = selectionRoots.length,
+  const placements = rt.layout.selectionRoots.length,
+    { gpuSelection } = rt.run,
     left = poseRoomLeft(held, device, file, placements, gpuSelection, rt.vis.drawsCopies)
   if (poses.room <= left) return poses
   const { source } = poses

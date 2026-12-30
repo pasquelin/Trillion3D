@@ -85,8 +85,11 @@ export function keepPose(
   const nodeSets = deformation?.nodeSets
   let last = kept.get(rank)
   const alike = last?.sets === nodeSets && last?.gpu === gpu && last?.words.length === words + sets
-  const differs = alike ? difference(poses, used, last!.words, words) : POSE_DIFFERS.stirred
+  let differs = alike ? difference(poses, used, last!.words, words) : POSE_DIFFERS.stirred
   const same = differs === POSE_DIFFERS.none && last!.track === track
+  // The measure of its track is whole: samples gathered through what stood for it start over, as a clip whose bounds were scaled down may ask.
+  if (track?.joints && last?.track && !last.track.joints)
+    differs = Math.max(differs, POSE_DIFFERS.waves)
   if (last && same) {
     if (last.at !== used) poses.set(last.words.subarray(words), used + words)
   } else {

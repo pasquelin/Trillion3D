@@ -16,7 +16,7 @@ export function notePalette(held: PaletteCopies, used: number, from: number) {
   const { poses, copies } = held,
     k = 3 * held.copied++
   copies[k] = from
-  copies[k + 1] = held.at + held.placements + used + POSE_AT.palette
+  copies[k + 1] = held.at + 2 * held.placements + used + POSE_AT.palette
   // The palette alone: the weights after it are the CPU's.
   copies[k + 2] = poses[used + POSE_AT.joints] * PALETTE_FLOATS
 }

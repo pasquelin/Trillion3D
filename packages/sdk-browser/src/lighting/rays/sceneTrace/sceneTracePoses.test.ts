@@ -8,53 +8,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { floats } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
-import { WAVE_FIELDS, WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
-import { NODE_SET_AT } from '../../../../../sdk-core/src/lighting/rayTracingDeformationNodes.ts'
-import { shifted } from './sceneTraceDeform.fixture.ts'
-import { POSE_AT, POSE_MOVED, poseWordsOf } from './sceneTracePoseLayout.ts'
-import { posesWithin, type PosedRoot, type PoseSource } from './poseSource.ts'
+import { POSE_AT } from './sceneTracePoseLayout.ts'
+import { posesWithin } from './poseSource.ts'
 import { posesWriter } from './sceneTracePoses.ts'
-
-const SETS = 3
-/** The words of the one joint's pose. */
-const WORDS = poseWordsOf(1, 0)
-
-/** A deformed placement whose nodes share `SETS` sets, each naming joint 0, whose ball at rest is the unit ball about the origin; its sets'
- *  words read counted in `reads`. */
-function placement() {
-  const sets = new Uint32Array(SETS + SETS * (NODE_SET_AT.items + 1))
-  for (let n = 0; n < SETS; n++) {
-    const at = SETS + n * (NODE_SET_AT.items + 1)
-    sets[n] = at
-    sets[at + NODE_SET_AT.joints] = 1
-  }
-  const reads = { count: 0 }
-  const nodeSets = new Proxy(sets, {
-    get(target, key) {
-      if (typeof key === 'string' && /^\d+$/.test(key)) reads.count++
-      return Reflect.get(target, key) as unknown
-    },
-  })
-  const balls = new Float32Array([0, 0, 0, 1])
-  const root: PosedRoot = { rayTracing: { deformation: { sets: SETS, nodeSets, balls } } }
-  return { root, reads }
-}
-
-/** Every placement posed by its one joint moved `pose.x` along x, reaching 10 m as a whole. */
-function sourceOf(pose: { x: number }): PoseSource {
-  return {
-    trackOf: () => undefined,
-    markOf: () => undefined,
-    poseWords: () => WORDS,
-    writePose(_rank, _deforms, out, poseFloats, o) {
-      out[o + POSE_AT.joints] = 1
-      out[o + POSE_AT.targets] = 0
-      poseFloats[o + POSE_AT.reach] = 10
-      poseFloats.set(shifted(pose.x), o + POSE_AT.palette)
-      return -1
-    },
-  }
-}
+import {
+  SETS,
+  WORDS,
+  placement,
+  sourceOf,
+  sea,
+  seaWriter,
+  crowd,
+} from './sceneTracePoses.fixture.ts'
 
 test('a placement at rest reads none of its nodes’ sets and writes nothing; one that moves reads them once', () => {
   const { device } = fakeDevice()
@@ -65,7 +30,7 @@ test('a placement at rest reads none of its nodes’ sets and writes nothing; on
     other = placement()
   const room = posesWithin([other.root, still.root], [0, 1], source, Infinity).room
   const table = device.createBuffer({
-    size: (placements + room) * 4,
+    size: (2 * placements + room) * 4,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
   let writes = 0
@@ -75,7 +40,7 @@ test('a placement at rest reads none of its nodes’ sets and writes nothing; on
     write(...args)
   }) as GPUQueue['writeBuffer']
   const reachAt = (pose: number, set: number) =>
-    floats((table as unknown as { data: Uint8Array }).data)[placements + pose + WORDS + set]
+    floats((table as unknown as { data: Uint8Array }).data)[2 * placements + pose + WORDS + set]
   const writer = posesWriter(device, table, 0, placements, room)
   const alone = [{}, still.root]
   assert.equal(writer.revision(), 0, 'nothing posed yet')
@@ -118,44 +83,6 @@ test('the poses past their share are left out, from the first that does not fit'
   })
 })
 
-/** The one wave of a placement at the phase `sea.time`, `sea.amplitude` high, its world and how far it reaches. */
-const sea = { time: 1, amplitude: 0.5, world: 1, reach: 0 }
-const SEA_WORDS = poseWordsOf(0, 0, 1)
-const seaSource: PoseSource = {
-  trackOf: () => undefined,
-  markOf: () => undefined,
-  poseWords: () => SEA_WORDS,
-  writePose(_rank, _deforms, out, poseFloats, o) {
-    out.set([0, 0], o)
-    out[o + POSE_AT.waves] = 1
-    poseFloats.fill(sea.world, o + POSE_AT.palette, o + SEA_WORDS - WAVE_FLOATS)
-    const fields = { dirX: 1, dirZ: 0, k: 2, amplitude: sea.amplitude, lateral: 0, phase: sea.time }
-    poseFloats.set(
-      WAVE_FIELDS.map((field) => fields[field]),
-      o + SEA_WORDS - WAVE_FLOATS,
-    )
-    poseFloats[o + POSE_AT.waveReach] = sea.time
-    poseFloats[o + POSE_AT.reach] = sea.reach
-    return -1
-  },
-}
-
-/** The writer of the one placement the sea carries, and the floats of its pose in the table. */
-function seaWriter() {
-  Object.assign(sea, { time: 1, amplitude: 0.5, world: 1, reach: 0 })
-  const { device } = fakeDevice()
-  const table = device.createBuffer({
-    size: (1 + SEA_WORDS) * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  const writer = posesWriter(device, table, 0, 1, SEA_WORDS)
-  const read = (at: number) => floats((table as unknown as { data: Uint8Array }).data)[1 + at]
-  const write = (hold = false) => writer.write([{ rayTracing: {} }], [0], seaSource, hold)
-  const wave = (field: (typeof WAVE_FIELDS)[number]) =>
-    read(SEA_WORDS - WAVE_FLOATS + WAVE_FIELDS.indexOf(field))
-  return { writer, read, write, wave }
-}
-
 test('the waves held stay where they were written last, their reach with them; the world goes on', () => {
   const { writer, read, write, wave } = seaWriter()
   write()
@@ -197,44 +124,6 @@ test('a water whose settings change is met as it is asked, the waves held or not
   assert.deepEqual([wave('amplitude'), wave('phase')], [3, 2], 'held from there')
 })
 
-/** A crowd of `count` placements of one tree, each posed by its own `pose`, its writer and the bytes the last write sent. */
-function crowd(count: number, marked = false) {
-  const { device } = fakeDevice()
-  const poses = Array.from({ length: count }, () => ({ x: 1, mark: 1 }))
-  const one = placement()
-  const reads = { poses: 0 }
-  const source: PoseSource = {
-    ...sourceOf({ x: 0 }),
-    markOf: (rank) => (marked ? poses[rank].mark : undefined),
-    writePose(rank, ...args) {
-      reads.poses++
-      return sourceOf(poses[rank]).writePose(rank, ...args)
-    },
-  }
-  const roots = poses.map(() => one.root),
-    ranks = roots.map((_, rank) => rank)
-  const { room } = posesWithin(roots, ranks, source, Infinity)
-  const table = device.createBuffer({
-    size: (count + room) * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  })
-  const write = device.queue.writeBuffer.bind(device.queue)
-  const sent = { bytes: 0 }
-  device.queue.writeBuffer = ((buffer, offset, data, from, size) => {
-    sent.bytes += ArrayBuffer.isView(data) ? size! * 4 : size!
-    write(buffer, offset, data, from, size)
-  }) as GPUQueue['writeBuffer']
-  const writer = posesWriter(device, table, 0, count, room)
-  return {
-    ...{ poses, sent, reads, room },
-    words: () => new Uint32Array((table as unknown as { data: Uint8Array }).data.slice().buffer),
-    image() {
-      sent.bytes = reads.poses = 0
-      writer.write(roots, ranks, source)
-    },
-  }
-}
-
 // Review of #1874, #5 (#1867): one placement that moved in a crowd at rest sent the poses of all. The cost law: the bytes sent by the
 // placements that moved, whatever the crowd; and a placement whose record stands (`markOf`) not read at all. Red before: the whole room.
 test('a crowd at rest around one that moves sends its pose alone, and reads no record that stands', () => {
@@ -249,7 +138,7 @@ test('a crowd at rest around one that moves sends its pose alone, and reads no r
   assert.equal(reads.poses, 1, 'the record that moved')
   assert.ok(sent.bytes > 0 && sent.bytes < 2048, `${sent.bytes} of ${room * 4}`)
   const table = words()
-  const at = 1000 + far * (WORDS + SETS)
+  const at = 2000 + far * (WORDS + SETS)
   assert.equal(new Float32Array(table.buffer)[at + POSE_AT.palette + 3], 3, 'where it lies')
   // As a crowd whose records say nothing would have left it.
   const plain = crowd(1000)
@@ -257,23 +146,4 @@ test('a crowd at rest around one that moves sends its pose alone, and reads no r
   plain.poses[far].x = 3
   plain.image()
   assert.deepEqual(table, plain.words())
-})
-
-// Review of #1874, #3 (#1867): a placement's word says its pose moved since the last image, for the culling's word (`sceneCullWgsl.ts`):
-// raised as it moves, down again once it stands; never by the first image, nor by waves alone. Red before: never raised.
-test('a placement’s word says whether its pose moved since the last image, not whether its waves did', () => {
-  const { poses, words, image } = crowd(2)
-  const moved = () => [0, 1].map((rank) => words()[rank] >= POSE_MOVED)
-  image()
-  assert.deepEqual(moved(), [false, false], 'the first image')
-  poses[1].x = 2
-  image()
-  assert.deepEqual(moved(), [false, true])
-  image()
-  assert.deepEqual(moved(), [false, false], 'it stands again')
-  const water = seaWriter()
-  water.write()
-  sea.time = 2
-  water.write()
-  assert.equal(new Uint32Array(new Float32Array([water.read(-1)]).buffer)[0], 1, 'its waves alone')
 })

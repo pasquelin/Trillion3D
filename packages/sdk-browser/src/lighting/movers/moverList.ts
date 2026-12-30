@@ -153,6 +153,7 @@ export function moverListRun(rt: WebgpuPagesRuntime, device: GPUDevice): MoverLi
     packDoubles(state.words, 0, rt.run.gate.cam.eye)
     state.words[8] = rt.layout.selectionRoots.length
     state.words[9] = posesAt ?? NO_INDEX
+    state.words[10] = trace?.capacity ?? 0
     device.queue.writeBuffer(state.params, 0, state.words)
   }
   const { next } = state.identity
