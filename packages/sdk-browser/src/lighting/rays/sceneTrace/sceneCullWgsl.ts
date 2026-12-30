@@ -27,6 +27,7 @@ import {
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
 import { worldTableWgsl } from '../../../geometry/dag/worlds/worldTable.ts'
 import { sceneHitVelocityEntry } from './sceneHitVelocityWgsl.ts'
+import { POSE_MOVED } from './sceneTracePoseLayout.ts'
 import { MARGIN } from '../../../geometry/dag/placement/placementTree.ts'
 import { eyeAsSingle } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
@@ -97,6 +98,7 @@ const SC_CONSTS_TEXT = wgslConsts({
   SC_MODE_DISTANCE_OR_ANGLE: SCENE_CULL_MODE.distanceOrSolidAngle,
   SC_UNDRAWN_WORD: SCENE_CULL_UNDRAWN,
   SC_MOVED: SCENE_CULL_MOVED,
+  SC_POSE_MOVED: POSE_MOVED,
   SC_WORDS: SCENE_CULL_WORDS,
   SC_LOW: SCENE_CULL_LOW,
   SC_HIGH: SCENE_CULL_HIGH,
@@ -167,8 +169,10 @@ fn scWorldBox(centre:vec3f,extent:vec3f)->ScPlaced{
  return ScPlaced(0u,placed-grown,placed+grown);
 }
 /** \`SC_MOVED\` where placement \`w\`, its world at the eye \`world\`, moved since the last drawn frame: the previous image drew it at another
- *  (the test of \`placementMotionAtEye\`, at the trace's eye); none where it stands as it was drawn. */
+ *  (the test of \`placementMotionAtEye\`, at the trace's eye), or the pose that deforms it is another than the last image's (\`SC_POSE_MOVED\`);
+ *  none where it stands as it was drawn. */
 fn scMoved(w:u32,world:mat4x4f)->u32{
+ if(stParams.poseWord!=NO_INDEX&&(stCulled[stParams.poseWord+w]&SC_POSE_MOVED)!=0u){return SC_MOVED;}
  let before=previousWorldAtEye(w,stParams.eyeXY,stEyeZ());
  return select(0u,SC_MOVED,any(world[0]!=before[0])||any(world[1]!=before[1])||any(world[2]!=before[2])||any(world[3]!=before[3]));
 }`
@@ -276,7 +280,8 @@ const sceneCullPieces = (copies: boolean) => [
  * Beside whether it is left out, the word of a placement a ray can meet holds whether its pose moved since the last drawn frame
  * (`SCENE_CULL_MOVED`): its world at the eye is not the one the previous image drew it at (`previousWorldAtEye`, the poses the last
  * drawn frame drew, `../../../geometry/dag/previousPoses.ts`) — the test the motion of a placement makes (`placementMotionAtEye`), at the
- * trace's eye, so a placement a ray finds with a speed (`stHitVelocity`) is one the word says moved, and a still one is the same words.
+ * trace's eye, so a placement a ray finds with a speed (`stHitVelocity`) is one the word says moved, and a still one is the same words —, or
+ * its joints or morph targets moved in place (`POSE_MOVED`, `sceneTracePoses.ts`; its waves alone do not: water stays where it lies).
  * A ray that asks it passes the movers by (`ST_SKIP_MOVING`). An object no traced ray meets, or one parked, has no motion told:
  * its word is `SCENE_CULL_UNDRAWN` alone.
  *

@@ -75,3 +75,28 @@ the palette's blend shared with the stage (`geometry/cluster/skinBlendWgsl.ts`) 
 boxes by the pose's reach (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); its hit's normal is
 the deformed triangle's. Such a mesh has no distance field (`fieldTreeOf`): a field built over
 its rest pose would stand where it no longer is.
+
+What an image pays follows what moved, not the crowd:
+
+- the nodes of a tree share sets of what moves them, 256 at most whatever its triangles
+  (`sdk-core/src/lighting/rayTracingDeformationNodes.ts`): a pose measures its reach once a set. Near
+  displacements share a set, rounded up to a power of two, so a box may be larger than its own
+  vertices ask, never smaller;
+- a placement whose record no frame wrote since the last image is not read, and only the blocks of 64
+  words that changed are uploaded (`lighting/rays/sceneTrace/keptPoses.ts`);
+- how far a track moves each joint is measured once, over several images for a long clip; the clip's
+  bounds stand for it meanwhile (`lighting/rays/sceneTrace/trackReaches.ts`).
+
+A pose that moved marks its placement moved for the culling, even where its world stands, so the
+surface cache's probes leave a mesh animated in place out as they do one that travels. Waves alone
+mark nothing.
+
+Its limits, each said once by a diagnostic where it leaves something out:
+
+- the poses take what the binding and the memory budget leave, 64 MiB at most
+  (`lighting/rays/sceneTrace/imagePoses.ts`). Past it the placements farthest from the eye are met at
+  rest (`traced-poses-room`);
+- the deformations of all the meshes share the table of the rays: those past seven eighths of a
+  binding are left out of the rays whole (`traced-deformations-room`), as a mesh past its own budget is;
+- the path tracer holds the waves' phase while the view stands still, so that its samples converge: the
+  water it shows does not move until the view does. Any other setting of the water is taken at once.

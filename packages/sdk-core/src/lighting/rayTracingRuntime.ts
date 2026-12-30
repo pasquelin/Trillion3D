@@ -14,7 +14,11 @@ import {
   type RayTracing,
 } from './rayTracingFile.ts'
 import type { RayTracingTree } from './rayTracingTree.ts'
-import { sceneDeformations, type RayTracingDeformation } from './rayTracingDeformation.ts'
+import {
+  DEFORMATION_HEAD_WORDS,
+  sceneDeformations,
+  type RayTracingDeformation,
+} from './rayTracingDeformation.ts'
 
 /**
  * THE RAY TRACING STRUCTURE OF A SCENE WITH MESHES CUT AT RUN TIME: the file the compiler wrote (`rayTracingFile.ts`), if the
@@ -89,6 +93,19 @@ function grownTables(file: RayTracing | undefined, runtime: readonly RuntimeTree
   nodes.set(own.nodes)
   triangles.set(own.triangles)
   return { own, records, nodes, triangles, corners }
+}
+
+/** The trees of `runtime` that a scene whose table leaves `room` words to their deformations holds (`RayTracing.deformations`, past its word a
+ *  record): every one that does not deform, and of those that do, in their order, each that still fits. The others are left out of the scene
+ *  whole, as a mesh past its own budget is (`RAY_TRACING_DEFORMATION_BUDGET`). */
+export function treesWithin(runtime: readonly RuntimeTree[], room: number) {
+  let left = room
+  return runtime.filter(({ tree: { deformation } }) => {
+    const words = deformation ? DEFORMATION_HEAD_WORDS + deformation.words.length : 0
+    const fits = words <= Math.max(left, 0)
+    if (fits) left -= words
+    return fits
+  })
 }
 
 /** `file` with the records of `runtime` after its own; `file` itself where there are none. None where there is neither. */

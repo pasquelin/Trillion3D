@@ -6,7 +6,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import type { SessionDeformation } from '../../../modules/deformation/engine.ts'
-import { imagePoseRoom, posedRanks, roomedPoses } from './sceneTraceImage.ts'
+import { KIND_SKIN, RECORD_WORD } from '../../../modules/deformation/kit.fixture.ts'
+import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
+import { admittedPoses, imagePoseRoom, posedRanks, roomedPoses } from './imagePoses.ts'
+import { ensureSceneTrace } from './sceneTraceResources.ts'
+import { fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
 /** `count` roots, those of `trees` placing a run-time tree, every read of a root's tree counted. */
 function rootsOf(count: number, trees: readonly number[]) {
@@ -26,6 +31,7 @@ function deformationOf(records: number[], played: number[]) {
     any: true,
     recordRanks: records,
     entryOf: () => -1,
+    rests: () => 0,
     base: 0,
     frame: {
       block: new Float32Array(0),
@@ -33,7 +39,7 @@ function deformationOf(records: number[], played: number[]) {
       bases: new Uint32Array(0),
       reach: new Float64Array(0),
     },
-    tracks: { playing: played.map((rank) => ({ rank })), named: () => undefined, reachOf: () => 0 },
+    tracks: { playing: played.map((rank) => ({ rank })), named: () => undefined },
   } as unknown as SessionDeformation
 }
 
@@ -88,7 +94,12 @@ test('the poses past the room of the table are the farthest from the eye, said o
     layout: { selectionRoots: [at(30), at(10), at(40), at(20)] },
     diag: { engineDiagnostic: (_code: string, _text: string, more: unknown) => said.push(more) },
   } as unknown as WebgpuPagesRuntime
-  const source = { trackOf: () => undefined, poseWords: () => 100, writePose: () => -1 }
+  const source = {
+    trackOf: () => undefined,
+    markOf: () => undefined,
+    poseWords: () => 100,
+    writePose: () => -1,
+  }
   assert.deepEqual(roomedPoses(rt, [0, 1, 2, 3], source), { ranks: [1, 3], room: 200 })
   assert.deepEqual(roomedPoses(rt, [0, 2], source), { ranks: [0, 2], room: 200 })
   roomedPoses(rt, [0, 1, 2, 3], source)
@@ -114,4 +125,86 @@ test('the poses past the room of the table are the farthest from the eye, said o
   elements[12] = 100
   assert.deepEqual(drawnAt(66, main, 7.6), [0, 1])
   assert.deepEqual(drawnAt(67, main, 7.6), [1, 3], 'what moved is seen now and then')
+})
+
+// Review of #1874, #8 (#1867): a placement let go for good, or parked by a class move, kept its pose and its room. Red before: both listed.
+test('a placement let go for good or parked has no pose; drawn again, it has', () => {
+  const roots: { rayTracing: object; left?: true; retired?: boolean }[] = [0, 1, 2].map(() => ({
+    rayTracing: {},
+  }))
+  const layout = { selectionRoots: roots, ranksEpoch: 0, rootsLeft: 0 }
+  const deformation = Object.assign(deformationOf([0, 1], [2]), { rests: () => 0 })
+  const ranks = () => posedRanks({ layout } as never, deformation)
+  assert.deepEqual(ranks(), [0, 1, 2])
+  roots[1].left = true
+  layout.rootsLeft++
+  assert.deepEqual(ranks(), [0, 2])
+  roots[0].retired = true
+  Object.assign(deformation, { rests: () => 1 })
+  assert.deepEqual(ranks(), [2])
+  roots[0].retired = false
+  Object.assign(deformation, { rests: () => 2 })
+  assert.deepEqual(ranks(), [0, 2])
+})
+
+// Review of #1874, #6 (#1867): the poses' room was asked of the binding alone, so a crowd whose poses the memory budget had no room for had
+// the whole trace refused: no ray in the scene. As many as the budget leaves, the nearest first; none, and the trace stands all the same.
+// Red before: the trace refused.
+test('a crowd whose poses the memory budget has no room for keeps the rays: the nearest are posed', (t) => {
+  const { device } = fakeDevice()
+  const budget = { bytes: 0 }
+  installGpuDeviceLedger(device, { limit: () => budget.bytes })
+  const roots = Array.from({ length: 64 }, (_, rank) => ({
+    rayTracing: {},
+    world: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 64 - rank, 0, 0, 1] },
+  }))
+  const words = 1000
+  const at = Uint32Array.from(roots, (_, rank) => 1 + rank * words)
+  const block = new Float32Array(64 * words + 1)
+  const head = new Uint32Array(block.buffer)
+  // Each record skinned by eighty joints (`RECORD_WORD`): some thousand words a pose.
+  for (const first of at) head.set([KIND_SKIN, 0], first - 1 + RECORD_WORD.kinds)
+  for (const first of at) head[first - 1 + RECORD_WORD.joints] = 80
+  const deformation = Object.assign(
+    deformationOf(
+      roots.map((_, rank) => rank),
+      [],
+    ),
+    { rests: () => 0, entryOf: (rank: number) => rank },
+  )
+  Object.assign(deformation.frame, { block, words: head, bases: at, marks: new Float64Array(64) })
+  for (const root of roots)
+    Object.assign(root.rayTracing, {
+      deformation: { sets: 1, nodeSets: new Uint32Array([1, 0, 0, 0]), balls: new Float32Array(4) },
+    })
+  const rt = {
+    gpu: { device },
+    context: { rayTracingFile: 'read' },
+    vis: { deformation, drawsCopies: false },
+    run: { frame: 1, gate: { cam: { eye: [0, 0, 0] } } },
+    layout: { selectionRoots: roots, ranksEpoch: 0, rootsLeft: 0 },
+    diag: { engineDiagnostic: () => {} },
+  } as unknown as WebgpuPagesRuntime
+  const file = fileOf()
+  const traceOf = () => {
+    const poses = admittedPoses(rt, undefined, device, file)!
+    const { sceneTrace } = ensureSceneTrace(
+      undefined,
+      device,
+      file,
+      roots.length,
+      undefined,
+      testHold(t),
+      false,
+      poses.room,
+    )
+    return { poses, sceneTrace }
+  }
+  assert.ok(imagePoseRoom(rt) > 32 * words, 'the crowd asks some 64 000 words')
+  budget.bytes = 100_000
+  const few = traceOf()
+  assert.ok(few.sceneTrace, 'the rays stand')
+  assert.ok(few.poses.ranks.length > 0 && few.poses.ranks.length < 32)
+  assert.equal(few.poses.ranks.at(-1), 63, 'the nearest to the eye among them')
+  few.sceneTrace.dispose()
 })

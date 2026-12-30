@@ -127,9 +127,6 @@ export function createBankedRoots(
       listed = false
       return gone
     },
-    /** How far the pages of root `rank` reach past their rest boxes this frame (`BankedRoot.reach`), 0 for a root that plays no
-     *  track. */
-    reachOf: (rank: number) => byRank[rank]?.reach ?? 0,
     /** The track root `rank` plays this frame, `poseMark` another once it is posed otherwise; none while it plays none. */
     trackOf(rank: number) {
       const reads = byRank[rank]?.reads ?? OWN

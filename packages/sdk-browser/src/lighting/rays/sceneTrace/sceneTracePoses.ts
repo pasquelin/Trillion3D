@@ -1,37 +1,35 @@
 import { PALETTE_FLOATS } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { writeRanges, type RangeTarget } from '../../../geometry/dag/runWrites.ts'
+import {
+  keepPose,
+  keepWaves,
+  POSE_DIFFERS,
+  poseStands,
+  type KeptPose,
+  type PoseWritten,
+} from './keptPoses.ts'
+import { copyPalettes, notePalette } from './paletteCopies.ts'
 import type { PosedRoot, PoseSource } from './poseSource.ts'
-import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
-import { POSE_AT, POSE_WORLD_FLOATS, poseWavesAt } from './sceneTracePoseLayout.ts'
-import { trackReaches, type TrackReaches } from './trackReaches.ts'
-import { jointReaches, writeNodeReaches } from './sceneTraceReaches.ts'
+import { POSE_AT, POSE_MOVED, POSE_PLACE } from './sceneTracePoseLayout.ts'
+import { allowTrackKeys, trackReaches } from './trackReaches.ts'
+
 /**
  * THE POSES OF THE PLACEMENTS A POSE MOVES IN THE SCENE TRACE'S TABLE (#1867), from `stParams.poseWord`: a word for each placement the
  * table has room for — where its pose lies from `poseWord`, zero for a placement that has none: its tree neither deforms nor is carried
- * by waves, or it draws at rest —, then the poses, each image's, end to end, laid out as `sceneTracePoseLayout.ts` says: the head
- * (`POSE_AT`), the palette and the morph weights of the record its rows read this frame (`../../../modules/deformation/tracedPoses.ts`
+ * by waves, or it draws at rest —, with whether the pose moved since the last image (`POSE_MOVED`), then the poses, each image's, end to
+ * end, laid out as `sceneTracePoseLayout.ts` says: the head (`POSE_AT`), the palette and the morph weights of the record its rows read this frame (`../../../modules/deformation/tracedPoses.ts`
  * writes them), the world, its inverse and the waves for a record the waves move, then, for a tree that deforms, how far the pose moves
- * the triangles under each of its nodes (a float a node, `sceneTraceReaches.ts`), which the walk grows each box by (`stNodeReach`).
- * Written each image for the placements that may have a pose alone (`posedRanks`): their words only when they changed, the poses in one
- * write where one changed; the palette of a placement that plays a track of an animation bank, which the GPU's bank pass poses into the
- * float pool, copied from there on the GPU (`copyPoses`), after that pass.
+ * the triangles under the nodes of each of its sets (a float a set, `sceneTraceReaches.ts`), which the walk grows each box by (`stNodeReach`). The palette of a placement that plays a track of an animation bank, which the GPU's bank pass poses into the
+ * float pool, is copied from there on the GPU (`copyPoses`), after that pass.
  *
- * The cost law of the nodes' reaches: measured where a placement's pose differs from the one it wrote last, kept otherwise
- * (`keepReaches`). A placement at rest reads none of its nodes' sets and writes nothing to the GPU, whatever its nodes; one that moves
- * reads its sets once, and its pose's words twice (written, then compared).
+ * The cost law: an image reads the placements that may have a pose alone (`posedRanks`). One whose record is the one it was written from
+ * (`PoseSource.markOf`) reads no word of it, measures nothing and sends nothing to the GPU, whatever the crowd beside it; one that
+ * moves measures its joints and the sets its nodes share (`NODE_SETS_MOST` at most, whatever its triangles), and sends its own pose (`POSE_BLOCK`).
  */
 
-/** A placement's pose as written last (`posesWriter`): its tree's sets, whether the GPU poses its palette, where it lay among the poses,
- *  its words then its nodes' reaches, and the image it was written for. */
-type KeptPose = {
-  sets: Uint32Array | undefined
-  gpu: boolean
-  /** How far the track it plays carries each joint, and the mark it was posed at. */
-  track: TrackReaches | undefined
-  poseMark: number
-  at: number
-  words: Uint32Array
-  image: number
-}
+/** The words the poses are sent by: a pose that moved sends the blocks it lies in, joined to the next ones as every table's are (`writeRanges`). */
+const POSE_BLOCK = 64
 
 /** The marks the writers give their poses (`posesWriter`.`revision`), one count for all: a writer made again never gives one given before. */
 let marks = 0
@@ -47,150 +45,106 @@ type PosesHeld = {
   readonly poses: Uint32Array<ArrayBuffer>
   readonly floats: Float32Array
   readonly copies: Uint32Array
+  /** The blocks of the poses (`POSE_BLOCK`) that differ from what the table holds, increasing. */
+  readonly blocks: Int32Array
   /** Each posed placement's pose as written last, by rank. */
   readonly kept: Map<number, KeptPose>
-  /** The joints' reaches of the pose measured last (`jointReaches`), grown as a pose needs. */
-  reaches: Float32Array
   copied: number
+  blocked: number
   used: number
-  /** The images written, and whether a pose of this one differs from what the table holds. */
+  /** The images written, and the most a pose of this one differs from the last by (`POSE_DIFFERS`). */
   image: number
-  changed: boolean
-  /** Whether something of this one other than its waves is another. */
-  stirred: boolean
-  /** Whether a track's palette of this one is another. */
-  played: boolean
+  differs: number
   /** Whether the waves stay those written last (`posesWriter`.`write`). */
   holdWaves: boolean
   /** The ranks whose word the index holds, as written last. */
   ranks: readonly number[]
 }
 
-/** Whether the `count` words of `poses` from `at` are `kept`'s first. */
-function sameWords(poses: Uint32Array, at: number, kept: Uint32Array, count: number) {
-  for (let k = 0; k < count; k++) if (poses[at + k] !== kept[k]) return false
-  return true
+/** Lists the blocks the `count` words of the poses from `from` lie in: the poses come one after the other. */
+function listBlocks(held: PosesHeld, from: number, count: number) {
+  const { blocks } = held
+  const last = Math.floor((from + count - 1) / POSE_BLOCK)
+  const listed = held.blocked ? blocks[held.blocked - 1] : -1
+  for (let k = Math.max(Math.floor(from / POSE_BLOCK), listed + 1); k <= last; k++)
+    blocks[held.blocked++] = k
 }
 
-/** Whether the pose of `words` words of `poses` at `at` differs from `last` past its waves and how far it
- *  reaches, which they are a part of: what else it reaches by, its palette and its weights, is among the words compared. */
-function stirs(poses: Uint32Array, at: number, last: Uint32Array, words: number) {
-  const waves = words - poses[at + POSE_AT.waves] * WAVE_FLOATS
-  for (let k = 0; k < waves; k++)
-    if (k !== POSE_AT.waveReach && k !== POSE_AT.reach && poses[at + k] !== last[k]) return true
-  return false
-}
+type PosedDeformation = NonNullable<PosedRoot['rayTracing']>['deformation']
 
-/**
- * The nodes' reaches of the pose of placement `rank` just written at `used` (`words` words, `nodes` nodes, `gpu` where the GPU poses its
- * palette), its tree deforming by `deformation` or not at all: measured only where the pose differs from the one written last
- * (`KeptPose`) — a placement at rest reads no set —, else copied from it where the pose moved among the poses. Notes whether the table
- * is to be written again (`PosesHeld.changed`).
- */
-function keepReaches(
+/** Keeps the pose `pose` a source just wrote at `held.used`, its blocks listed where the table is to hold it anew (`keepPose`). */
+function layPose(
   held: PosesHeld,
   rank: number,
-  deformation: NonNullable<PosedRoot['rayTracing']>['deformation'],
-  shape: { used: number; words: number; nodes: number; gpu: boolean },
-  track: TrackReaches | undefined,
+  deformation: PosedDeformation,
+  pose: Pick<PoseWritten, 'words' | 'sets' | 'gpu' | 'track' | 'mark'>,
 ) {
-  const { poses, floats } = held,
-    { used, words, nodes, gpu } = shape
-  const sets = deformation?.nodeSets
-  let kept = held.kept.get(rank)
-  const alike =
-    kept?.sets === sets &&
-    kept?.gpu === gpu &&
-    kept?.track === track &&
-    kept?.words.length === words + nodes
-  const same = alike && sameWords(poses, used, kept!.words, words)
-  held.stirred ||= !alike || (!same && stirs(poses, used, kept!.words, words))
-  if (kept && same) {
-    if (kept.at !== used) poses.set(kept.words.subarray(words), used + words)
-  } else {
-    if (deformation) {
-      // A palette the GPU poses is not known here: its nodes reach as far as its track carries their joints.
-      const reaches = gpu
-        ? track?.joints
-        : (held.reaches = jointReaches(floats, used, deformation.balls, held.reaches))
-      writeNodeReaches(floats, used, used + words, nodes, deformation.nodeSets, reaches)
-    }
-    if (kept?.words.length !== words + nodes) {
-      kept = {
-        sets,
-        gpu,
-        track,
-        poseMark: Number.NaN,
-        at: -1,
-        words: new Uint32Array(words + nodes),
-        image: 0,
-      }
-      held.kept.set(rank, kept)
-    }
-    kept.sets = sets
-    kept.gpu = gpu
-    kept.track = track
-    kept.words.set(poses.subarray(used, used + words + nodes))
-  }
-  held.changed ||= !same || kept.at !== used
-  kept.at = used
+  const { poses, floats, used, image } = held,
+    { words, sets } = pose
+  poses[used + POSE_AT.sets] = sets ? words : 0
+  // A palette the GPU poses is copied over its place (`notePalette`): zeros there, so that the pose written again reads the same.
+  const palette = used + POSE_AT.palette
+  if (pose.gpu) poses.fill(0, palette, palette + poses[used + POSE_AT.joints] * PALETTE_FLOATS)
+  const holds = held.holdWaves && poses[used + POSE_AT.waves] > 0
+  if (holds) keepWaves(held.kept.get(rank)?.words, poses, used)
+  // Waves held are not the record's.
+  const mark = holds ? undefined : pose.mark
+  const kept = keepPose(held.kept, rank, deformation, { ...pose, poses, floats, used, image, mark })
+  if (kept.written) listBlocks(held, used, words + sets)
+  return kept
+}
+
+/** The pose of the placement `rank`, `words` words long and its tree deforming by `deformation`, written after the poses `held` holds:
+ *  nothing but its place where it stands. Returns what it differs from the last by, and where the GPU poses its palette, negative
+ *  where the CPU does. */
+function placePose(
+  held: PosesHeld,
+  rank: number,
+  deformation: PosedDeformation,
+  words: number,
+  source: PoseSource,
+) {
+  const { poses, floats, used } = held,
+    sets = deformation?.sets ?? 0
+  const mark = source.markOf(rank),
+    last = held.kept.get(rank)
+  const laid = poseStands(last, mark, deformation?.nodeSets, words + sets, used)
+  // A pose that stands lies among the poses already; a track's tells where the pool holds its palette all the same: the pool may move.
+  const from = laid && !last!.gpu ? -1 : source.writePose(rank, !!deformation, poses, floats, used)
+  const gpu = from >= 0,
+    played = gpu ? source.trackOf(rank) : undefined,
+    track = played && deformation && trackReaches(played, deformation.balls)
+  if (track) floats[used + POSE_AT.reach] = track.most
+  const { differs, last: kept } =
+    laid && last!.track === track
+      ? { differs: POSE_DIFFERS.none, last: last! }
+      : layPose(held, rank, deformation, { words, sets, gpu, track, mark })
   kept.image = held.image
+  if (!played || kept.poseMark === played.poseMark) return { differs, from }
+  kept.poseMark = played.poseMark
+  return { differs: POSE_DIFFERS.stirred, from }
 }
 
-/** Puts back in the pose of placement `rank` at `used` the waves it was written with last, and their reach: not its world. */
-function keepWaves({ kept, poses }: PosesHeld, rank: number, used: number) {
-  const last = kept.get(rank)?.words
-  if (!last || !poses[used + POSE_AT.waves]) return
-  for (const count of [POSE_AT.joints, POSE_AT.targets, POSE_AT.waves])
-    if (last[count] !== poses[used + count]) return
-  const { joints, targets, waves } = POSE_AT
-  const from = poseWavesAt(last[joints], last[targets]) + POSE_WORLD_FLOATS
-  poses.set(last.subarray(from, from + last[waves] * WAVE_FLOATS), used + from)
-  poses[used + POSE_AT.waveReach] = last[POSE_AT.waveReach]
-  // Its whole reach holds theirs, never less than where they were held: positive floats, in the order of their words.
-  poses[used + POSE_AT.reach] = Math.max(poses[used + POSE_AT.reach], last[POSE_AT.reach])
-}
-
-/** The pose of the placement `rank`, whose run-time tree is `tree`, written after the poses `held` holds, its palette's copy noted
- *  where the GPU poses it. */
+/** The pose of the placement `rank`, whose run-time tree is given, its word in the index and its palette's copy noted where the GPU
+ *  poses it. */
 function poseOf(
   held: PosesHeld,
   rank: number,
-  tree: NonNullable<PosedRoot['rayTracing']>,
+  { deformation }: NonNullable<PosedRoot['rayTracing']>,
   source: PoseSource,
 ) {
-  const { poses, floats, copies, used, room } = held
-  const { deformation } = tree
+  const { used, room } = held
   const words = source.poseWords(rank, !!deformation)
   if (!words) return
-  const nodes = deformation?.nodes ?? 0
-  if (used + words + nodes > room)
-    throw new Error(`scene trace poses: past the room of ${room} words`)
-  held.index[rank] = held.placements + used
-  const from = source.writePose(rank, !!deformation, poses, floats, used)
-  poses[used + POSE_AT.nodes] = nodes ? words : 0
-  const gpu = from >= 0
-  const played = gpu ? source.trackOf(rank) : undefined
-  const track = played && deformation && trackReaches(played, deformation.balls)
-  if (track) floats[used + POSE_AT.reach] = track.most
-  // A palette the GPU poses is copied over its place (`copy`): zeros there, so that the pose written again reads the same.
-  const palette = used + POSE_AT.palette
-  if (gpu) poses.fill(0, palette, palette + poses[used + POSE_AT.joints] * PALETTE_FLOATS)
-  if (held.holdWaves) keepWaves(held, rank, used)
-  keepReaches(held, rank, deformation, { used, words, nodes, gpu }, track)
-  const kept = held.kept.get(rank)!
-  if (played && kept.poseMark !== played.poseMark) {
-    held.played = true
-    kept.poseMark = played.poseMark
-  }
-  if (gpu) {
-    const k = 3 * held.copied++
-    copies[k] = from
-    copies[k + 1] = held.at + held.placements + palette
-    // The palette alone: the weights after it are the CPU's.
-    copies[k + 2] = poses[used + POSE_AT.joints] * PALETTE_FLOATS
-  }
-  held.used += words + nodes
+  const end = used + words + (deformation?.sets ?? 0)
+  if (end > room) throw new Error(`scene trace poses: past the room of ${room} words`)
+  const { differs, from } = placePose(held, rank, deformation, words, source)
+  held.used = end
+  held.differs = Math.max(held.differs, differs)
+  // The first image has none before it: nothing moved.
+  const moved = differs === POSE_DIFFERS.stirred && held.image > 1
+  held.index[rank] = held.placements + used + (moved ? POSE_MOVED : 0)
+  if (from >= 0) notePalette(held, used, from)
 }
 
 /** The poses kept of the placements `held` wrote last that this image did not write: let go. */
@@ -199,8 +153,7 @@ function forget(held: PosesHeld) {
     if (held.kept.get(rank)?.image !== held.image) held.kept.delete(rank)
 }
 
-/** Lays this image's poses of the roots `ranks` names of `roots` from `source` into what `held` holds, reading no other root: whether
- *  a placement's word changed since it was written last. */
+/** Lays this image's poses of the roots `ranks` names of `roots` from `source` into what `held` holds, reading no other root. */
 function layPoses(
   held: PosesHeld,
   roots: readonly PosedRoot[],
@@ -208,38 +161,32 @@ function layPoses(
   source: PoseSource,
 ) {
   // Only the placements that may have a pose are read: the words of those named last are taken back first.
-  const { index, written } = held
-  for (const rank of held.ranks) index[rank] = 0
-  held.used = held.copied = 0
+  for (const rank of held.ranks) held.index[rank] = 0
+  held.used = held.copied = held.blocked = 0
   held.image++
-  held.changed = held.played = held.stirred = false
+  held.differs = POSE_DIFFERS.none
+  allowTrackKeys()
   for (const rank of ranks) {
     const tree = roots[rank]?.rayTracing
     if (tree) poseOf(held, rank, tree, source)
   }
-  let moved = false
-  for (const rank of held.ranks) moved ||= index[rank] !== written[rank]
-  for (const rank of ranks) moved ||= index[rank] !== written[rank]
   forget(held)
-  held.ranks = ranks
-  return moved
 }
 
-/** Copies on `encoder` the palettes the GPU posed into the float pool `pool` into their poses in `table`, as many as `held` noted last. */
-function copyPalettes(
-  { copies, copied }: PosesHeld,
-  table: GPUBuffer,
-  encoder: GPUCommandEncoder,
-  pool: GPUBuffer,
-) {
-  for (let k = 0; k < copied; k++)
-    encoder.copyBufferToBuffer(
-      pool,
-      copies[3 * k] * 4,
-      table,
-      copies[3 * k + 1] * 4,
-      copies[3 * k + 2] * 4,
-    )
+/** The placements' words that differ from the table's, among those of `held`'s last ranks and of `ranks`: the first and the last of them, and
+ *  whether one places another pose, or none, where it only says otherwise whether it moved. */
+function changedWords({ index, written, ranks: before }: PosesHeld, ranks: readonly number[]) {
+  let first = Infinity,
+    last = -1,
+    placed = false
+  for (const list of [before, ranks])
+    for (const rank of list) {
+      if (index[rank] === written[rank]) continue
+      first = Math.min(first, rank)
+      last = Math.max(last, rank)
+      placed ||= (index[rank] & POSE_PLACE) !== (written[rank] & POSE_PLACE)
+    }
+  return { first, last, placed }
 }
 
 /** What a writer of `room` words of poses after `placements` words at `at` holds before its first image. */
@@ -254,16 +201,15 @@ function newHeld(at: number, placements: number, room: number): PosesHeld {
     index: new Uint32Array(placements),
     written: new Uint32Array(placements),
     copies: new Uint32Array(3 * placements),
+    blocks: new Int32Array(ceilDiv(room, POSE_BLOCK)),
     kept: new Map(),
     copied: 0,
+    blocked: 0,
     used: 0,
     image: 0,
-    changed: false,
-    stirred: false,
-    played: false,
+    differs: POSE_DIFFERS.none,
     holdWaves: false,
     ranks: [],
-    reaches: new Float32Array(0),
   }
 }
 
@@ -283,12 +229,22 @@ export function posesWriter(
   const held = newHeld(at, placements, room)
   let revision = 0,
     stirred = 0
+  // The last block ends with the room.
+  const send: RangeTarget = (offset, data, from, size) =>
+    device.queue.writeBuffer(
+      table,
+      (at + placements) * 4 + offset,
+      data,
+      from,
+      Math.min(size, room * 4 - offset),
+    )
   return {
     /** Another number once a pose of the table is another. */
     revision: () => revision,
     /** Another number once one is another by more than its waves. */
     stirred: () => stirred,
-    /** Writes the poses (the header); where `holdWaves`, a placement written before keeps the waves it had, at its place of this image. */
+    /** Writes the poses (the header); where `holdWaves`, a placement written before keeps the waves it had, at its place of this image,
+     *  until the water's settings change. */
     write(
       roots: readonly PosedRoot[],
       ranks: readonly number[],
@@ -300,18 +256,21 @@ export function posesWriter(
         throw new Error(
           `scene trace poses: ${roots.length} placements past the room for ${placements}`,
         )
-      const { index, written } = held
+      const { index, written, poses, blocks } = held
+      layPoses(held, roots, ranks, source)
+      const { first, last, placed } = changedWords(held, ranks)
+      held.ranks = ranks
+      if (placed || held.differs >= POSE_DIFFERS.waves) revision = ++marks
+      if (placed || held.differs === POSE_DIFFERS.stirred) stirred = revision
       // The table starts zeroed: a table of rigid placements alone is never written.
-      const listed = layPoses(held, roots, ranks, source)
-      if (listed || held.changed || held.played) revision = ++marks
-      if (listed || held.stirred || held.played) stirred = revision
-      if (listed) {
-        device.queue.writeBuffer(table, at * 4, index)
-        written.set(index)
+      if (last >= 0) {
+        device.queue.writeBuffer(table, (at + first) * 4, index, first, last + 1 - first)
+        written.set(index.subarray(first, last + 1), first)
       }
-      // The poses only where one differs from what the table holds: a scene at rest writes none.
-      if (held.changed)
-        device.queue.writeBuffer(table, (at + placements) * 4, held.poses, 0, held.used)
+      if (held.blocked)
+        writeRanges(send, blocks, held.blocked, {
+          ...{ data: poses, sourceBase: 0, targetBase: 0, stride: POSE_BLOCK },
+        })
     },
     copy: (encoder: GPUCommandEncoder, pool: GPUBuffer) => copyPalettes(held, table, encoder, pool),
   }
