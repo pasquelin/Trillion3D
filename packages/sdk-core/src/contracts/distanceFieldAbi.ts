@@ -37,6 +37,7 @@ import {
   ruleFields,
   rulesOf,
 } from './settingRules.ts'
+import { FIELD_MAX_RADIUS } from './worldFieldOptions.ts'
 
 /** The length unit per metre: centimetres, which the density and the resolution
  *  scale are written in. */
@@ -59,10 +60,6 @@ export const DISTANCE_FIELD_MAX_INDIRECTION = 1024
  *  axis would lose a long mesh's thin parts), about the finest clipmap voxel of the global field
  *  (50 m over 128 voxels). */
 export const DISTANCE_FIELD_TILE_VOXEL = 40
-/** The largest bounding radius, in centimetres, of what the fields' scene places by default: the
- *  runtime leaves a larger placement out (`meshFieldMaxObjectRadius`), so the compiler builds no
- *  field for a larger HLOD cell (`distanceFieldMaxCellRadius`). */
-export const FIELD_MAX_RADIUS = 100000
 /** The product holding every mesh's field, and the manifest's section naming it. */
 export const DISTANCE_FIELD_FILE = 'distanceFields.bin'
 /** The first four bytes of `distanceFields.bin`: `T3DF` read as a little-endian `u32`. */

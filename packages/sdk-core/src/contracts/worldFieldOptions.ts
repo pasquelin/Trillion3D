@@ -10,7 +10,11 @@ import {
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
-import { FIELD_MAX_RADIUS } from './distanceFieldAbi.ts'
+
+/** The largest bounding radius, in centimetres, of what the fields' scene places by default: the
+ *  runtime leaves a larger placement out (`meshFieldMaxObjectRadius`), so the compiler builds no
+ *  field for a larger HLOD cell (`distanceFieldMaxCellRadius`). */
+export const FIELD_MAX_RADIUS = 100000
 
 /**
  * The world field's run-time settings, as `./settingRules.ts` says: the clipmaps that
