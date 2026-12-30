@@ -20,6 +20,7 @@ import { onlyWater, onlyWaterFar, waterRect } from '../../water/engine.ts'
  * A water put back in view at once, by a page that had removed it, starts its cells anew too.
  */
 const REST_CELLS = 8
+const restMargin = (v: TranslucentBounceValues) => REST_CELLS * v.translucentBounceGridPixelSize
 
 const RECT = new Float64Array(4)
 
@@ -34,7 +35,8 @@ const cellsAbout = (v: TranslucentBounceValues) =>
   (v.translucentBounceSpatialFilter ? v.translucentBounceSpatialFilterSampleCount : 0) +
   (v.translucentBounceTemporalReprojection ? HISTORY_CELLS : 0)
 
-/** The cells this image makes, into `out`: those about the water (`cellsAbout`) where the water alone reads them, at least one on each axis; else all of
+/** The cells this image makes, into `out`: those about the water (`cellsAbout`) where the water alone reads them, none for one far enough from the image for the
+ *  volume to rest (`REST_CELLS`), at least one on each axis; else all of
  *  `grid`. The water's own cells keep their history: a point of it lay in these cells at the image before too. */
 export function cellsRead(
   out: CellWindow,
@@ -43,7 +45,7 @@ export function cellsRead(
   grid: Pick<TranslucentBounceGrid, 'x' | 'y'>,
 ) {
   const alone = !readBesideBlends(rt) && onlyWater(rt),
-    rect = alone ? waterRect(RECT, rt) : undefined,
+    rect = alone ? waterRect(RECT, rt, restMargin(v)) : undefined,
     about = cellsAbout(v)
   for (let axis = 0; axis < 2; axis++) {
     // A surface reads the grid by its place in the image: a cell is the share of it the grid cuts, not a whole number of pixels.
@@ -65,4 +67,4 @@ export const cellsHeld = ({ window, past }: Record<'window' | 'past', CellWindow
 
 /** Whether the volume, wanted (`wanted`), rests this image: the same answer all through it. */
 export const volumeRests = (rt: WebgpuPagesRuntime, v: TranslucentBounceValues) =>
-  !readBesideBlends(rt) && onlyWaterFar(rt, REST_CELLS * v.translucentBounceGridPixelSize)
+  !readBesideBlends(rt) && onlyWaterFar(rt, restMargin(v))
