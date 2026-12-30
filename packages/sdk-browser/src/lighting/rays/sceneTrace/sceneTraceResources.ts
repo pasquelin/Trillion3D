@@ -550,7 +550,7 @@ const placementsCulled = (
   { params, table }: ReturnType<typeof allocate>,
   placed: ReturnType<typeof placementTable>,
   shape: TableShape,
-  blocks: number,
+  blocks: () => number,
 ) => {
   const groups = createCullGroups()
   return (
@@ -566,7 +566,7 @@ const placementsCulled = (
       groups,
       { params, table, views, previous },
       placed.placements,
-      blocks,
+      blocks(),
       gate,
       fades && shape.copies > 0,
       placed.moved,
@@ -603,6 +603,8 @@ function makeSceneTrace(
   uploadFile(device, file, buffers, at)
   const placed = placementTable(device, file, table, shape),
     write = paramsWriter(device, params, file, { ...at, cells: shape.cells })
+  /** Whether the cut the parameters were last written for has a placement tree: the boxes of its blocks are made then alone. */
+  let treed = false
   return {
     /** The placements the table has room for. */
     capacity: shape.placements,
@@ -627,9 +629,10 @@ function makeSceneTrace(
     /** Writes the parameters of a trace from `view` (`SceneTraceView`), over the placements last
      *  synced: not again where they are the words last written. */
     writeParams(view: SceneTraceView) {
+      treed = view.treeRoot !== NO_INDEX
       write(view, placed.placements, placed.worlds)
     },
-    cullPlacements: placementsCulled(device, buffers, placed, shape, at.blocks),
+    cullPlacements: placementsCulled(device, buffers, placed, shape, () => (treed ? at.blocks : 0)),
   }
 }
 

@@ -382,21 +382,28 @@ function resetOwnLists(encoder: GPUCommandEncoder, run: TraceRun) {
     resetListIn(reflection.device, encoder, reflection.closureSides!.sides[at]!.grids.pending)
 }
 
+/** The kernels the rays of the list sent whole run, in their order: that of the rays to the sun only where a hit may cast one (`TracedScene.sunCast`). */
+export const sceneKernels = ({
+  stage,
+  sunCast,
+}: {
+  stage: Pick<HardwareStage, 'hit' | 'sun' | 'pipeline'>
+  sunCast: boolean
+}): readonly GPUComputePipeline[] =>
+  sunCast ? [stage.hit(), stage.sun(), stage.pipeline()] : [stage.hit(), stage.pipeline()]
+
 /** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, that of the ones their hits cast to the sun, then the answer from the triangles they met (each dispatch sees the writes of the one before), the groups those of the surface `hit` and `answer` name, the pipelines `kernels` the rays sent whole's, or a round of the own rays' (`dispatchOwnRays`). */
 function dispatchHardwareScene(
   pass: GPUComputePassEncoder,
   traced: {
     stage: HardwareStage
     groups: { maskedScene: GPUBindGroup; scene: GPUBindGroup }
+    sunCast: boolean
   },
   hit: GPUBindGroup,
   answer: GPUBindGroup,
   over: GPUBuffer,
-  kernels: readonly GPUComputePipeline[] = [
-    traced.stage.hit(),
-    traced.stage.sun(),
-    traced.stage.pipeline(),
-  ],
+  kernels = sceneKernels(traced),
 ) {
   pass.setBindGroup(0, hit)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.maskedScene)
@@ -416,6 +423,8 @@ type Kernel = (typeof KERNELS)[number]
 interface TracedScene {
   stage: HardwareStage
   groups: ReturnType<typeof hardwareTraceGroups>
+  /** Whether a hit may cast a ray to the sun (`TraceInputs.sunCast`), none where the hits are lit again: the pass of those rays runs then alone. */
+  sunCast: boolean
 }
 
 /** One image's trace as its passes read it (`encodeReflectionTrace`). */
@@ -463,6 +472,7 @@ function tracedSceneOf(
   rays: NonNullable<TraceInputs['rays']>,
   hardware: HardwareStage,
   grid: readonly [number, number],
+  lit: boolean,
 ) {
   tracedScene.stage = hardware
   tracedScene.groups = hardwareTraceGroups(
@@ -473,6 +483,7 @@ function tracedSceneOf(
     hardware.lit,
     grid,
   )
+  tracedScene.sunCast = !!inputs.sunCast && !lit
   return tracedScene
 }
 
@@ -755,7 +766,7 @@ export function encodeReflectionTrace(
   run.groups = traceGroups(reflection, stages, stages.layouts, inputs)
   run.traced =
     hardware && inputs.rays
-      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid)
+      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid, !!lit)
       : undefined
   run.own = own
   reflection.trace.parity ^= 1

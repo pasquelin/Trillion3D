@@ -115,7 +115,9 @@ fn reflectionSceneSunStore(P:vec3f,N:vec3f,R:vec3f,begin:f32,coord:vec2u,firstPe
  let far=reflectionHits[at+1u];
  let ray=reflectionSceneRayOf(P,N,R,begin,firstPerson);
  let met=stTrace(reflectionSunRay(ray.origin-view.display.yzw+R*bitcast<f32>(far),octDecode(unpack2x16snorm(reflectionHits[at+2u]))));
- reflectionHits[at]=select(record,record&~${REFLECTION_HIT_SUN}u,met.hit||!stComplete)|${REFLECTION_HIT_SUN_KNOWN}u;
+ // The steps of this walk over the mirror ray's own.
+ let steps=min(((record&${REFLECTION_HIT_STEPS_MASK}u)>>REFLECTION_HIT_STEPS_SHIFT)+stSteps,${REFLECTION_HIT_STEPS_MASK}u>>REFLECTION_HIT_STEPS_SHIFT);
+ reflectionHits[at]=(select(record,record&~${REFLECTION_HIT_SUN}u,met.hit||!stComplete)&~(${REFLECTION_HIT_STEPS_MASK & ~1}u))|(steps<<REFLECTION_HIT_STEPS_SHIFT)|${REFLECTION_HIT_SUN_KNOWN}u;
 }
 /** The trace of the ray of grid texel coord (the kernel traceSceneHit): the triangle it meets kept in the hits' buffer, its walk whole — every ray
  *  given to the triangles is theirs alone to answer (\`reflectionTrianglesWhole\`, \`trace/trace.ts\`). A ray that has nothing to trace keeps no hit. */

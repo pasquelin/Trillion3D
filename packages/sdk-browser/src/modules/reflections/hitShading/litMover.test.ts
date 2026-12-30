@@ -25,9 +25,20 @@ const FOUND = 1 | (9 << 1)
 const RECORD = 3
 const marks = (...bits: number[]) => bits.reduce((word, bit) => (word | bit) >>> 0, FOUND)
 
+/** The distance a record keeps of one at `distance`, its last six bits those of an image: as far past it as they can put it. */
+function stampedAt(distance: number) {
+  const word = new Uint32Array(1),
+    float = new Float32Array(word.buffer)
+  float[0] = distance
+  word[0] = (word[0]! & ~63) >>> 0
+  const kept = float[0]
+  word[0] |= 63
+  return float[0] - Math.fround(distance) > Math.fround(distance) - kept ? float[0] : kept
+}
+
 /** What the triangles' answer of `program` tells of a hit 2.5 m along a ray — a mover's or not —, the first word of the hit's record after it and
  *  the coordinates whose record it took: a hit the screen shows moving where `screen`, one in a mover's box where `box`. */
-function answered(program: string, moves: { screen?: boolean; box?: boolean }) {
+function answered(program: string, moves: { screen?: boolean; box?: boolean; east?: number }) {
   const hits: number[] = new Array(8).fill(0)
   hits[RECORD] = FOUND
   const asked: number[][] = []
@@ -37,7 +48,7 @@ function answered(program: string, moves: { screen?: boolean; box?: boolean }) {
     reflectionHits: hits,
     reflectionRecordOf: (at: number[]) => (asked.push(at), RECORD),
     reflectionAnswerMoves: () => !!moves.screen,
-    reflectionMoverHolds: () => !!moves.box,
+    reflectionMoverHolds: ([x]: Vec3, reach: number) => !!moves.box || x <= moves.east! + reach,
     makeFinite3: (colour: Vec3) => colour,
     reflectionShownBy: (colour: Vec3) => colour,
     reflectionAnswered: 0,
@@ -45,7 +56,7 @@ function answered(program: string, moves: { screen?: boolean; box?: boolean }) {
   }).reflectionTrianglesFresh(
     { P: [11, 2, 3] },
     { ray: { R: [1, 0, 0] } },
-    { hit: true, distance: 2.5, radiance: [1, 1, 1] },
+    { hit: true, distance: moves.east ? stampedAt(moves.east - 11) : 2.5, radiance: [1, 1, 1] },
     [5, 6],
   )
   // The distinct coordinates: the run in JavaScript reads the address of a compound assignment twice.
@@ -63,6 +74,13 @@ test('where hits are lit again the triangles’ answer tells a mover’s in the 
   assert.deepEqual(answered(DIRECT, {}), { told: false, word: FOUND, asked: [] })
   const unlit = reflectionTraceShader(false, true)
   assert.deepEqual(answered(unlit, { box: true }), { told: true, word: FOUND, asked: [] })
+})
+
+// Behaviour: the last bits of a hit's distance, which say its image, never put a point of a mover's face out of its box, however far it is met. Mutant: the box
+// grown by a millimetre alone — past 256 m a moving thing's reflection is told a still one's.
+test('a point of a mover’s face is told a mover’s however far it is met', () => {
+  for (const far of [100, 300, 520, 1030, 4100])
+    assert.equal(answered(DIRECT, { east: 11 + far }).told, true, `${far} m`)
 })
 
 /** The first word the lit program's trace stores for a hit whose walk took `steps` steps. */

@@ -1,3 +1,4 @@
+import { REFLECTION_STAMP_REACH } from '../hitSunWgsl.ts'
 import { TOON_TABLES_NONE_WGSL } from '../../../lighting/toon/tablesWgsl.ts'
 import {
   NO_SCENE_MASKS,
@@ -291,7 +292,7 @@ ${tileListed('pendingOut', 'missed.missed', 'missed.entry', statistics ? 'flushT
 const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
   [SCREEN_BEGIN_WGSL, screenEndWgsl(statistics), screenKernelWgsl(statistics, lanes)].join('\n')
 
-/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
+/** How far off its surface a hit through the triangles stands at most, metres, past what its record's last bits take away (`REFLECTION_STAMP_REACH`): a float's error on a face, by which the box of a mover it lies on
  *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
 const TRIANGLE_HIT_REACH = '0.001'
 
@@ -335,7 +336,7 @@ fn traceSceneSun(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *  shading lights hits again, a mover's is told in that record besides (REFLECTION_HIT_MOVER) — the lit answer writes over this texel, and
  *  reads it there. */
 fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd,at:vec2u)->vec4u{
- let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));${
+ let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}+${REFLECTION_STAMP_REACH}*b.distance));${
    lit
      ? `
  if(moves){reflectionHits[reflectionRecordOf(at)]|=${REFLECTION_HIT_MOVER}u;}`

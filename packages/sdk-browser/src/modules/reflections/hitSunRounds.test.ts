@@ -41,7 +41,7 @@ const boxAt = (at: Vec3): [Vec3, Vec3] => [
 ]
 
 // Mutants, each red: every answer cast again at each image; one never cast again; one kept past an image without a ray; one kept for another object, or for a hit far
-// behind; the cells' turns at the beat of the jitter, four images; what moved read now alone, or before alone, or wherever it stands, or under the thing; the sun's turn let go.
+// behind; the cells' turns at the beat of the jitter, four images; what moved read now alone, or before alone, or wherever it stands, or under the thing; the sun's turn let go; a move no list holds taken for none.
 test('an answer serves the images after it on the same thing, one cell of texels in three casting its rays again at each', () => {
   const sun: Sun = { half: 0.01, blocked: true }
   const thing = { ...HIT }
@@ -50,12 +50,17 @@ test('an answer serves the images after it on the same thing, one cell of texels
   const casts = (
     image: number,
     texel: readonly [number, number] = CASTS,
-    { object = 9, far, moved }: { object?: number; far?: number; moved?: Moved } = {},
+    {
+      object = 9,
+      far,
+      moved,
+      missed,
+    }: { object?: number; far?: number; moved?: Moved; missed?: boolean } = {},
   ) => {
     const before = ray.share(texel)
     Object.assign(sun, { far, blocked: before !== 0 })
     Object.assign(thing, { object })
-    ray.atImage(image, moved)
+    ray.atImage(image, moved, missed)
     ray(0, 0.05, [0, 1, 0], false, texel)
     return ray.share(texel) !== before
   }
@@ -99,6 +104,8 @@ test('an answer serves the images after it on the same thing, one cell of texels
   sunLight.directionCone = [0.001, -1, 0, 0]
   assert.ok(!casts(turn + 20), 'the sun goes with the hours')
   casts(turn + 21)
+  assert.ok(casts(turn + 22, CASTS, { missed: true }), 'something moved that no list holds')
+  casts(turn + 24)
   sunLight.directionCone = [0.1, -0.99, 0, 0]
-  assert.ok(casts(turn + 22), 'the sun turned')
+  assert.ok(casts(turn + 25), 'the sun turned')
 })
