@@ -4,6 +4,7 @@
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { bucketsOf, lastAtMostIn } from '../../../../math/src/scalar/search.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 /** What a reader takes of the roots, by rank: their worlds. */
 export type Placements = readonly { readonly world: MatrixElements; readonly reach?: number }[]
@@ -77,6 +78,18 @@ export function openBuckets(index: PlacementIndex, root: number, from: number) {
     buckets = index.bucketRoot = grown
   }
   buckets.fill(root, first, end)
+}
+
+/** Roots joined `roots` behind rank `from`: their packed bases posted behind the others' in `index` (`postPackedBases`), whose
+ *  bases keep room for the next to join. */
+export function appendPackedBases(roots: readonly Ranked[], from: number, index: PlacementIndex) {
+  const room = resized(new Int32Array(index.baseOfRoot.buffer as ArrayBuffer), roots.length)
+  index.baseOfRoot = room.subarray(0, roots.length)
+  for (let rank = from; rank < roots.length; rank++) {
+    const base = (roots[rank].packedBase = room[rank] = index.packedCount)
+    index.packedCount += roots[rank].pages.length
+    if (index.bucketRoot) openBuckets(index, rank, base)
+  }
 }
 
 /**

@@ -18,6 +18,7 @@ import { sceneBindEntries } from './sceneBindings.ts'
 import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
 import type { Vec3 } from './regionBounds.ts'
+import { retire } from '../../gpu/core/frameRetire.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /**
@@ -95,8 +96,31 @@ type SceneParts = {
   placed: number
   /** The atlas on the GPU, made at the first frame. */
   gpu?: AtlasGpu
+  /** Whether the next frame begins the fields again (`beginAgain`). */
+  anew: boolean
+  /** An atlas that holds nothing, the tracker that places in it and the GPU's asks of it. */
+  readonly empty: () => Pick<SceneParts, 'atlas' | 'tracker' | 'streaming'>
   /** The roots the last frame placed: the cut's, then the stand-ins of the HLOD cells' actors. */
   roots?: readonly TrackedRoot[]
+}
+
+/** Whether the bytes of every mip `scene` holds are in memory: its fields begun again as the first frame found them, the places their mips
+ *  and their placements took by the images before forgotten, then read nothing. Those of a file read by parts, let go once uploaded, stay
+ *  as they stand: a capture asks the network for nothing it had. */
+const inMemory = ({ atlas }: SceneParts) =>
+  atlas.assets.every((asset) => !asset?.field.mips.some((mip) => mip.read))
+
+/** The fields of `scene` begun again: no mip in the atlas, no placement, no ask on its way home; what the image drew with is let go after it. */
+function beginAgain(device: GPUDevice, scene: SceneParts) {
+  scene.anew = false
+  scene.streaming.dispose()
+  if (scene.gpu) {
+    const { sceneBuffer, brickTexture, records } = scene.gpu
+    for (const held of [sceneBuffer, brickTexture, records.table, records.assets])
+      retire(device, held)
+  }
+  scene.gpu = undefined
+  Object.assign(scene, scene.empty())
 }
 
 /** Brings the scene `scene` of `device` level with `frame` and encodes the GPU's asks on `encoder`. */
@@ -107,6 +131,7 @@ function updateScene(
   frame: MeshFieldFrame,
   settings: WorldFieldSettings,
 ): MeshFieldState {
+  if (scene.anew) beginAgain(device, scene)
   const { atlas, tracker, objects, streaming } = scene
   const maxRadius = settings.meshFieldMaxObjectRadius
   // The cut's roots, and after them the stand-ins of the world DAG's HLOD cells.
@@ -175,18 +200,26 @@ function createSceneParts(
   sceneLayout: GPUBindGroupLayout,
   runtime: RuntimeField | undefined,
   ended: EndedFields | undefined,
+  ordered: boolean,
 ): SceneParts {
-  const atlas = createAtlasState()
   const meshes = tilesOf(new Map(), fields)
   const objects = createObjectBuffers(device)
+  const empty = () => {
+    const atlas = createAtlasState()
+    return {
+      atlas,
+      tracker: createObjectTracker(meshes, atlas, runtime, ended),
+      streaming: createStreaming(device, sceneLayout, ordered),
+    }
+  }
   return {
-    atlas,
+    ...empty(),
+    empty,
+    anew: false,
     meshes,
     replaced: 0,
-    tracker: createObjectTracker(meshes, atlas, runtime, ended),
     hlod: createHlodObjects(fields),
     objects,
-    streaming: createStreaming(device, sceneLayout),
     budget: createBudget(),
     group: createSceneGroup(device, sceneLayout, objects),
     revision: 0,
@@ -194,30 +227,41 @@ function createSceneParts(
   }
 }
 
-/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`. */
+/** The fields of the compiled meshes of `scene` are `fields` from its next frame on. */
+function replaceFields(scene: ReturnType<typeof createSceneParts>, fields: readonly MeshField[]) {
+  tilesOf(scene.meshes, fields)
+  scene.hlod.setFields(fields)
+  scene.replaced++
+}
+
+/** The scene of the meshes' fields (a long mesh's several, its tiles), for the meshes of `fields` and those cut at run time that `runtime` gives one, each placed as its build ends (`ended`), read by passes laid out by `sceneLayout`; `ordered`, a reference's (`createStreaming`). */
 export function createMeshFieldScene(
   device: GPUDevice,
   fields: readonly MeshField[],
   sceneLayout: GPUBindGroupLayout,
   runtime?: RuntimeField,
   ended?: EndedFields,
+  ordered = false,
 ) {
-  const scene = createSceneParts(device, fields, sceneLayout, runtime, ended)
-  const { atlas, objects, tracker, streaming } = scene
+  const scene = createSceneParts(device, fields, sceneLayout, runtime, ended, ordered)
+  const { objects } = scene
   return {
-    atlas,
-    streaming,
+    get atlas() {
+      return scene.atlas
+    },
     get count() {
-      return tracker.objects.length
+      return scene.tracker.objects.length
     },
     /** The roots the last frame placed — the cut's, and after them the stand-ins of the HLOD cells' actors
      *  the cut draws —, none before the first: what the surface atlas's placements follow too. */
     get roots() {
       return scene.roots
     },
+    /** Whether the scene is a reference's: what reads its lists reads them in one order (`meshGridOrder`). */
+    ordered,
     /** The placements in the order of the GPU's records: each with the cut's root it places and its record's rank. */
     get placements() {
-      return tracker.objects
+      return scene.tracker.objects
     },
     /** How many times the resources the bindings name were made anew; 0 before the first image of the field. */
     get generation() {
@@ -229,31 +273,32 @@ export function createMeshFieldScene(
     },
     /** Whether copies of a mesh that took a mip still wait for the field to composite them again, or those whose field landed to be placed. */
     get refining() {
-      return !!tracker.refined() || tracker.landing()
+      return !!scene.tracker.refined() || scene.tracker.landing()
     },
     /** The bind group entries of the scene's seven bindings from `first`, over the resources now:
      *  a pass with bindings of its own binds them beside its own, and makes its group again when `generation` moves. */
     bindEntries: (first: number) => sceneBindEntries(first, scene.gpu!, objects),
     /** Starts the builds of the fields of `roots` cut at run time and places nothing
      *  (`objectTracker.ts` `ask`): an image whose global field cannot place them yet. */
-    ask: (roots: readonly TrackedRoot[], epoch: number) => tracker.ask(roots, epoch),
+    ask: (roots: readonly TrackedRoot[], epoch: number) => scene.tracker.ask(roots, epoch),
     /** Brings the scene level with `frame` and encodes the GPU's asks on `encoder`. */
     update: (encoder: GPUCommandEncoder, frame: MeshFieldFrame, settings: WorldFieldSettings) =>
       updateScene(device, scene, encoder, frame, settings),
     /** The compiled meshes' fields are `fields` from the next frame on: a placement that keeps its
      *  field stays as it stands, one that gains or loses its own is placed or let go. */
-    setFields(fields: readonly MeshField[]) {
-      tilesOf(scene.meshes, fields)
-      scene.hlod.setFields(fields)
-      scene.replaced++
-    },
-    submitted: () => streaming.submitted(),
-    dispose() {
-      streaming.dispose()
-      objects.dispose()
-      scene.gpu?.dispose()
-    },
+    setFields: (fields: readonly MeshField[]) => replaceFields(scene, fields),
+    /** The fields begun again at the next frame (`restartLight`, `inMemory`). */
+    restart: () => void (scene.anew = inMemory(scene)),
+    submitted: () => scene.streaming.submitted(),
+    dispose: () => disposeScene(scene),
   }
+}
+
+/** What `scene` holds on the GPU given back. */
+function disposeScene({ streaming, objects, gpu }: SceneParts) {
+  streaming.dispose()
+  objects.dispose()
+  gpu?.dispose()
 }
 
 export type MeshFieldScene = ReturnType<typeof createMeshFieldScene>

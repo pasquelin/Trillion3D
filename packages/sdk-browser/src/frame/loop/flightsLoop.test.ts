@@ -200,6 +200,7 @@ test('a reference capture asked while a panel flies draws its samples once the l
             // The image it holds on is drawn too: only a cell its own jitter opened there may lack the map beside it.
             assert.doesNotMatch(pool.flaw(main.walk) ?? '', /^old light/, at)
           },
+          landed: async () => void (await drawn),
           ...{ sample() {}, sampleDrawn() {}, release() {} },
         }),
         now: () => 0,

@@ -294,26 +294,36 @@ export const sceneRaysOf = (state: SurfaceLightingState | undefined, frame: numb
 export const mirrorRaysOf = (state: SurfaceLightingState | undefined, frame: number) =>
   state?.rays?.frame === frame ? state.rays : undefined
 
+/** What a lighting that has lit nothing holds: no light begun, no history. */
+const UNLIT = {
+  settle: 0,
+  lightSettled: 0,
+  begun: false,
+  begunAt: undefined,
+  begunFeedback: undefined,
+  epoch: NaN,
+  historyLost: true,
+  directHeld: true,
+  stochasticRead: 0 as const,
+  stochasticHistory: false,
+  atlasContent: -1,
+} satisfies Partial<SurfaceLightingState>
+
 export function createSurfaceLighting(): SurfaceLightingState {
   return {
     words: new Uint32Array(new ArrayBuffer(LIGHTING_PARAMS.words * 4)),
     shape: blankShape(),
     pass: new LazyComputePass(SURFACE_ATLAS_LIGHTING_PASS),
     why: null,
-    settle: 0,
-    lightSettled: 0,
-    begun: false,
-    epoch: NaN,
-    historyLost: true,
-    directHeld: true,
     maskHold: createMaskHold(),
     meshShadow: createMeshShadowState(),
     meshVolume: { eye: [0, 0, 0], reach: 0 },
-    stochasticRead: 0,
-    stochasticHistory: false,
-    atlasContent: -1,
+    ...UNLIT,
   }
 }
+
+/** The lighting begun again as if it had lit nothing, its kernels kept (`restartSurfaceAtlas`). */
+export const restartLighting = (state: SurfaceLightingState) => void Object.assign(state, UNLIT)
 
 /** The images the updates take to cycle the atlas and, with the radiosity, to blend: the larger factor times the blend. */
 export function settleImages(settings: SurfaceAtlasSettings) {
