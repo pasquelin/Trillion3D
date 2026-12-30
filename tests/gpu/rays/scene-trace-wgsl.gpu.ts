@@ -11,6 +11,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
+import { expectGpuErrors } from '../../kit/gpuErrors.ts'
 import { traceKernel } from './sceneTraceRays.ts'
 
 const SHIPPED = {
@@ -55,6 +56,10 @@ const run = (async () => {
 
 test('every variant of the scene trace, its deformed walk among it, compiles and builds its pipeline on the GPU', async () => {
   const { verdicts, uncaptured, adapter } = await run
+  // The one run raised them all in this test: each broken copy's module refused, by the device's naming of that module, and no other.
+  expectGpuErrors(
+    ...Object.keys(MUTANTS).map((name) => new RegExp(`ShaderModule(Descriptor)? "+${name}"+`)),
+  )
   const shipped = verdicts.filter(({ name }) => name in SHIPPED)
   assert.equal(shipped.length, Object.keys(SHIPPED).length)
   assert.deepEqual(
