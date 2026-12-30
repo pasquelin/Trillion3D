@@ -46,31 +46,34 @@ export function packings(seed: number, count: number, scale = 1, late = false) {
 }
 
 /** The records of the actors that take slots, out of their roots from now on as those of a cell whose
- *  head is not in (`LateActor`), till `come` gives a cell its own; `go` takes them back. */
+ *  head is not in (`LateActor`), till `come` gives a cell its own; `go` takes them back. Each gives every
+ *  root of the cell another list of pages, as the session does (`../../../frame/prepare/lateActors.ts`). */
 function lateActors(placementsOf: ReadonlyMap<number, number[]>, roots: readonly DagRoot[]) {
-  const held = new Map<
-    number,
-    { pages: DagRoot['pages']; own: DagRoot['pages']; made: ActorShape }
-  >()
-  for (const [cell, [first, ...others]] of placementsOf) {
-    const { pages, structure, culling, hlod } = roots[first],
-      made = { structure, culling: culling as ActorShape['culling'] },
+  const held = new Map<number, { own: DagRoot['pages']; made: ActorShape }>()
+  const repage = (cell: number, pages: DagRoot['pages']) => {
+    for (const w of placementsOf.get(cell)!) Object.assign(roots[w], { pages })
+  }
+  const blank = (cell: number) => {
+    const { own } = held.get(cell)!
+    repage(cell, new Array(own.length).fill({ ...own[0], url: '', parentError: null }))
+  }
+  for (const [cell, placements] of placementsOf) {
+    const { pages: own, structure, culling, hlod } = roots[placements[0]],
       late = { nodes: culling!.nodes.length / culling!.stride }
-    held.set(cell, { pages, own: pages.slice(), made })
-    for (const w of [first, ...others])
+    held.set(cell, { own, made: { structure, culling: culling as ActorShape['culling'] } })
+    for (const w of placements)
       Object.assign(roots[w], { structure: undefined, culling: undefined, hlod: { ...hlod, late } })
-    pages.fill({ ...pages[0], url: '', parentError: null })
+    blank(cell)
   }
   const lateOf = (cell: number) => roots[placementsOf.get(cell)![0]].hlod!.late!
   return {
     come(cell: number) {
-      const { pages, own, made } = held.get(cell)!
-      own.forEach((page, rank) => (pages[rank] = page))
+      const { own, made } = held.get(cell)!
+      repage(cell, own.slice())
       lateOf(cell).made = made
     },
     go(cell: number) {
-      const { pages } = held.get(cell)!
-      pages.fill({ ...pages[0], url: '', parentError: null })
+      blank(cell)
       lateOf(cell).made = undefined
     },
   }
