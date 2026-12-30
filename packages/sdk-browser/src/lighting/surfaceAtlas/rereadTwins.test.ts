@@ -30,6 +30,8 @@ const TWINS = [
 /** The surface atlas's placements after each of `twinSteps`, the twins alike, and apart. */
 const HELD_ALIKE = [2, 2, 2, 2, 2, 3, 3, 2, 2, 2],
   HELD_APART = [3, 3, 2, 3, 3, 3, 3, 3, 3, 2]
+/** The distance fields' after each: the twin that shared a placement takes one as the other moves away. */
+const FIELDS_ALIKE = [2, 2, 2, 2, 3, 3, 3, 2, 2, 2]
 
 /** A root of `mesh` 10 metres along, `value` at element `at` of its world. */
 function standing(mesh: number, value: number, at: number): Root {
@@ -93,7 +95,7 @@ test('twins at -0, NaN or infinity keep or take back one placement as the text k
       if (!Number.isFinite(a)) continue
       assert.deepStrictEqual(
         held.map((each) => each[0]),
-        placed.map((count) => 1 + (count - 1) * tiles),
+        (twins.alike ? FIELDS_ALIKE : HELD_APART).map((count) => 1 + (count - 1) * tiles),
         `${named}: the distance fields' objects, a tile each`,
       )
     }

@@ -15,6 +15,7 @@ import {
   UNSETTLED_REASONS,
 } from '../../diagnostic/why/names.ts'
 import { taaRenderJitter, taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'
+import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { standReference } from './referenceStand.ts'
 import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
@@ -90,6 +91,40 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
   assert.equal(rt.timing.forced.every, NEVER)
 })
 
+test('the samples’ noise counts on from their start, a term unsettled among them settled again', async () => {
+  const { rt } = runtime()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  const { hold } = rt.run.gate
+  const dark = { surfaceAtlas: undefined, lights: { buffer: undefined }, gpu: {} }
+  const gate = { hold: { noise: hold.noise, same: () => true, stable: true } }
+  Object.assign(hold.noise, { lit: true, accumulating: false })
+  const indices: number[] = []
+  // The probes ask the second image again (`quiet` false), then stand.
+  for (const quiet of [true, false, true, true]) {
+    const run = { ...rt.run, gate }
+    beginNoiseImage({ ...dark, run } as never, quiet, false)
+    rt.run.viewImages++
+    indices.push(rt.run.viewImages - hold.noise.anchor)
+    await stand.landed(undefined as never)
+  }
+  assert.deepEqual(indices, [1, 2, 3, 4])
+  stand.release()
+})
+
+test('a readback that lands after the release leaves the view’s noise alone: the wait a refused capture gave up tells it nothing', async () => {
+  const { rt } = runtime()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  const late = stand.landed({ aborted: false })
+  stand.release()
+  const { noise } = rt.run.gate.hold
+  Object.assign(noise, { anchor: 99, final: false })
+  await late
+  assert.equal(noise.anchor, 99, 'the play’s own anchor')
+  assert.equal(noise.final, false)
+})
+
 test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
   const { rt, main } = runtime()
   const stand = standReference(rt, meanOf)
@@ -141,5 +176,19 @@ test('a planar mirror in view refuses the reference by name: at the stand before
   stand.sample({ x: 0.25, y: 0.25 })
   mirror = 'floor'
   assert.throws(() => stand.sampleDrawn(), refused, 'the sample’s own image')
+  stand.release()
+})
+
+test('the stand restarts the view’s sequences: its histories dropped and its noise counted from the hold’s first image', () => {
+  // Without it the hold went on from a history as old as the machine's load had made it, and two drawings differed (#1573).
+  const { rt, cuts, restarts } = runtime()
+  const { noise } = rt.run.gate.hold
+  assert.notEqual(noise.anchor, rt.run.viewImages)
+  const stand = standReference(rt, meanOf)
+  assert.equal(cuts.length, 1, 'the view cut, once')
+  assert.equal(noise.anchor, rt.run.viewImages)
+  // Its light too: the fields begun anew, the probes' pool emptied at the next image.
+  assert.deepEqual(restarts, ['fields'])
+  assert.equal(rt.bounce.anew, true)
   stand.release()
 })

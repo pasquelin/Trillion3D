@@ -12,9 +12,10 @@ const LONGEST_WAIT = 1800
  * Every stop is followed, however many a still view sees: a held image is exact, and what lands is owed to the pages that read it alone, so a
  * follow costs the captures of those pages and no more; a stream that never stops is a defect of the pool that feeds it, never hidden here.
  */
-export function createLandingFollow() {
-  let seen = 0,
-    followed = 0,
+/** The follow of what lands after the `from` things that landed already, which the first captures show. */
+export function createLandingFollow(from = 0) {
+  let seen = from,
+    followed = from,
     quiet = 0,
     waited = 0
   return joined({
