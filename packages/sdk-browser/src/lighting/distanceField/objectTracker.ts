@@ -388,25 +388,24 @@ interface PlacesEnded {
   ): boolean
 }
 
+/** Reads the roots again from rank `from` on, or as a whole: the placements they no longer place gone, the new ones added. */
+type ReadRoots = (
+  roots: readonly TrackedRoot[],
+  moving: (rank: number) => boolean,
+  maxRadius: number,
+  from?: number,
+) => void
+
+/** How many first roots `roots` shares with `read`, at the same `epoch` and `ranks`, its stand-ins alone being others
+ *  (`sharedHead`); -1 where any root may be another. */
+const headOf = (read: RootsRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) =>
+  epoch === read.epoch && ranks === read.ranks ? sharedHead(read.roots, read.count, roots) : -1
+
 /** @internal The tracker's `sync` of the placements of `table`, `readWhole` reading the roots again
  *  as a whole where a poll cannot bring them level; `ended`, where given, placing the run-time
  *  fields that ended since the last sync — none of them read the roots again as a whole. Where the list
- *  differs by its stand-ins alone, `readFrom` reads the ranks from the first of them on, the others polled. */
-export function createSync(
-  table: ObjectTable,
-  readWhole: (
-    roots: readonly TrackedRoot[],
-    moving: (rank: number) => boolean,
-    maxRadius: number,
-  ) => void,
-  ended?: PlacesEnded,
-  readFrom?: (
-    roots: readonly TrackedRoot[],
-    moving: (rank: number) => boolean,
-    maxRadius: number,
-    from: number,
-  ) => void,
-) {
+ *  differs by its stand-ins alone, they alone are read again, the others polled. */
+export function createSync(table: ObjectTable, readWhole: ReadRoots, ended?: PlacesEnded) {
   const { objects } = table
   const last = unread()
   let lastRevision = NaN
@@ -423,26 +422,22 @@ export function createSync(
     ranks = 0,
     all = false,
   ) => {
-    let shaped = otherThan(last, roots, epoch, ranks)
+    const shaped = otherThan(last, roots, epoch, ranks)
     const version = ended ? ended.version() : NaN
     const landed = !!ended && (version !== lastVersion || ended.waiting())
     if (!shaped && !landed && revision === lastRevision) return
     const from = lastRevision
     // A sync that throws half way leaves placements behind: the next one polls.
     lastRevision = NaN
-    const head =
-      readFrom && shaped && epoch === last.epoch && ranks === last.ranks
-        ? sharedHead(last.roots, last.count, roots)
-        : -1
-    if (head >= 0) {
-      readFrom!(roots, moving, maxRadius, head)
+    const head = shaped ? headOf(last, roots, epoch, ranks) : -1
+    if (head > 0) {
+      readWhole(roots, moving, maxRadius, head)
       hold(last, roots, epoch, ranks)
       written.forget()
-      shaped = false
     }
     const before = objects.length
     const polled =
-      !shaped &&
+      (!shaped || head > 0) &&
       polledSince(table, written, owners, from, revision, writtenRank, roots, moving, maxRadius)
     // The fields that ended placed where the rest is level; a sync that throws there reads the roots
     // as a whole next, the trees it was handed let go.
@@ -473,8 +468,10 @@ function wholeReader(
   awaited: Awaited,
   landings: Landings,
   list: (root: TrackedRoot, rank: number) => void,
-) {
-  return (roots: readonly TrackedRoot[], moving: (rank: number) => boolean, maxRadius: number) => {
+): ReadRoots {
+  return (roots, moving, maxRadius, from = 0) => {
+    // Stand-ins await no field: those the last whole read found awaiting theirs stand.
+    if (from) return resync(table, index, list, roots, moving, maxRadius, undefined, from)
     awaited.whole++
     awaited.read = false
     resync(table, index, list, roots, moving, maxRadius, landings.left())
@@ -549,9 +546,7 @@ export function createObjectTracker(
      *  the list and, roots added after it, its count, and a root added so has no placement a poll
      *  would find, nor a rank the last whole read found awaiting its field (`placeEnded`) — the
      *  roots are read again as a whole, once, at the image it moved. */
-    sync: createSync(table, readWhole, placesEnded, (roots, moving, maxRadius, from) =>
-      resync(table, index, listRoot, roots, moving, maxRadius, undefined, from),
-    ),
+    sync: createSync(table, readWhole, placesEnded),
     /** Asks what `sync` would ask of `roots` — the field of each root cut at run time, its build
      *  started the first time (`RuntimeField`) — and places nothing: what an image does while the
      *  global field cannot place a field yet (`scene.ts`), so a build runs while its passes
