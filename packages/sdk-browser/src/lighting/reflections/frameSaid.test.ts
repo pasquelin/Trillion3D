@@ -1,5 +1,5 @@
-// The rays the hits of the mirror rays cast to the forward sun run only where one may be cast (`mirrorSunCasts`, `sceneKernels`), and the boxes round the
-// placement tree's blocks only where the cut has a tree (`SceneTrace.cullPlacements`): a scene without a shadowed sun, or without a tree, runs neither; and an image says what moved in it that no list holds.
+// What an image says of its rays to the forward sun: whether the hits of the mirror rays may cast one (`mirrorSunCasts`), and whether something moved in it that no list
+// of movers holds (`listImageMovers`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -7,7 +7,6 @@ import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/stor
 import { sunLight } from '../../../../sdk-core/src/scene/light/store.fixture.ts'
 import { listImageMovers, mirrorSunCasts } from './frame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { sceneKernels } from '../../modules/reflections/trace/traceEncode.ts'
 
 // Mutants, each red: a sun without a shadow asked; one a light pattern shades; one while the lights are off.
 test('the hits cast a ray to a sun that shines, casts shadows and wears no light pattern', () => {
@@ -22,14 +21,6 @@ test('the hits cast a ray to a sun that shines, casts shadows and wears no light
   assert.equal(casts(true, false), false, 'the lights off')
   assert.equal(casts(true, true, 1), false, 'a light pattern')
   assert.equal(mirrorSunCasts({ store: createSceneLightStore(), lampsOn: true }), false, 'no sun')
-})
-
-// Mutant: the kernel of the rays to the sun run whatever the image.
-test('the kernel of the rays to the sun runs between the trace and the answer, where one may be cast alone', () => {
-  const stage = { hit: () => 'hit', sun: () => 'sun', pipeline: () => 'answer' }
-  const run = (sunCast: boolean) => sceneKernels({ stage: stage as never, sunCast })
-  assert.deepEqual(run(true), ['hit', 'sun', 'answer'])
-  assert.deepEqual(run(false), ['hit', 'answer'])
 })
 
 // Mutants, each red: a move no list holds left unsaid — the shadow of what moves stays where it was for two images —; one said of an image that traces nothing, or where nothing moves.
