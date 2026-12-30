@@ -17,7 +17,7 @@ export type KeptPose = {
   poseMark: number
   at: number
   words: Uint32Array
-  mark: number | undefined
+  recordMark: number | undefined
   image: number
 }
 
@@ -62,7 +62,7 @@ export const poseStands = (
   used: number,
 ): last is KeptPose =>
   mark !== undefined &&
-  last?.mark === mark &&
+  last?.recordMark === mark &&
   last.sets === nodeSets &&
   last.words.length === count &&
   last.at === used
@@ -99,7 +99,16 @@ export function keepPose(
     }
     if (last?.words.length !== words + sets) {
       const own = new Uint32Array(words + sets)
-      last = { sets: nodeSets, gpu, track, poseMark: Number.NaN, at: -1, words: own, mark, image }
+      last = {
+        sets: nodeSets,
+        gpu,
+        track,
+        poseMark: Number.NaN,
+        at: -1,
+        words: own,
+        recordMark: mark,
+        image,
+      }
       kept.set(rank, last)
     }
     last.sets = nodeSets
@@ -109,7 +118,7 @@ export function keepPose(
   }
   const written = !same || last.at !== used
   last.at = used
-  last.mark = mark
+  last.recordMark = mark
   last.image = image
   return { differs, written, last }
 }
