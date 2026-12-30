@@ -91,8 +91,8 @@ What an image pays follows what moved, not the crowd:
 
 A pose that moved marks its placement moved for the culling, even where its world stands, so the
 surface atlas's probes leave a mesh animated in place out as they do one that travels. The movers' list
-(`lighting/movers/`) holds it too where the rays are cast through the triangles, its box before as far
-as the pose reached at the last image, so that the reflections start their history over near it. A
+(`lighting/movers/`) holds it too where the rays are cast through the triangles, its box before grown
+by the reach the placement's mark held at the last image, or holds now where that is more, so that the reflections start their history over near it. A
 placement that loses its pose is marked for one image. Waves alone mark nothing. The listing reads the
 scene trace's table for it, one more buffer it binds; where no pose moved, its own parameters stand in,
 and no word of them is read as a pose.

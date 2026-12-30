@@ -1,6 +1,7 @@
 // What the writer of the poses tells of a placement whose pose moved, was lost or drew back (`sceneTracePoses.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { floats } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { POSE_AT, POSE_MOVED } from './sceneTracePoseLayout.ts'
 import { type PoseSource } from './poseSource.ts'
@@ -71,16 +72,13 @@ test('a pose that draws back is told with the reach it had, one that stretches w
   assert.equal(read(-1), 7)
 })
 
-// Second review of #1874, A (#1867): the samples of the path tracer gathered through what stands for a track start over once its measure is whole.
-// Red before: the same revision.
-test('a track whose measure is whole is another pose for the samples gathered, not for the light', () => {
+/** A placement whose palette the GPU poses along a track of `keys`, written an image at a time at the reach its root's mark holds; how far the
+ *  table tells it reached, and its pose's own reach. */
+function played(keys: Parameters<typeof trackOfKeys>[0]) {
   const { device } = fakeDevice()
-  const { root: one } = placement()
-  // A clip too long for one image's keys, standing on one pose.
-  const key = [0, 0, 0, 0, 0, 0, 1] as const
-  const track = trackOfKeys(Array.from({ length: KEYS_AN_IMAGE }, () => [key, key]))
-  const balls = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1])
-  const root = { rayTracing: { deformation: { ...one.rayTracing!.deformation!, balls } } }
+  const track = trackOfKeys(keys),
+    balls = new Float32Array(keys[0].flatMap(() => [0, 0, 0, 1]))
+  const tree = { deformation: { ...placement().root.rayTracing!.deformation!, balls } }
   const source: PoseSource = {
     ...sourceOf({ x: 0 }),
     trackOf: () => track,
@@ -92,7 +90,42 @@ test('a track whose measure is whole is another pose for the samples gathered, n
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
   const writer = posesWriter(device, table, 0, 1, room)
-  const image = () => (writer.write([root], [0], source), [writer.revision(), writer.stirred()])
+  const word = (at: number) => floats((table as unknown as { data: Uint8Array }).data)[at]
+  return {
+    ...{ track, writer },
+    image: (reach = 0) => writer.write([{ rayTracing: tree, reach }], [0], source),
+    reached: () => word(1),
+    own: () => word(2 + POSE_AT.reach),
+  }
+}
+
+// Third review of #1874 (#1867): the reach told of a character that plays a bank's track was its track's bound over the whole clip, so its box
+// before swelled past its body, and a ray that left beside it dropped no old reflection. Red before: the bound.
+test('a track that keeps its mesh in its rest box tells no reach, one that draws back the reach it had', () => {
+  const turn = [0, 0, 0, 0, 0, 1, 0] as const
+  const { image, reached, own, track } = played([[[0, 0, 0, 0, 0, 0, 1]], [turn]])
+  image(0)
+  track.poseMark++
+  image(0)
+  assert.ok(own() > 1, `its track's bound: ${own()}`)
+  assert.equal(reached(), 0, 'its box stays its rest box')
+  track.poseMark++
+  image(2)
+  assert.equal(reached(), 2)
+  // Standing, its box drawn back alone: the last reach is the one it had there.
+  image(1)
+  track.poseMark++
+  image(0)
+  assert.equal(reached(), 1)
+})
+
+// Second review of #1874, A (#1867): the samples of the path tracer gathered through what stands for a track start over once its measure is whole.
+// Red before: the same revision.
+test('a track whose measure is whole is another pose for the samples gathered, not for the light', () => {
+  // A clip too long for one image's keys, standing on one pose.
+  const key = [0, 0, 0, 0, 0, 0, 1] as const
+  const { writer, image: write } = played(Array.from({ length: KEYS_AN_IMAGE }, () => [key, key]))
+  const image = () => (write(), [writer.revision(), writer.stirred()])
   const [first, stirred] = image()
   const [whole, light] = image()
   assert.notEqual(whole, first)
