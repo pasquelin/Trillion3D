@@ -95,29 +95,27 @@ test('one the screen met a surface with in a mesh listed before the first it goe
 })
 
 // Mutant: a mesh left to the field is passed over before a mesh the ray goes to, where the field never takes the ray up.
-test('a wall the global field tells as finely, before a mesh the ray goes to, is met by the field from its box on: the ray does not see through it', () => {
-  const wall = { centre: [0, 0, 60], half: 10, bias: 10 }
-  const slat = { centre: [0, 0, 150], half: 5 }
-  const taken = (boxes: MeshBox[], meets: number, firstMesh = 0) => {
-    const { stores, entry } = paneRay(90, boxes, 0.02, { meets, firstMesh })
-    assert.equal(stores.length, 0, 'no light of the slat behind the wall')
-    assert.ok(
-      Math.abs(floatOf(entry[1]!) - (0.5 - BIAS)) < 1e-3,
-      `the wall's face: ${floatOf(entry[1]!)}`,
+test('a wall the global field tells as finely, before a mesh the ray goes to, is marched: the ray does not see through it', () => {
+  const wall = { centre: [0, 0, 60], half: 10, bias: 10, meets: 50 }
+  const slat = { centre: [0, 0, 150], half: 5, meets: 146 }
+  const taken = (boxes: MeshBox[], firstMesh = 0) => {
+    const { stores } = paneRay(90, boxes, 0.02, { firstMesh })
+    assert.deepEqual(
+      stores.map(({ distance }) => distance),
+      [0.5 + BIAS],
+      'the light of the wall, before the slat',
     )
   }
-  for (const meets of [146, Infinity]) {
-    taken([wall, slat], meets)
-    taken([slat, wall], meets)
+  for (const seen of [slat, { ...slat, meets: Infinity }]) {
+    taken([wall, seen])
+    taken([seen, wall])
   }
   // Wherever the cell lists it, before the first mesh the compaction found or past the thirty-second.
   const aside = Array.from({ length: 33 }, () => ({ centre: [900, 0, 0], half: 5 }))
-  for (const firstMesh of [1, 31, 32, 33]) {
-    const before = [...aside.slice(0, firstMesh - 1), wall, slat]
-    taken(before, 146, firstMesh)
-  }
-  taken([slat, ...aside, wall], 146)
-  // One whose box the ray starts in is marched: the field would hold the slat before it as thick as without the meshes.
+  for (const firstMesh of [1, 31, 32, 33])
+    taken([...aside.slice(0, firstMesh - 1), wall, slat], firstMesh)
+  taken([slat, ...aside, wall])
+  // One whose box the ray starts in is marched too: the field would hold the slat before it as thick as without the meshes.
   const around = {
     centre: [0, 0, 100],
     half: 200,
@@ -125,11 +123,41 @@ test('a wall the global field tells as finely, before a mesh the ray goes to, is
     field: (p: readonly number[]) => 130 - p[2]!,
   }
   assert.equal(paneRay(90, [slat, around]).begins.length, 2)
+  const left = { ...around, field: (p: readonly number[]) => 5 + p[2]! }
+  assert.equal(paneRay(90, [slat, left]).begins.length, 1, 'the ray only leaves it')
   // Past where the field takes the ray up, it is that field's.
   const near = { centre: [0, 0, 20], half: 5 }
   const far = { centre: [0, 0, 175], half: 10, bias: 10 }
   assert.ok(floatOf(paneRay(90, [near, far]).entry[1]!) < 1)
   assert.equal(paneRay(90, [near, far], 0.02, { meets: 16 }).stores.length, 1)
+  const missed = { ...near, meets: Infinity }
+  const across = { centre: [0, 0, 80], half: 30, bias: 10, meets: 100 }
+  assert.equal(
+    paneRay(90, [missed, across]).stores.length,
+    0,
+    'entered before that point, met past it',
+  )
+})
+
+test('the empty box of a mesh the global field tells as finely takes nothing of a ray: neither the mesh it meets behind, nor the way past one it skimmed', () => {
+  // An arch the ray goes under: in its box, off its matter.
+  const arch = { centre: [0, 0, 80], half: 20, bias: 10, field: () => 50, meets: Infinity }
+  const slat = { centre: [0, 0, 150], half: 5, meets: 146 }
+  const alone = paneRay(90, [slat]).stores
+  assert.equal(alone.length, 1)
+  for (const boxes of [
+    [arch, slat],
+    [slat, arch],
+  ])
+    assert.deepEqual(paneRay(90, boxes).stores, alone, 'the slat past the arch')
+  // Skimmed, the field holds the slat a voxel thicker: it takes the ray up past it, whatever box the ray enters before.
+  const beside = { centre: [15, 0, 40], half: 5, meets: Infinity }
+  const past = floatOf(paneRay(90, [beside]).entry[1]!)
+  for (const centre of [
+    [0, 0, 70],
+    [0, 0, 90],
+  ])
+    assert.equal(floatOf(paneRay(90, [beside, { ...arch, centre }]).entry[1]!), past)
 })
 
 // Mutant: a mesh's box alone tells the ray came near it.

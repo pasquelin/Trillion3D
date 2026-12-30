@@ -156,8 +156,10 @@ function updateScene(
   gpu.apply(atlas, step, budget, count)
   objects.ensure(count)
   tracker.drawScale(frame.drawScale ?? 1, frame.instanceDrawDistances ?? true)
+  const share = settings.meshFieldSurfaceBiasExpand
+  tracker.surfaceShare(share)
   const indices = tracker.takeUpload()
-  const written = objects.write(indices, tracker.sourceOf, settings.meshFieldSurfaceBiasExpand)
+  const written = objects.write(indices, tracker.sourceOf, share)
   tracker.requeue(indices, written)
   // Only the placements actually written count: those requeued for a later frame (the buffers are full) change nothing the passes read yet.
   if (written || step.records.length || step.added.length || count !== scene.placed)
