@@ -134,7 +134,7 @@ function awaiting(roots: Root[]) {
   )
   return {
     tracker,
-    image: () => tracker.sync(roots, () => false, 0, 1e9, 0),
+    image: () => tracker.sync(roots, () => false, 0, 1e9, rootsRevision(), writtenRank),
     land(tree: RayTracingTree) {
       built.add(tree)
       ended.push(tree)
@@ -179,16 +179,37 @@ test('a root that comes and one that moves while copies wait name their regions 
   land(tree)
   image()
   tracker.takeModified()
-  elementsOf(tracker.objects[0].root)[13] += 300
+  const moved = tracker.objects[0].root
+  elementsOf(moved)[13] += 300
+  Object.assign(moved, { worldAt: 1 })
+  rootWritten(roots.indexOf(moved))
   roots.push({ ...roots[3], world: { elements: elementsOf(copyAt(900, 0, 1)) } })
   image()
-  assert.equal(tracker.objects.length, roots.length)
+  const { length } = tracker.objects
+  assert.equal(tracker.objects.filter(({ root }) => root === roots.at(-1)).length, 1, 'it came')
+  assert.ok(length < 17_000, `the copies still land a part an image: ${length} placed`)
   assert.deepEqual(
     tracker.takeModified().map((boxes) => boxes.length / 6),
     [3, 0],
     'where the one that moved stood and stands, and the one that came',
   )
   assert.ok(tracker.refined(), 'they are looked at a few an image')
+  image()
+  assert.equal(tracker.objects.length, roots.length, 'each is placed once')
+})
+
+test('a root that comes where a copy that waits stands is the same placement', () => {
+  const tree = {} as RayTracingTree
+  const roots = runtimeRoots(20_000, 400, () => tree)
+  const { tracker, image, land } = awaiting(roots)
+  image()
+  land(tree)
+  image()
+  const placed = new Set(tracker.objects.map(({ root }) => root))
+  const waits = roots.findIndex((root) => !placed.has(root))
+  roots.push({ ...roots[waits], world: { elements: elementsOf(roots[waits]) } })
+  for (let n = 0; n < 3; n++) image()
+  assert.equal(tracker.objects.length, roots.length - 1)
 })
 
 test('copies turned about one place land a part an image too', () => {
@@ -213,7 +234,7 @@ test('copies that land where the last of the mesh before them left, its mip stil
     )
   add(false)
   noteRefined(table, new Set([0]))
-  while (table.objects.length) removeObject(table, table.objects.length - 1)
+  while (table.objects.length) removeObject(table, table.objects.length - 1, [])
   add(true)
   let handed = 0
   takeRefined(table, () => void handed++)

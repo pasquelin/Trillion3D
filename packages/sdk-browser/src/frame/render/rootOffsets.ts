@@ -9,7 +9,9 @@ const isChannelled = (row: RootOffsetRow | undefined) => channelsOf(row) !== 0
 const asksMarkedDepth = (row: RootOffsetRow | undefined) => (row?.markedDepth ?? 0) !== 0
 const asksAlways = (row: RootOffsetRow | undefined) => row?.cache === 'always'
 /** Whether two rows say the same. */
-const same = (a: RootOffsetRow, b: RootOffsetRow) =>
+const same = (a: RootOffsetRow | undefined, b: RootOffsetRow | undefined) =>
+  a === b || (!!a && !!b && sameWords(a, b))
+const sameWords = (a: RootOffsetRow, b: RootOffsetRow) =>
   a.bits === b.bits &&
   a.markedDepth === b.markedDepth &&
   a.order === b.order &&
@@ -95,8 +97,9 @@ export function createRootOffsets() {
     /** Root `rank` takes `row` (none: it says nothing). True when it changed what a placement, a page or an item holds. */
     hold(rank: number, row: RootOffsetRow | undefined) {
       const previous = rows[rank]
-      if (previous === row || (previous && row && same(previous, row))) return false
+      // Always the row last read: what it says of who carries it is no word of the record.
       rows[rank] = row
+      if (same(previous, row)) return false
       if (channelsOf(row) !== channelsOf(previous)) channelsRevision++
       channelled += +isChannelled(row) - +isChannelled(previous)
       if (holdAsks(asking, always, rank, row, previous)) askRevision++

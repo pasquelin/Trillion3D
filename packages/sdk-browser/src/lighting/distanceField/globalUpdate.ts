@@ -10,6 +10,7 @@ import type { WorldFieldSettings } from '../../../../sdk-core/src/contracts/worl
 import { wordsOf } from '../../gpu/core/wordViews.ts'
 import { dispatchCubes, dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES } from './allocateWgsl.ts'
+import { SETTLE_ENTRY } from './allocateOrderedWgsl.ts'
 import { ARGS, CLIP_BLOCK, CLIP_BLOCK_BYTES, CONTROL } from './clipmapBlock.ts'
 import { writeClipmapBlock, writePackedClipmap, writeUpdateBounds } from './clipmapUniforms.ts'
 import { COMPOSE_ENTRY } from './composeWgsl.ts'
@@ -196,6 +197,10 @@ function encodeComposition(
   pass.setBindGroup(0, ctx.scene)
   pass.setBindGroup(1, own.allocate, offset)
   pass.dispatchWorkgroupsIndirect(res.args, ARGS.pages * 4)
+  if (ctx.pipelines.ordered) {
+    pass.setPipeline(stage(ctx, 'allocate', SETTLE_ENTRY))
+    pass.dispatchWorkgroups(1)
+  }
   pass.setPipeline(stage(ctx, 'lists', ALLOCATE_ENTRIES.returnArgs))
   pass.setBindGroup(0, groups.lists.returned, offset)
   pass.dispatchWorkgroups(1)
