@@ -1,6 +1,7 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
 import type { TrackedRoot } from './objectTracker.ts'
+import { joinedTo, type JoinedHead } from './joinedRoots.ts'
 import { instanceOf, isWorldRoot } from '../../geometry/dag/worlds/worldLinks.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
@@ -113,7 +114,9 @@ const standInsOf = (worlds: readonly WorldRoot[], { of, count }: ReturnType<type
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
  * list of them with, after them, the stand-ins of the actors the cut draws now. The list is made again only when the cut's roots — the roots
  * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
- * moves) —, its world cells or the actors it draws change, and then it is another list.
+ * moves) —, its world cells or the actors it draws change, and then it is another list: where the actors
+ * alone changed, the cut's roots stand in it at their ranks (`joinedRoots.ts`), and what follows the list
+ * reads the stand-ins again, not the roots.
  */
 export function createHlodObjects(fields: readonly MeshField[]) {
   let cells = cellFields(fields)
@@ -121,6 +124,7 @@ export function createHlodObjects(fields: readonly MeshField[]) {
     source: readonly TrackedRoot[] | undefined
   let length = -1,
     rootsAt = -1,
+    head: JoinedHead = { length: 0 },
     cut: HlodDraws | undefined
   /** Every actor root whose cell has a field, its stand-ins, and whether each is drawn as `joined` holds them. */
   let worlds: WorldRoot[] = [],
@@ -155,6 +159,7 @@ export function createHlodObjects(fields: readonly MeshField[]) {
       let changed = !standing(roots, world, index)
       if (changed) {
         ;[source, length, rootsAt, cut] = [roots, roots.length, index, world]
+        head = { length }
         worlds = roots.flatMap((root, rank) =>
           isWorldRoot(root) && cells.of.has(root.hlod.cell) ? { root, rank } : [],
         )
@@ -169,7 +174,7 @@ export function createHlodObjects(fields: readonly MeshField[]) {
       }
       if (!changed) return joined
       const drawn = standIns.filter((_, at) => placed[at])
-      return (joined = drawn.length ? [...roots, ...drawn] : roots)
+      return (joined = joinedTo(head, drawn.length ? [...roots, ...drawn] : roots))
     },
   }
 }
