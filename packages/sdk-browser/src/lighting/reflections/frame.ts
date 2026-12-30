@@ -110,7 +110,8 @@ const maxRayOf = (rt: WebgpuPagesRuntime) =>
     : 0
 
 /** Whether the image has a forward sun the hits of the mirror rays cast a ray to: one that casts shadows, no light pattern on it (`reflectionFacesSun`, `reflectionCastsToSun`,
- *  `../../modules/reflections/hitSunWgsl.ts`). */
+ *  `../../modules/reflections/hitSunWgsl.ts`).
+ *  @internal */
 export function mirrorSunCasts(lights: Pick<WebgpuPagesRuntime['lights'], 'store' | 'lampsOn'>) {
   const slot = shiningSunSlot(lights)
   return slot >= 0 && lights.store.castsShadowOf(slot) && lights.store.lightPatternOf(slot) === 0
@@ -127,7 +128,8 @@ function writeImprintReads(rt: WebgpuPagesRuntime, { frame, traced }: ScreenRefl
 
 /** The movers' list of an image that traces and accumulates (`moverListRun`: a pose moved, the list is made before the meshes' fields stage and the accumulation read it),
  *  which the view tells them of; none elsewhere, and nothing of it is read. Where a pose moved all the same — no history is kept, the list's kernels compile —, the view
- *  says so: what an earlier image met may stand elsewhere (`reflectionMoversMissed`). */
+ *  says so: what an earlier image met may stand elsewhere (`reflectionMoversMissed`).
+ *  @internal */
 export function listImageMovers(
   rt: WebgpuPagesRuntime,
   {

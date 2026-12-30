@@ -382,7 +382,8 @@ function resetOwnLists(encoder: GPUCommandEncoder, run: TraceRun) {
     resetListIn(reflection.device, encoder, reflection.closureSides!.sides[at]!.grids.pending)
 }
 
-/** The kernels the rays of the list sent whole run, in their order: that of the rays to the sun only where a hit may cast one (`TracedScene.sunCast`). */
+/** The kernels the rays of the list sent whole run, in their order: that of the rays to the sun only where a hit may cast one (`TracedScene.sunCast`).
+ *  @internal */
 export const sceneKernels = ({
   stage,
   sunCast,
