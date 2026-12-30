@@ -292,16 +292,33 @@ function pollListed(table: ObjectTable, ascending: Int32Array, count: number, re
   return true
 }
 
-/** The roots a walk of them last read, their count, the scene's `epoch` and the layout's `ranks`
- *  then: a walk at the same four reads nothing new. Written over, never made again. */
+/** The roots a walk of them last read, their count, the scene's `epoch`, the layout's `ranks` and the largest
+ *  radius kept then: a walk at the same five reads nothing new. Written over, never made again. */
 interface LastRead {
   roots: readonly TrackedRoot[] | undefined
   count: number
   epoch: number
   ranks: number
+  maxRadius: number
 }
 
-const unread = (): LastRead => ({ roots: undefined, count: -1, epoch: NaN, ranks: NaN })
+const unread = (): LastRead => ({
+  roots: undefined,
+  count: -1,
+  epoch: NaN,
+  ranks: NaN,
+  maxRadius: NaN,
+})
+
+/** Where `maxRadius` is another than `read` was at, it holds nothing any more: a root that stands still may be let in, or left
+ *  out, so the next read is of them all. */
+function heldAt(read: LastRead, maxRadius: number) {
+  if (maxRadius === read.maxRadius) return
+  read.roots = undefined
+  read.count = -1
+  read.epoch = NaN
+  read.maxRadius = maxRadius
+}
 
 /** Whether `roots` at `epoch` and `ranks` are other than `read` last held. */
 const otherThan = (read: LastRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) =>
@@ -442,6 +459,7 @@ function createSync(
     ranks = 0,
     all = false,
   ) => {
+    heldAt(last, maxRadius)
     let shaped = otherThan(last, roots, epoch, ranks)
     const version = ended ? ended.version() : NaN
     const landed = !!ended && (version !== lastVersion || ended.waiting())
