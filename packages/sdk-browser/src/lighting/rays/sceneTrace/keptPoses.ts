@@ -68,7 +68,7 @@ export const poseStands = (
   last.at === used
 
 /** The joints' reaches of the pose measured last (`jointReaches`), grown as a pose needs: one scratch for every writer. */
-let scratch = new Float32Array(0)
+let scratch: Float32Array = new Float32Array(0)
 
 /**
  * The reaches of the sets of the pose `pose` just written, its tree deforming by `deformation` or not at all: measured only where the pose
