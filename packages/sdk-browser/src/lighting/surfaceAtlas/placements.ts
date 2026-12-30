@@ -692,8 +692,8 @@ type Syncing = {
 }
 
 /** The placements listed again from `roots`: as a whole where the roots or the scene's shape are others (`reading`), the run-time
- *  imprints switched or the imprints are others; the roots that changed alone (`rereadPart.ts`) where the list only grew or a
- *  poll met a placement a class move retired (`stale`). Whether they were read as a whole. */
+ *  imprints switched or the imprints are others; the roots that changed alone (`rereadPart.ts`) where the list only grew, the stand-ins alone
+ *  joined or left it, or a poll met a placement a class move retired (`stale`). Whether they were read as a whole. */
 function relist(
   { state, reading, polls, rankOfRoot, reread, part }: Syncing,
   cache: SurfaceAtlas,
@@ -701,13 +701,14 @@ function relist(
   epoch: number,
   runtimeImprints: boolean,
 ) {
-  const grown = reading.grown(roots, epoch)
+  const grown = reading.grown(roots, epoch),
+    head = reading.shared(roots, epoch)
   const changed = reading.changed(roots, epoch)
   const switched = runtimeImprints !== state.runtimeImprints
   if (!changed && !switched && !state.stale) return false
   state.runtimeImprints = runtimeImprints
   state.stale = false
-  if (!switched && (grown || !changed) && part.read(cache, roots)) return false
+  if (!switched && (grown || head >= 0 || !changed) && part.read(cache, roots, head)) return false
   reread(cache, roots)
   rankOfRoot.forget()
   polls.stale(roots)
