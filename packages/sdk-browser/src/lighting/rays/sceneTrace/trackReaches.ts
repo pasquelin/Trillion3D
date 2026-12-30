@@ -61,18 +61,16 @@ function blendReach(pool: Float32Array, a: number, b: number, far: number) {
   return 0.5 * distanceVector3(pool, pool, a, b) + Math.SQRT1_2 * chord
 }
 
-/** The reach over the clip `bake` of the joint `j`, its ball at rest at `ball` of `balls`: the farthest its keys carry a vertex of the ball, and the most two of them
- *  blended pass the nearer one by. */
-function reachOfJoint(
+/** How far from the joint `j` of `bake` the farthest vertex of its ball lies, whatever the joint's turn: its inverse bind stretches by `stretch`. */
+function farOfJoint(
   pool: Float32Array,
-  { joints, frames, inverseAt, keysAt }: BankBake,
+  { inverseAt }: BankBake,
   j: number,
   balls: Float32Array,
   stretch: number,
 ) {
   const b = inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS,
     ball = 4 * j
-  // The ball's centre in the joint's frame, then its farthest vertex.
   let centre = 0
   for (let row = 0; row < 12; row += 4) {
     const along =
@@ -82,7 +80,22 @@ function reachOfJoint(
       pool[b + row + 3]
     centre += along * along
   }
-  const far = Math.sqrt(centre) + balls[ball + 3] * stretch
+  return Math.sqrt(centre) + balls[ball + 3] * stretch
+}
+
+/** The reach over the clip `bake` of the joint `j`, its ball at rest at `ball` of `balls`: the farthest its keys carry a vertex of the ball, and the most two of them
+ *  blended pass the nearer one by. */
+function reachOfJoint(
+  pool: Float32Array,
+  bake: BankBake,
+  j: number,
+  balls: Float32Array,
+  stretch: number,
+) {
+  const { joints, frames, inverseAt, keysAt } = bake,
+    b = inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS,
+    ball = 4 * j,
+    far = farOfJoint(pool, bake, j, balls, stretch)
   const keyAt = (frame: number) => keysAt + (frame * joints + j) * ANIMATION_BANK_KEY_FLOATS
   let most = 0,
     step = 0
@@ -107,20 +120,26 @@ export function allowTrackKeys() {
 /** The measure of a track over a mesh's balls: the joints measured so far and the most of them, and what stands for them until all are. */
 type Measure = { next: number; joints: Float32Array; most: number; answer: TrackReaches }
 
-/** The farthest a vertex of `balls` can be from its rest place while the clip stays in its `bounds`: the diagonal of the box of both. */
-function boundsSpan(bounds: ArrayLike<number>, balls: Float32Array) {
-  let square = 0
-  for (let a = 0; a < 3; a++) {
-    let low = bounds[a],
-      high = bounds[a + 3]
-    for (let j = 0; j < balls.length; j += 4) {
-      if (!(balls[j + 3] >= 0)) continue
-      low = Math.min(low, balls[j + a] - balls[j + 3])
-      high = Math.max(high, balls[j + a] + balls[j + 3])
+/** A bound of how far `track` moves a vertex of `balls`, with no key read. Its clip keeps each joint's place in its `bounds`, which say nothing of the turns
+ *  (`motion/bank.rs`; at a `boundsScale` of one or more): a vertex, as far from its joint as ever, is no farther from its rest place than the bounds'
+ *  farthest corner from its ball's centre, past that length and the ball's radius. */
+function boundsReach({ banks, item }: BankTrack, balls: Float32Array) {
+  const { pool } = banks,
+    { bounds, bake: of } = banks.items[item],
+    bake = banks.bakes[of]
+  let most = 0
+  for (let j = 0; j < bake.joints; j++) {
+    const radius = balls[4 * j + 3]
+    if (!(radius >= 0)) continue
+    let corner = 0
+    for (let a = 0; a < 3; a++) {
+      const centre = balls[4 * j + a]
+      corner += Math.max(centre - bounds[a], bounds[a + 3] - centre) ** 2
     }
-    square += (high - low) ** 2
+    const stretch = maxStretch(pool, bake.inverseAt + j * ANIMATION_BANK_INVERSE_FLOATS)
+    most = Math.max(most, Math.sqrt(corner) + farOfJoint(pool, bake, j, balls, stretch) + radius)
   }
-  return Math.sqrt(square) * ROUND_UP
+  return most * ROUND_UP
 }
 
 /** Measures the next joints of `track` into `m`, while the image has keys left to read. */
@@ -156,9 +175,9 @@ export function trackReaches(track: BankTrack, balls: Float32Array): TrackReache
   let m = tracks.get(track)
   if (!m) {
     const { bakes, items } = track.banks,
-      { bake, bounds } = items[track.item]
+      { bake } = items[track.item]
     const joints = new Float32Array(bakes[bake].joints * JOINT_REACH.floats)
-    const answer = { joints: undefined, most: boundsSpan(bounds, balls) }
+    const answer = { joints: undefined, most: boundsReach(track, balls) }
     tracks.set(track, (m = { next: 0, joints, most: 0, answer }))
   }
   if (!m.answer.joints) measureOn(m, track, balls)

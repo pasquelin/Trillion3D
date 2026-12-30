@@ -98,16 +98,16 @@ test("a deformed placement's pose is this frame's palette and weights of its rec
   // The pose, then a float a set of its tree's nodes: its one set's reach.
   assert.equal(room, poseWordsOf(SHAPE.joints, SHAPE.targets) + 1)
   const at = 4,
-    { device, table, writes, read } = noted(at + 3 + room)
+    { device, table, writes, read } = noted(at + 6 + room)
   const write = posesWriter(device, table, at, 3, room)
   write.write(roots, every(roots), source)
   const table1 = read()
   assert.deepEqual(
     [...table1.slice(at, at + 3)],
-    [0, 3, 0],
+    [0, 6, 0],
     'the skinned placement names its pose, the rigid ones none',
   )
-  const pose = table1.slice(at + 3, at + 3 + room)
+  const pose = table1.slice(at + 6, at + 6 + room)
   const floats = new Float32Array(pose.buffer, pose.byteOffset, pose.length)
   assert.deepEqual([...pose.slice(0, POSE_AT.reach)], [SHAPE.joints, SHAPE.targets])
   assert.equal(floats[POSE_AT.reach], 0.25, 'its reach')
@@ -116,7 +116,7 @@ test("a deformed placement's pose is this frame's palette and weights of its rec
   assert.equal(floats[weight], 0.75, "this frame's weight")
   assert.deepEqual(writes, [
     [at + 1, at + 2],
-    [at + 3, at + 3 + room],
+    [at + 6, at + 6 + room],
   ])
   writes.length = 0
   write.write(roots, every(roots), source)
@@ -138,10 +138,10 @@ test("a placement that plays a bank's track has its palette copied from the floa
   const roots = [rigid, rigid, rigid, deforms]
   const room = posesWithin(roots, every(roots), source, Infinity).room
   assert.equal(room, poseWordsOf(TRACK.joints, 0) + 1)
-  const { device, table, read } = noted(4 + room)
+  const { device, table, read } = noted(8 + room)
   const write = posesWriter(device, table, 0, 4, room)
   write.write(roots, every(roots), source)
-  const pose = read().slice(4, 4 + room)
+  const pose = read().slice(8, 8 + room)
   assert.deepEqual([...pose.slice(0, POSE_AT.reach)], [TRACK.joints, 0])
   const { [POSE_AT.reach]: reach } = new Float32Array(pose.buffer, pose.byteOffset, 4)
   assert.ok(reach >= 0.5 && reach < 0.501, `the track's reach: ${reach}`)
@@ -163,7 +163,7 @@ test("a placement that plays a bank's track has its palette copied from the floa
     ) => copies.push([at / 4, into / 4, bytes / 4]),
   } as unknown as GPUCommandEncoder
   write.copy(encoder, {} as GPUBuffer)
-  assert.deepEqual(copies, [[track, 4 + POSE_AT.palette, TRACK.joints * PALETTE_FLOATS]])
+  assert.deepEqual(copies, [[track, 8 + POSE_AT.palette, TRACK.joints * PALETTE_FLOATS]])
 })
 
 // Review #1: a root that can play a bank's track but plays none reads its own record (`bankedRoots.ts`, `named` gives its own entry):
@@ -189,10 +189,10 @@ test('an idle bank root with morph targets is posed off its own record by the CP
   })
   const roots = [deforms]
   const room = posesWithin(roots, every(roots), source, Infinity).room
-  const { device, table, read } = noted(1 + room)
+  const { device, table, read } = noted(2 + room)
   const write = posesWriter(device, table, 0, 1, room)
   write.write(roots, every(roots), source)
-  const pose = read().slice(1, 1 + room)
+  const pose = read().slice(2, 2 + room)
   const floats = new Float32Array(pose.buffer, pose.byteOffset, pose.length)
   assert.equal(floats[POSE_AT.reach], 0.25, 'its own reach, not the track’s')
   const weight = POSE_AT.palette + palette.length

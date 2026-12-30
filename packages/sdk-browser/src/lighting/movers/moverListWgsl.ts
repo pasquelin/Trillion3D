@@ -47,7 +47,8 @@ const MOVER_LIST_HEAD = 4
 const MOVER_CLUSTER_WORDS = 16
 /** The words of the list. */
 export const MOVER_LIST_WORDS = MOVER_LIST_HEAD + MOVER_CLUSTERS * MOVER_CLUSTER_WORDS
-/** The words of the listing's parameters: the eye's three doubles (`eyeXY`, `eyeZ`), then the placements the cut's tables hold and the word their poses' begin at. */
+/** The words of the listing's parameters: the eye's three doubles (`eyeXY`, `eyeZ`), then the placements the cut's tables hold and the word their poses' begin at, how many
+ *  the table has room for. */
 export const MOVER_PARAMS_WORDS = 12
 
 /** The listing's bindings, its one group: the cut's tables at the culling's bindings (`DAG_BINDING`), the poses the last drawn frame drew, the
@@ -121,13 +122,15 @@ fn moverPlacement(w:u32){
  if(!posed&&all(now[0]==before[0])&&all(now[1]==before[1])&&all(now[2]==before[2])&&all(now[3]==before[3])){return;}
  let eye=${eyeAsSingle('moverParams.eyeXY', 'moverParams.eyeZ.xy')};
  let reach=vec3f(markReach(mark));
- let low=nodesLow(root)-reach;
- let high=nodesHigh(root)+reach;
- let box=moverWorldBox(now,low,high,eye);
+ // A pose that moved, or was lost, may have reached farther at the last image.
+ let reachBefore=max(reach,vec3f(select(0.0,bitcast<f32>(moverPoses[moverParams.placements.y+moverParams.placements.z+w]),posed)));
+ let low=nodesLow(root);
+ let high=nodesHigh(root);
+ let box=moverWorldBox(now,low-reach,high+reach,eye);
  let c=moverCluster(moverCellKey((box.low+box.high)*0.5));
  let at=${MOVER_LIST_HEAD}u+c*MOVER_CLUSTER_WORDS;
  moverGrow(at+1u,box);
- moverGrow(at+9u,moverWorldBox(before,low,high,eye));
+ moverGrow(at+9u,moverWorldBox(before,low-reachBefore,high+reachBefore,eye));
  atomicOr(&moverWords[0],1u<<c);
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${CLEAR_MOVERS}(@builtin(global_invocation_id) id:vec3u){

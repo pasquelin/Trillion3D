@@ -30,8 +30,9 @@ interface Placed {
   mark?: number
   now: number[]
   before: number[]
-  /** The word of its pose in the scene trace's table. */
+  /** The word of its pose in the scene trace's table, and how far it reached at most in this image and the last. */
   pose?: number
+  reached?: number
 }
 /** The one root every placement draws: a box a metre a side, from the ground up. */
 const ROOT = { low: [-0.5, 0, -0.5], high: [0.5, 1, 0.5] }
@@ -60,10 +61,14 @@ function listed(world: Placed[], poses = false) {
       moverParams: {
         eyeXY: [0, 0, 0, 0],
         eyeZ: [0, 0, 0, 0],
-        placements: [world.length, poses ? 1 : NO_INDEX, 0, 0],
+        placements: [world.length, poses ? 1 : NO_INDEX, world.length, 0],
       },
       // A word of the table before them.
-      moverPoses: [0xdead, ...world.map((placed) => placed.pose ?? 0)],
+      moverPoses: [
+        0xdead,
+        ...world.map((placed) => placed.pose ?? 0),
+        ...world.map((placed) => f32Bits(placed.reached ?? 0)),
+      ],
       framesWord: (w: number, k: number) =>
         k === ROOT_WORD ? world[w]!.root : k === MARK_WORD ? (world[w]!.mark ?? 0) : 0,
       worldsWorldAtEye: (w: number) => pose(world[w]!.now),
@@ -144,4 +149,13 @@ test('a placement whose pose moved in place joins, its box the same now and befo
   assert.equal(listed([{ ...still, pose: POSE_MOVED + 9 }])[0], 0, 'no trace: no word read')
   const hidden = { ...still, mark: NO_RAY_TRACING_ROOT, pose: POSE_MOVED + 9 }
   assert.equal(listed([hidden], true)[0], 0, 'no traced ray meets it')
+})
+
+// Second review of #1874, C (#1867): the box before was grown by this image's reach, so an arm drawn back at once left the box its light was
+// last in. Red before: the box before that of the arm drawn back.
+test('a pose that drew back joins with its box before as far as it reached', () => {
+  const still = { root: 0, now: [5, 0, 5], before: [5, 0, 5] }
+  const [arm] = decoded(listed([{ ...still, pose: POSE_MOVED + 9, reached: 2 }], true))
+  assert.ok(near(arm!.now, [4.5, 0, 4.5], [5.5, 1, 5.5]), `now ${arm!.now}`)
+  assert.ok(near(arm!.before, [2.5, -2, 2.5], [7.5, 3, 7.5]), `before ${arm!.before}`)
 })

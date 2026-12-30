@@ -10,7 +10,7 @@ import { KIND_SKIN, RECORD_WORD } from '../../../modules/deformation/kit.fixture
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuDeviceLedger } from '../../../gpu/core/deviceLedger.ts'
 import { admittedPoses, imagePoseRoom, posedRanks, roomedPoses } from './imagePoses.ts'
-import { ensureSceneTrace } from './sceneTraceResources.ts'
+import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import { fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
 /** `count` roots, those of `trees` placing a run-time tree, every read of a root's tree counted. */
@@ -147,10 +147,8 @@ test('a placement let go for good or parked has no pose; drawn again, it has', (
   assert.deepEqual(ranks(), [0, 2])
 })
 
-// Review of #1874, #6 (#1867): the poses' room was asked of the binding alone, so a crowd whose poses the memory budget had no room for had
-// the whole trace refused: no ray in the scene. As many as the budget leaves, the nearest first; none, and the trace stands all the same.
-// Red before: the trace refused.
-test('a crowd whose poses the memory budget has no room for keeps the rays: the nearest are posed', (t) => {
+/** Sixty-four placements some thousand words a pose, on a device whose memory budget is `budget`, and the trace each image makes of them. */
+function crowdOf(t: Parameters<typeof testHold>[0]) {
   const { device } = fakeDevice()
   const budget = { bytes: 0 }
   installGpuDeviceLedger(device, { limit: () => budget.bytes })
@@ -186,20 +184,28 @@ test('a crowd whose poses the memory budget has no room for keeps the rays: the 
     diag: { engineDiagnostic: () => {} },
   } as unknown as WebgpuPagesRuntime
   const file = fileOf()
-  const traceOf = () => {
-    const poses = admittedPoses(rt, undefined, device, file)!
+  const traceOf = (held?: SceneTrace) => {
+    const poses = admittedPoses(rt, held, device, file)!
     const { sceneTrace } = ensureSceneTrace(
-      undefined,
+      held,
       device,
       file,
       roots.length,
       undefined,
       testHold(t),
-      false,
+      rt.vis.drawsCopies,
       poses.room,
     )
     return { poses, sceneTrace }
   }
+  return { rt, words, budget, traceOf }
+}
+
+// Review of #1874, #6 (#1867): the poses' room was asked of the binding alone, so a crowd whose poses the memory budget had no room for had
+// the whole trace refused: no ray in the scene. As many as the budget leaves, the nearest first; none, and the trace stands all the same.
+// Red before: the trace refused.
+test('a crowd whose poses the memory budget has no room for keeps the rays: the nearest are posed', (t) => {
+  const { rt, words, budget, traceOf } = crowdOf(t)
   assert.ok(imagePoseRoom(rt) > 32 * words, 'the crowd asks some 64 000 words')
   budget.bytes = 100_000
   const few = traceOf()
@@ -207,4 +213,19 @@ test('a crowd whose poses the memory budget has no room for keeps the rays: the 
   assert.ok(few.poses.ranks.length > 0 && few.poses.ranks.length < 32)
   assert.equal(few.poses.ranks.at(-1), 63, 'the nearest to the eye among them')
   few.sceneTrace.dispose()
+})
+
+// Second review of #1874, D (#1867): the poses kept their room whatever else the table was asked, so the first image that drew copies had
+// the whole trace refused. Red before: refused.
+test('a table its poses fill makes room for the copies that come: fewer poses, never no rays', (t) => {
+  const { rt, budget, traceOf } = crowdOf(t)
+  budget.bytes = 2 ** 30
+  const full = traceOf().sceneTrace!
+  budget.bytes = full.bytes
+  assert.equal(traceOf(full).sceneTrace, full, 'kept while nothing more is asked')
+  Object.assign(rt.vis, { drawsCopies: true })
+  const { poses, sceneTrace } = traceOf(full)
+  assert.ok(sceneTrace, 'the rays stand')
+  assert.ok(sceneTrace.shape.copies > 0 && poses.ranks.length > 0 && poses.ranks.length < 64)
+  sceneTrace.dispose()
 })

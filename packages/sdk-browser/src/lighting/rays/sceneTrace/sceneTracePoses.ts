@@ -17,7 +17,8 @@ import { allowTrackKeys, trackReaches } from './trackReaches.ts'
 /**
  * THE POSES OF THE PLACEMENTS A POSE MOVES IN THE SCENE TRACE'S TABLE (#1867), from `stParams.poseWord`: a word for each placement the
  * table has room for — where its pose lies from `poseWord`, zero for a placement that has none: its tree neither deforms nor is carried
- * by waves, or it draws at rest —, with whether the pose moved since the last image (`POSE_MOVED`), then the poses, each image's, end to
+ * by waves, or it draws at rest —, with whether the pose moved since the last image (`POSE_MOVED`), its loss too; a word for each: how far the pose
+ * that moved reached at most in this image and the last; then the poses, each image's, end to
  * end, laid out as `sceneTracePoseLayout.ts` says: the head (`POSE_AT`), the palette and the morph weights of the record its rows read this frame (`../../../modules/deformation/tracedPoses.ts`
  * writes them), the world, its inverse and the waves for a record the waves move, then, for a tree that deforms, how far the pose moves
  * the triangles under the nodes of each of its sets (a float a set, `sceneTraceReaches.ts`), which the walk grows each box by (`stNodeReach`). The palette of a placement that plays a track of an animation bank, which the GPU's bank pass poses into the
@@ -108,6 +109,8 @@ function placePose(
     sets = deformation?.sets ?? 0
   const mark = source.markOf(rank),
     last = held.kept.get(rank)
+  // Kept before the pose kept is written over: its reach in bits, which order as the reaches do, none negative.
+  const before = last?.words[POSE_AT.reach] ?? 0
   const laid = poseStands(last, mark, deformation?.nodeSets, words + sets, used)
   // A pose that stands lies among the poses already; a track's tells where the pool holds its palette all the same: the pool may move.
   const from = laid && !last!.gpu ? -1 : source.writePose(rank, !!deformation, poses, floats, used)
@@ -120,9 +123,17 @@ function placePose(
       ? { differs: POSE_DIFFERS.none, last: last! }
       : layPose(held, rank, deformation, { words, sets, gpu, track, mark })
   kept.image = held.image
-  if (!played || kept.poseMark === played.poseMark) return { differs, from }
+  if (!played || kept.poseMark === played.poseMark) return { differs, from, before }
   kept.poseMark = played.poseMark
-  return { differs: POSE_DIFFERS.stirred, from }
+  return { differs: POSE_DIFFERS.stirred, from, before }
+}
+
+/** The placement `rank` moved since the last image by its pose, which reached `reach` (its bits) at most in this image and the last: nothing in the first
+ *  image, which has none before it. */
+function noteMoved(held: PosesHeld, rank: number, reach: number) {
+  if (held.image === 1) return
+  held.index[rank] += POSE_MOVED
+  held.index[held.placements + rank] = reach
 }
 
 /** The pose of the placement `rank`, whose run-time tree is given, its word in the index and its palette's copy noted where the GPU
@@ -138,22 +149,32 @@ function poseOf(
   if (!words) return
   const end = used + words + (deformation?.sets ?? 0)
   if (end > room) throw new Error(`scene trace poses: past the room of ${room} words`)
-  const { differs, from } = placePose(held, rank, deformation, words, source)
+  const { differs, from, before } = placePose(held, rank, deformation, words, source)
   held.used = end
   held.differs = Math.max(held.differs, differs)
-  // The first image has none before it: nothing moved.
-  const moved = differs === POSE_DIFFERS.stirred && held.image > 1
-  held.index[rank] = held.placements + used + (moved ? POSE_MOVED : 0)
+  held.index[rank] = 2 * held.placements + used
+  if (differs === POSE_DIFFERS.stirred)
+    noteMoved(held, rank, Math.max(before, held.poses[used + POSE_AT.reach]))
   if (from >= 0) notePalette(held, used, from)
 }
 
-/** The poses kept of the placements `held` wrote last that this image did not write: let go. */
+/** The poses kept of the placements `held` wrote last that this image did not write: let go, each placement told moved in this image, for it went back
+ *  to its rest. Returns their ranks. */
 function forget(held: PosesHeld) {
-  for (const rank of held.ranks)
-    if (held.kept.get(rank)?.image !== held.image) held.kept.delete(rank)
+  const lost: number[] = []
+  for (const rank of held.ranks) {
+    const pose = held.kept.get(rank)
+    if (!pose || pose.image === held.image) continue
+    held.kept.delete(rank)
+    noteMoved(held, rank, pose.words[POSE_AT.reach])
+    held.differs = POSE_DIFFERS.stirred
+    lost.push(rank)
+  }
+  return lost
 }
 
-/** Lays this image's poses of the roots `ranks` names of `roots` from `source` into what `held` holds, reading no other root. */
+/** Lays this image's poses of the roots `ranks` names of `roots` from `source` into what `held` holds, reading no other root. Returns the ranks whose word
+ *  the index holds. */
 function layPoses(
   held: PosesHeld,
   roots: readonly PosedRoot[],
@@ -170,23 +191,41 @@ function layPoses(
     const tree = roots[rank]?.rayTracing
     if (tree) poseOf(held, rank, tree, source)
   }
-  forget(held)
+  const lost = forget(held)
+  return lost.length ? ranks.concat(lost) : ranks
 }
 
-/** The placements' words that differ from the table's, among those of `held`'s last ranks and of `ranks`: the first and the last of them, and
+/** The placements' words from `at` of the index that differ from the table's, among those of `held`'s last ranks and of `ranks`: the first and the last of them, and
  *  whether one places another pose, or none, where it only says otherwise whether it moved. */
-function changedWords({ index, written, ranks: before }: PosesHeld, ranks: readonly number[]) {
+function changedWords(
+  { index, written, ranks: before }: PosesHeld,
+  ranks: readonly number[],
+  at: number,
+) {
   let first = Infinity,
     last = -1,
     placed = false
   for (const list of [before, ranks])
     for (const rank of list) {
-      if (index[rank] === written[rank]) continue
-      first = Math.min(first, rank)
-      last = Math.max(last, rank)
-      placed ||= (index[rank] & POSE_PLACE) !== (written[rank] & POSE_PLACE)
+      const k = at + rank
+      if (index[k] === written[k]) continue
+      first = Math.min(first, k)
+      last = Math.max(last, k)
+      placed ||= (index[k] & POSE_PLACE) !== (written[k] & POSE_PLACE)
     }
   return { first, last, placed }
+}
+
+/** Sends the words of the index from `first` to `last` to `table`, none where `last` is negative. */
+function sendIndex(
+  { at, index, written }: PosesHeld,
+  device: GPUDevice,
+  table: GPUBuffer,
+  { first, last }: { first: number; last: number },
+) {
+  if (last < 0) return
+  device.queue.writeBuffer(table, (at + first) * 4, index, first, last + 1 - first)
+  written.set(index.subarray(first, last + 1), first)
 }
 
 /** What a writer of `room` words of poses after `placements` words at `at` holds before its first image. */
@@ -198,8 +237,8 @@ function newHeld(at: number, placements: number, room: number): PosesHeld {
     room,
     poses,
     floats: new Float32Array(poses.buffer),
-    index: new Uint32Array(placements),
-    written: new Uint32Array(placements),
+    index: new Uint32Array(2 * placements),
+    written: new Uint32Array(2 * placements),
     copies: new Uint32Array(3 * placements),
     blocks: new Int32Array(ceilDiv(room, POSE_BLOCK)),
     kept: new Map(),
@@ -214,7 +253,7 @@ function newHeld(at: number, placements: number, room: number): PosesHeld {
 }
 
 /**
- * The writer of the poses into `table` from the word `at`: `placements` words, then `room` words of poses. `write` brings them level
+ * The writer of the poses into `table` from the word `at`: `placements` words twice, then `room` words of poses. `write` brings them level
  * with the roots `ranks` names of `roots` (at most `placements`) and `source`, reading no other — `ranks` the placements that may have
  * a pose (`posedRanks`) —, a pose past the room an error, as a placement past the table's; `copy` then copies
  * on `encoder` the palettes the GPU posed from the float pool `pool` into their poses, as many as the last `write` named.
@@ -233,7 +272,7 @@ export function posesWriter(
   const send: RangeTarget = (offset, data, from, size) =>
     device.queue.writeBuffer(
       table,
-      (at + placements) * 4 + offset,
+      (at + 2 * placements) * 4 + offset,
       data,
       from,
       Math.min(size, room * 4 - offset),
@@ -258,17 +297,18 @@ export function posesWriter(
         throw new Error(
           `scene trace poses: ${roots.length} placements past the room for ${placements}`,
         )
-      const { index, written, poses, blocks } = held
-      layPoses(held, roots, ranks, source)
-      const { first, last, placed } = changedWords(held, ranks)
-      held.ranks = ranks
+      const { poses, blocks } = held
+      const named = layPoses(held, roots, ranks, source)
+      const words = changedWords(held, named, 0),
+        { placed } = words
       if (placed || held.differs >= POSE_DIFFERS.waves) revision = ++marks
       if (placed || held.differs === POSE_DIFFERS.stirred) stirred = revision
       // The table starts zeroed: a table of rigid placements alone is never written.
-      if (last >= 0) {
-        device.queue.writeBuffer(table, (at + first) * 4, index, first, last + 1 - first)
-        written.set(index.subarray(first, last + 1), first)
-      }
+      sendIndex(held, device, table, words)
+      // How far the poses that moved reached: read of no other.
+      if (held.differs === POSE_DIFFERS.stirred)
+        sendIndex(held, device, table, changedWords(held, named, placements))
+      held.ranks = named
       if (held.blocked)
         writeRanges(send, blocks, held.blocked, {
           ...{ data: poses, sourceBase: 0, targetBase: 0, stride: POSE_BLOCK },
