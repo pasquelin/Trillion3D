@@ -29,6 +29,8 @@ export const REFLECTION_HIT_OWN =
 
 /** The last bits of the distance of a hit that say the image its ray to the sun was cast in (`reflectionSunStamp`). */
 const STAMP_MASK = 0x3f
+/** How far from a hit those bits put it at most, over its distance: as many times the step of a single-precision number. */
+export const REFLECTION_STAMP_REACH = (STAMP_MASK + 1) * 2 ** -23
 /** How far the answers of the texels that cast are sought where the nearest say nothing, in casts each way (`reflectionHitSunShare`). */
 const FARTHEST_CASTS = 3
 /** The grid texels from one that casts a ray to the sun to the next, each way: the walk of such a ray costs a mirror ray's. */
@@ -39,7 +41,7 @@ const ALONE_SIDE = 2
 const SUN_IMAGES = 3
 /** How far from a hit's own distance, over it, an answer's may be. */
 const FARTHEST_DEPTH = 0.2
-/** How many times the least size an object holds an imprint at the sun is sought under: just over that size an imprint is a few texels wide, and gives many hits no light. */
+/** How many times the least size an object holds an imprint at the sun is sought under, so that an object up to twice that size is lit so on a hit its imprint gives no light: just over that size an imprint is a few texels wide, and gives many hits no light. */
 const SUN_MARGIN = 2
 
 /**
@@ -90,10 +92,10 @@ fn reflectionScreenLights(P:vec3f,N:vec3f)->bool{
  let last=reflectionView.radianceViewProj*vec4f(P,1.0);
  return last.w>0.0&&screenEdgeVignette(last.xy/last.w)>=1.0;
 }
-/** The base colour of hit, packed: its material's constant one, a metal's its specular past a dielectric's 0.04; none, the average albedo's, where another makes it. */
+/** The base colour of hit, packed: its material's constant one, its diffuse part and, a metal's, its specular past a dielectric's 0.04; none, the average albedo's, where another makes it. */
 fn reflectionHitColour(word:u32)->u32{
  if(word==NO_INDEX||(stTable[word+${TRACED_MATERIAL_AT.flags}u]&${TRACED_MATERIAL_FLAGS.plain}u)==0u){return 0u;}
- return reflectionColourPack(max(stVec3(word+${TRACED_MATERIAL_AT.diffuse}u),stVec3(word+${TRACED_MATERIAL_AT.specular}u)-vec3f(0.04)));
+ return reflectionColourPack(stVec3(word+${TRACED_MATERIAL_AT.diffuse}u)+max(stVec3(word+${TRACED_MATERIAL_AT.specular}u)-vec3f(0.04),vec3f(0.0)));
 }
 /** Whether the forward sun lights a face of normal N where nothing stands in between. A light its pattern shades is left out: no pattern is read here. */
 fn reflectionFacesSun(N:vec3f)->bool{
@@ -143,7 +145,7 @@ fn reflectionHitOwnLight(P:vec3f,hit:StHit)->u32{
  if(reflectionScreenLights(P,hit.normal)){return 0u;}
  return (reflectionHitColour(word)<<${COLOUR_SHIFT}u)|select(0u,REFLECTION_SUN_LIT,reflectionFacesSun(hit.normal));
 }
-/** The distance word of a hit the sun is asked for: its last bits, half a millimetre at a hundred metres, under the margin a mover's box is met with (TRIANGLE_HIT_REACH), say the image it was cast in. A texel no ray was asked for
+/** The distance word of a hit the sun is asked for: its last bits, half a millimetre at a hundred metres, by which a mover's box is met wider (REFLECTION_STAMP_REACH), say the image it was cast in. A texel no ray was asked for
  *  this image keeps its record of an older one, which its neighbours must not read. */
 fn reflectionSunStamp(distance:u32)->u32{return (distance&~${STAMP_MASK}u)|(reflectionSunImage()&${STAMP_MASK}u);}
 /** The rank of the image under the sun it has: one more than the last image's where the sun stands as it did, else further by a multiple of four, never the last image's own. A turn under a
@@ -153,9 +155,9 @@ fn reflectionSunImage()->u32{
  let sun=vec3u(vec3i(round(directLights.items[rank-1u].directionCone.xyz*256.0)));
  return reflectionView.image+4u*(((sun.x+31u*sun.y+961u*sun.z+rank)*0x9e3779b1u)>>28u);
 }
-/** Whether something that moved this image stands, or stood at the last one, between the point P and the sun: P's own thing too. */
+/** Whether something that moved this image stands, or stood at the last one, between the point P and the sun, P's own thing too; or something moved that no list holds, wherever it is. */
 fn reflectionSunStirred(P:vec3f)->bool{
- if(!reflectionMoversListed()){return false;}
+ if(!reflectionMoversListed()){return reflectionMoversMissed();}
  let end=P-directLights.items[directLights.forwardRank-1u].directionCone.xyz*max(reflectionView.march.w,stParams.cullRadius);
  var held=moverList.held.x;
  for(var k=0u;k<MOVER_CLUSTERS&&held!=0u;k++){

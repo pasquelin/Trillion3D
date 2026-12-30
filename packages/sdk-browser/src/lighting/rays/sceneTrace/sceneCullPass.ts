@@ -113,8 +113,10 @@ export function encodeSceneCull(
   const width = groupWidth(device.limits)
   dispatchRows(pass, ceilDiv(placements, WORKGROUP_THREADS), 1, width)
   // Over the boxes just written; the groups stay, the two kernels' layout being one.
-  pass.setPipeline(kernel.pipelineOf(SCENE_BLOCK_ENTRY))
-  dispatchRows(pass, ceilDiv(blocks, WORKGROUP_THREADS), 1, width)
+  if (blocks > 0) {
+    pass.setPipeline(kernel.pipelineOf(SCENE_BLOCK_ENTRY))
+    dispatchRows(pass, ceilDiv(blocks, WORKGROUP_THREADS), 1, width)
+  }
   pass.end()
   return true
 }

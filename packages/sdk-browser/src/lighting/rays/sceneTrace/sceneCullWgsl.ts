@@ -236,7 +236,7 @@ const SC_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_C
  stCulled[at+SC_HIGH+2u]=bitcast<u32>(placed.high.z);
 }`
 
-/** The pieces the culling reads, the copy's distance where the session draws copies (`copies`). */
+/** The kernel of the boxes round the blocks of members of the placement tree (`SCENE_BLOCK_ENTRY`). */
 const SC_BLOCK_TEXT = `/** A corner of placement w's box, from the word at of the culling's words. */
 fn scCorner(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stCulled[at],stCulled[at+1u],stCulled[at+2u]));}
 /** The box round the members of block b of the placement tree a ray may meet, as wide as they are far apart: no box, its low corner past its high one, where it holds none; both corners
@@ -262,6 +262,7 @@ fn scCorner(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stCulled[at],stCulled[at+
  for(var i=0u;i<SC_BLOCK_WORDS;i++){stCulled[at+i]=words[i];}
 }`
 
+/** The pieces the culling reads, the copy's distance where the session draws copies (`copies`). */
 const sceneCullPieces = (copies: boolean) => [
   sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),
   DAG_READ_TABLES_WGSL,

@@ -47,6 +47,8 @@ export interface Sun {
   half: number
   blocked?: boolean
   casts?: boolean
+  /** How much of a metal the thing met is. */
+  metalness?: number
   colour?: Vec3
   shown?: boolean
   /** How far the ray goes, the trace's own distance unless said. */
@@ -66,11 +68,11 @@ function tableOf(sun?: Sun) {
   const table = new Uint32Array(3000)
   const floats = new Float32Array(table.buffer)
   floats[CULL_WORD + HIT.placement * SCENE_CULL_WORDS + SCENE_CULL_HIGH + 1] = (sun?.half ?? 0) * 2
-  const { colour } = sun ?? {}
+  const { colour, metalness = 0 } = sun ?? {}
   writeTracedMaterial(floats, MATERIAL_WORD + HIT.placement * TRACED_MATERIAL_WORDS, {
     baseColor: colour ?? [1, 1, 1],
     map: colour ? undefined : {},
-    metalness: 0,
+    metalness,
     roughness: 1,
     emissive: [0, 0, 0],
     opacity: 1,
@@ -253,9 +255,9 @@ fn testShare(texel:vec2u)->f32{return reflectionHitSunShare(texel,reflectionHits
     return { ...out, fate: REFLECTION_FATES[run.testFate()], work: run.testWork() }
   }
   /** The image the next rays are cast in, and what moved in it. */
-  const atImage = (image: number, moved: typeof mover = []) => {
+  const atImage = (image: number, moved: typeof mover = [], missed = false) => {
     view.image = image
-    view.temporal[3] = moved.length ? 16 : 0
+    view.temporal[3] = moved.length ? 16 : missed ? 32 : 0
     mover = moved
   }
   /** The share of the sun the record of `texel` takes. */

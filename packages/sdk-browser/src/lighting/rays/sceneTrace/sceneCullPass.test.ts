@@ -27,14 +27,14 @@ function cullPass() {
 
 test('the words and the boxes are written each image, none before the kernel lands', async () => {
   const { gpu, device, bound, groups } = cullPass()
-  const encode = (placements = 3) =>
+  const encode = (placements = 3, blocks = BLOCKS) =>
     encodeSceneCull(
       device,
       device.createCommandEncoder(),
       groups,
       bound,
       placements,
-      BLOCKS,
+      blocks,
       NO_GATE,
     )
   assert.equal(encode(), false, 'the first call starts the compile, no pass until it lands')
@@ -43,6 +43,11 @@ test('the words and the boxes are written each image, none before the kernel lan
   assert.equal(encode(5), true)
   assert.equal(encode(), true, 'each image')
   assert.equal(gpu.computePasses.length, 2)
+  const dispatches = () =>
+    gpu.computePasses.at(-1)!.commands.filter(([name]) => name === 'dispatchWorkgroups').length
+  assert.equal(dispatches(), 2, 'the placements, then the boxes round the tree’s blocks')
+  encode(3, 0)
+  assert.equal(dispatches(), 1, 'no tree: the placements alone')
 })
 
 test('a first image with no placement waits on no culling kernel, whose compile starts all the same', () => {

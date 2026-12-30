@@ -66,6 +66,9 @@ export type ReflectionFrame = {
    *  bit, `reflectionMoversListed`, by which the meshes' fields stage tells a mover's light and the accumulation whether the mover a marked
    *  history reflected moved, `temporalMoverMoved`): none when absent, and nothing of it is read. */
   moversListed?: boolean
+  /** Whether something moved this image that no list holds — the list's kernels compile, or the image keeps no history —, the sixth bit: what was read before may be late (`reflectionMoversMissed`).
+   *  Not when absent. */
+  moversUnlisted?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
   /** The intensity the probes hold a ray to, in a view that reflects its environment without a ray (`ViewOverrides.environment`;
@@ -285,14 +288,22 @@ function createTraceWriter(staged: Float32Array) {
 
 /** The velocity stage's words of the image, a bit each (`ReflectionView.temporal.w`): it is still (1);
  *  nothing in it moves by itself (2, a still image's too); no see-through surface does (4); the layers'
- *  motion the last image drew is their own at this image's pixels (8); and the movers' list holds this image's movers (16). A word
+ *  motion the last image drew is their own at this image's pixels (8); the movers' list holds this image's movers (16); and something moved that it does not hold (32). A word
  *  unsaid sets none. */
-const stillnessOf = ({ still, movers, layerMovers, layersOwn, moversListed }: ReflectionFrame) =>
+const stillnessOf = ({
+  still,
+  movers,
+  layerMovers,
+  layersOwn,
+  moversListed,
+  moversUnlisted,
+}: ReflectionFrame) =>
   (still ? 1 : 0) |
   (still || movers === false ? 2 : 0) |
   (layerMovers === false ? 4 : 0) |
   (layersOwn ? 8 : 0) |
-  (moversListed ? 16 : 0)
+  (moversListed ? 16 : 0) |
+  (moversUnlisted ? 32 : 0)
 
 /**
  * The writer of a view uniform `buffer`: it stages this image's view — the view-projection, the

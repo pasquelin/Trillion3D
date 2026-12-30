@@ -206,6 +206,9 @@ test('the view says whether the movers’ list holds this image’s movers, its 
   frame.moversListed = undefined
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'unsaid: none read')
+  frame.moversUnlisted = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 36, 'moved, and in no list')
 })
 
 test('the view says whether a see-through surface moves by itself, a bit of its own: none, though something else moves, its third (#1598)', () => {

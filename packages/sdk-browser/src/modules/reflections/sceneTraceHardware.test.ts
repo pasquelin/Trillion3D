@@ -164,8 +164,15 @@ test('a hit on an object too small to hold an imprint, which the screen does not
     'it meets the culled, as the mirror’s ray',
   )
   assert.equal(small.toSun!.tMax, 300, 'the scene’s reach, past the longest ray’s')
-  assert.equal(small.work, 9, 'the light of its own leaves the steps of the walk alone')
+  assert.equal(small.work, 18, 'the steps of the walk to the sun beside the mirror ray’s')
+  assert.equal(lit({ half: 0.01, casts: false }).work, 9, 'no walk to the sun: the mirror ray’s')
   near(lit({ half: 0.01, blocked: true }).color, UNCARDED)
+  // Half a metal: its base colour is in its diffuse part and in its specular alike.
+  const half = lit({ half: 0.01, colour: [0.836, 0.836, 0.836], metalness: 0.5 })
+  near(
+    half.color,
+    sunny.map((c) => (c / ALBEDO) * 0.816),
+  )
   const bare = lit({ half: 0.01, blocked: true, casts: false })
   near(bare.color, sunny)
   assert.equal(bare.toSun, undefined, 'a sun that casts no shadow is sought by no ray')
