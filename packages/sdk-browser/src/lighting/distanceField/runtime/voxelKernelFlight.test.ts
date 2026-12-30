@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { DISTANCE_FIELD_KERNEL_WORKGROUP as WORKGROUP } from '../../../../../sdk-core/src/lighting/distanceFieldKernel.ts'
 import { createImagePace, createVoxelKernel } from './voxelKernel.ts'
 import { device, job, settle } from './voxelKernel.fixture.ts'
+import { readbacksLanded } from '../../../gpu/core/readbackLandings.ts'
 
 /** A build of `count` chunks — the first of 64 workgroups, the others the least, a share of none — whose results come back at the image
  *  `dueAt` gives the one each is sent in: per image, the chunks sent and the chunks landed, and the first voxels landed in order. */
@@ -165,4 +166,21 @@ test('a build its resources do not hold waits for the last one’s chunks to lan
   }
   assert.equal(second, true, 'the second built')
   assert.equal(seen.submits, 12, 'ten chunks of sixteen workgroups')
+})
+
+test('a chunk in flight is a readback a reference capture waits for (`readbacksLanded`)', async () => {
+  const due: (() => void)[] = []
+  const { gpu } = device({ map: () => new Promise<void>((come) => due.push(come)) })
+  const pace = createImagePace(() => 0)
+  void createVoxelKernel(gpu, pace)(job(WORKGROUP * 64), () => {})
+  await settle()
+  pace.submitted()
+  await settle()
+  assert.ok(due.length > 0, 'a chunk flies')
+  let landed = false
+  const waited = readbacksLanded(gpu).then(() => (landed = true))
+  await settle()
+  assert.ok(!landed, 'held while its mapping flies')
+  for (const come of due.splice(0)) come()
+  await waited
 })

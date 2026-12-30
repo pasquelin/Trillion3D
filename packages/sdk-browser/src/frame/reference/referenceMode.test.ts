@@ -65,6 +65,7 @@ test('the page asks another factor or hold; a value the mode cannot draw is refu
     { factor: 3 },
     { factor: 12 },
     { holdFrames: -1 },
+    { holdFrames: 1 },
     { factor: NaN },
     { holdSeconds: 0 },
     { holdSeconds: Infinity },
