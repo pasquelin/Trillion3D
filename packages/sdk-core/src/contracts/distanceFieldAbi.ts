@@ -23,12 +23,16 @@
  *   a mesh's bricks are rounded and held between 1 and what `distanceFieldMaxResolution` allows.
  * - `distanceFieldMaxResolution`: the most voxels along one axis a mesh's field holds, a whole
  *   number of at least 1 (256): a mesh of scale 1 or less holds half of it.
+ * - `distanceFieldMaxCellRadius`: the largest bounding radius, in centimetres, of an HLOD cell that
+ *   gets a field (100000, `DEFAULT_FIELD_MAX_RADIUS`). A scene that raises the runtime's
+ *   `meshFieldMaxObjectRadius` raises it as much, or its larger cells have no field to place.
  */
 import {
   ANY_NUMBER,
   atLeast,
   countSetting,
   flagSetting,
+  nonNegativeSetting,
   numberSetting,
   ruleFields,
   rulesOf,
@@ -55,6 +59,10 @@ export const DISTANCE_FIELD_MAX_INDIRECTION = 1024
  *  axis would lose a long mesh's thin parts), about the finest clipmap voxel of the global field
  *  (50 m over 128 voxels). */
 export const DISTANCE_FIELD_TILE_VOXEL = 40
+/** The largest bounding radius, in centimetres, of what the fields' scene places by default: the
+ *  runtime leaves a larger placement out (`meshFieldMaxObjectRadius`), so the compiler builds no
+ *  field for a larger HLOD cell (`distanceFieldMaxCellRadius`). */
+export const DEFAULT_FIELD_MAX_RADIUS = 100000
 /** The product holding every mesh's field, and the manifest's section naming it. */
 export const DISTANCE_FIELD_FILE = 'distanceFields.bin'
 /** The first four bytes of `distanceFields.bin`: `T3DF` read as a little-endian `u32`. */
@@ -114,6 +122,13 @@ export const DISTANCE_FIELD_RULES = /* @__PURE__ */ (() =>
     /** The most voxels along one axis a mesh's distance field holds; a mesh of scale 1 or less
      *  holds half of it (default 256). Takes a whole number of at least 1. @defaultValue 256 */
     distanceFieldMaxResolution: countSetting('distanceFieldMaxResolution', 256, 1),
+    /** The largest bounding radius of an HLOD cell that gets a distance field, in centimetres:
+     *  raised as much as the runtime's meshFieldMaxObjectRadius (default 100000). Takes a finite
+     *  number of at least 0. @defaultValue 100000 */
+    distanceFieldMaxCellRadius: nonNegativeSetting(
+      'distanceFieldMaxCellRadius',
+      DEFAULT_FIELD_MAX_RADIUS,
+    ),
   }))()
 
 /** The fields of `DISTANCE_FIELD_RULES`, in order. */
@@ -131,4 +146,6 @@ export type MeshFieldSettingsWire = {
   distanceFieldDensity?: number
   /** The most voxels along one axis the mesh's field holds. */
   distanceFieldMaxResolution?: number
+  /** The largest bounding radius, centimetres, of an HLOD cell that gets a field. */
+  distanceFieldMaxCellRadius?: number
 }

@@ -20,9 +20,15 @@ the manifest's `distanceFields` section.
 - A brick of only 0 or only 255 is not stored: its indirection cell holds `0xffffffff`.
 - `distanceFields.bin` also holds one field per HLOD cell whose layer allows one
   (`layers[].allowDistanceField`, [HLOD](hlod.md#hlod)), built from the level-0 triangles of all the
-  cell's actors together, in world space. Its voxel is the same on every axis: the longest axis of the
-  cell sets it, so a flat cell holds no more bricks along its height. A cell whose sphere exceeds
-  `meshFieldMaxObjectRadius` (100 000 cm) is left out at run time. Version 4 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
+  cell's actors together, in world space. An `approximate` layer's cell takes the bricks above on each
+  axis. A `merge` or `simplify` layer's cell, wide and flat, takes the voxel of its longest axis on the
+  others too, and at least 4 bricks an axis where the density gives as many. Version 4 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
+
+- A cell whose bounding radius exceeds `distanceFieldMaxCellRadius` (100 000 cm) gets no field: the
+  engine places none past `meshFieldMaxObjectRadius`, whose default is the same constant. A project
+  that raises `meshFieldMaxObjectRadius` at run time raises `distanceFieldMaxCellRadius` as much and
+  compiles again. If not, its larger cells stay out of the world field, so out of the reflections;
+  nothing else changes. A chain placed at a scale under 1 needs a compile radius divided by that scale.
 
 ```json
 {

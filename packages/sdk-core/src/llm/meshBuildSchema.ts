@@ -133,6 +133,10 @@ const DISTANCE_FIELD_AND_IMPRINT_SETTINGS = /* @__PURE__ */ (() =>
       rules.distanceFieldMaxResolution,
       `The most voxels along one axis a mesh's distance field holds; a mesh of scale 1 or less holds half of it (default ${rules.distanceFieldMaxResolution.default}).`,
     ),
+    distanceFieldMaxCellRadius: ruleSchema(
+      rules.distanceFieldMaxCellRadius,
+      `The largest bounding radius of an HLOD cell that gets a distance field, in centimetres: raised as much as the runtime's meshFieldMaxObjectRadius (default ${rules.distanceFieldMaxCellRadius.default}).`,
+    ),
     maxMeshImprints: ruleSchema(
       rules.maxMeshImprints,
       `The most imprints the compiler keeps for the mesh: boxes, each looking at the mesh along one of the six axis directions, that cover its surface and that a surface atlas captures the mesh into. More imprints cover the surface better and cost more to capture and to light; 0 builds none (default ${rules.maxMeshImprints.default}).`,

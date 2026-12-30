@@ -34,7 +34,7 @@ pub const MESH_IMPRINT_NORMAL_THRESHOLD_SETTING: &str = "meshImprintNormalThresh
 pub const POSITION_PRECISION_SETTING: &str = "positionPrecision";
 pub const NORMAL_PRECISION_SETTING: &str = "normalPrecision";
 pub const TANGENT_PRECISION_SETTING: &str = "tangentPrecision";
-pub const MESH_BUILD_SETTINGS: [&str; 33] = [
+pub const MESH_BUILD_SETTINGS: [&str; 34] = [
     "storedTangents",
     "keptTriangles",
     "trimmedError",
@@ -59,6 +59,7 @@ pub const MESH_BUILD_SETTINGS: [&str; 33] = [
     "distanceFieldTwoSided",
     "distanceFieldDensity",
     "distanceFieldMaxResolution",
+    "distanceFieldMaxCellRadius",
     "maxMeshImprints",
     "meshImprintMinDensity",
     "meshImprintNormalThreshold",
