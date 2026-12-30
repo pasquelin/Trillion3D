@@ -1,4 +1,4 @@
-import type { DagRoot, PackedDag } from './types.ts'
+import type { PackedDag } from './types.ts'
 import type { FinerZones } from '../../lighting/shadows/casters/finerZones.ts'
 import type { ClusterStructureIndex } from '../selection/types.ts'
 import { infoAt, UNSEATED } from '../selection/placements.ts'
@@ -35,18 +35,19 @@ const unlinked = (): Chain => ({ first: -1, last: -1, count: 0 })
 
 /** The chain of a placement of `packed` that has pages: that of its share, `chains` of them based at
  *  `bases`. An HLOD actor takes one slot, then another, or none (`PackedDag.slots`): its placements
- *  are linked by the pages they share. */
+ *  are linked by its cell. The pages they share are another list each time its records come or go
+ *  (`../../frame/prepare/lateActors.ts`). */
 function chainsOf(packed: PackedDag, bases: readonly number[], chains: readonly Chain[]) {
-  const actors = new Map<DagRoot['pages'], Chain>()
+  const actors = new Map<number, Chain>()
   return (w: number) => {
     const { cutLinks, infoShift, slots, worldSources } = packed
     if (infoShift[w] !== UNSEATED) {
       const s = shareAt(packed, bases, infoAt(infoShift, w, cutLinks[w].pageBase))
       if (slotOfShare(slots, s) < 0) return chains[s]
     }
-    const { pages } = worldSources[w] as DagRoot
-    let chain = actors.get(pages)
-    if (!chain) actors.set(pages, (chain = unlinked()))
+    const { cell } = worldSources[w].hlod!
+    let chain = actors.get(cell)
+    if (!chain) actors.set(cell, (chain = unlinked()))
     return chain
   }
 }
@@ -91,12 +92,13 @@ function placementsByShare(packed: PackedDag) {
     shareOf: (n: number) => shareAt(packed, bases, n),
     /** The first placement of the share placement `w` reads (`FinerShare.first`); -1: none. */
     firstOf: (w: number) => (w < linked && packed.cutLinks[w].pageCount ? chainOf(w).first : -1),
-    /** Share `s`, named by `ranks`; undefined for a slot no actor sits in. */
+    /** Share `s`, named by `ranks`; undefined for a slot no actor sits in, or one of no page. */
     share(s: number, ranks: number[] | null): FinerShare | undefined {
       const w = packed.shares[s]
       if (w < 0) return undefined
-      const { first, last, count } = chainOf(w),
-        { structure, pageCount } = packed.cutLinks[first]
+      const { first, last, count } = chainOf(w)
+      if (first < 0) return undefined
+      const { structure, pageCount } = packed.cutLinks[first]
       return {
         ...{ first, structure, pageCount, ranks, placements: count, last },
         before: (w) => before[w],
