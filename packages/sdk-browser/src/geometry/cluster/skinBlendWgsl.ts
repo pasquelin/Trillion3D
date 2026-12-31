@@ -2,8 +2,8 @@ import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.
 
 /**
  * THE LINEAR BLEND OF A JOINT PALETTE, in WGSL, written once for every storage a palette lies in: the deformation stage's float pool
- * (`../../modules/deformation/deformWgsl.ts`), and the scene trace's table, whose rays move the triangles of a deformed mesh as the stage
- * moves its vertices (`../../lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`). A palette is `PALETTE_FLOATS` floats a joint, the three
+ * (`../../modules/deformation/deformWgsl.ts`), and the scene trace's table, where a pass poses the meshes the rays meet as the stage
+ * moves its vertices (`../../modules/deformation/tracedMeshesWgsl.ts`). A palette is `PALETTE_FLOATS` floats a joint, the three
  * rows of its matrix.
  */
 

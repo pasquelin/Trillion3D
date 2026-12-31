@@ -26,7 +26,7 @@ function waveField(node: ts.Expression) {
 }
 
 /** `waveTerms`, the statements of one wave's terms inside `deformWaves` (`deformWgsl.ts`) and the
- *  scene trace's (`sceneTraceDeformWgsl.ts`): the wave's numbers are its floats from `b`, in
+ *  pass's that poses the traced meshes (`tracedMeshesWgsl.ts`): the wave's numbers are its floats from `b`, in
  *  `WAVE_FIELDS` order, each read by the storage's `float`, the point `p`, the sums `d` and `n`. */
 export function waveTermsWgsl() {
   const { body: source, doc } = functionOf(WAVES, waveTerms.name)
@@ -65,7 +65,7 @@ ${comment(doc, ' * ')}
  */
 const waveTermsOf = (float: (at: string) => string) => \`\${waveOffsetOf(float)}${normalTerms}\`
 
-/** \`waveTermsOf\`'s displacement alone, for a reader that wants no normal (the scene trace's, \`sceneTraceDeformWgsl.ts\`): no \`n\`
+/** \`waveTermsOf\`'s displacement alone, for a reader that wants no normal (the traced meshes', \`tracedMeshesWgsl.ts\`): no \`n\`
  *  is read or written. */
 export const waveOffsetOf = (float: (at: string) => string) => \`${lines.join('')}${displacement}\`
 

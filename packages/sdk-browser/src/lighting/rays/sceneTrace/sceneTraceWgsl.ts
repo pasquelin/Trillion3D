@@ -9,7 +9,6 @@ import {
   rayTriangleHit,
 } from '../../../../../math/src/wgsl/geometry.ts'
 import { pow2FromExponent } from '../../../../../math/src/wgsl/integer.ts'
-import { transformPoint } from '../../../../../math/src/wgsl/projection.ts'
 import { inverseTranspose3, unitOrZero } from '../../../../../math/src/wgsl/inverseTranspose.ts'
 import {
   RAY_TRACING_FLAG_ACTOR,
@@ -763,7 +762,6 @@ export const sceneTraceWgsl = (
       rayTriangleHit,
       rayHitWeights,
       pow2FromExponent,
-      transformPoint,
       NO_INDEX,
       MASK_WORD,
       ST_MASK_KEEPS_DEFAULT,

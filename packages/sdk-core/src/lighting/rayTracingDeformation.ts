@@ -21,7 +21,7 @@ export const deformationVertexWords = (influences: number, targets: number) =>
  * - from `verticesAt`, the vertices, `deformationVertexWords` each: a corner that names it, where its rest point is read, the joints that skin it (`influences` `u32`), their weights
  *   (`influences` `f32`), then, where the mesh has targets, the first of its moves and how many;
  * - from `movesAt`, the moves, `DEFORMATION_MOVE_WORDS` each: a target and its displacement of the vertex (three `f32`, metres) — only
- *   those that move it: a face's blend shapes move a few vertices each, so a vertex lists only its own;
+ *   those that move it: a face's blend shapes move a few vertices each, so a vertex lists only its own.
  * They take at most `deformationWords`: past `RAY_TRACING_DEFORMATION_BUDGET` bytes a mesh gets no tree (`deformationFits`), never one that
  * takes the rays from the whole scene (`tracedRaysFit`).
  */
@@ -41,7 +41,7 @@ export interface RayTracingDeformation {
 }
 
 /** The words of a deformation of `triangles` triangles over `vertices` vertices, `influences` joints a vertex, `targets` targets and
- *  `moves` moves, at most: four a triangle (its corners, and a node: a tree has no more nodes than triangles), a vertex's
+ *  `moves` moves, at most: three a triangle (its corners), a vertex's
  *  (`deformationVertexWords`), four a move.
  *  @internal Read by rayTracingDeformation.test.ts. */
 export const deformationWords = (
@@ -179,23 +179,20 @@ function writeVertices(
 }
 
 /**
- * The deformation of the tree whose triangles are `triangles` (`RayTracingTree.triangles`), built over `indices` of a mesh at rest at `positions` that `deformation` moves
+ * The deformation of the tree whose triangles are `triangles` (`RayTracingTree.triangles`), built over `indices` of a mesh of `vertices` vertices that `deformation` moves
  * (`DrawnTriangles.deformation`, one entry a vertex) in `moves` moves (`deformationSize`): each corner of each triangle in the leaves'
- * order naming its vertex, each vertex's
- * joints, weights and moves (the layout above). None for a deformation that moves
- * nothing.
+ * order naming its vertex, each vertex's joints, weights and moves (the layout above). None for a deformation that moves nothing.
  */
 export function treeDeformationOf(
   triangles: Uint32Array,
   indices: ArrayLike<number>,
-  positions: ArrayLike<number>,
+  vertices: number,
   deformation: DrawnDeformation,
   moves: number,
 ): RayTracingDeformation | undefined {
   const { influences, targets } = shapeOf(deformation)
   if (!influences && !targets) return undefined
-  const count = triangles.length / TRIANGLE_WORDS,
-    vertices = positions.length / 3
+  const count = triangles.length / TRIANGLE_WORDS
   const verticesAt = 3 * count,
     movesAt = verticesAt + vertices * deformationVertexWords(influences, targets),
     end = movesAt + DEFORMATION_MOVE_WORDS * moves

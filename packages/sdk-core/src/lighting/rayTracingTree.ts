@@ -528,7 +528,8 @@ export function rayTracingTreeOf(
   const items = itemsOf(positions, indices)
   if (items.count === 0) return undefined
   // A deformation past the budget a mesh has: no tree, said by `refused` with its bytes, asked before anything is built.
-  const size = deformation && deformationSize(indices, positions.length / 3, deformation)
+  const vertices = positions.length / 3,
+    size = deformation && deformationSize(indices, vertices, deformation)
   if (size && !deformationFits(size.bytes)) {
     refused?.(size.bytes)
     return undefined
@@ -546,7 +547,7 @@ export function rayTracingTreeOf(
   const box = binary.nodes[0].box
   const words = triangleWords(positions, indices, triangles)
   const deformed =
-    deformation && size && treeDeformationOf(words, indices, positions, deformation, size.moves)
+    deformation && size && treeDeformationOf(words, indices, vertices, deformation, size.moves)
   return {
     nodes: nodeWords(wide),
     triangles: words,

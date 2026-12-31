@@ -15,7 +15,7 @@
 const waveTermsOf = (float: (at: string) => string) =>
   `${waveOffsetOf(float)}n-=vec3f(dx*k*amplitude*c,k*lateral*s,dz*k*amplitude*c);`
 
-/** `waveTermsOf`'s displacement alone, for a reader that wants no normal (the scene trace's, `sceneTraceDeformWgsl.ts`): no `n`
+/** `waveTermsOf`'s displacement alone, for a reader that wants no normal (the traced meshes', `tracedMeshesWgsl.ts`): no `n`
  *  is read or written. */
 export const waveOffsetOf = (float: (at: string) => string) =>
   `let dx=${float('b')};let dz=${float('b+1u')};let k=${float('b+2u')};let amplitude=${float('b+3u')};let lateral=${float('b+4u')};let f=k*(dx*p.x+dz*p.z)-${float('b+5u')};let c=cos(f);let s=sin(f);d+=vec3f(lateral*dx*c,amplitude*s,lateral*dz*c);`

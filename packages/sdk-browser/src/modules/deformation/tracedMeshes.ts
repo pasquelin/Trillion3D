@@ -42,13 +42,10 @@ const kernels = oncePerDevice((device: GPUDevice) => {
 
 const NODE_WORDS = RAY_TRACING_NODE_BYTES / 4
 const NODE_MASK_SHIFT = 24
-/** Each tree's depths, from the root's: the first node of each, then where the last one ends; the nodes lie breadth first. */
-const depthsHeld = new WeakMap<Uint32Array, readonly number[]>()
-/** @internal Read by tracedMeshes.test.ts. */
+/** A tree's depths, from the root's: the first node of each, then where the last one ends; the nodes lie breadth first.
+ *  @internal Read by tracedMeshes.test.ts. */
 export function depthsOf(nodes: Uint32Array) {
-  let depths = depthsHeld.get(nodes) as number[] | undefined
-  if (depths) return depths
-  depths = [0, 1]
+  const depths = [0, 1]
   for (let from = 0, end = 1; ;) {
     let children = 0
     for (let node = from; node < end; node++)
@@ -58,7 +55,6 @@ export function depthsOf(nodes: Uint32Array) {
     from = end
     depths.push((end += children))
   }
-  depthsHeld.set(nodes, depths)
   return depths
 }
 
