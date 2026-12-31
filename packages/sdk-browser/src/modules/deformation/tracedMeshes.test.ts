@@ -1,6 +1,7 @@
 // #1867, the pass that poses the meshes the rays meet (`tracedMeshes.ts`): each vertex once, then the nodes a depth at a time, the deepest first, in
 // the image that casts the rays and before them. Mutants, each red: the depths run from the root's; a node or a vertex left out, or written twice;
-// the meshes posed after the pass that culls the placements for the rays, or in another image's encoder; the jobs made again while the crowd stands.
+// the meshes posed after the pass that culls the placements for the rays, or in another image's encoder; the jobs written again
+// while the crowd stands; a buffer made when a body stops; the jobs of the crowd before run.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -37,7 +38,11 @@ test('the depths of a tree hold every node once, a node’s children one deeper'
 
 test('every vertex, then every node after what lies under it, whatever the length of a dispatch', () => {
   for (const most of [3, 65535]) {
-    const { jobs, ranges } = tracedJobs([small, large], most)
+    // Laid over another crowd's, longer: none of it is left.
+    const room = tracedJobs([large, large, small], most).jobs
+    const { jobs, words, ranges } = tracedJobs([small, large], most, room)
+    assert.equal(jobs, room)
+    assert.equal(words, ranges.reduce((sum, { count }) => sum + count, 0) * TRACED_JOB_WORDS)
     const done = new Map<string, number>()
     ranges.forEach(({ first, count, vertices }, dispatch) => {
       assert.ok(count > 0 && count <= most)
@@ -87,7 +92,7 @@ test('the meshes are posed on the encoder of the image, after the palettes and b
   assert.deepEqual(steps, ['palettes', 'meshes', 'placements'])
 })
 
-test('a crowd that moves whole makes its jobs once; another crowd makes them again, and gives the first ones back', async () => {
+test('a crowd whose movers change makes no buffer, the pass running the jobs of those that move; a larger one gives the first ones back', async () => {
   const { device } = fakeDevice()
   const meshes = createTracedMeshes(device)
   const buffer = (usage = GPUBufferUsage.STORAGE) => device.createBuffer({ size: 1 << 16, usage })
@@ -102,16 +107,28 @@ test('a crowd that moves whole makes its jobs once; another crowd makes them aga
   await new Promise((done) => setTimeout(done))
   const image = (posed: (typeof small)[]) =>
     meshes.encode(device.createCommandEncoder(), into, posed)
-  image([small, large])
+  image([small])
   const { bytes } = meshes
   let made = 0
-  const make = device.createBuffer.bind(device)
+  const sent: number[] = []
+  const make = device.createBuffer.bind(device),
+    write = device.queue.writeBuffer.bind(device.queue)
   device.createBuffer = (descriptor) => (made++, make(descriptor))
-  image([small, large])
-  assert.equal(made, 0)
+  device.queue.writeBuffer = (...args: Parameters<GPUQueue['writeBuffer']>) => {
+    sent.push((args[2] as Uint32Array)[0])
+    write(...args)
+  }
   image([small])
+  assert.deepEqual([made, sent], [0, []], 'the same crowd')
+  image([small, large])
   assert.equal(made, 2, 'its jobs and its dispatches')
-  assert.ok(meshes.bytes < bytes)
+  const grown = meshes.bytes
+  assert.ok(grown > bytes)
+  sent.length = 0
+  image([large])
+  assert.deepEqual(sent, [large.rank, 0], 'the jobs of the one that still moves')
+  image([small, large])
+  assert.deepEqual([made, meshes.bytes], [2, grown], 'one stops, one starts: no buffer')
   meshes.dispose()
   assert.equal(meshes.bytes, 0)
 })

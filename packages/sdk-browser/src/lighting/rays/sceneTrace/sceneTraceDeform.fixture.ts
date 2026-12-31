@@ -78,6 +78,9 @@ function poseMesh(tree: PosedTree, stTable: number[], reads: Record<string, unkn
     }
 }
 
+/** What a run of `cast` reads otherwise than shipped, and its setting `maxIterations`. */
+type CastScope = { stRay?: { tMax: number }; maxIterations?: number } & Record<string, unknown>
+
 /** The ray from `origin` along `direction` against the one placement of `g`'s run-time tree, posed by `pose` (at rest where none):
  *  the nearest hit, as the trace's `stEnter` gives it, the triangles the walk tested (`stTrianglePoints`), the nodes and triangles it went through
  *  (`stNodeHead`) and the calls of the shipped function `counted`. `scope` replaces what the run reads. */
@@ -87,7 +90,7 @@ export function cast(
   pose: Pose | undefined,
   origin: number[],
   direction: number[],
-  scope: { stRay?: { tMax: number } } & Record<string, unknown> = {},
+  { maxIterations = 1 << 20, ...scope }: CastScope = {},
   counted?: string,
 ) {
   const drawn = drawnTriangles(g, 'triangles')!
@@ -113,7 +116,7 @@ export function cast(
   trace.writeParams({
     eye: [0, 0, 0],
     treeRoot: 0,
-    maxIterations: 1 << 20,
+    maxIterations,
     skipBackFaceDistance: 0,
     skipTwoSidedDistance: 0,
     skipsTranslucentSections: false,
