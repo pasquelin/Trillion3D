@@ -35,7 +35,7 @@ type OnBound = <T>(
 ) => Promise<T>
 
 /** A cell's head in, read as asked when it is not, its pages in the catalogue. */
-const createLanding =
+export const createLanding =
   (heads: WorldHeads, onBound: OnBound) =>
   (cell: number, { signal, priority = PRIORITY_VISIBLE }: WorldHold) =>
     onBound(signal, async (session) => {

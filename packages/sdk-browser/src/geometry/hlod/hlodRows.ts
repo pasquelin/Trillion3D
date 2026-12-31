@@ -80,6 +80,8 @@ interface Actors {
   shortage: number
   tries: number
   on: boolean
+  /** Whether a read refused was said. */
+  refused: boolean
 }
 
 /** `decoded`'s rows counted `by` more in `loaded`. */
@@ -140,8 +142,13 @@ const holdRows = (a: Actors, cell: number, priority?: number) => {
       a.unplaced.add(cell)
       countRows(a, decoded, 1)
     },
-    // A read refused is its hold's: the hold fails with it (`../partition/cellHolds.ts`).
-    () => undefined,
+    // A read refused is its hold's: the hold fails with it (`../partition/cellHolds.ts`). Said once a
+    // session: rows that never land keep the cell above from showing.
+    (error: unknown) => {
+      if (stop.signal.aborted || a.refused) return
+      a.refused = true
+      console.warn(`[trillion3d] the far rows of world cell ${cell} could not be read: ${error}`)
+    },
   )
 }
 
@@ -177,6 +184,7 @@ export function createActorRows(
     shortage: 0,
     tries: 0,
     on: false,
+    refused: false,
   }
   return {
     /** The rows of the actors read, per mesh rank. */
