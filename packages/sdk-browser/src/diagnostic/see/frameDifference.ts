@@ -5,7 +5,7 @@ import { computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { FRAME_DIFFERENCE_PASS } from '../time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { FRAME_DIFFERENCE_WGSL } from './frameDifferenceWgsl.ts'
-import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
+import { canvasFormat } from '../../gpu/core/canvasFormat.ts'
 
 /** The arguments of a copy of one texture into another. */
 type TextureCopy = Parameters<GPUCommandEncoder['copyTextureToTexture']>
@@ -88,7 +88,7 @@ export function createFrameDifference(device: GPUDevice) {
     FRAME_DIFFERENCE_WGSL,
     layout,
     'difference',
-    [{ format: CANVAS_FORMAT }],
+    [{ format: canvasFormat() }],
   ).ask()
   const held = createKeptDisplay(device, layout)
   const target = clearedAttachment([0, 0, 0, 1])
