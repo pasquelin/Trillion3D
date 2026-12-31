@@ -58,7 +58,7 @@ Whole copies stay:
 
 The texture of the copied depth is made at the first whole copy and given back `IDLE_KEEP_IMAGES` images after the last
 (`holdDepthCopy`): a camera in and out of the crest makes nothing again. The memory budget counts it all along
-(`waterBytes`): the image that makes it asks no budget again.
+(`waterBytes`, `waterUnmadeBytes`): the image that makes it asks nothing more of the pools.
 
 Away from the grown tiles the water's depth holds the far plane, or water the scene hides: a reader takes water for what
 is nearer than the scene, never for what differs. `waterTileVelocity` is asked after the first image, where an image can

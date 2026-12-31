@@ -4,6 +4,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
 import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
+import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
+import { frameSizeOf, type FrameSize } from '../../frame/backend/state/renderScale.ts'
+import { fundFrameTargets } from '../../frame/prepare/targetFunding.ts'
 import { waterBytes } from './waterBytes.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
@@ -60,7 +63,7 @@ test("the copy of the scene's depth is made once for a hundred crossings of the 
   }
 })
 
-test("the copy of the scene's depth is told while no image holds it: a pond's camera may come to make it, and no budget is asked again then", async () => {
+test("the copy of the scene's depth is told while no image holds it: a pond's camera may come to make it", async () => {
   const session = waterSession()
   try {
     await session.backend.prepare()
@@ -76,6 +79,38 @@ test("the copy of the scene's depth is told while no image holds it: a pond's ca
     assert.equal(open().tiled, false)
     assert.ok(targets.sceneDepth)
     assert.equal(waterBytes(rt, width, height), told, 'told before the image that makes it')
+  } finally {
+    await session.close()
+  }
+})
+
+test("the pools' funding keeps the room of the copy of the scene's depth until an image makes it", async () => {
+  const asked: number[] = []
+  const session = waterSession({}, true, undefined, {
+    admitGpuMemory: ({ frameTargets }) => {
+      asked.push(frameTargets)
+      const { setup } = session.rt
+      return {
+        geometryPoolBytes: setup.geometryPool.budgetBytes,
+        texturePoolBytes: setup.texturePoolBudget,
+      } as never
+    },
+  })
+  try {
+    await session.backend.prepare()
+    await session.draw(3)
+    const { rt } = session,
+      targets = rt.blendState.waterTargets!,
+      size = frameSizeOf(rt, {} as FrameSize)
+    const funded = () => (void fundFrameTargets(rt, size, 0, true), asked.at(-1)!)
+    assert.equal(targets.sceneDepth, undefined)
+    const before = funded(),
+      held = gpuDeviceLedgerOf(rt.gpu.device)!.bytes
+    ;(waterViewOf(rt) as WaterView).intersection = 'possibly'
+    openWaterFrame(rt, rt.gpu.device!, {} as GPUCommandEncoder)
+    const { width, height } = targets.sceneDepth!
+    assert.equal(gpuDeviceLedgerOf(rt.gpu.device)!.bytes, held + width * height * 4)
+    assert.equal(funded(), before, 'the image that made the copy asks nothing more')
   } finally {
     await session.close()
   }
