@@ -35,6 +35,7 @@ import { WORLD_SPACE_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { DAG_READ_TABLES_WGSL } from '../../../geometry/dag/shader/bindings.ts'
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
 import {
+  TREE_BLOCK,
   PLACEMENT_TREE_WALK_WGSL,
   placementTreeCast,
   TREE_STEPS,
@@ -107,6 +108,8 @@ export const SCENE_TRACE_PARAMS = fieldLayout('StParams', [
   ['actorWord', 'u32'],
   ['worldWord', 'u32'],
   ['worlds', 'u32'],
+  ['blockWord', 'u32'],
+  ['blocks', 'u32'],
 ] as const)
 
 /** The parameters' uniform `stParams` at binding `binding` of group `group`: what the trace and the culling pass share. */
@@ -161,6 +164,11 @@ export const SCENE_CULL_LOW = 1,
   SCENE_CULL_HIGH = 4,
   SCENE_CULL_WORDS = 7
 
+/** The words kept for a block of members of the placement tree (`TREE_BLOCK`) at `stParams.blockWord`: the low corner of the box round its members' boxes, then the high one. */
+export const SCENE_BLOCK_WORDS = 6
+/** The word before the blocks', whether the image joined them: the image's culling writes zero in it, the kernel that joins them one (`sceneCullWgsl.ts`). */
+export const SCENE_BLOCKS_HEAD = 1
+
 /** The word of the culling's table (`sceneCullWgsl.ts`) for a placement no ray meets — outside its draw distances, out of the rays, or
  *  parked —; any other word but zero under `SCENE_CULL_LEFT_OUT` is a placement culled by size or distance. */
 export const SCENE_CULL_UNDRAWN = 2
@@ -168,7 +176,7 @@ export const SCENE_CULL_UNDRAWN = 2
 /** The bits of a culling's word that say whether the image left the placement out (0 kept, 1 culled, `SCENE_CULL_UNDRAWN`), and the bit beside
  *  them that says its pose moved since the last drawn frame (`SCENE_CULL_MOVED`: its world at the trace's eye is not the one the previous image
  *  drew it at, `sceneCullWgsl.ts`), which a ray that asks it passes it by for (`ST_SKIP_MOVING`). */
-const SCENE_CULL_LEFT_OUT = 3
+export const SCENE_CULL_LEFT_OUT = 3
 export const SCENE_CULL_MOVED = 4
 
 /** What a ray's `flags` choose: the first hit, ignoring the faces toward the ray or those away from it, the shadow
@@ -252,6 +260,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_CULL_LEFT_OUT: SCENE_CULL_LEFT_OUT,
   ST_CULL_MOVED: SCENE_CULL_MOVED,
   ST_CULL_WORDS: SCENE_CULL_WORDS,
+  ST_BLOCK_WORDS: SCENE_BLOCK_WORDS,
   ST_CULL_LOW: SCENE_CULL_LOW,
   ST_CULL_HIGH: SCENE_CULL_HIGH,
   ST_MATERIAL_WORDS: TRACED_MATERIAL_WORDS,
@@ -557,9 +566,23 @@ fn stNode(){
  if(stBoxesLeft==0u){stComplete=false;stDone=true;}
 }`
 
+/** The boxes of the blocks of the placement tree's members, read by the walk of the `blocks` variant (`sceneTraceWgsl`). */
+const ST_BLOCK_ENTRY_WGSL = `/** Where the ray enters the box of the block of members b of the placement tree, past limit where it meets none or the block holds nothing. The boxes are those of an
+ *  image that joined them (the word before them, sceneCullWgsl.ts): in another one, or past those written, the ray meets the block from its start, its members are tested. */
+fn stBlockEntry(b:u32,origin:vec3f,inverse:vec3f,limit:f32)->f32{
+ if(b>=stParams.blocks||stTable[stParams.blockWord-1u]==0u){return stRay.tMin;}
+ let at=stParams.blockWord+b*ST_BLOCK_WORDS;
+ let low=stVec3(at);
+ let high=stVec3(at+3u);
+ if(all(low==high)){return stRay.tMin;}
+ if(any(low>high)){return 2.0*limit+1.0;}
+ return rayBoxFrom(low,high,origin,inverse,stRay.tMin,limit);
+}`
+
 const stTraceWgsl = (
   reach: boolean,
   shortWalk: boolean,
+  blocks: boolean,
   visit: string,
 ) => `/** The trace of ray: see the library's comment. */
 fn stTrace(ray:StRay)->StHit{
@@ -578,6 +601,9 @@ ${placementTreeCast({
   table: 'tree',
   enter: 'best=stEnter(w,best);',
   entry: 'stPlacementEntry(w,origin,inverse,best.distance)',
+  block: blocks
+    ? (slot) => `stBlockEntry(${slot}/${TREE_BLOCK}u,origin,inverse,best.distance)`
+    : undefined,
   from: 'stRay.tMin',
   stop: 'if(stDone){done=true;break;}',
   visit,
@@ -658,12 +684,19 @@ ${placementTreeCast({
  * written whose need is more): a full stack is a file of another compiler, and leaves the child out and marks the trace
  * incomplete, never silently.
  *
- * `reach` adds `stReached`, read by a program that wants the distance a bound-stopped trace had got to (`ST_REACHED`); the text of the programs that do not ask is unchanged. `shortWalk` counts the nodes for the rays of a program that ask a short walk (`ST_SHORT_WALK`), which have an answer to leave where the walk stops.
+ * `reach` adds `stReached`, read by a program that wants the distance a bound-stopped trace had got to (`ST_REACHED`); the text of the programs that do not ask is unchanged. `blocks` makes the walk test one box
+ * for eight members of the placement tree, in the images that join them (`SceneTrace.joinBlocks`), member by member in the others. `shortWalk` counts the nodes for the rays of a program that ask a short walk (`ST_SHORT_WALK`), which have an answer to leave where the walk stops.
  */
-export const sceneTraceWgsl = (group: number, first: number, reach = false, shortWalk = false) => {
+export const sceneTraceWgsl = (
+  group: number,
+  first: number,
+  reach = false,
+  shortWalk = false,
+  blocks = false,
+) => {
   const visit = shortWalk ? 'stNode();' : ''
   return wgslBlock(
-    `SCENE_TRACE_WGSL(${group},${first}${reach ? ',reach' : ''}${shortWalk ? ',short' : ''})`,
+    `SCENE_TRACE_WGSL(${group},${first}${reach ? ',reach' : ''}${shortWalk ? ',short' : ''}${blocks ? ',blocks' : ''})`,
     [
       sceneTraceBindings(group, first),
       DAG_READ_TABLES_WGSL,
@@ -695,7 +728,8 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false, shor
       ST_ACTOR,
       stDirectoryWgsl(visit),
       ST_ENTER,
-      stTraceWgsl(reach, shortWalk, visit),
+      ...(blocks ? [ST_BLOCK_ENTRY_WGSL] : []),
+      stTraceWgsl(reach, shortWalk, blocks, visit),
     ].join('\n'),
   )
 }

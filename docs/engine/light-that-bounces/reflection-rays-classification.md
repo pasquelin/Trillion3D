@@ -27,12 +27,17 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   generation marks it (its depth's lowest bit, `REFLECTION_RAY_WHOLE`) and lists it for them, one append a tracing tile: the screen,
   the meshes' fields stage and the field's scene stage never see it, the triangles answer it from its start, their walk whole; its light is
   the lit image's where the image shows the point they met (on the screen, its depth there within the threshold, facing the eye,
-  shown by the last image), else the imprints' (`reflectionLitHolds`, `reflectionHardwareHit`). The outline of what a mirror
+  shown by the last image), else the imprints' (`reflectionLitHolds`, `reflectionHardwareHit`). A hit no imprint lights takes the
+  sky's light on a mean grey (`reflectionUncardedLight`), and the forward sun's beside it where the object is too small on the
+  screen to hold an imprint — a pebble, a blade of grass far from the eye, which would else show a sunlit ground almost black — and
+  a shadow ray from the hit reaches the sun (`hitSunWgsl.ts`; one grid texel in sixteen casts it, one in four on a small thing alone, in a pass between the trace and the answer, an answer serving three images on the same thing while the sun stands and nothing moves between them, the others take the answers around them, nearest hits first); such an object keeps its own base colour where one constant makes
+  it. No sun is sought where the lit image shows the hit, on an unlit material, nor where clouds or a light pattern shade the sun.
+  The outline of what a mirror
   shows is thus one stage's at every pixel and every image: the screen's raster — a pixel off the shape as the jitter moves its
   samples, a ray passing behind an edge within the thickness taken for a hit, one clipping it between two samples sent past it —
   no longer takes turns with the triangles along an edge, which toothed a moving block's reflection where the block seen
   directly had none. Every other ray — a rough lobe, a far mirror, an image without the triangles — goes through the screen,
-  the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU) and one
+  the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU), a second one to the sun from such a small object at one texel in sixteen (one in four on a small thing alone), one image in three, and one
   projection, one depth read and the last image's test for its light, in place of the screen's march, the probe cache shortening
   none of it, whatever the roughness a project starts the cache at (`cacheLimits`); the imprints are read only
   where the lit image does not show the point whole. Listed by the ray generation, it holds no entry of the rays the screen missed,
