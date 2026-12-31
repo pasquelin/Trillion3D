@@ -110,9 +110,9 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
   half a voxel to a voxel off, a byte of the field), the ray may be left to the field. A ray whose
   stretch misses the box of every listed mesh, or leaves it, is told so by the boxes alone
-  (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it. The
-  surfaces of the meshes a ray is near are marched, and no other mesh's. Any other ray, or one of a
-  pane past `meshFieldTraceEndDistance`, is the field's from where the screen left it.
+  (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it. A
+  ray that neared no mesh, or one of a pane past `meshFieldTraceEndDistance`, is the field's from
+  where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
