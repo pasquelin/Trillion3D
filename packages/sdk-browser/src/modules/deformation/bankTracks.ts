@@ -78,11 +78,13 @@ const trackRecord = (banks: AnimationBanks, item: number): Deformed => ({
 })
 
 /** What the tracks hold: each one's banks, item, record's rank in the frame and the second it was
- *  posed at by the last image (`posed`, none before its first); the banks joined, where each one's
+ *  posed at by the last image (`posed`, none before its first), and its mark, one count for all the tracks (`marks`): two tracks
+ *  never share one, so that a root that plays another is told by it; the banks joined, where each one's
  *  floats start among all of them, and each item's track; the table the bank pass reads; whether
  *  the last image blended the keys. */
 type TrackTable = {
   tracks: { banks: AnimationBanks; item: number; entry: number; posed: number; poseMark: number }[]
+  marks: number
   joined: AnimationBanks[]
   starts: number[]
   firsts: Map<AnimationBanks, number[]>
@@ -189,7 +191,7 @@ function posedOtherwise(t: TrackTable, rank: number) {
 function keepPoses(t: TrackTable) {
   const { tracks } = t
   for (let i = 0; i < tracks.length; i++) {
-    if (posedOtherwise(t, i)) tracks[i].poseMark++
+    if (posedOtherwise(t, i)) tracks[i].poseMark = ++t.marks
     tracks[i].posed = tracks[i].banks.clock.time[tracks[i].item]
   }
   t.blendPosed = t.interpolate
@@ -284,7 +286,7 @@ function pooledFloats({ floats, joined, starts }: TrackTable) {
 export function createBankTracks(frame: DeformationFrame) {
   const t: TrackTable = {
     ...{ tracks: [], joined: [], starts: [], firsts: new Map() },
-    ...{ floats: 0, revision: 0, interpolate: true },
+    ...{ floats: 0, revision: 0, marks: 0, interpolate: true },
     ...{ table: new Uint32Array(0), tableFloats: new Float32Array(0) },
     blendPosed: true,
     poses: 0,
@@ -298,10 +300,6 @@ export function createBankTracks(frame: DeformationFrame) {
     /** The banked roots a frame plays, in the order they joined: none a class move parked. */
     get playing(): readonly BankedRoot[] {
       return banked.playing
-    },
-    /** Whether a root plays a track posed otherwise than at the last image (`BankedRoot.moved`). */
-    get moved() {
-      return banked.playing.some(({ moved }) => moved)
     },
     /** The tracks held: the rows of the table. */
     get count() {

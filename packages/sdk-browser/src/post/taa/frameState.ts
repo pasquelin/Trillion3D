@@ -80,6 +80,8 @@ export interface TaaFrameState {
   stoodKept: number
   /** Resources revision of the last accumulated image: another one restarts `accumulated`. */
   resourcesSeen: number
+  /** What the banked roots drew at the last image of this view (`BankTracks.poses`). */
+  tracksSeen: number
   /** Whether the last accumulated image ran the flicker measure: one that runs it after an image
    *  that did not drops the history, its flicker history unwritten meanwhile (`encodeTaaPass`). */
   flickerRan: boolean
@@ -129,6 +131,7 @@ export function createTaaFrameState(): TaaFrameState {
     stood: 0,
     stoodKept: 0,
     resourcesSeen: -1,
+    tracksSeen: 0,
     flickerRan: false,
     thinRan: false,
     swapPending: false,
