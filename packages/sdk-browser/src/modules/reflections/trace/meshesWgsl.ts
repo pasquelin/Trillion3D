@@ -213,12 +213,12 @@ fn reflectionPaneThin(data:DfObjectData,near:f32)->bool{
  let half=data.extent*data.toWorldScale;
  return 2.0*(half.x+half.y+half.z-max(half.x,max(half.y,half.z))-min(half.x,min(half.y,half.z)))<near;
 }
-/** Whether a ray that starts out of the box of the mesh of \`data\` enters it before \`reach\` centimetres along itself. */
-fn reflectionPaneEnters(data:DfObjectData,ray:MsdfRay,reach:f32)->bool{
+/** Where a ray enters and leaves the box of the mesh of \`data\`, centimetres along it up to \`reach\`: the second is past the first only where it
+ *  meets it. */
+fn reflectionPaneCrosses(data:DfObjectData,ray:MsdfRay,reach:f32)->vec2f{
  let a=dfWorldToVolume(data,DfVec3(ray.start,vec3f(0.0)));
  let b=dfWorldToVolume(data,DfVec3(ray.start+ray.dir*reach,vec3f(0.0)));
- let span=segmentBoxSpan(a,b,-data.extent,data.extent)*reach;
- return span.x>ray.minTrace&&span.x<span.y;
+ return segmentBoxSpan(a,b,-data.extent,data.extent)*reach;
 }
 /** Whether a ray came near a mesh, the last point it had not at, centimetres along it, and the farthest it stood from it before. */
 struct ReflectionPaneWay{neared:bool,begin:f32,farthest:f32}
@@ -286,11 +286,16 @@ fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32,firstMesh:u32,at:vec3f,grow
    let bias=data.surfaceBias*data.volumeScale;
    var part=ray;
    part.maxTrace=most;
-   if(coarse&&reflectionPaneEnters(data,ray,min(most,out.hit.distance))){
-    // Its surface is not the one the ray leaves: told at its whole width from the start, a wall thinner than its voxel is not stepped over.
-    part.initialMax=max(ray.initialMax,2.0*data.surfaceBias);
-    out.hit=msdfTraceMesh(part,object,out.hit);
-    continue;
+   if(coarse){
+    let box=reflectionPaneCrosses(data,ray,min(most,out.hit.distance+bias));
+    // Its march is clipped to its box: a ray that stays out of it meets nothing there, however far a wide voxel tells the surface off.
+    if(!(max(box.x,ray.minTrace)<box.y)){continue;}
+    if(box.x>ray.minTrace&&box.x<min(most,out.hit.distance)){
+     // Its surface is not the one the ray leaves: told at its whole width from the start, a wall thinner than its voxel is not stepped over.
+     part.initialMax=max(ray.initialMax,2.0*data.surfaceBias);
+     out.hit=msdfTraceMesh(part,object,out.hit);
+     continue;
+    }
    }
    let span=reflectionPaneMayNear(data,ray,min(most,out.hit.distance+bias),select(near,0.0,coarse),bias);
    if(!span.may){continue;}

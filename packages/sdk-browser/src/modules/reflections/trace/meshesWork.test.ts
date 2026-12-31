@@ -184,3 +184,12 @@ test('a mesh the global field tells as finely is marched at its whole width when
   // The march widens a surface by its bias once it has read twice that bias (`msdfTraceMesh`).
   assert.deepEqual(paneRay(90, [slat, wall]).widths, [0, 20 / 40])
 })
+
+test('a mesh the global field tells as finely is read by no pane ray that stays out of its box, however far it is told off its surface', () => {
+  const slat = { centre: [0, 0, 150], half: 5 }
+  const ground = { centre: [0, -70, 60], half: 60, bias: 40 }
+  const alone = paneRay(90, [slat])
+  const over = paneRay(90, [slat, ground])
+  assert.equal(over.fieldReads, alone.fieldReads)
+  assert.deepEqual(over.widths, alone.widths)
+})
