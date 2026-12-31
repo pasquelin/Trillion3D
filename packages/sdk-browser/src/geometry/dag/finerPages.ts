@@ -32,8 +32,8 @@ export interface FinerShare {
 type Linked = { first: number; last: number; count: number }
 const noneLinked = (): Linked => ({ first: -1, last: -1, count: 0 })
 
-/** The placements placement `w` is linked with: those of its share (`ofShare`, by its first record in
- *  `bases`), or of its cell's actor where that one takes slots. */
+/** The placements placement `w` is linked with: those of its share (`ofShare`) — `s` where it is known,
+ *  else found by its first record in `bases` —, or of its cell's actor where that one takes slots. */
 function createLinkedWith(packed: PackedDag, bases: readonly number[], ofShare: readonly Linked[]) {
   const ofCell = new Map<number, Linked>()
   /** The cell of actor `w` that takes slots, -1 for any other placement. */
@@ -42,10 +42,12 @@ function createLinkedWith(packed: PackedDag, bases: readonly number[], ofShare: 
       root = worldSources[w]
     return slots && world && slotted(root, world) ? root.hlod!.cell : -1
   }
-  return (w: number) => {
+  return (w: number, s?: number) => {
     const cell = cellOf(w)
     if (cell < 0)
-      return ofShare[lastAtMost(bases, infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase))]
+      return ofShare[
+        s ?? lastAtMost(bases, infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase))
+      ]
     let own = ofCell.get(cell)
     if (!own) ofCell.set(cell, (own = noneLinked()))
     return own
@@ -97,7 +99,7 @@ function placementsByShare(packed: PackedDag) {
     share(s: number, ranks: number[] | null): FinerShare | undefined {
       const w = packed.shares[s]
       if (w < 0) return undefined
-      const { first, last, count } = linkedWith(w),
+      const { first, last, count } = linkedWith(w, s),
         { structure, pageCount } = packed.cutLinks[w]
       return {
         ...{ first, structure, pageCount, ranks, placements: count, last },
@@ -127,12 +129,19 @@ function sharesNamed(
     return share
   }
   for (const s of whole) nameIn(s, null)
+  // The records of a share come in a row: it is looked for once, not a record.
+  let share: FinerShare | undefined,
+    base = 0,
+    end = 0
   for (const record of records) {
-    const s = placements.shareOf(record),
-      share = nameIn(s, []),
-      rank = record - placements.bases[s]
+    if (record < base || record >= end) {
+      const s = placements.shareOf(record)
+      share = nameIn(s, [])
+      base = placements.bases[s]
+      end = base + (share?.pageCount ?? 0)
+    }
     // Another actor may sit there since the record was named, of fewer clusters.
-    if (share && rank < share.pageCount) share.ranks?.push(rank)
+    if (record < end) share?.ranks?.push(record - base)
   }
   return named
 }
