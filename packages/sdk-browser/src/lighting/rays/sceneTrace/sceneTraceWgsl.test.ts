@@ -16,7 +16,12 @@ import {
 } from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
 import { dagReadLayoutEntries, DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
 import { assertProgramAssembles, topLevelNames } from '../../../gpu/core/wgslNames.fixture.ts'
-import { PROBE_FIRST, PROBE_GROUP, SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
+import {
+  PROBE_FIRST,
+  PROBE_GROUP,
+  SCENE_BLOCKS_PROBE,
+  SCENE_TRACE_PROBE,
+} from './sceneTraceProbe.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import {
@@ -135,7 +140,8 @@ test('a placement the image’s culling left out, or whose box the ray misses, i
   // A box the culling has not written, the table's zeros, says nothing: the ray goes on.
   assert.match(SCENE_TRACE_PROBE, /if\(all\(low==high\)\)\{return stRay\.tMin;\}/)
   // Past any limit: a unit is lost in a path ray's reach of 1e30.
-  assert.equal(SCENE_TRACE_PROBE.match(/return 2\.0\*limit\+1\.0;/g)?.length, 3)
+  assert.equal(SCENE_TRACE_PROBE.match(/return 2\.0\*limit\+1\.0;/g)?.length, 2)
+  assert.equal(SCENE_BLOCKS_PROBE.match(/return 2\.0\*limit\+1\.0;/g)?.length, 3)
   // A tree's member and a small packing's placement alike: nothing of a placement is read before its box is met.
   assert.match(
     SCENE_TRACE_PROBE,

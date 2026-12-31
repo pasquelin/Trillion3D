@@ -1,4 +1,4 @@
-// The boxes round the blocks of members of the placement tree, made at each image for the rays that walk it (`SceneTrace.cullPlacements`).
+// The boxes round the blocks of members of the placement tree, joined for the mirror rays alone (`SceneTrace.joinBlocks`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
@@ -19,8 +19,8 @@ const VIEW = {
   excludesSky: true,
 }
 
-// Mutant: the boxes round the blocks of the placement tree made for a cut that has no tree.
-test('the boxes round the placement tree’s blocks are made where the cut has a tree alone', async () => {
+// Mutants: the blocks joined for a cut that has no tree; joined before the image's boxes are written.
+test('the boxes round the placement tree’s blocks are joined where the cut has a tree and the image wrote the members’', async () => {
   const gpu = fakeDevice()
   const { device } = gpu
   const trace = ensureSceneTrace(
@@ -34,14 +34,21 @@ test('the boxes round the placement tree’s blocks are made where the cut has a
   const root = {}
   trace.syncPlacements([root], undefined, [root], () => undefined)
   const views = { nodes: {}, frames: {}, worlds: {}, tree: {} } as unknown as DagReadTables
-  const dispatches = (treeRoot: number) => {
+  const rays = device.createBuffer({ size: 32, usage: GPUBufferUsage.INDIRECT })
+  const joined = (treeRoot: number) => {
     trace.writeParams({ ...VIEW, culling: CULLING, treeRoot })
-    if (!trace.cullPlacements(device.createCommandEncoder(), views, undefined, NO_GATE)) return 0
-    return gpu.computePasses.at(-1)!.commands.filter(([name]) => name === 'dispatchWorkgroups')
-      .length
+    trace.cullPlacements(device.createCommandEncoder(), views, undefined, NO_GATE)
+    const pass = device.createCommandEncoder().beginComputePass()
+    const said = trace.joinBlocks(pass, rays)
+    pass.end()
+    const ran = gpu.computePasses
+      .at(-1)!
+      .commands.some(([name]) => name === 'dispatchWorkgroupsIndirect')
+    assert.equal(said, ran, 'what it says is what it ran')
+    return ran
   }
-  dispatches(0)
+  assert.equal(joined(0), false, 'the kernels compile')
   await new Promise((done) => setTimeout(done, 0))
-  assert.equal(dispatches(0), 2)
-  assert.equal(dispatches(NO_INDEX), 1)
+  assert.equal(joined(0), true)
+  assert.equal(joined(NO_INDEX), false)
 })

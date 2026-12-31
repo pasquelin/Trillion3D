@@ -14,6 +14,7 @@ import {
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { REFLECTION_SIDE } from '../../../lighting/reflections/constants.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
+import type { SceneTrace } from '../../../lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import { encodeClosureFlags } from '../../../lighting/reflections/closureFlags.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
@@ -466,6 +467,21 @@ const traceRun = frameRecord({} as TraceRun)
 /** The image's trace through the scene's triangles, refilled at each image. */
 const tracedScene = frameRecord({} as TracedScene)
 
+/** The boxes of the placement tree's blocks joined before the opaque surface's rays sent whole to the triangles (`triangleRays`) walk it, in an image whose hits may cast rays
+ *  to the sun, which pay for them (`TracedScene.sunCast`): over the list of those rays, so that an image where no mirror shows any joins none. The rays then test the members one by one,
+ *  as in every other image (`stBlockEntry`).
+ *  @internal */
+export function joinSceneBlocks(
+  pass: GPUComputePassEncoder,
+  { sunCast }: Pick<TracedScene, 'sunCast'>,
+  scene: Pick<SceneTrace, 'joinBlocks'>,
+  rays: GPUBuffer,
+  depthGroup: GPUBindGroup,
+) {
+  // The join's own group stands where the depth pyramid's was.
+  if (sunCast && scene.joinBlocks(pass, rays)) pass.setBindGroup(REFLECTION_GROUP, depthGroup)
+}
+
 /** `hardware` and its groups over the image's scene rays `rays`, its hits' buffers sized on `grid`. */
 function tracedSceneOf(
   reflection: TraceResources,
@@ -527,7 +543,8 @@ function dispatchSurfaceKernels(
     pass.setPipeline(stages[side][kernel])
     pass.setBindGroup(0, groups[side][kernel][parity])
     pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
-    if (kernel === 'scene' && opaque && traced)
+    if (kernel === 'scene' && opaque && traced) {
+      joinSceneBlocks(pass, traced, run.inputs.rays!.sceneTrace, grids.triangleRays, run.depthGroup)
       dispatchHardwareScene(
         pass,
         traced,
@@ -535,6 +552,7 @@ function dispatchSurfaceKernels(
         traced.groups.opaque,
         grids.triangleRays,
       )
+    }
   }
 }
 
