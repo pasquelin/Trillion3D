@@ -1,7 +1,8 @@
 import { createWriteRing, type WriteRing } from '../../../../math/src/sequence/writeRing.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEFAULT_LIGHT_GROUPS_MASK } from '../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
-import { createGrownImprints, type GrownRoot } from './grownImprints.ts'
+import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { createGrownImprints } from './grownImprints.ts'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import {
   invalidatePlacement,
@@ -69,7 +70,7 @@ export interface ImprintRoot extends TrackedRoot {
   /** How far its deformation moves a vertex this frame (`ClusterRoot.deformReach`): its imprints' box grows by it (`grownImprints.ts`). */
   readonly deformReach?: number
   /** Its ray tracing tree, which says whether a skeleton or a morph target may deform it. */
-  readonly rayTracing?: GrownRoot['rayTracing']
+  readonly rayTracing?: RayTracingTree
 }
 
 /** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
