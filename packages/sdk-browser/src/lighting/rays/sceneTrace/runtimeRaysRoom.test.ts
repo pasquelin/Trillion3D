@@ -59,6 +59,24 @@ test('deformed meshes that would not bind together leave the last of them out, n
   assert.equal(said.length, told)
 })
 
+// Quality review of #1874 (#1867): the nodes and the triangles of the meshes that deform were counted by nothing, so they could pass the binding of the
+// geometry and the device refused every ray of the scene. Red before: every mesh in, the geometry past the binding.
+test('deformed meshes whose triangles would not bind with the scene leave the last of them out', () => {
+  const wide = () => ({ ...deformed(10), triangles: new Uint32Array(12 * 1000) })
+  const roots = [
+    root(1, wide()),
+    root(2, wide()),
+    ...Array.from({ length: 9 }, () => root(5, tree)),
+  ]
+  const { rt, meshes, said } = sceneOf(roots, 64 * 1024)
+  assert.deepEqual([meshes(), said], [[1, 5], [{ kept: 2, asked: 3 }]])
+  const chosen = rayTracingOf(rt)!
+  assert.ok(sceneTraceWords(chosen, roots.length).geometry * 4 <= 64 * 1024)
+  // Fewer placements leave the table more room, the geometry none.
+  roots.length = 3
+  assert.equal(rayTracingOf(rt), chosen, 'chosen once')
+})
+
 // Second review of #1874 (#1867): the share was of the whole table, so a large rigid scene alone left every deformed mesh out. Red before: 5 alone.
 test('a rigid scene that fills most of the table leaves the deformed meshes what is left', () => {
   const roots = [root(1, deformed(1000)), ...Array.from({ length: 999 }, () => root(5, tree))]

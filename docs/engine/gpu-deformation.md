@@ -63,8 +63,8 @@ every page program reads, beside the page geometry's shader
 animation's (`sdk-core/src/world/animation/bankClock.ts`).
 
 A mesh cut at run time that deforms (a skin, morph targets) is met by the rays where its pose
-puts it, as the rasters draw it. Its ray tree is built over its rest pose, each corner carrying
-its joints, weights and morph displacements (`sdk-core/src/lighting/rayTracingDeformation.ts`);
+puts it, as the rasters draw it. Its ray tree is built over its rest pose, each corner naming its
+vertex, each vertex its joints, weights and morph displacements (`sdk-core/src/lighting/rayTracingDeformation.ts`);
 the scene trace's table holds that deformation, a word per record locating its part, and each
 image the pose of every deformed placement: this frame's palette and morph weights of the record
 its rows read (`modules/deformation/tracedPoses.ts`,
@@ -78,8 +78,7 @@ nodes hold them. The tree keeps the order it has at rest.
 The rays test those boxes and those triangles (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); a
 hit's normal is the deformed triangle's. The pass's kernels compile when the first deformed placement
 enters the scene the rays walk: until they land, it is met at rest. Such a mesh has no distance field
-(`fieldTreeOf`): a field built over
-its rest pose would stand where it no longer is.
+(`fieldTreeOf`): a field built over its rest pose would stand where it no longer is.
 
 What an image pays follows what moved, not the crowd:
 
@@ -99,18 +98,19 @@ What an image pays follows what moved, not the crowd:
 A pose that moved marks its placement moved for the culling, even where its world stands, so the
 surface atlas's probes leave a mesh animated in place out as they do one that travels. The movers' list
 (`lighting/movers/`) holds it too where the rays are cast through the triangles, its box before grown
-by the reach the placement's mark held at the last image, or holds now where that is more, so that the reflections start their history over near it. A
-placement that loses its pose is marked for one image. Waves alone mark nothing. The listing reads the
+by the reach the placement's mark held at the last image, or holds now where that is more, so that
+the reflections start their history over near it. A placement that loses its pose is marked for one image. Waves alone mark nothing. The listing reads the
 scene trace's table for it, one more buffer it binds; where no pose moved, its own parameters stand in,
 and no word of them is read as a pose.
 
-Its limits, each said once by a diagnostic where it leaves something out:
+Its limits, each said by a diagnostic where it leaves something out:
 
 - the poses take what the binding and the memory budget leave, 64 MiB at most
   (`lighting/rays/sceneTrace/imagePoses.ts`). Past it the placements farthest from the eye are met at
   rest (`traced-poses-room`);
 - the deformations of all the meshes share the table of the rays: those past seven eighths of
-  what the rest of the table leaves of a binding are left out of the rays whole
-  (`traced-deformations-room`), as a mesh past its own budget is, until the table has more room;
+  what the rest of the table leaves of a binding, or whose nodes and triangles pass what
+  the scene's geometry leaves of its own, are left out of the rays whole (`traced-deformations-room`),
+  as a mesh past its own budget is, until there is more room;
 - the path tracer holds the waves' phase while the view stands still, so that its samples converge: the
   water it shows does not move until the view does. Any other setting of the water is taken at once.

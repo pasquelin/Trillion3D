@@ -95,16 +95,24 @@ function grownTables(file: RayTracing | undefined, runtime: readonly RuntimeTree
   return { own, records, nodes, triangles, corners }
 }
 
+/** The words of the nodes and the triangles of `tree`. */
+export const geometryWordsOf = ({ nodes, triangles }: RayTracingTree) =>
+  nodes.length + triangles.length
+
 /** The trees of `runtime` that a scene whose table leaves `room` words to their deformations holds (`RayTracing.deformations`, past its word a
- *  record): every one that does not deform, and of those that do, in their order, each that still fits. The others are left out of the scene
+ *  record), and whose geometry leaves `geometry` words to the nodes and the triangles of those that deform: every one that does not deform, and of those that do, in their order, each that still fits. The others are left out of the scene
  *  whole, as a mesh past its own budget is (`RAY_TRACING_DEFORMATION_BUDGET`). */
-export function treesWithin(runtime: readonly RuntimeTree[], room: number) {
-  let left = room
-  return runtime.filter(({ tree: { deformation } }) => {
-    const words = deformation ? DEFORMATION_HEAD_WORDS + deformation.words.length : 0
-    const fits = words <= Math.max(left, 0)
-    if (fits) left -= words
-    return fits
+export function treesWithin(runtime: readonly RuntimeTree[], room: number, geometry: number) {
+  let left = room,
+    leftGeometry = geometry
+  return runtime.filter(({ tree }) => {
+    if (!tree.deformation) return true
+    const words = DEFORMATION_HEAD_WORDS + tree.deformation.words.length,
+      own = geometryWordsOf(tree)
+    if (words > left || own > leftGeometry) return false
+    left -= words
+    leftGeometry -= own
+    return true
   })
 }
 

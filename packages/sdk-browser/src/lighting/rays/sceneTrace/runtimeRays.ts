@@ -3,6 +3,7 @@ import {
   type RayTracing,
 } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import {
+  geometryWordsOf,
   treesWithin,
   withRuntimeTrees,
   type RuntimeTree,
@@ -20,7 +21,7 @@ import { sceneTraceWords } from './sceneTraceResources.ts'
  * places (`ClusterRoot.rayTracing`, built where the mesh is cut), each flagged as the material of the first root that places it
  * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent — a frosted surface not, `castsFrosted`). The same object while the primitives are the same, so that a scene trace made
  * for it is kept (`ensureSceneTrace`). The trees that deform bring words of their own to the trace's one table (`RayTracing.deformations`):
- * where all of them would not bind on the device, those past its room are left out and said (`sceneWithin`), never the rays of the scene.
+ * where they, or the triangles they bring, would not bind on the device, those past the room are left out and said (`sceneWithin`), never the rays of the scene.
  */
 
 /** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them; and what its
@@ -176,21 +177,39 @@ function choiceHolds(rt: SceneOfRays, { made, leftOut, room }: Held) {
   return words <= now && (!leftOut || now <= room)
 }
 
-/** `file` with `trees`, those whose deformations pass the room of the table left out (`treesWithin`), and said. */
+/** The words the geometry buffer of `made` leaves on `rt`'s device to its trees that deform, among `trees`: below what they take where it would not bind. */
+function geometryRoom(
+  { gpu, layout }: SceneOfRays,
+  made: RayTracing,
+  trees: readonly RuntimeTree[],
+) {
+  let taken = 0
+  for (const { tree } of trees) if (tree.deformation) taken += geometryWordsOf(tree)
+  const { geometry } = sceneTraceWords(made, layout.selectionRoots.length)
+  const room = storageBufferCap(gpu?.device?.limits) / 4 - geometry + taken
+  return { room, fits: taken <= room }
+}
+
+/** `file` with `trees`, those that deform and pass the room of the table or of the geometry left out (`treesWithin`), and said. */
 function sceneWithin(rt: SceneOfRays, file: RayTracing | undefined, trees: readonly RuntimeTree[]) {
   const whole = withRuntimeTrees(file, trees),
     room = whole?.deformations ? deformationRoom(rt, whole) : 0
-  if (!whole?.deformations || whole.deformations.length <= room) return { made: whole, room }
-  const kept = treesWithin(trees, room - whole.records.length / RAY_TRACING_RECORD_WORDS)
+  if (!whole?.deformations) return { made: whole, room }
+  const geometry = geometryRoom(rt, whole, trees)
+  if (whole.deformations.length <= room && geometry.fits) return { made: whole, room }
+  const records = whole.records.length / RAY_TRACING_RECORD_WORDS,
+    kept = treesWithin(trees, room - records, geometry.room)
   rt.diag?.engineDiagnostic(
     'traced-deformations-room',
-    'The deformed meshes pass the room of the table of the rays: the last ones are left out of the rays',
+    'The deformed meshes pass the room of the buffers of the rays: the last ones are left out of the rays',
     { kept: kept.length, asked: trees.length },
   )
   const made = withRuntimeTrees(file, kept),
     held = new Set(kept)
   const leftOut = new Set<object>(trees.filter((tree) => !held.has(tree)).map(({ tree }) => tree))
-  return { made, leftOut, room: deformationRoom(rt, made) }
+  // Where the geometry alone left them out, more room in the table brings none back.
+  const byTable = whole.deformations.length > room
+  return { made, leftOut, room: byTable ? deformationRoom(rt, made) : Infinity }
 }
 
 /** The trees of the cut of `layout` the rays leave out, for want of room; none where they hold every one. */
