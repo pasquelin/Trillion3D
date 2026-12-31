@@ -143,7 +143,7 @@ export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
 function deformationMoving({ vis }: WebgpuPagesRuntime) {
   const deformation = vis.deformation
   if (!vis.deformationCompute || !deformation) return false
-  for (const { moved } of deformation.tracks.playing) if (moved) return true
+  if (deformation.tracks.moved) return true
   return deformation.frame.moving.includes(1)
 }
 

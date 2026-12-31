@@ -22,7 +22,7 @@ const verdict = (movedAt: number, unposed: boolean, deforming: boolean) =>
     run: { frame: 5 },
     vis: {
       deformationCompute: {},
-      deformation: { tracks: { count: 1, playing: [{ moved: deforming }] }, frame: { moving: [] } },
+      deformation: { tracks: { count: 1, moved: deforming }, frame: { moving: [] } },
       drawnClasses: createPresentClasses(),
     },
   } as unknown as WebgpuPagesRuntime)
