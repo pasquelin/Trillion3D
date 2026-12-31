@@ -20,7 +20,7 @@ import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { TRACED_MATERIAL_WORDS, type TracedSurface } from './materialWords.ts'
 import { materialsWriter } from './materialsWriter.ts'
 import type { TracedMaskReader } from './wornSurfaces.ts'
-import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
+import { createCullGroups, encodeSceneBlocks, encodeSceneCull } from './sceneCullPass.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
@@ -28,7 +28,14 @@ import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { copiesWriter } from './sceneCopyWords.ts'
-import { SCENE_CULL_WORDS, SCENE_TRACE_CELL_DRAWN, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { TREE_BLOCK } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
+import {
+  SCENE_BLOCKS_HEAD,
+  SCENE_BLOCK_WORDS,
+  SCENE_CULL_WORDS,
+  SCENE_TRACE_CELL_DRAWN,
+  SCENE_TRACE_PARAMS,
+} from './sceneTraceWgsl.ts'
 
 /** The scene trace's label: its buffers. */
 const SCENE_TRACE_LABEL = 'Trillion3D scene trace'
@@ -181,7 +188,9 @@ function tableAt(file: RayTracing, shape: TableShape) {
     cellsWord = placementWord + shape.placements,
     cullWord = cellsWord + shape.instances * shape.cells,
     worldWord = cullWord + SCENE_CULL_WORDS * shape.placements,
-    materialWord = worldWord + shape.instances,
+    blockWord = worldWord + shape.instances + SCENE_BLOCKS_HEAD,
+    blocks = ceilDiv(shape.placements, TREE_BLOCK),
+    materialWord = blockWord + SCENE_BLOCK_WORDS * blocks,
     copyWord = materialWord + TRACED_MATERIAL_WORDS * shape.placements
   return {
     cornerWord,
@@ -191,6 +200,8 @@ function tableAt(file: RayTracing, shape: TableShape) {
     cellsWord,
     cullWord,
     worldWord,
+    blockWord,
+    blocks,
     materialWord,
     copyWord,
     end: Math.max(copyWord + SCENE_COPY_WORDS * shape.copies, 1),
@@ -402,7 +413,7 @@ function refusePast(room: number, placements: number) {
  *  it was last written for. What the rays read beside each placement is written with it (`cutoutWriters`). */
 function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
   const words = tableAt(file, shape)
-  const { placementWord, cellsWord, cullWord, worldWord, materialWord } = words
+  const { placementWord, cellsWord, worldWord } = words
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
   const cutouts = cutoutWriters(device, file, table, shape, words),
     writeCarriers = carriersWriter(device, table, worldWord)
@@ -412,11 +423,6 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
     scratch = new Uint32Array(0),
     lastRoots: readonly TracedRoot[] | undefined
   return {
-    placementWord,
-    cellsWord,
-    cullWord,
-    worldWord,
-    materialWord,
     /** The revision of the cutouts of the placements' and of the actors' materials, and of the placements' copy words: a number no other table has had, taken again when they change or at `moved`. */
     get revision() {
       return cutouts.revision
@@ -506,6 +512,8 @@ function paramsWriter(device: GPUDevice, params: GPUBuffer, file: RayTracing, wh
     words[P.actorWord] = where.actorWord
     words[P.worldWord] = where.worldWord
     words[P.worlds] = worlds
+    words[P.blockWord] = where.blockWord
+    words[P.blocks] = where.blocks
     if (written?.every((word, at) => word === words[at])) return
     written ??= new Uint32Array(words.length)
     written.set(words)
@@ -527,6 +535,51 @@ function uploadFile(
   upload(device, table, 0, file.records)
   upload(device, table, at.cornerWord, file.corners)
   upload(device, table, at.maskWord, file.maskCorners)
+}
+
+/**
+ * Chooses on `encoder` the placements the rays of the image can meet (`sceneCullWgsl.ts`), over the cut's tables `views`
+ * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
+ * image, before any ray is cast, each word telling whether its placement moved since the poses the last drawn frame drew
+ * (`previous`, `GpuSelection.previous`; none where no cut keeps them: no placement moved). Until the kernel is compiled none is
+ * left out. `fades`: the session draws copies of models' instances that fade (`WebgpuVisState.fadesCopies`), measured at their
+ * whole copy's centre where the table holds their words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the
+ * words were written.
+ */
+const placementsCulled = (
+  device: GPUDevice,
+  { params, table }: ReturnType<typeof allocate>,
+  placed: ReturnType<typeof placementTable>,
+  shape: TableShape,
+  treed: () => boolean,
+) => {
+  const groups = createCullGroups()
+  let culled = false
+  const cullPlacements = (
+    encoder: GPUCommandEncoder,
+    views: DagReadTables,
+    previous: GPUTextureView | undefined,
+    gate: LandingGate,
+    fades = false,
+  ) =>
+    (culled = encodeSceneCull(
+      device,
+      encoder,
+      groups,
+      { params, table, views, previous },
+      placed.placements,
+      gate,
+      fades && shape.copies > 0,
+      placed.moved,
+    ))
+  /** Joins in `pass` the boxes `cullPlacements` wrote for this image by blocks of the placement tree's members, where the cut has a tree, over the rays listed in
+   *  `rays`: none listed, none joined, and a ray tests the members one by one (`encodeSceneBlocks`). The pass's groups 0 and 1 are the join's after it. */
+  const joinBlocks = (pass: GPUComputePassEncoder, rays: GPUBuffer) => {
+    const joins = culled && treed()
+    if (joins) encodeSceneBlocks(pass, groups, rays)
+    return joins
+  }
+  return { cullPlacements, joinBlocks }
 }
 
 /**
@@ -558,8 +611,9 @@ function makeSceneTrace(
   const at = tableAt(file, shape)
   uploadFile(device, file, buffers, at)
   const placed = placementTable(device, file, table, shape),
-    write = paramsWriter(device, params, file, { ...at, cells: shape.cells }),
-    cullGroups = createCullGroups()
+    write = paramsWriter(device, params, file, { ...at, cells: shape.cells })
+  /** Whether the cut the parameters were last written for has a placement tree: the boxes of its blocks are joined then alone. */
+  let treed = false
   return {
     /** The placements the table has room for. */
     capacity: shape.placements,
@@ -584,35 +638,10 @@ function makeSceneTrace(
     /** Writes the parameters of a trace from `view` (`SceneTraceView`), over the placements last
      *  synced: not again where they are the words last written. */
     writeParams(view: SceneTraceView) {
+      treed = view.treeRoot !== NO_INDEX
       write(view, placed.placements, placed.worlds)
     },
-    /**
-     * Chooses on `encoder` the placements the rays of the image can meet (`sceneCullWgsl.ts`), over the cut's tables `views`
-     * and the parameters last written (`writeParams`): the words and the boxes of the table the trace reads are written, once an
-     * image, before any ray is cast, each word telling whether its placement moved since the poses the last drawn frame drew
-     * (`previous`, `GpuSelection.previous`; none where no cut keeps them: no placement moved). Until the kernel is compiled none is
-     * left out. `fades`: the session draws copies of models' instances that fade (`WebgpuVisState.fadesCopies`), measured at their
-     * whole copy's centre where the table holds their words, the cutouts' revision taken again when that kernel lands. The kernels' landing tells `gate`. Whether the
-     * words were written.
-     */
-    cullPlacements(
-      encoder: GPUCommandEncoder,
-      views: DagReadTables,
-      previous: GPUTextureView | undefined,
-      gate: LandingGate,
-      fades = false,
-    ) {
-      return encodeSceneCull(
-        device,
-        encoder,
-        cullGroups,
-        { params, table, views, previous },
-        placed.placements,
-        gate,
-        fades && shape.copies > 0,
-        placed.moved,
-      )
-    },
+    ...placementsCulled(device, buffers, placed, shape, () => treed),
   }
 }
 

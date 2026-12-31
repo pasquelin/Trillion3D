@@ -1,4 +1,5 @@
 import {
+  LIGHT_FLAG,
   LIGHT_KIND_SPAN,
   LIGHT_SETTINGS,
   LIGHT_UNDRAWN_SHIFT,
@@ -92,6 +93,9 @@ function layoutReaders(table: LightTable) {
     get lightPatternCount() {
       return table.wearing
     },
+    /** Whether the light in `slot` casts a shadow, read where its kind is. */
+    castsShadowOf: (slot: number) =>
+      (table.words[baseOf(slot) + LIGHT_FIELD.kind] & LIGHT_FLAG.castsShadow) !== 0,
     /** A light's kind (`LIGHT_KIND`), read from the buffer as its slice is. */
     kindOf: (slot: number) => table.words[baseOf(slot) + LIGHT_FIELD.kind] % LIGHT_KIND_SPAN,
     /** Whether the view last drawn draws the light of `slot`: the bit of its kind word it leaves a light out by clear (`assignDrawn`). */

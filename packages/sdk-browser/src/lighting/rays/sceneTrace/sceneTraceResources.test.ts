@@ -13,7 +13,7 @@ import { isReady } from './sceneMaskHold.fixture.ts'
 import { ensureSceneTrace, sceneTraceWords } from './sceneTraceResources.ts'
 import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 import { TRACED_MATERIAL_AT, TRACED_MATERIAL_WORDS } from './materialWords.ts'
-import { CULLING, ensureTrace, fileOf, testHold } from './sceneTraceTable.fixture.ts'
+import { blockWords, CULLING, ensureTrace, fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
 const VIEW = {
   eye: [0, 0, 0],
@@ -45,11 +45,11 @@ test('the buffers are sized by the file and the placements, the table with room 
   const file = fileOf()
   assert.deepEqual(sceneTraceWords(file, 5), {
     geometry: 8 + 12,
-    table: 4 + 8 * PLACEMENT_WORDS,
+    table: 4 + 8 * PLACEMENT_WORDS + blockWords(1),
   })
   assert.deepEqual(sceneTraceWords(file, 8), sceneTraceWords(file, 5))
-  assert.equal(sceneTraceWords(file, 9).table, 4 + 16 * PLACEMENT_WORDS)
-  assert.equal(sceneTraceWords(file, 0).table, 4 + PLACEMENT_WORDS)
+  assert.equal(sceneTraceWords(file, 9).table, 4 + 16 * PLACEMENT_WORDS + blockWords(2))
+  assert.equal(sceneTraceWords(file, 0).table, 4 + PLACEMENT_WORDS + blockWords(1))
 })
 
 test('the triangles begin on a vec4u past the nodes, which are padded to one; the table holds the corners’ attributes then the cutout coordinates right after the records', (t) => {
@@ -62,7 +62,10 @@ test('the triangles begin on a vec4u past the nodes, which are padded to one; th
     maskCorners: new Uint32Array(4),
   }
   const sized = sceneTraceWords(file, 1)
-  assert.deepEqual([sized.geometry, sized.table], [(2 + 2) * 4, 4 + 8 + 4 + PLACEMENT_WORDS])
+  assert.deepEqual(
+    [sized.geometry, sized.table],
+    [(2 + 2) * 4, 4 + 8 + 4 + PLACEMENT_WORDS + blockWords(1)],
+  )
   // The corners come before what the placements resize: their words do not move with the room for placements.
   const { device } = fakeDevice()
   for (const placements of [1, 9]) {
@@ -152,7 +155,7 @@ test('the bytes are the buffers’, counted before they are made', (t) => {
     made.reduce((sum, buffer) => sum + buffer.size, 0),
   )
   assert.equal(trace.geometry.size, (8 + 12) * 4)
-  assert.equal(trace.table.size, (4 + 4 * PLACEMENT_WORDS) * 4)
+  assert.equal(trace.table.size, (4 + 4 * PLACEMENT_WORDS + blockWords(1)) * 4)
 })
 
 test('the table holds the file’s records, then the record of each placement; more placements than its room are refused', (t) => {
@@ -187,8 +190,8 @@ test('the table ends with the material of each placement, where the parameters s
   trace.syncPlacements([{ mesh: 3, primitive: 5, worn: { surface } }, {}])
   const table = words((trace.table as unknown as { data: Uint8Array }).data)
   const floats = new Float32Array(table.buffer, table.byteOffset, table.length)
-  // The records (4), then the placements' records and culling words (capacity 4 each).
-  const first = 4 + (1 + SCENE_CULL_WORDS) * trace.capacity
+  // The records (4), then the placements' records and culling words (capacity 4 each), then their one block's box.
+  const first = 4 + (1 + SCENE_CULL_WORDS) * trace.capacity + blockWords(1)
   assert.equal(floats[first + 3], 0.25, 'the first placement’s opacity')
   assert.equal(floats[first + TRACED_MATERIAL_WORDS + 3], 1, 'the second wears none: opaque')
   assert.equal(floats[first + TRACED_MATERIAL_WORDS], 0.5, 'and grey')
@@ -253,7 +256,7 @@ test('the material words are not made again while the surfaces stand at their ve
   const opacityOf = () => {
     const table = words((trace.table as unknown as { data: Uint8Array }).data)
     return new Float32Array(table.buffer, table.byteOffset, table.length)[
-      4 + (1 + SCENE_CULL_WORDS) * trace.capacity + 3
+      4 + (1 + SCENE_CULL_WORDS) * trace.capacity + blockWords(1) + 3
     ]
   }
   const mask = Object.assign(() => undefined, { stamp: [1] as readonly unknown[] })

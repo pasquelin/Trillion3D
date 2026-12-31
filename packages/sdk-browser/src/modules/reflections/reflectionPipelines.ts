@@ -49,6 +49,8 @@ const reflectionTraceModule = (
 const SCENE_ENTRY = 'traceScene'
 /** The entry of the program through the scene's triangles that traces the rays, before `SCENE_ENTRY` answers from what they met. */
 const HIT_ENTRY = 'traceSceneHit'
+/** The entry that casts to the sun, between the two, the rays of the hits no imprint lights. */
+const SUN_ENTRY = 'traceSceneSun'
 /** The entries of the own rays of the blocks on an outline (`trace/ownRaysWgsl.ts`): the marking, on the layouts of `HIT_ENTRY`; their trace and
  *  their answer, on those of `HIT_ENTRY` and of `SCENE_ENTRY` with the group of the round a dispatch serves (`hardwareOwnRoundLayout`). */
 const MARK_ENTRY = 'markOwnRays'
@@ -116,7 +118,7 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
     const groups = hardwareGroupLayouts(device, light)
     // Where the hit shading runs the program also marks the hits to light again, and is the very module its first pass runs (`hitShading/traceKernels.ts`).
     const module = reflectionTraceModule(device, light, programs, marks ? 'direct' : 'none')
-    const hit = sceneStagesOf(device, programs, module, groups.hit, [HIT_ENTRY])
+    const hit = sceneStagesOf(device, programs, module, groups.hit, [HIT_ENTRY, SUN_ENTRY])
     const answer = sceneStagesOf(device, programs, module, groups.answer, [SCENE_ENTRY])
     const both = [hit, answer]
     return {
@@ -135,6 +137,8 @@ const hardwareKernelsOver = oncePerDeviceOverPrograms(
       started: (gate: LandingGate) => allStarted(both, gate),
       /** The compiled pipeline of the trace of the rays: read once `ready`. */
       hit: () => hit.pipelineOf(HIT_ENTRY),
+      /** The compiled pipeline of the rays its hits cast to the sun: read once `ready`. */
+      sun: () => hit.pipelineOf(SUN_ENTRY),
       /** The compiled pipeline of the answer: read once `ready`. */
       pipeline: () => answer.pipelineOf(SCENE_ENTRY),
     }
