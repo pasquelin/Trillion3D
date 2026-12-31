@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
 import type { ImprintRoot } from './placements.ts'
 import { MESH_SEVEN, cacheOf, disposeMade, placementsOf, root } from './placements.fixture.ts'
+import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
@@ -250,4 +251,37 @@ test('imprints set while the scene draws are placed as those it opened with, the
   assert.equal(placements.version, version, 'nothing more once placed')
   placements.setImprints([MESH_SEVEN])
   assert.deepEqual(synced(), [[0]])
+})
+
+// #1867: a wave carries a tile out of the box it has at rest, where no imprint lit a hit. Mutants, each red: the box at rest kept whatever the
+// reach; the imprints made again when the reach falls back; a root that grew never read again.
+test('the imprints of a primitive its deformation moves hold the box it reaches, kept as the reach falls back', () => {
+  const cache = cacheOf(),
+    placements = placementsOf([])
+  const waved = { ...root(0, true), deformReach: 0 },
+    still = root(5, true),
+    roots = [waved, still]
+  const boxes = () => {
+    placements.sync(cache, roots, 0, () => 1, true, 0)
+    return [...cache.placements.values()].map(({ mesh }) => mesh)
+  }
+  const [rest] = boxes()
+  waved.deformReach = 0.5
+  rootWritten(0)
+  // The poll finds it outgrown, the next read of the roots takes it.
+  boxes()
+  const [first, second] = boxes().sort((a, b) => a.min[0] - b.min[0])
+  assert.deepEqual(
+    [first.min, first.max],
+    [rest.min.map((v) => v - 0.5), rest.max.map((v) => v + 0.5)],
+  )
+  assert.equal(second, rest, 'the other placement of the box at rest')
+  waved.deformReach = 0.1
+  rootWritten(0)
+  boxes()
+  assert.ok(boxes().includes(first), 'nothing captured again')
+  waved.deformReach = Infinity
+  rootWritten(0)
+  boxes()
+  assert.ok(boxes().includes(first), 'an unbounded reach asks for no box')
 })
