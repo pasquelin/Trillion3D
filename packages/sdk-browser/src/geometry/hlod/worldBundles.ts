@@ -40,7 +40,7 @@ import { PRIORITY_VISIBLE } from '../streaming/priority.ts'
 import type { PageQueue, StreamPage } from '../streaming/types.ts'
 import { readWhole, worldBundleAddress, worldPages } from './worldRuns.ts'
 import type { WorldHeads } from './worldHeads.ts'
-import { createHeadReads, createLanding, type HeadArrival } from './worldHeadReads.ts'
+import { createHeadReads, type HeadArrival } from './worldHeadReads.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 import { countBy } from '../../../../math/src/sequence/counts.ts'
 
@@ -254,8 +254,7 @@ function createBundleReads(names: Names, counts: BundleCounts) {
 const bytesThrough = (
   names: Names,
   onBound: ReturnType<typeof createBundleReads>['onBound'],
-  heads?: WorldHeads,
-  landing = heads && createLanding(heads, onBound),
+  arrivals: ReturnType<typeof createHeadReads> | undefined,
 ) => ({
   /** The file `page` names — the world's DAG —, read whole through the queue bound on `signal`
    *  (`readWhole`). */
@@ -266,7 +265,7 @@ const bytesThrough = (
    *  which its cell holds with its root pages (`hlodRows.ts`). Its cell's head, which that hold
    *  keeps, comes first: it alone says where the bundle lies. */
   async bytesOf(bundle: number, signal?: AbortSignal, priority = PRIORITY_VISIBLE) {
-    if (heads) await landing!(heads.cellOf(bundle), { signal, priority })
+    await arrivals?.landedOf(bundle, { signal, priority })
     signal?.throwIfAborted()
     return onBound(signal, (session) =>
       session.readBytes(names.read(bundle), signal ?? session.signal, priority),
@@ -323,7 +322,7 @@ export function createWorldBundles(table: WorldRoots, url: string, heads?: World
       arrivals?.left(cell)
     },
     ...headsThrough(arrivals),
-    ...bytesThrough(names, onBound, heads),
+    ...bytesThrough(names, onBound, arrivals),
     /** The bundles the cells hold now, ascending, those refused for good left out. */
     held: () => [...held.keys()].filter(counts.followed).sort((a, b) => a - b),
     /** Tells `watcher` what becomes of each bundle the cells hold from now on, those held already
