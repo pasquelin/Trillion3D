@@ -4,7 +4,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
 import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
-import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
 import { waterBytes } from './waterBytes.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
@@ -61,30 +60,23 @@ test("the copy of the scene's depth is made once for a hundred crossings of the 
   }
 })
 
-test("the copy of the scene's depth is told before the image that makes it: where the water is wide, and where a pond's rectangle grows to the view", async () => {
-  for (const [surface, copied] of [
-    [MEMBERS.water, true],
-    [undefined, false],
-  ] as const) {
-    const session = waterSession({}, true, undefined, {}, surface)
-    try {
-      await session.backend.prepare()
-      await session.draw(3)
-      const { rt } = session,
-        [width, height] = rt.gpu.allocatedSize,
-        told = () => waterBytes(rt, width, height)
-      const targets = rt.blendState.waterTargets!
-      assert.equal(!!targets.sceneDepth, copied)
-      const held = told()
-      // As before its first image: what is told does not wait for the texture.
-      Object.assign(targets, { sceneDepth: undefined })
-      assert.equal(told(), held)
-      if (copied) continue
-      const [item] = rt.blendState.waterItems
-      rt.blendState.waterItems = [Object.assign(Object.create(item!), { bounds: undefined })]
-      assert.equal(told() - held, 4 * width * height)
-    } finally {
-      await session.close()
-    }
+test("the copy of the scene's depth is told while no image holds it: a pond's camera may come to make it, and no budget is asked again then", async () => {
+  const session = waterSession()
+  try {
+    await session.backend.prepare()
+    await session.draw(3)
+    const { rt } = session,
+      [width, height] = rt.gpu.allocatedSize,
+      targets = rt.blendState.waterTargets!,
+      open = () => openWaterFrame(rt, rt.gpu.device!, {} as GPUCommandEncoder)!
+    assert.equal(targets.sceneDepth, undefined)
+    const told = waterBytes(rt, width, height)
+    // A camera beside the pond, level with it: its rectangle stays small, and the scene is copied.
+    ;(waterViewOf(rt) as WaterView).intersection = 'possibly'
+    assert.equal(open().tiled, false)
+    assert.ok(targets.sceneDepth)
+    assert.equal(waterBytes(rt, width, height), told, 'told before the image that makes it')
+  } finally {
+    await session.close()
   }
 })
