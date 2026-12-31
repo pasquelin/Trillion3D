@@ -4,8 +4,7 @@ import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { RIPPLE_LAYOUT, RIPPLE_TEXTURE } from './ripples/layout.ts'
-import { waterKeepsSun, waterMasks, waterTilesAllowed, waterWanted } from './waterAsked.ts'
-import { waterFitsTiles, waterShown } from './waterShown.ts'
+import { waterKeepsSun, waterMasks, waterWanted } from './waterAsked.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   WATER_BED_FORMAT,
@@ -39,15 +38,13 @@ function bedBytes(rt: WebgpuPagesRuntime, texels: number) {
   return (2 * texels + width * height) * texelBytesOf(WATER_BED_FORMAT)! + bed.since.size
 }
 
-/** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size (the depth
- *  where `copied`, `copiesDepth`), the
- *  water's depth, the water's surface (normal and reflectance), the refraction mask where `masked`, the sun apart where `separate`, the
+/** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size (the
+ *  depth held or not: any image may make it, as the camera moves, and no budget is asked again then, `holdDepthCopy`), the water's depth, the water's surface (normal and reflectance), the refraction mask where `masked`, the sun apart where `separate`, the
  *  tiles' buffers and the uniform. */
 function targetBytes(
   width: number,
   height: number,
   factor: number,
-  copied: boolean,
   masked: boolean,
   separate: boolean,
 ) {
@@ -56,7 +53,7 @@ function targetBytes(
     tiles = ceilDiv(width, WATER_TILE_PIXELS) * ceilDiv(height, WATER_TILE_PIXELS)
   const texel = (format: GPUTextureFormat) => texelBytesOf(format)!
   return (
-    copy * (texel(HDR_FORMAT) + (copied ? texel(WATER_DEPTH_FORMAT) : 0)) +
+    copy * (texel(HDR_FORMAT) + texel(WATER_DEPTH_FORMAT)) +
     full *
       (texel(DEPTH_FORMAT) +
         texel(WATER_NORMALS_FORMAT) +
@@ -71,14 +68,6 @@ function targetBytes(
   )
 }
 
-/** Whether the copy of the scene's depth is held, or this image may make it: told before it does, so that the pools leave it
- *  its room. A camera that may cross the surface has a corner of the water's box behind it: its rectangle is the whole view. */
-const copiesDepth = (rt: WebgpuPagesRuntime) =>
-  !!rt.blendState.waterTargets?.sceneDepth ||
-  readThinWaterSetting(rt, 'thinWaterUnderwaterFogWhenCameraIsAboveWater') ||
-  !waterTilesAllowed(rt) ||
-  (waterShown(rt) && !waterFitsTiles(rt))
-
 /**
  * WHAT THE THIN WATER'S TARGETS COST, counted with the frame's extras (`frameExtraBytes`): where the plan holds a water the settings
  * draw, the targets of a frame allocated at `width` × `height` (`FrameSize.renderWidth`), with the ripples where `thinWaterRipples`
@@ -92,7 +81,6 @@ export function waterBytes(rt: WebgpuPagesRuntime, width: number, height: number
       width,
       height,
       readThinWaterSetting(rt, 'thinWaterRefractionDownsample'),
-      copiesDepth(rt),
       waterMasks(rt),
       waterKeepsSun(rt),
     ) +

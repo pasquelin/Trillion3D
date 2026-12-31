@@ -207,13 +207,14 @@ test("the tiles' buffers are counted, and given back with the water's other targ
       ...[targets.normals, targets.specular, targets.sun],
     ].filter((held) => held !== undefined)
     const texels: Record<string, number> = { rgba16float: 8, r32float: 4, depth32float: 4 }
-    // The copy of the scene's depth: these images copy nothing.
+    // The copy of the scene's depth: these images copy nothing, and it is told, as the next one may make it (`r32float`, the size of the image).
     assert.equal(targets.sceneDepth, undefined)
+    const copy = 4 * width * height
     const bytes =
       textures.reduce(
         (sum, t) =>
           sum + t.width * t.height * (texels[t.format] ?? (t.format === 'r8unorm' ? 1 : 4)),
-        0,
+        copy,
       ) + named.reduce((sum, buffer) => sum + buffer.size, 0)
     // A buffer a program binds is made a multiple of 16 bytes: the most each can pass its count.
     const past = bytes - waterBytes(rt, width, height)
