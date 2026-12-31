@@ -24,10 +24,12 @@ the manifest's `distanceFields` section.
   axis. A `merge` or `simplify` layer's cell, wide and flat, takes the voxel of its longest axis on the
   others too, and at least 4 bricks an axis where the density gives as many. Version 4 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
 - A cell whose bounding radius exceeds `distanceFieldMaxCellRadius` (100 000 cm) gets no field: the
-  engine places none past `meshFieldMaxObjectRadius`, whose default is the same constant. A project
-  that raises `meshFieldMaxObjectRadius` at run time raises `distanceFieldMaxCellRadius` as much and
-  compiles again. If not, its larger cells stay out of the world field, so out of the reflections;
-  nothing else changes. A chain placed at a scale under 1 needs a compile radius divided by that scale.
+  engine places none past `meshFieldMaxObjectRadius`, whose default is the same constant. No message
+  says which cells are left out. Raise `distanceFieldMaxCellRadius` before the compile in two cases:
+  - The project raises `meshFieldMaxObjectRadius`, or already did in an earlier version: raise the
+    compile radius as much. If not, its larger cells leave the world field, so the far reflections.
+  - A chain is placed at a scale under 1: divide the compile radius by that scale. The compiler
+    measures the cell at scale 1, the engine as it is placed.
 
 ```json
 {
