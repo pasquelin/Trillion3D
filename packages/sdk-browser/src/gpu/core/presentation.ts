@@ -2,7 +2,7 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { sharedGpuDevice } from './sessionHandle.ts'
 import { createPresent, type PresentRect } from './presentAt.ts'
 import { canvasImageKept, canvasImageReplaced, closeCanvasImage } from './canvasHandover.ts'
-import { CANVAS_FORMAT } from './canvasFormat.ts'
+import { canvasFormat } from './canvasFormat.ts'
 import { drawingShown, drawingSize, drawingWithdrawn, presentDrawingSize } from './drawingSize.ts'
 import { canvasImage, canvasRecord, type CanvasImage } from './canvasRecord.ts'
 
@@ -81,8 +81,7 @@ function canvasHold(
     targetView(width: number, height: number) {
       configure()
       presentDrawingSize(canvas, width, height)
-      // The canvas shows this presenter's images from now on: said once, at its first.
-      if (!shown) drawingShown(canvas)
+      if (!shown) drawingShown(canvas) // This presenter's images from now on: said once.
       shown = context.getCurrentTexture()
       record.taken(shown)
       return shown.createView()
@@ -142,7 +141,7 @@ export function createGpuPresenter(
 ) {
   const context = canvas.getContext('webgpu')
   if (!context) throw new Error('WEBGPU_CANVAS_UNAVAILABLE')
-  const format = CANVAS_FORMAT
+  const format = canvasFormat()
   const hold = canvasHold(device, canvas, context, format, numbering)
   try {
     return presenterOf(device, canvas, context, format, hold)

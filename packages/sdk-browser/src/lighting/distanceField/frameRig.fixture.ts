@@ -52,7 +52,7 @@ export function rig(count: number, at = (k: number): readonly number[] => [k * 1
     lights: { mobility },
     // What every session holds: no reflection of the view (`gpu.reflection`), whose settings say
     // whether rays march through the field: none marched.
-    vis: {},
+    vis: { materialTable: { holds: () => false } },
     gpu: {},
     run: { frame: 0, gate },
     diag: { diagnosticFailure: () => undefined },
