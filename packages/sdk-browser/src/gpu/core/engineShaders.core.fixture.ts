@@ -1,9 +1,9 @@
 // The first half of every WGSL text the engine hands to `createShaderModule` (`engineShaders.fixture.ts`):
 // the pipelines' own programs, the compositions' inputs.
-import { TRACED_MESH_WGSL } from '../../modules/deformation/kit.fixture.ts'
 import {
   ANIMATION_BANK_WGSL,
   DEFORMATION_COMPUTE_WGSL,
+  TRACED_MESH_WGSL,
 } from '../../modules/deformation/kit.fixture.ts'
 import {
   OCCLUSION_BOX_WGSL,
