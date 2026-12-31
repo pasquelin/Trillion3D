@@ -27,6 +27,9 @@ How a world draws is [ENGINE.md](../docs/ENGINE.md); the compiler, its DAG and i
 
 Build and test with `pnpm run build:native` and `pnpm run test:native`.
 
+`pnpm run build:wasm` builds `kernels.wasm` from `geometry-rust`. The `Kernels` workflow builds it again on
+the CI and refuses other bytes: commit the module its red run gives (artifact `kernels`).
+
 The library maps the source binary read-only; the host keeps input files immutable during the call.
 A completed manifest is published last under `native/<scope>/manifest.json`; interrupted temporary
 files are never cache hits. Progress events come from parallel workers and may interleave; output

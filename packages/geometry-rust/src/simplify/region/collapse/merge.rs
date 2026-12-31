@@ -32,7 +32,8 @@ pub struct Scratch {
     wedge_ids: Vec<u32>,
     pub wedge_quadrics: Vec<f64>,
     pub wedge_values: Vec<f32>,
-    /// Per gathered triangle the collapse moves one corner of, its positions (`moved_wedge`).
+    /// Per gathered triangle the collapse moves one corner of, its positions from that corner
+    /// (`Simplifier::neighbourhood`).
     moved: Vec<[P; 3]>,
 }
 
@@ -66,10 +67,11 @@ impl Simplifier {
                 let adj = if *first & ADJ_TRI == 0 {
                     *first |= ADJ_TRI;
                     s.adj_tris.push(tri);
-                    s.parents.push() as usize
+                    let adj = s.parents.push();
+                    self.adj_rank[tri] = adj;
+                    adj as usize
                 } else {
-                    let at = s.adj_tris.iter().position(|&t| t == tri);
-                    at.expect("a gathered triangle")
+                    self.adj_rank[tri] as usize
                 };
                 let vert = self.indexes[corner];
                 match s.wedge_verts[index].iter().find(|w| w.vert == vert) {
@@ -129,25 +131,8 @@ impl Simplifier {
         for w in 0..wedges {
             optimizer.add_quadric(&s.wedge_quadrics[w * size..(w + 1) * size], m);
         }
-        let (mut low, mut high) = ([f32::MAX; 3], [-f32::MAX; 3]);
-        let mut edges = PositionQuadric::default();
-        for &tri in &s.adj_tris {
-            for k in 0..3 {
-                let corner = tri * 3 + k;
-                let p = self.position(self.indexes[corner]);
-                extend_aabb_f32(&mut low, &mut high, p);
-                let next = tri * 3 + ((1 << k) & 3);
-                let flags = self.corner_flags[corner] | self.corner_flags[next];
-                if self.edge_valid[corner] && flags & MERGE_MASK != 0 {
-                    edges.add_edge(&self.edge_quadrics[corner], about(p, p0));
-                }
-            }
-        }
+        let ([low, high], edges) = self.neighbourhood(s, p0);
         optimizer.add_edges(&edges);
-        // The corners the collapse moves, read once: every position tried turns the same triangles.
-        s.moved.clear();
-        s.moved
-            .extend(s.adj_tris.iter().filter_map(|&t| self.moved_wedge(t)));
         let moved = &s.moved;
         let valid = |p: P| -> bool {
             // Near the neighbourhood: within twice its box's diagonal.
@@ -255,6 +240,39 @@ impl Simplifier {
         }
         self.clear_flags(&s.adj_tris);
         error
+    }
+
+    /// The box of the gathered triangles' corners and the sum of the border edges at either end
+    /// about `p0`, read in one pass that also lists, for every position tried, the corners the
+    /// collapse moves (`Scratch::moved`): each triangle it moves one corner of, from that corner in
+    /// winding order.
+    fn neighbourhood(&self, s: &mut Scratch, p0: P) -> ([P; 2], PositionQuadric) {
+        let (mut low, mut high) = ([f32::MAX; 3], [-f32::MAX; 3]);
+        let mut edges = PositionQuadric::default();
+        s.moved.clear();
+        for &tri in &s.adj_tris {
+            let mut corners = [[0.0; 3]; 3];
+            // The corner the collapse moves, 3 for none and 4 for more than one.
+            let mut moved = 3;
+            for (k, at) in corners.iter_mut().enumerate() {
+                let corner = tri * 3 + k;
+                let p = self.position(self.indexes[corner]);
+                *at = p;
+                extend_aabb_f32(&mut low, &mut high, p);
+                let next = tri * 3 + ((1 << k) & 3);
+                let flags = self.corner_flags[corner] | self.corner_flags[next];
+                if self.edge_valid[corner] && flags & MERGE_MASK != 0 {
+                    edges.add_edge(&self.edge_quadrics[corner], about(p, p0));
+                }
+                if self.corner_flags[corner] & MERGE_MASK != 0 {
+                    moved = if moved == 3 { k } else { 4 };
+                }
+            }
+            if moved < 3 {
+                s.moved.push([0, 1, 2].map(|k| corners[(moved + k) % 3]));
+            }
+        }
+        ([low, high], edges)
     }
 
     /// The largest square, over the edge length bound's, of an edge the collapse makes: from `p`,

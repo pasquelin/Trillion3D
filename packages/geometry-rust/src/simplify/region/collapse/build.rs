@@ -42,6 +42,7 @@ impl Simplifier {
             vert_refs: vec![0; verts_count],
             corner_flags: vec![0; corners],
             tri_removed: vec![false; tris],
+            adj_rank: vec![0; tris],
             remaining_verts: verts_count,
             remaining_tris: tris,
             pairs: Vec::new(),
