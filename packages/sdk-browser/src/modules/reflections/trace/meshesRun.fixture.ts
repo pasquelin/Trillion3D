@@ -78,8 +78,13 @@ export interface MeshRay {
 const CELLS = 1 << 20
 
 /** What the grid's lists and the meshes' records hold for the boxes `boxes`, listed by every cell, each cell whose count is read told to `read`, each read of a
- *  mesh's field to `sampled`. */
-function listed(boxes: readonly MeshBox[], read: (cell: number) => void, sampled: () => void) {
+ *  mesh's field to `sampled`, each mesh whose record is read to `loaded`. */
+function listed(
+  boxes: readonly MeshBox[],
+  read: (cell: number) => void,
+  sampled: () => void,
+  loaded: (mesh: number) => void,
+) {
   const words = (at: number) => {
     if (at >= CELLS * CELL_WORDS) return at - CELLS * CELL_WORDS
     if (at % CELL_WORDS) return 0
@@ -89,6 +94,7 @@ function listed(boxes: readonly MeshBox[], read: (cell: number) => void, sampled
   return {
     msdfGrid: new Proxy([] as number[], { get: (_, at) => words(Number(at)) }),
     loadFieldObjectData: (k: number) => ({
+      ...(loaded(k), {}),
       extent: [1, 1, 1],
       volumeScale: boxes[k]!.half,
       toWorldScale: [boxes[k]!.half, boxes[k]!.half, boxes[k]!.half],
@@ -140,6 +146,7 @@ export function meshRayRun(ray: MeshRay) {
   const widths: number[] = []
   const cells: number[] = []
   let fieldReads = 0
+  const records: number[] = []
   // A pane's ray marches the surface of the meshes it came near of: the one it meets is a mesh of the cell.
   const met = ray.layer === 1 && ray.meets < Infinity
   const boxes =
@@ -180,6 +187,7 @@ export function meshRayRun(ray: MeshRay) {
       boxes,
       (cell) => cells.push(cell),
       () => fieldReads++,
+      (mesh) => records.push(mesh),
     ),
     ...(ray.boxes && !ray.cellIndex && { msdfCellIndex: () => 0 }),
     msdfTraceCell: (traced: { minTrace: number; maxTrace: number }, cell: number) => (
@@ -229,6 +237,7 @@ export function meshRayRun(ray: MeshRay) {
     stores,
     entry: entries[0]!,
     fieldReads,
+    records: [...records],
   }
   const found = ray.layer === 1 ? run.reflectionPaneWanted(given) : 0
   return { ...traced, wanted: found !== 0, found }
