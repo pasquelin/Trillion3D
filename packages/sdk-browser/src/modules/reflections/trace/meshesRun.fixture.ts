@@ -201,8 +201,9 @@ export function meshRayRun(ray: MeshRay) {
     },
     msdfTraceDerived: () => ({ normal: [0, 0, -1], instance: 0 }),
     view: ray.view ?? { camera: [0, -10, 0, 1] },
-    // Half on the image of the turn 0, a noise of its own on each other.
-    interleavedGradientNoise: (_: number[], turn: number) => (0.5 + turn / 8) % 1,
+    // Half at the turn 0 on every eighth pixel, a noise of its own on each other.
+    interleavedGradientNoise: ([x]: number[], turn: number) =>
+      (0.5 + (turn + Math.floor(x!)) / 8) % 1,
     scMeshHit: () => ({ radiance: [0.1, 0.2, 0.3], valid: ray.carded ?? true }),
     reflectionUncardedLight: () => [0.7, 0.8, 0.9],
     reflectionHitSpread: () => 0,
