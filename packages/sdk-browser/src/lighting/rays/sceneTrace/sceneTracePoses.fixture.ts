@@ -4,6 +4,7 @@ import { floats } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { WAVE_FIELDS, WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { shifted } from './sceneTraceDeform.fixture.ts'
 import { POSE_AT, posedMeshWords, poseWordsOf } from './sceneTracePoseLayout.ts'
+import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
 import { posesWithin, type PosedMesh, type PoseSource } from './poseSource.ts'
 import { posesWriter } from './sceneTracePoses.ts'
 
@@ -101,12 +102,14 @@ export function crowd(count: number, marked = false) {
   const writer = posesWriter(device, table, 0, count, room)
   const into = { params: table, geometry: table }
   return {
-    /** The placements whose mesh the image poses again. */
-    posed() {
+    /** The placements whose mesh the image poses again, its encoder `submitted` or dropped. */
+    posed(submitted = true) {
       const ranks: number[] = []
       const pose = (_: unknown, __: unknown, list: readonly PosedMesh[]) =>
         list.forEach(({ rank }) => ranks.push(rank))
-      writer.pose(device.createCommandEncoder(), pose, into)
+      const encoder = device.createCommandEncoder()
+      writer.pose(encoder, pose, into)
+      ;(submitted ? commitSubmitted : dropSubmitted)(encoder)
       return ranks
     },
     ...{ poses, sent, reads, room },

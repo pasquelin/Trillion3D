@@ -7,6 +7,7 @@ import { POSE_MOVED } from './sceneTracePoseLayout.ts'
 import { type PoseSource } from './poseSource.ts'
 import { posesWriter } from './sceneTracePoses.ts'
 import { trackOfKeys } from './bankTrack.fixture.ts'
+import { UNBOUNDED_EXTENT } from '../../../geometry/dag/placement/rootReach.ts'
 import { crowd, MESH, sea, seaWriter, sourceOf, TREE, WORDS } from './sceneTracePoses.fixture.ts'
 
 // Review of #1874, #3 (#1867): a placement's word says its pose moved since the last image, for the culling's word (`sceneCullWgsl.ts`):
@@ -104,4 +105,27 @@ test('a track that keeps its mesh in its rest box tells no reach, one that draws
   track.poseMark++
   image(0)
   assert.equal(reached(), 1)
+})
+
+// Quality review of #1874 (#1867): the meshes due were forgotten as their pass was encoded, so an image dropped before its submit left the rays a mesh
+// never posed until the pose changed. Red before: none due at the second image.
+test('the meshes an image dropped before its submit posed are posed by the next', () => {
+  const { image, posed } = crowd(2, true)
+  image()
+  assert.deepEqual(posed(false), [0, 1], 'encoded, never submitted')
+  image()
+  assert.deepEqual(posed(), [0, 1], 'due still')
+  image()
+  assert.deepEqual(posed(), [], 'posed once submitted')
+})
+
+// Quality review of #1874 (#1867): a pose whose reach bounded nothing at the last image gave the movers' list an infinite box, its centre not a
+// number, in the cluster it shares. Red before: Infinity.
+test('a pose that reached without bound is told a finite reach', () => {
+  const { read, write } = seaWriter()
+  sea.reach = Infinity
+  write()
+  Object.assign(sea, { reach: 1, world: 2 })
+  write()
+  assert.equal(read(-1), Math.fround(UNBOUNDED_EXTENT))
 })
