@@ -33,7 +33,8 @@ import {
  * - `meshFieldTraceEndDistance` (`r.…DiffuseIndirect.ImprintTraceEndDistanceFromCamera`, 4000 cm): the
  *   farthest from the camera a mesh is traced at;
  * - `meshFieldTraceAverageCulledCount` (`r.…DiffuseIndirect.MeshSDF.AverageCulledCount`, 512): the
- *   meshes a cell of the grid is expected to hold, which sizes the lists;
+ *   meshes a cell of the grid is expected to hold, which sizes the lists: past them meshes are missing from their
+ *   cells, and the session is told once (a `mesh-trace-short` warning);
  * - `meshFieldTraceRadiusThreshold` (`r.…DiffuseIndirect.MeshSDF.RadiusThreshold`, 30 cm): a mesh whose
  *   bounding sphere is smaller, unless it emits light, is left out, the radius divided by the view's scene detail;
  * - `meshFieldTraceNotCoveredExpandSurfaceScale` (`...MeshSDF.NotCoveredExpandSurfaceScale`, 0.6),

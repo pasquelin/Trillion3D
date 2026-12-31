@@ -1,5 +1,6 @@
 use super::*;
 use crate::testing::{grid, sphere};
+mod golden;
 mod quick;
 mod reach;
 mod shared;

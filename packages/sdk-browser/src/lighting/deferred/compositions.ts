@@ -6,7 +6,7 @@ import { fullscreenDescriptor, makeFullscreenPipeline, preparedPipeline } from '
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import { toneReadEntries } from '../toneLutRead.ts'
-import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
+import { canvasFormat } from '../../gpu/core/canvasFormat.ts'
 
 const INPUTS = ['asIs', 'flagless'] as const satisfies readonly ComposeInput[]
 /** A program's composition texts, one per input — reading a debug view's as-is pixels or none:
@@ -49,7 +49,12 @@ type ComposeEntry = 'draw' | 'present' | 'canvas'
 /** The entries in the order of their keys (`droppingKey`). */
 const ENTRIES: readonly ComposeEntry[] = ['draw', 'present', 'canvas']
 const DISPLAY_TARGET = { format: DISPLAY_FORMAT },
-  CANVAS_TARGET = { format: CANVAS_FORMAT }
+  // The canvas's format read as a pipeline is made, never as the module loads.
+  CANVAS_TARGET = {
+    get format() {
+      return canvasFormat()
+    },
+  }
 /** Each entry's entry point and colour targets. */
 const ENTRY_POINTS: Record<ComposeEntry, [string, GPUColorTargetState[]]> = {
   draw: ['compose', [DISPLAY_TARGET]],
