@@ -177,3 +177,10 @@ test('a mesh is told finer than the field by its voxel, whatever the share of it
     paneRay(90, [{ ...SLAT, bias }], 0.02, { share }).wanted
   assert.deepEqual([told(20, 1), told(10, 0.1), told(0, 0)], [true, false, true])
 })
+
+test('a mesh the global field tells as finely is marched at its whole width when the ray starts out of its box, however near: a thin wall of it is not stepped over', () => {
+  const slat = { centre: [0, 0, 150], half: 5 }
+  const wall = { centre: [0, 0, 60], half: 40, bias: 10 }
+  // The march widens a surface by its bias once it has read twice that bias (`msdfTraceMesh`).
+  assert.deepEqual(paneRay(90, [slat, wall]).widths, [0, 20 / 40])
+})
