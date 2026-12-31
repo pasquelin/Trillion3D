@@ -18,6 +18,11 @@ import { tracedJobs } from '../../../modules/deformation/kit.fixture.ts'
 import { TRACED_JOB_WORDS, TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
 import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
+import { SCENE_CULL_ENTRY, SCENE_CULL_WGSL } from './sceneCullWgsl.ts'
+import { MARK_WORD } from '../../../geometry/dag/frameTable.ts'
+import { rootMark } from '../../../geometry/dag/placement/rootReach.ts'
+import { poseOf } from '../../../geometry/dag/shader/drawDistance.fixture.ts'
+import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { CULLING, testHold } from './sceneTraceTable.fixture.ts'
 
 export type StHit = { distance: number; hit: boolean; normal: number[]; triangle: number }
@@ -28,6 +33,8 @@ export type Pose = {
   palette: number[]
   weights: number[]
   waves?: { world: number[]; inverse: number[]; terms: number[][] }
+  /** How far its root's mark grows the rest's box (`ClusterRoot.reach`): 0 by default, a mark that tells of no motion. */
+  reach?: number
 }
 
 /** The source of the one placement's pose. */
@@ -62,9 +69,9 @@ function poseMesh(tree: PosedTree, stTable: number[], reads: Record<string, unkn
     tmMeshOf(placement: number): unknown
     tmPosed(mesh: unknown, vertex: number): number[]
     tmWrite(at: number, p: number[]): void
-    tmBox(mesh: unknown, node: number): void
+    tmNode(mesh: unknown, node: number): void
   }
-  const run = shaderRun<Kernels>(TRACED_MESH_WGSL, ['tmMeshOf', 'tmPosed', 'tmWrite', 'tmBox'], {
+  const run = shaderRun<Kernels>(TRACED_MESH_WGSL, ['tmMeshOf', 'tmPosed', 'tmWrite', 'tmNode'], {
     ...reads,
     stTable,
   })
@@ -74,8 +81,38 @@ function poseMesh(tree: PosedTree, stTable: number[], reads: Record<string, unkn
       const [, from, items] = jobs.slice(TRACED_JOB_WORDS * job)
       for (let k = from; k < from + items; k++)
         if (vertices) run.tmWrite(mesh.vertices + 3 * k, run.tmPosed(mesh, k))
-        else run.tmBox(mesh, k)
+        else run.tmNode(mesh, k)
     }
+}
+
+/** Writes the word and the world box of placement 0 at the identity into `stTable`, as the shipped culling keeps them once its mesh is posed. */
+function cullPlacement(
+  positions: ArrayLike<number>,
+  stTable: number[],
+  stParams: object,
+  reach: number,
+) {
+  const low = [Infinity, Infinity, Infinity],
+    high = [-Infinity, -Infinity, -Infinity]
+  for (let k = 0; k < positions.length; k++) {
+    low[k % 3] = Math.min(low[k % 3], positions[k])
+    high[k % 3] = Math.max(high[k % 3], positions[k])
+  }
+  const still = new Mat(poseOf([0, 0, 0]))
+  const run = shaderRun<{ cullPlacements(g: number[], n: number[]): void }>(
+    SCENE_CULL_WGSL,
+    [SCENE_CULL_ENTRY],
+    {
+      stParams: { ...stParams, eyeXY: [0, 0, 0, 0], eyeZ: [0, 0], cullMode: 0 },
+      stCulled: stTable,
+      framesWord: (_w: number, k: number) => (k === MARK_WORD ? rootMark({ reach }) : 0),
+      worldsWorldAtEye: () => still,
+      previousWorldAtEye: () => still,
+      nodesLow: () => low,
+      nodesHigh: () => high,
+    },
+  )
+  run.cullPlacements([0, 0, 0], [1, 1, 1])
 }
 
 /** What a run of `cast` reads otherwise than shipped, and its setting `maxIterations`. */
@@ -83,7 +120,7 @@ type CastScope = { stRay?: { tMax: number }; maxIterations?: number } & Record<s
 
 /** The ray from `origin` along `direction` against the one placement of `g`'s run-time tree, posed by `pose` (at rest where none):
  *  the nearest hit, as the trace's `stEnter` gives it, the triangles the walk tested (`stTrianglePoints`), the nodes and triangles it went through
- *  (`stNodeHead`) and the calls of the shipped function `counted`. `scope` replaces what the run reads. */
+ *  (`stScale`, read once a node) and the calls of the shipped function `counted`. `scope` replaces what the run reads. */
 export function cast(
   t: TestContext,
   g: Geometry,
@@ -134,6 +171,7 @@ export function cast(
   )
   const stTable = read(trace.table)
   if (source) poseMesh(tree, stTable, { stParams, stGeometry })
+  cullPlacement(drawn.positions, stTable, stParams, pose?.reach ?? 0)
   const reads = {
     stDone: false,
     stComplete: true,
@@ -153,7 +191,7 @@ export function cast(
   type Points = (...args: unknown[]) => unknown
   const plain = shaderRun<Record<string, Points>>(
     SCENE_TRACE_PROBE,
-    ['stNodeHead', ...(counted ? [counted] : [])],
+    ['stScale', ...(counted ? [counted] : [])],
     reads,
   )
   let calls = 0
@@ -166,14 +204,19 @@ export function cast(
   }).stTrianglePoints
   let tested = 0,
     spent = 0
-  const run = shaderRun<{ stEnter(w: number, best: StHit): StHit; walkedWhole(): boolean }>(
+  type Walk = {
+    stPlacementEntry(w: number, origin: number[], inverse: number[], limit: number): number
+    stEnter(w: number, best: StHit): StHit
+    walkedWhole(): boolean
+  }
+  const run = shaderRun<Walk>(
     `${SCENE_TRACE_PROBE}
 fn walkedWhole()->bool{return stComplete;}`,
-    ['stEnter', 'walkedWhole'],
+    ['stPlacementEntry', 'stEnter', 'walkedWhole'],
     {
       ...reads,
       ...watch,
-      stNodeHead: (...args: unknown[]) => (spent++, plain.stNodeHead(...args)),
+      stScale: (...args: unknown[]) => (spent++, plain.stScale(...args)),
       stTrianglePoints: (...args: unknown[]) => (tested++, shipped(...args)),
     },
   )
@@ -187,6 +230,16 @@ fn walkedWhole()->bool{return stComplete;}`,
     ...{ object: NO_INDEX, normal: [0, 0, 0], bary: [0, 0] },
     ...{ frontFace: false, twoSided: false, hit: false },
   }
-  const hit = run.stEnter(0, far)
-  return Object.assign(hit, { tested, spent: spent + tested, calls, whole: run.walkedWhole() })
+  // As the placement tree's walk enters it: past its world box alone.
+  const inverse = direction.map((d) => 1 / (d || 1e-20))
+  const opened = run.stPlacementEntry(0, origin, inverse, far.distance) <= far.distance
+  const hit = opened ? run.stEnter(0, far) : far
+  return Object.assign(hit, {
+    reads,
+    opened,
+    tested,
+    spent: spent + tested,
+    calls,
+    whole: run.walkedWhole(),
+  })
 }

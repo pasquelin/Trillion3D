@@ -9,6 +9,8 @@ import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { cast } from './sceneTraceDeform.fixture.ts'
+import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
+import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 
 const JOINTS = 60,
   HEIGHT = 1.8
@@ -68,6 +70,62 @@ test('a long skeleton bent whole costs a ray no more than a few times what it co
     posed = work(bent(0.018))
   assert.ok(rest.hits > 5 && posed.hits > 5, `${rest.hits} and ${posed.hits} rays meet the body`)
   assert.ok(posed.most <= 4 * rest.most, `${posed.most} nodes and triangles, ${rest.most} at rest`)
+})
+
+type Box = { low: number[]; high: number[] }
+
+/** A box that holds nothing yet, and `box` grown to hold the corners `low` and `high`. */
+const empty = (): Box => ({
+  low: [Infinity, Infinity, Infinity],
+  high: [-Infinity, -Infinity, -Infinity],
+})
+function hold(box: Box, low: number[], high = low) {
+  for (let a = 0; a < 3; a++) {
+    box.low[a] = Math.min(box.low[a], low[a])
+    box.high[a] = Math.max(box.high[a], high[a])
+  }
+}
+
+type Child = { box: Box; offset: number; count: number; present: boolean }
+type Reads = {
+  stDeformOf(placement: number, record: number): { nodes: number }
+  stNodeHead(rank: number, inst: object): object
+  stNodeOpen(node: object, rank: number, inst: object): { scale: number[] }
+  stChild(node: object, slot: number, inst: object): Child
+  stTrianglePoints(ti: number, first: number, deform: object): Record<'a' | 'b' | 'c', number[]>
+}
+
+// The rays read a posed node as one of the file: its children's boxes in a byte a bound. Mutants, each red: a greatest corner rounded down; a
+// least one rounded up; an axis written for another; the grid of twice the step.
+test('each child box of a posed node holds the posed triangles under it, no more than two steps of its grid past them', (t) => {
+  const { reads } = cast(t, body(), bent(0.018), [0, 0, 4], [0, 0, -1])
+  const names = ['stDeformOf', 'stNodeHead', 'stNodeOpen', 'stChild', 'stTrianglePoints']
+  const run = shaderRun<Reads>(SCENE_TRACE_PROBE, names, { ...reads })
+  const deform = run.stDeformOf(0, 0),
+    inst = { firstNode: 0, firstTriangle: 0, deform }
+  let triangles = 0
+  /** What lies under the node, exactly, the box it says of each child checked against it. */
+  const under = (rank: number): Box => {
+    const node = run.stNodeOpen(run.stNodeHead(rank, inst), rank, inst),
+      whole = empty()
+    for (let slot = 0; slot < 8; slot++) {
+      const { box, offset, count, present } = run.stChild(node, slot, inst)
+      if (!present) continue
+      const own = count ? empty() : under(offset)
+      for (let k = 0; k < count; k++, triangles++)
+        for (const p of Object.values(run.stTrianglePoints(offset + k, 0, deform))) hold(own, p)
+      for (let a = 0; a < 3; a++)
+        for (const past of [own.low[a] - box.low[a], box.high[a] - own.high[a]])
+          assert.ok(past >= 0 && past <= 2 * node.scale[a], `node ${rank}, ${slot}: ${past}`)
+      hold(whole, own.low, own.high)
+    }
+    // A power of two no larger than its box asks: the greatest side takes more than half its 255 steps.
+    const sides = [0, 1, 2].map((a) => (whole.high[a] - whole.low[a]) / node.scale[a])
+    assert.ok(maxOf(sides) > 127 && maxOf(sides) <= 255.01, `node ${rank}: ${sides} steps`)
+    return whole
+  }
+  under(0)
+  assert.ok(triangles > 1000, `${triangles} triangles`)
 })
 
 // Review of the bound: it stopped a ray whatever the setting, and a mesh that does not deform counted. Mutants, each red: the setting read no

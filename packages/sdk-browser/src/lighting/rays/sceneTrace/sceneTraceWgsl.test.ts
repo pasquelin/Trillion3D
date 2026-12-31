@@ -211,8 +211,8 @@ test('the trace enters the world’s directory past the tree and loads a node in
   }
   // the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u
   {
-    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
-    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
+    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node,inst\);/)
+    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node,inst\);/)
     assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
   }
 })

@@ -8,8 +8,9 @@ import assert from 'node:assert/strict'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
+import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { cast, IDENTITY, shifted } from './sceneTraceDeform.fixture.ts'
-import { TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
+import { boundsReach, TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { deformationVertexWords } from '../../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 
@@ -50,6 +51,44 @@ test('a ray meets a skinned pole where its bent pose puts it, and no more where 
   assert.ok(Math.abs(y) / length > 0.3, `tilted: ${met.normal}`)
   // Below the bend the lower joint holds it near its rest place.
   assert.ok(cast(t, pole(), bent, [0.15, -0.9, -5], [0, 0, 1]).hit, 'its foot stays')
+})
+
+/** A bar 4 m along x whose half past the origin a second joint turns. */
+function turnstile() {
+  const g = geometry.box(4, 0.1, 0.1, 16, 1, 1)
+  const at = g.attributes.position
+  const joints = new Uint32Array(4 * at.count),
+    weights = new Float32Array(4 * at.count)
+  for (let v = 0; v < at.count; v++) {
+    joints[4 * v] = at.getComponent(v, 0) > 0 ? 1 : 0
+    weights[4 * v] = 1
+  }
+  g.setAttribute('skinIndex', new BufferAttribute(joints, 4))
+  g.setAttribute('skinWeight', new BufferAttribute(weights, 4))
+  return g
+}
+
+// A track's sampled bounds hold its keys, and not the arc a limb goes through between two of them: a box grown by how far they reach missed the
+// limb in mid turn, where the box of the posed mesh holds it. Mutant, red: the box of the rest grown by the reach (`scPosedBox` never known).
+test('a ray meets a limb a track turns, midway between two keys whose bounds do not hold it', (t) => {
+  const turned = (degrees: number) => {
+    const c = Math.cos(degrees * DEG2RAD),
+      s = Math.sin(degrees * DEG2RAD)
+    return [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0]
+  }
+  // Keys at 0 and 170 degrees: the tip, 2 m out, stands 35 cm up at the most.
+  const top = 2 * Math.sin(170 * DEG2RAD) + 0.05
+  const reach = boundsReach(
+    Float64Array.of(-2, -0.05, -0.05, 2, top, 0.05),
+    Float64Array.of(-2, -0.05, -0.05, 2, 0.05, 0.05),
+  )
+  assert.ok(0.05 + reach < 1, `the grown rest holds no more than ${0.05 + reach} m up`)
+  const midway = { palette: [...IDENTITY, ...turned(85)], weights: [], reach }
+  const met = cast(t, turnstile(), midway, [0.14, 1.6, -5], [0, 0, 1])
+  assert.ok(met.hit, 'met 1.6 m up')
+  assert.ok(Math.abs(met.distance - 4.95) < 1e-3, `${met.distance}`)
+  // Where the turned half lay at rest, nothing is left, and the ray passes its placement by.
+  assert.equal(cast(t, turnstile(), midway, [1.5, 0, -5], [0, 0, 1]).opened, false)
 })
 
 /** A sphere of 1 m whose one morph target stretches it twice along x and halves it along y and z. */

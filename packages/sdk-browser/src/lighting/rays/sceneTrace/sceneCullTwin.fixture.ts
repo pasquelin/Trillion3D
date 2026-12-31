@@ -1,5 +1,6 @@
 // The fixtures of the scene trace's culling tests (`sceneCullWgsl.test.ts`): the placement and the culling asked, the twin written from the formulas and the shipped
 // program run in JavaScript.
+import { POSE_AT, POSE_MOVED, POSED_NODE_HIGH, POSED_NODE_WORDS } from './sceneTracePoseLayout.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
@@ -62,8 +63,9 @@ export interface Placed {
   mark?: number
   /** The world the previous image drew it at: `m`, by default — it did not move. */
   before?: number[]
-  /** The word of its pose in the table (`stParams.poseWord`), none where the table holds no poses. */
-  pose?: number
+  /** Whether its pose moved since the last image, and the box of the mesh the image posed (its least corner, then its greatest): none where the
+   *  table holds no poses. */
+  pose?: { moved?: boolean; box?: readonly number[] }
 }
 
 /**
@@ -178,7 +180,18 @@ export function shipped(p: Placed, c: Culling) {
 
 /** The words the kernel writes of the placement `p`: its word, then its box's corners as the floats they are. */
 export function kept(p: Placed, c: Culling, parked = false) {
-  const stCulled = [...new Array<number>(SCENE_CULL_WORDS).fill(0), p.pose ?? 0]
+  // The placement's word, then its pose, which names its posed mesh after it: the box of its root.
+  const place = 1,
+    mesh = place + POSE_AT.palette
+  const stCulled = [
+    ...new Array<number>(SCENE_CULL_WORDS).fill(0),
+    (p.pose?.box ? place : 0) + (p.pose?.moved ? POSE_MOVED : 0),
+    ...Array.from({ length: POSE_AT.palette }, (_, k) => (k === POSE_AT.mesh ? mesh : 0)),
+    ...Array.from({ length: POSED_NODE_WORDS }, (_, k) => {
+      const corner = k < 3 ? k : k - POSED_NODE_HIGH + 3
+      return k < 3 || k >= POSED_NODE_HIGH ? f32Bits(p.pose?.box?.[corner] ?? 0) : 0
+    }),
+  ]
   const kernel = shaderRun<{ cullPlacements(g: number[], n: number[]): void }>(
     SCENE_CULL_WGSL,
     [SCENE_CULL_ENTRY],
