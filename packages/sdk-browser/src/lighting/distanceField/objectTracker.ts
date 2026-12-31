@@ -313,11 +313,7 @@ const unread = (): LastRead => ({
 /** Where `maxRadius` is another than `read` was at, it holds nothing any more: a root that stands still may be let in, or left
  *  out, so the next read is of them all. */
 function heldAt(read: LastRead, maxRadius: number) {
-  if (maxRadius === read.maxRadius) return
-  read.roots = undefined
-  read.count = -1
-  read.epoch = NaN
-  read.maxRadius = maxRadius
+  if (maxRadius !== read.maxRadius) Object.assign(read, unread(), { maxRadius })
 }
 
 /** Whether `roots` at `epoch` and `ranks` are other than `read` last held. */
