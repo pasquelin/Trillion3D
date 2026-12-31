@@ -128,7 +128,7 @@ export function noticeUnknownJoints(
 }
 
 /**
- * Mesh `mesh`, whose deformation would take `refused.bytes` — its words in the scene trace's table and its nodes' sets —, past the
+ * Mesh `mesh`, whose deformation would take `refused.bytes` in the scene trace's table, past the
  * `refused.budget` a mesh has (`RAY_TRACING_DEFORMATION_BUDGET`): its cut gave it no ray tree, so that it never takes the rays from the
  * whole scene; reflections and the indirect light do not see it. Said once a cut, on `deformed-tree-refused`.
  */
@@ -141,7 +141,7 @@ export function noticeDeformedTreeRefused(
   const mib = (bytes: number) => (bytes / MIB).toFixed(1)
   notices.say(
     'deformed-tree-refused',
-    `Mesh "${name}": its deformation would take ${mib(refused.bytes)} MiB for the rays, past the ${mib(refused.budget)} MiB a mesh has: rays do not see it`,
+    `Mesh "${name}": its deformation takes ${mib(refused.bytes)} MiB, past the ${mib(refused.budget)} MiB a mesh has: rays do not see it`,
     { kind: 'warning', code: 'RAY_TRACING_DEFORMATION_BUDGET', mesh: name, ...refused },
   )
 }
