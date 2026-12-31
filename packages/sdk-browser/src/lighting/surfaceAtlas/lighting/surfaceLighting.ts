@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
+import { leastImprintSize } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imprintResolution.ts'
 import { updateFrameFrozen } from '../../../../../sdk-core/src/lighting/surfaceAtlas/lightingMath.ts'
 import {
   createMeshShadowState,
@@ -186,6 +187,8 @@ export interface SceneRays {
   readonly views: DagReadTables
   readonly depthBias: number
   readonly minHitDistance: number
+  /** The least size of an object an imprint of it is kept at, centimetres. */
+  readonly imprintLeast: ReturnType<typeof leastImprintSize>
   readonly selfIntersections: number
   readonly frame: number
   /** Whether the reflections' mirror rays alone asked for it (`LightingInputs.mirrorsAlone`). */
@@ -735,6 +738,7 @@ export const sceneRaysOver = (
   views,
   depthBias: settings.surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias,
   minHitDistance: settings.surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas,
+  imprintLeast: leastImprintSize(settings),
   selfIntersections: settings.surfaceAtlasHardwareRayTracingAvoidSelfIntersections,
   frame,
   mirrorsAlone,
