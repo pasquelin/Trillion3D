@@ -256,7 +256,7 @@ test('the scatter fills the slices from the nearest pane of a column to the fart
 
 // Mutant: the noise of the image 0 at every image, a still scatter of the mesh and of the field's thick copy of it.
 test('in the last third of the reach a hit answers on some images and not on others, for the history to average', () => {
-  const answers = (averaged: boolean, texel = PIXEL) =>
+  const answers = (averaged: boolean, texel: readonly [number, number] = PIXEL) =>
     Array.from(
       { length: 8 },
       (_, turn) =>
