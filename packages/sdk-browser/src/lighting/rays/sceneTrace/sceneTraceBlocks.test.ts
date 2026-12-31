@@ -16,7 +16,7 @@ import {
   SCENE_CULL_UNDRAWN,
   SCENE_CULL_WORDS,
 } from './sceneTraceWgsl.ts'
-import { SCENE_BLOCKS_PROBE } from './sceneTraceProbe.fixture.ts'
+import { SCENE_BLOCKS_PROBE, SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 
 type Hit = { distance: number; placement: number; hit: boolean }
@@ -176,4 +176,9 @@ test('every block is joined, over a list of rays as narrow or as wide as may be'
     image(groups)
     assert.deepEqual(boxes(), joined, `${groups}`)
   }
+})
+
+test('a program that does not ask for the blocks walks member by member, a block past any limit where it holds nothing', () => {
+  assert.doesNotMatch(SCENE_TRACE_PROBE, /stBlockEntry/)
+  assert.equal(SCENE_BLOCKS_PROBE.match(/return 2\.0\*limit\+1\.0;/g)?.length, 3)
 })
