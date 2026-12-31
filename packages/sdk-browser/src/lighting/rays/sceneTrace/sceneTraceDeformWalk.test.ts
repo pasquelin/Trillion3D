@@ -9,6 +9,8 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { DEG2RAD } from '../../../../../math/src/constants.ts'
+import { SCENE_BLOCK_WORDS } from './sceneTraceWgsl.ts'
+import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { cast, IDENTITY, shifted } from './sceneTraceDeform.fixture.ts'
 import { boundsReach, TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
@@ -67,6 +69,23 @@ function turnstile() {
   g.setAttribute('skinWeight', new BufferAttribute(weights, 4))
   return g
 }
+
+// The rays walk the placement tree by blocks of eight: the block's box joins what the culling wrote of its members. Mutants, each red: the box of
+// the rest grown by the reach joined (`scPosedBox` never known); the materials' words, or the poses', laid over the block's.
+test('the box of a block of the placement tree holds a deformed member where its pose puts it, not where it rests', (t) => {
+  const quarter = {
+    palette: [...IDENTITY, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
+    weights: [],
+    reach: 3,
+  }
+  const { stTable, stParams } = cast(t, turnstile(), quarter, [0, 1, -5], [0, 0, 1]).reads
+  const box = new Float32Array(Uint32Array.from(stTable.slice(stParams.blockWord)).buffer, 0, 6)
+  assert.equal(stTable[stParams.blockWord - 1], 1, 'joined')
+  assert.equal(stParams.materialWord, stParams.blockWord + SCENE_BLOCK_WORDS * stParams.blocks)
+  assert.equal(stParams.poseWord, stParams.materialWord + TRACED_MATERIAL_WORDS)
+  const posed = [-2, -0.05, -0.05, 0.05, 2, 0.05]
+  for (let k = 0; k < 6; k++) assert.ok(Math.abs(box[k] - posed[k]) < 1e-2, `${k}: ${box[k]}`)
+})
 
 // A track's sampled bounds hold its keys, and not the arc a limb goes through between two of them: a box grown by how far they reach missed the
 // limb in mid turn, where the box of the posed mesh holds it. Mutant, red: the box of the rest grown by the reach (`scPosedBox` never known).

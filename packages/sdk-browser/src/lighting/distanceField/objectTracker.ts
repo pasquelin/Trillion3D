@@ -129,7 +129,7 @@ function resync(placing: Placing, read: RootsRead, landed: Landed) {
         entry.root = roots[rank]
         entry.others = otherRanks(index, same, entry.others)
         index.claimed[same] = 1
-        if (!updateObject(table, entry, at, rank, moving(rank), maxRadius))
+        if (!updateObject(table, entry, at, rank, moving(rank), maxRadius, roots))
           takeOut(table, at, roots)
       }
     }
@@ -265,9 +265,13 @@ function pollAt(table: ObjectTable, at: number, read: RootsRead) {
   if (root.retired) return (handOver(table, entry, at, read), true)
   if (entry.others) shed(table, entry, at, read)
   const mv = moving(entry.rank)
-  if ((root.worldAt ?? 0) === entry.version && flagsLevel(root, entry) && mv === entry.moving)
+  if (
+    (root.worldAt ?? 0) === entry.version &&
+    flagsLevel(table, root, entry, roots) &&
+    mv === entry.moving
+  )
     return true
-  if (!updateObject(table, entry, at, entry.rank, mv, maxRadius)) takeOut(table, at, roots)
+  if (!updateObject(table, entry, at, entry.rank, mv, maxRadius, roots)) takeOut(table, at, roots)
   return true
 }
 
@@ -506,14 +510,16 @@ function placesEndedOf(
 
 /** The tracker of a scene whose meshes' fields are `fields` (by compiled mesh, the tiles of each), over `atlas`; `runtime` gives the
  *  field of a root cut at run time, and `ended` the trees whose builds ended: their placements alone are placed as each lands. Without
- *  it, a caller moves `epoch` when a field lands, and the roots are read again as a whole. */
+ *  it, a caller moves `epoch` when a field lands, and the roots are read again as a whole. `held` says which surfaces the image still
+ *  shows as they were (`ObjectTable.held`). */
 export function createObjectTracker(
   fields: ReadonlyMap<number, readonly MeshField[]>,
   atlas: AtlasState,
   runtime?: RuntimeField,
   ended?: EndedFields,
+  held?: (surface: object) => boolean,
 ) {
-  const table = createObjectTable(atlas)
+  const table = createObjectTable(atlas, held)
   const { objects } = table
   // The roots `ask` last walked: walked again where `sync` would read them again as a whole.
   const asked = unread()

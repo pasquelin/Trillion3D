@@ -18,7 +18,7 @@ import { tracedJobs } from '../../../modules/deformation/kit.fixture.ts'
 import { TRACED_JOB_WORDS, TRACED_MESH_WGSL } from '../../../modules/deformation/kit.fixture.ts'
 import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
 import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
-import { SCENE_CULL_ENTRY, SCENE_CULL_WGSL } from './sceneCullWgsl.ts'
+import { SCENE_BLOCK_ENTRY, SCENE_CULL_ENTRY, SCENE_CULL_WGSL } from './sceneCullWgsl.ts'
 import { MARK_WORD } from '../../../geometry/dag/frameTable.ts'
 import { rootMark } from '../../../geometry/dag/placement/rootReach.ts'
 import { poseOf } from '../../../geometry/dag/shader/drawDistance.fixture.ts'
@@ -99,9 +99,9 @@ function cullPlacement(
     high[k % 3] = Math.max(high[k % 3], positions[k])
   }
   const still = new Mat(poseOf([0, 0, 0]))
-  const run = shaderRun<{ cullPlacements(g: number[], n: number[]): void }>(
+  const run = shaderRun<Record<string, (g: number[], n: number[]) => void>>(
     SCENE_CULL_WGSL,
-    [SCENE_CULL_ENTRY],
+    [SCENE_CULL_ENTRY, SCENE_BLOCK_ENTRY],
     {
       stParams: { ...stParams, eyeXY: [0, 0, 0, 0], eyeZ: [0, 0], cullMode: 0 },
       stCulled: stTable,
@@ -110,9 +110,10 @@ function cullPlacement(
       previousWorldAtEye: () => still,
       nodesLow: () => low,
       nodesHigh: () => high,
+      treeMember: (k: number) => (k ? NO_INDEX : 0),
     },
   )
-  run.cullPlacements([0, 0, 0], [1, 1, 1])
+  for (const entry of [SCENE_CULL_ENTRY, SCENE_BLOCK_ENTRY]) run[entry]([0, 0, 0], [1, 1, 1])
 }
 
 /** What a run of `cast` reads otherwise than shipped, and its setting `maxIterations`. */

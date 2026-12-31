@@ -12,6 +12,7 @@ import { bufferEntry, resourceEntry } from '../../../gpu/bind/liveEntries.ts'
 import { dispatchRows, groupWidth, WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import {
   SCENE_CULL_BINDING,
+  SCENE_BLOCK_ENTRY,
   SCENE_CULL_ENTRY,
   SCENE_CULL_WGSL,
   sceneCullLayoutEntries,
@@ -33,7 +34,7 @@ const kernelOf = (device: GPUDevice, code: string) =>
       device.createBindGroupLayout({ entries: sceneCullLayoutEntries() }),
     ],
     code,
-    [SCENE_CULL_ENTRY],
+    [SCENE_CULL_ENTRY, SCENE_BLOCK_ENTRY],
   )
 
 /** The culling kernel of a device whatever the world, and the one of a session that draws copies of models' instances, whose
@@ -64,13 +65,14 @@ export function createCullGroups() {
     bufferEntry(SCENE_CULL_BINDING.params, () => bound.params),
     bufferEntry(SCENE_CULL_BINDING.culled, () => bound.table),
   ]
-  return { bound, tables, own, kernel: undefined as object | undefined }
+  return { bound, tables, own, kernel: undefined as ReturnType<typeof kernelOf> | undefined }
 }
 
 /**
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
  * table at `stParams.cullWord` written: each placement's, nonzero under `SCENE_CULL_LEFT_OUT` where it is left out, `SCENE_CULL_MOVED`
- * where it moved since the last drawn frame, and its world box, under every culling mode, for a ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
+ * where it moved since the last drawn frame, and its world box, under every culling mode, for a ray's walk reads them; the boxes round the
+ * blocks of the placement tree's members are said not joined (`encodeSceneBlocks`). While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
  * table's words begin at zero); the compile starts at the first call, the kernels swapped in (`ComputeStages.swapped`) by a
  * pass that has placements to cull: the session's first image waits for them, a page's read too, and their landing tells `gate`. `copies`: the table holds the copies' words of a session
  * that draws copies of models' instances (`SCENE_COPY_WORDS`). `swapped` is told when the pass runs another kernel than the
@@ -111,4 +113,19 @@ export function encodeSceneCull(
   dispatchRows(pass, ceilDiv(placements, WORKGROUP_THREADS), 1, groupWidth(device.limits))
   pass.end()
   return true
+}
+
+/**
+ * Joins in `pass`, by blocks of the placement tree's members, the boxes the image's culling wrote with `groups` (`encodeSceneCull`), and says them joined. Dispatched over the
+ * list of rays `rays` that read them, whose groups share the blocks between them: an image that lists none joins none, at no cost.
+ */
+export function encodeSceneBlocks(
+  pass: GPUComputePassEncoder,
+  groups: ReturnType<typeof createCullGroups>,
+  rays: GPUBuffer,
+) {
+  pass.setPipeline(groups.kernel!.pipelineOf(SCENE_BLOCK_ENTRY))
+  pass.setBindGroup(0, groups.tables.group!)
+  pass.setBindGroup(1, groups.own.group!)
+  pass.dispatchWorkgroupsIndirect(rays, 0)
 }
