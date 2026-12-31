@@ -68,6 +68,8 @@ export interface MeshRay {
   firstMesh?: number
   /** The image's turn of the reflections' noise (`ReflectionView.temporal.y`). */
   turn?: number
+  /** Whether a history averages the rays of the layer (`REFLECTION_TEMPORAL`), true by default. */
+  averaged?: boolean
   /** The surface's layer (`REFLECTION_LAYER`, 0 the opaque one by default). */
   layer?: number
 }
@@ -205,7 +207,9 @@ export function meshRayRun(ray: MeshRay) {
     reflectionUncardedLight: () => [0.7, 0.8, 0.9],
     reflectionHitSpread: () => 0,
     reflectionDone: (bit: number) =>
-      !!ray.stages || bit !== REFLECTION_COUNTS.REFLECTION_STAGE_VIEW,
+      bit === REFLECTION_COUNTS.REFLECTION_TEMPORAL
+        ? (ray.averaged ?? true)
+        : !!ray.stages || bit !== REFLECTION_COUNTS.REFLECTION_STAGE_VIEW,
     reflectionFogged: (c: number[]) => c,
     reflectionSkylightLeak: () => [0, 0, 0],
     reflectionClampRay: (c: number[]) => c,
