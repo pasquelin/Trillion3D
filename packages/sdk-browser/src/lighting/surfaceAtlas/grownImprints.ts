@@ -1,22 +1,30 @@
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
+import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { meshImprintsFromBounds } from '../../../../sdk-core/src/lighting/surfaceAtlas/boundsImprints.ts'
 
-/** What the imprints of a run-time primitive read of its root: its box at rest, and how far its deformation moves a vertex this frame. */
+/** What the imprints of a run-time primitive read of its root: its box at rest, how far its deformation moves a vertex this frame, and
+ *  whether a skeleton or a morph target may (`RayTracingTree.deformation`). */
 export interface GrownRoot {
   readonly localBox?: Float64Array
   readonly deformReach?: number
+  readonly rayTracing?: Pick<RayTracingTree, 'deformation'>
 }
 
-/** The steps a box grows by, to a doubling of the reach: a reach that swells little by little makes few imprints. */
-const STEPS = 4
+/** The least a box grows by, in its longest sides, and each step twice the one before: imprints made anew are dark until captured and lit, so
+ *  a reach that swells little by little makes at most three others, and none under the first step. */
+const LEAST_SIDES = 1 / 4
 /** The most a box grows by, in its longest sides: past it the imprints would hold little but air, and stay those of the box at rest. */
 const MOST_SIDES = 2
 
-/** How far `root`'s box is to grow for the reach it has: the step at or above it, none where it draws at rest. */
-function stepOf({ localBox: box, deformReach: reach = 0 }: GrownRoot) {
-  if (!(reach > 0) || !box) return 0
+/** How far `root`'s box is to grow for the reach it has: the step at or above it — the first one before it moves, where it may —, none
+ *  where nothing deforms it. */
+function stepOf({ localBox: box, deformReach: reach = 0, rayTracing: tree }: GrownRoot) {
+  if (!box || !(reach > 0 || tree?.deformation)) return 0
   const longest = Math.max(box[3] - box[0], box[4] - box[1], box[5] - box[2])
-  return reach > MOST_SIDES * longest ? 0 : 2 ** (Math.ceil(STEPS * Math.log2(reach)) / STEPS)
+  if (reach > MOST_SIDES * longest) return 0
+  let step = LEAST_SIDES * longest
+  while (step < reach) step *= 2
+  return step
 }
 
 /**
