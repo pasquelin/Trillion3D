@@ -65,13 +65,14 @@ export function createCullGroups() {
     bufferEntry(SCENE_CULL_BINDING.params, () => bound.params),
     bufferEntry(SCENE_CULL_BINDING.culled, () => bound.table),
   ]
-  return { bound, tables, own, kernel: undefined as object | undefined }
+  return { bound, tables, own, kernel: undefined as ReturnType<typeof kernelOf> | undefined }
 }
 
 /**
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
  * table at `stParams.cullWord` written: each placement's, nonzero under `SCENE_CULL_LEFT_OUT` where it is left out, `SCENE_CULL_MOVED`
- * where it moved since the last drawn frame, and its world box, then the box round each of the `blocks` blocks of members of the placement tree, under every culling mode, for a ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
+ * where it moved since the last drawn frame, and its world box, under every culling mode, for a ray's walk reads them; the boxes round the
+ * blocks of the placement tree's members are said not joined (`encodeSceneBlocks`). While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
  * table's words begin at zero); the compile starts at the first call, the kernels swapped in (`ComputeStages.swapped`) by a
  * pass that has placements to cull: the session's first image waits for them, a page's read too, and their landing tells `gate`. `copies`: the table holds the copies' words of a session
  * that draws copies of models' instances (`SCENE_COPY_WORDS`). `swapped` is told when the pass runs another kernel than the
@@ -84,7 +85,6 @@ export function encodeSceneCull(
   groups: ReturnType<typeof createCullGroups>,
   bound: SceneCullBound,
   placements: number,
-  blocks: number,
   gate: LandingGate,
   copies = false,
   swapped?: () => void,
@@ -110,13 +110,22 @@ export function encodeSceneCull(
   pass.setBindGroup(0, groups.tables.group!)
   composeGroup(device, groups.own, pipeline, 1)
   pass.setBindGroup(1, groups.own.group!)
-  const width = groupWidth(device.limits)
-  dispatchRows(pass, ceilDiv(placements, WORKGROUP_THREADS), 1, width)
-  // Over the boxes just written; the groups stay, the two kernels' layout being one.
-  if (blocks > 0) {
-    pass.setPipeline(kernel.pipelineOf(SCENE_BLOCK_ENTRY))
-    dispatchRows(pass, ceilDiv(blocks, WORKGROUP_THREADS), 1, width)
-  }
+  dispatchRows(pass, ceilDiv(placements, WORKGROUP_THREADS), 1, groupWidth(device.limits))
   pass.end()
   return true
+}
+
+/**
+ * Joins in `pass`, by blocks of the placement tree's members, the boxes the image's culling wrote with `groups` (`encodeSceneCull`), and says them joined. Dispatched over the
+ * list of rays `rays` that read them, whose groups share the blocks between them: an image that lists none joins none, at no cost.
+ */
+export function encodeSceneBlocks(
+  pass: GPUComputePassEncoder,
+  groups: ReturnType<typeof createCullGroups>,
+  rays: GPUBuffer,
+) {
+  pass.setPipeline(groups.kernel!.pipelineOf(SCENE_BLOCK_ENTRY))
+  pass.setBindGroup(0, groups.tables.group!)
+  pass.setBindGroup(1, groups.own.group!)
+  pass.dispatchWorkgroupsIndirect(rays, 0)
 }

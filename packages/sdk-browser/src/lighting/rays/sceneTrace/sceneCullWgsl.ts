@@ -224,6 +224,8 @@ ${copies ? COPY_DISTANCE : ''} if(!scCullBounds(centre,extent,drawSphereRadius(w
 /** The kernel: one thread a placement, its word and its box written. */
 const SC_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_CULL_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
  let w=flatIndex(g,n,WORKGROUP_THREADS);
+ // The blocks' boxes are the last image's until this one joins them.
+ if(w==0u){stCulled[stParams.blockWord-1u]=0u;}
  if(w>=stParams.placements){return;}
  let at=stParams.cullWord+w*SC_WORDS;
  let placed=scCulled(w);
@@ -241,9 +243,7 @@ const SC_BLOCK_TEXT = `/** A corner of placement w's box, from the word at of th
 fn scCorner(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stCulled[at],stCulled[at+1u],stCulled[at+2u]));}
 /** The box round the members of block b of the placement tree a ray may meet, as wide as they are far apart: no box, its low corner past its high one, where it holds none; both corners
  *  zero where one of them has no box known, which every ray then meets. One left out of the image's rays is held all the same: a ray that asks it meets it (ST_MEET_CULLED). */
-@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_BLOCK_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
- let b=flatIndex(g,n,WORKGROUP_THREADS);
- if(b>=stParams.blocks||stParams.treeRoot==NO_INDEX){return;}
+fn scJoin(b:u32){
  var low=vec3f(3.4e38);
  var high=vec3f(-3.4e38);
  for(var k=0u;k<SC_BLOCK;k++){
@@ -260,6 +260,12 @@ fn scCorner(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stCulled[at],stCulled[at+
  let at=stParams.blockWord+b*SC_BLOCK_WORDS;
  let words=array<u32,6>(bitcast<u32>(low.x),bitcast<u32>(low.y),bitcast<u32>(low.z),bitcast<u32>(high.x),bitcast<u32>(high.y),bitcast<u32>(high.z));
  for(var i=0u;i<SC_BLOCK_WORDS;i++){stCulled[at+i]=words[i];}
+}
+/** The blocks shared between the lanes of a dispatch as wide as the list of the rays that read them, whatever its width. */
+@compute @workgroup_size(WORKGROUP_THREADS) fn ${SCENE_BLOCK_ENTRY}(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
+ let first=flatIndex(g,n,WORKGROUP_THREADS);
+ if(first==0u){stCulled[stParams.blockWord-1u]=1u;}
+ for(var b=first;b<stParams.blocks;b+=n.x*n.y*n.z*WORKGROUP_THREADS){scJoin(b);}
 }`
 
 /** The pieces the culling reads, the copy's distance where the session draws copies (`copies`). */
