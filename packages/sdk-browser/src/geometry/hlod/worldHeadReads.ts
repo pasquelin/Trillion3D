@@ -35,7 +35,7 @@ type OnBound = <T>(
 ) => Promise<T>
 
 /** A cell's head in, read as asked when it is not, its pages in the catalogue. */
-export const createLanding =
+const createLanding =
   (heads: WorldHeads, onBound: OnBound) =>
   (cell: number, { signal, priority = PRIORITY_VISIBLE }: WorldHold) =>
     onBound(signal, async (session) => {
@@ -91,6 +91,8 @@ export function createHeadReads(
       countBy(waiting, cell, -1)
       return true
     },
+    /** The head of bundle `bundle`'s cell, which a hold keeps, in: read as `asked` when it is not. */
+    landedOf: (bundle: number, asked: WorldHold) => landed(heads.cellOf(bundle), asked),
     /** The heads of `cells`, in for the world's life. */
     async always(cells: readonly number[], signal?: AbortSignal) {
       for (const cell of cells) {
