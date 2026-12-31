@@ -48,18 +48,20 @@ const upright = (half: number, low: number, high: number, z: number) =>
 
 /** What stands between the pane and the slats: nothing, or one wide mesh the global field tells as finely as its own. Its matter is at its two
  *  ends, far aside, its empty box alone on the rays' way (`arch`, 50 m wide: a voxel of 40 cm across, 5 cm else); or it has a dark wall there
- *  too, 48 cm thick (`wall`), or 5 cm thick in a mesh 120 m wide (`thin`), whose field, cut in tiles, has voxels of 40 cm on every axis. */
+ *  too, 48 cm thick (`wall`), or 5 cm thick in a mesh 120 m wide (`thin`), whose field, cut in tiles, has voxels of 42 to 70 cm. The box of
+ *  that last one begins past the point where the rays leave the image: they enter it, and none can be leaving the mesh its pane stands on. */
 export type Before = 'nothing' | 'arch' | 'wall' | 'thin'
 
 /** The mesh `before` names, one shape of several boxes; none for nothing. */
 function beforeOf(before: Before) {
   const side = before === 'thin' ? 60 : 25
-  const ends = [-side, side - 1].map((x) => box([x, 5, -11.95], [x + 1, 8.5, -9]))
+  const near = before === 'thin' ? -11.5 : -11.95
+  const ends = [-side, side - 1].map((x) => box([x, 5, near], [x + 1, 8.5, -9]))
   const walls = {
     nothing: [],
     arch: ends,
     wall: [...ends, box([-4, 7, -11.9], [4, 8.5, -11.42])],
-    thin: [...ends, box([-4, 7, -11.7], [4, 8.5, -11.65])],
+    thin: [...ends, box([-4, 7, -11.45], [4, 8.5, -11.4])],
   }[before]
   if (!walls.length) return []
   const whole = { positions: [], normals: [], indices: [] } as ReturnType<typeof box>

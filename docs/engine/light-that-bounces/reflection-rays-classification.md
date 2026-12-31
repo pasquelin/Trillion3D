@@ -104,6 +104,9 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
   box the ray starts out of is marched first, and its field read only where that march missed; a bar
   thinner than a voxel is near by its box alone.
+  A coarser mesh marched so is told at its whole width from its box on, where the ray starts out of
+  that box. Where it starts in it, a wall thinner than the mesh's voxel may be passed through: the
+  field, read half a voxel off, shows no surface there.
   Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
   half a voxel to a voxel off, a byte of the field), the ray may be left to the field. A ray whose
   stretch misses the box of every listed mesh, or leaves it, is told so by the boxes alone
