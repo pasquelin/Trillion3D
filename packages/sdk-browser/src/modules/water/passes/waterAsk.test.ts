@@ -5,6 +5,7 @@
 // nothing, the preparation waiting on it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { setImmediate } from 'node:timers/promises'
 import { servedFamily } from '../../../frame/slots/passSlot.fixture.ts'
 import {
   directLightResources,
@@ -56,11 +57,13 @@ test("a view held still stays held when the program of the water's vectors over 
   const told: number[] = []
   let asked = 0,
     landed = false
+  // The compile ends when the test says, once the view is held, whatever the images take.
+  const { promise: compiled, resolve: land } = Promise.withResolvers<void>()
   const make = device.createComputePipeline.bind(device)
   device.createComputePipelineAsync = async (descriptor) => {
     if (descriptor.compute.entryPoint === 'waterTileVelocity') {
       asked++
-      await new Promise((resolve) => setTimeout(resolve, 2500))
+      await compiled
       landed = true
     }
     return make(descriptor)
@@ -79,7 +82,9 @@ test("a view held still stays held when the program of the water's vectors over 
     }
     assert.equal(asked, 1)
     assert.equal(landed, false, 'the view is held, no image waited for it')
-    while (!landed) await new Promise((resolve) => setTimeout(resolve, 10))
+    land()
+    await setImmediate()
+    assert.ok(landed)
     await session.draw(12)
     assert.deepEqual(told, [], 'its landing is told to no one')
     assert.equal(session.drawnImages(), drawn, 'and draws nothing again')
