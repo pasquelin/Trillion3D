@@ -138,12 +138,12 @@ export function followVelocity(rt: WebgpuPagesRuntime, taa: boolean) {
 }
 
 /** Whether a deformation may have moved this image's vertices: a placement whose record moved (`DeformationFrame.moving`,
- *  what the hold's `deforming` reads), or a root that plays a bank's track posed otherwise than at the last image
- *  (`BankedRoot.moved`). A deformed placement at rest, or a track that stands, is as still as any other. */
-function deformationMoving({ vis }: WebgpuPagesRuntime) {
+ *  what the hold's `deforming` reads), or a banked root that draws another pose (`BankTracks.poses`) than at
+ *  the last image of this view (`tracksSeen`): another view drawn at the same step does not make it still. A deformed placement at rest, or a track that stands, is as still as any other. */
+function deformationMoving({ vis, gpu }: WebgpuPagesRuntime) {
   const deformation = vis.deformation
   if (!vis.deformationCompute || !deformation) return false
-  if (deformation.tracks.moved) return true
+  if (deformation.tracks.poses !== (gpu.velocity?.frame.tracksSeen ?? 0)) return true
   return deformation.frame.moving.includes(1)
 }
 
@@ -199,6 +199,7 @@ export function keepImage(
   previous[0] = render[0]!
   previous[1] = render[1]!
   next.set('resourcesSeen', rt.run.gate.revisions.resources)
+  next.set('tracksSeen', rt.vis.deformation?.tracks.poses ?? 0)
   next.set('hasHistory', true)
   return next
 }
