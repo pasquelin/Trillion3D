@@ -27,7 +27,7 @@ export {
 } from './ripples/ripplesLent.ts'
 export { RIPPLE_GROUP } from './ripples/layout.ts'
 export { RIPPLE_FRONT_WGSL } from './ripples/ripplesWgsl.ts'
-export { waterBytes } from './waterBytes.ts'
+export { waterBytes, waterUnmadeBytes } from './waterBytes.ts'
 export { programAsks, withWaterBody } from './waterBodyLane.ts'
 export {
   WATER_EXCLUSION_WGSL,

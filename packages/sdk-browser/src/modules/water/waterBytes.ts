@@ -39,7 +39,7 @@ function bedBytes(rt: WebgpuPagesRuntime, texels: number) {
 }
 
 /** What targets of `width` × `height` weigh (`WaterTargets`): the copy of the scene's colour and depth at `1 / factor` of that size (the
- *  depth held or not: any image may make it, as the camera moves, and no budget is asked again then, `holdDepthCopy`), the water's depth, the water's surface (normal and reflectance), the refraction mask where `masked`, the sun apart where `separate`, the
+ *  depth held or not: any image may make it, as the camera moves, before a funding sees it, `holdDepthCopy`), the water's depth, the water's surface (normal and reflectance), the refraction mask where `masked`, the sun apart where `separate`, the
  *  tiles' buffers and the uniform. */
 function targetBytes(
   width: number,
@@ -66,6 +66,14 @@ function targetBytes(
     TILE_ARGUMENT_BYTES +
     WATER_PARAMS_WORDS * 4
   )
+}
+
+/** The bytes of the copy of the scene's depth while the water's targets are told without it (`targetBytes`): the device's ledger does not
+ *  hold them, and a funding that reads the ledger keeps their room (`fundFrameTargets`). */
+export function waterUnmadeBytes(rt: WebgpuPagesRuntime) {
+  const targets = rt.blendState.waterTargets
+  if (!targets || targets.sceneDepth || !waterWanted(rt)) return 0
+  return targets.sceneColor.width * targets.sceneColor.height * texelBytesOf(WATER_DEPTH_FORMAT)!
 }
 
 /**
