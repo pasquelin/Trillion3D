@@ -100,7 +100,7 @@ export interface PageCutPayload {
    *  decode, `[x, y, z, radius]` flat, each target's largest displacement, and a skin's box of the
    *  vertices no joint moves (`still`). */
   deformation?: { joints: number[]; targets: number[]; still?: number[] }
-  /** The bytes the deformation of its tree would have taken — its words in the scene trace's table and its nodes' sets —, past the
+  /** The bytes the deformation of its tree would have taken — its words in the scene trace's table —, past the
    *  budget of a mesh (`RAY_TRACING_DEFORMATION_BUDGET`): the mesh got no tree, and is said (`noticeDeformedTreeRefused`). */
   deformedTreeRefused?: { bytes: number; budget: number }
   /** The weights its skin named on joints the skin it is drawn through does not have, left out of
