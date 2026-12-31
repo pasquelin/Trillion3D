@@ -8,12 +8,15 @@ import { WAVE_FLOATS } from '../../../../../sdk-core/src/fluids/waves.ts'
  *  (`mesh`), counted as the pose's own place is. */
 export const POSE_AT = { joints: 0, targets: 1, waves: 2, mesh: 3, palette: 4 } as const
 
-/** The floats of a node's box in a posed mesh: its least corner, then its greatest. */
-export const POSED_BOX_WORDS = 6
+/** The words of a node in a posed mesh: the first of the file's node's five `vec4u` (its least corner, its exponents and its mask) and the last three
+ *  (its children's quantised boxes) as the pose moves them — its links and its metas stay the file's —, then its greatest corner. */
+export const POSED_NODE_WORDS = 19
+/** Where its greatest corner lies among them; its least is the first three. */
+export const POSED_NODE_HIGH = 16
 
-/** The words of the posed mesh of a tree of `nodes` nodes and `vertices` vertices: a box a node, breadth first, then three floats a vertex. */
+/** The words of the posed mesh of a tree of `nodes` nodes and `vertices` vertices: a node each (`POSED_NODE_WORDS`), breadth first, then three floats a vertex. */
 export const posedMeshWords = (nodes: number, vertices: number) =>
-  POSED_BOX_WORDS * nodes + 3 * vertices
+  POSED_NODE_WORDS * nodes + 3 * vertices
 
 /** The floats of a pose's waves before the waves themselves: the placement's world matrix this frame, then its inverse. */
 export const POSE_WORLD_FLOATS = 2 * 16

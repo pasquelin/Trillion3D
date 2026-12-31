@@ -322,11 +322,10 @@ fn stLeavesOut(placement:u32,record:u32,flags:u32)->bool{
 const ST_REACHED = 'var<private> stReached:f32;'
 
 /** The reads of a node of the file, of a child's box and of the table's floats, and the step a triangle met costs. */
-const ST_NODE_READS = `/** A node of the posed mesh d visited, or a triangle of it tested, whether the ray meets it or not: past ST_MOST_WORK, or the setting where
+const ST_NODE_READS = `/** A node of a posed mesh visited, or a triangle of it tested, whether the ray meets it or not: past ST_MOST_WORK, or the setting where
  *  it is higher, the trace is done and incomplete, so that no pose lets a ray hold the GPU. A mesh at rest counts none: its tree is
  *  the file's, whatever moves. */
-fn stSpend(d:StDeform){
- if(d.boxes==NO_INDEX){return;}
+fn stSpend(){
  stWork++;
  if(stWork>max(ST_MOST_WORK,stParams.maxIterations)){stComplete=false;stDone=true;}
 }
@@ -343,33 +342,37 @@ fn stScale(word:u32)->vec3f{
   pow2FromExponent(max(bitcast<i32>(word<<16u)>>24u,ST_MIN_EXPONENT)),
   pow2FromExponent(max(bitcast<i32>(word<<8u)>>24u,ST_MIN_EXPONENT)));
 }
-/** The node of rank rank in the file, as far as its own box needs it: the first of its 80 bytes' five
+/** The node of rank rank in the file, of the instance inst — the corner and the exponents its pose gave it, where it has a posed mesh —, as far as its own box needs it: the first of its 80 bytes' five
  *  vec4u (the corner and the exponents with the mask); the links, the metas and the boxes' bytes
  *  (stNodeOpen) are left zero. */
-fn stNodeHead(rank:u32)->StNode{
- let head=stGeometry[rank*ST_NODE_VECS];
+fn stNodeHead(rank:u32,inst:StInstance)->StNode{
+ var head:vec4u;
+ if(inst.deform.nodes==NO_INDEX){head=stGeometry[rank*ST_NODE_VECS];}
+ else{stSpend();head=stPosedVec(inst.deform.nodes+(rank-inst.firstNode)*ST_POSED_NODE);}
  let corner=bitcast<vec3f>(head.xyz);
  let scale=stScale(head.w);
  return StNode(corner,scale,(abs(corner)+scale*255.0)*2.4e-7,head.w>>24u,0u,0u,vec2u(0u),vec4u(0u),vec4u(0u),vec4u(0u));
 }
 /** The node nd of rank rank with the other four vec4u of its bytes (the links and the metas, the
- *  three groups of the boxes' bytes), laid in 16 bytes: what its children need. */
-fn stNodeOpen(nd:StNode,rank:u32)->StNode{
+ *  three groups of the boxes' bytes, the posed mesh's where the instance has one), laid in 16 bytes: what its children need. */
+fn stNodeOpen(nd:StNode,rank:u32,inst:StInstance)->StNode{
  let at=rank*ST_NODE_VECS;
  let links=stGeometry[at+1u];
+ if(inst.deform.nodes!=NO_INDEX){
+  let own=inst.deform.nodes+(rank-inst.firstNode)*ST_POSED_NODE;
+  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stPosedVec(own+4u),stPosedVec(own+8u),stPosedVec(own+12u));
+ }
  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stGeometry[at+2u],stGeometry[at+3u],stGeometry[at+4u]);
 }
-/** The box of the node nd, of rank node among those of its record: the posed mesh's (d) where it has one, else the grid its children are
- *  quantised on, its corner to 255 quanta, grown by the slack: a box that holds every child's. */
-fn stNodeBox(nd:StNode,d:StDeform,node:u32)->Box{
- if(d.boxes!=NO_INDEX){return stPosedBox(d,node);}
+/** The grid the node's children are quantised on, its corner to 255 quanta, grown by the slack: a
+ *  box that holds every child's. */
+fn stNodeBox(nd:StNode)->Box{
  return Box(nd.corner-nd.slack,nd.corner+nd.scale*255.0+nd.slack);
 }
-/** Child slot of the node nd of an instance, whose own box is frame: its box — the quantised corners on the node's grid, grown by the slack,
- *  or, in a posed mesh, a child node's own and the node's for the triangles of a leaf —; the rank in the file of the node it is — the
- *  record's first, the node's link and the internal children before its slot —, or of the first triangle it holds and how many it holds;
- *  none for an empty slot. */
-fn stChild(nd:StNode,slot:u32,inst:StInstance,frame:Box)->WideChild{
+/** Child slot of the node nd of an instance: its box, the quantised corners on the node's grid, grown by
+ *  the slack; the rank in the file of the node it is — the record's first, the node's link and the internal children
+ *  before its slot —, or of the first triangle it holds and how many it holds; none for an empty slot. */
+fn stChild(nd:StNode,slot:u32,inst:StInstance)->WideChild{
  let shift=(slot&3u)*8u;
  let upper=slot>=4u;
  let code=(select(nd.metas.x,nd.metas.y,upper)>>shift)&255u;
@@ -379,13 +382,8 @@ fn stChild(nd:StNode,slot:u32,inst:StInstance,frame:Box)->WideChild{
  let inner=(nd.internal&bit)!=0u;
  let node=inst.firstNode+nd.childBase+countOneBits(nd.internal&(bit-1u));
  let triangle=inst.firstTriangle+nd.triangleBase+(code&ST_LEAF_OFFSET_MASK);
- var box=Box(nd.corner+nd.scale*low-nd.slack,nd.corner+nd.scale*high+nd.slack);
- if(inst.deform.boxes!=NO_INDEX){
-  box=frame;
-  if(inner){box=stPosedBox(inst.deform,node-inst.firstNode);}
- }
  return WideChild(
-  box,
+  Box(nd.corner+nd.scale*low-nd.slack,nd.corner+nd.scale*high+nd.slack),
   select(triangle,node,inner),
   select(code>>ST_LEAF_COUNT_SHIFT,0u,inner),
   inner||code!=0u);
@@ -440,8 +438,10 @@ const stTriangleWgsl = (
  *  the test met it at are what the any-hit test
  *  reads, divided for it alone, and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps, as sides divided at the trace's end. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
- stSpend(inst.deform);
- if(stDone){return best;}
+ if(inst.deform.nodes!=NO_INDEX){
+  stSpend();
+  if(stDone){return best;}
+ }
  let corners=stTrianglePoints(ti,inst.firstTriangle,inst.deform);
  let a=corners.a;
  let b=corners.b;
@@ -477,13 +477,13 @@ function stInstanceWalk(name: string, test: string, visit: string) {
     empty: '',
     root: 'inst.firstNode',
     steps: 'inst.nodes',
-    box: 'stNodeBox(nd,inst.deform,node-inst.firstNode)',
-    child: 'stChild(nd,slot,inst,frame)',
+    box: 'stNodeBox(nd)',
+    child: 'stChild(nd,slot,inst)',
     children: 'ST_WIDTH',
     leaf: 'ST_LEAF_TRIANGLES',
     stack: BLAS_STACK,
-    load: 'var nd=stNodeHead(node);',
-    open: 'nd=stNodeOpen(nd,node);',
+    load: 'var nd=stNodeHead(node,inst);',
+    open: 'nd=stNodeOpen(nd,node,inst);',
     visit,
     stop: 'if(stDone){break;}',
     test,
@@ -494,11 +494,7 @@ function stInstanceWalk(name: string, test: string, visit: string) {
 
 /** The walk of one primitive's structure, the engine's wide traversal. */
 const stBlasWgsl = (visit: string) =>
-  stInstanceWalk(
-    'stBlas',
-    'best=stTriangle(inst,rayFrame,index,best);',
-    `stSpend(inst.deform);${visit}`,
-  )
+  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', visit)
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
@@ -571,7 +567,7 @@ fn stEnterRecord(w:u32,record:u32,cells:u32,best:StHit)->StHit{
  // A deformed placement's triangles where its pose puts them, in the box of its posed mesh.
  let deform=stDeformOf(w,select(record,NO_INDEX,world));
  var bound=Box(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX));
- if(deform.boxes!=NO_INDEX){bound=stPosedBox(deform,0u);}
+ if(deform.nodes!=NO_INDEX){bound=stPosedBox(deform,0u);}
  if(rayBoxFrom(bound.low,bound.high,entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
  let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags),deform);
  // @cut triangles -> best keep: if(bitcast<f32>(inst.firstNode^inst.firstTriangle^inst.cells)+entry.origin.x+entry.direction.y<-1e30){stDone=true;}

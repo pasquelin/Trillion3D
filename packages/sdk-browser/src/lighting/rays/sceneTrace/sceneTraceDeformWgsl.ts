@@ -1,6 +1,6 @@
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { DEFORMATION_HEAD_WORDS } from '../../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
-import { POSE_AT, POSE_PLACE, POSED_BOX_WORDS } from './sceneTracePoseLayout.ts'
+import { POSE_AT, POSE_PLACE, POSED_NODE_HIGH, POSED_NODE_WORDS } from './sceneTracePoseLayout.ts'
 
 /**
  * THE TRIANGLES OF A DEFORMED MESH AS THE RAY MEETS THEM (#1867): the tree of a mesh that deforms is built over its rest pose, and a pass
@@ -13,11 +13,12 @@ export const ST_DEFORM_WGSL = `${wgslConsts({
   ST_DEFORM_HEAD: DEFORMATION_HEAD_WORDS,
   ST_POSE_MESH: POSE_AT.mesh,
   ST_POSE_PLACE: POSE_PLACE,
-  ST_POSED_BOX: POSED_BOX_WORDS,
+  ST_POSED_NODE: POSED_NODE_WORDS,
+  ST_POSED_HIGH: POSED_NODE_HIGH,
 })}
 /** The posed mesh of a placement's record: the word its nodes' boxes begin at (NO_INDEX for none: the rest triangles), its vertices' (three
  *  floats each), and the words naming each corner's vertex, NO_INDEX where each corner is its own (a mesh the waves alone move). */
-struct StDeform{boxes:u32,vertices:u32,corners:u32,}
+struct StDeform{nodes:u32,vertices:u32,corners:u32,}
 /** No posed mesh: the rest triangles, in the file's boxes. */
 fn stNoDeform()->StDeform{return StDeform(NO_INDEX,0u,NO_INDEX);}
 /** The posed mesh of the record record met through the placement placement: none where the placement has no pose, or the record is none
@@ -27,8 +28,8 @@ fn stDeformOf(placement:u32,record:u32)->StDeform{
  if(stParams.poseWord==NO_INDEX||record==NO_INDEX||placement>=stParams.placements){return d;}
  let pose=stTable[stParams.poseWord+placement]&ST_POSE_PLACE;
  if(pose==0u){return d;}
- d.boxes=stParams.poseWord+stTable[stParams.poseWord+pose+ST_POSE_MESH];
- d.vertices=d.boxes+ST_POSED_BOX*stTable[record*ST_RECORD_WORDS+ST_RECORD_NODES];
+ d.nodes=stParams.poseWord+stTable[stParams.poseWord+pose+ST_POSE_MESH];
+ d.vertices=d.nodes+ST_POSED_NODE*stTable[record*ST_RECORD_WORDS+ST_RECORD_NODES];
  if(stParams.deformWord!=NO_INDEX){
   let own=stTable[stParams.deformWord+record];
   if(own!=0u){d.corners=stParams.deformWord+own+ST_DEFORM_HEAD;}
@@ -37,9 +38,11 @@ fn stDeformOf(placement:u32,record:u32)->StDeform{
 }
 /** The box of node node (its rank among the record's) of the posed mesh d. */
 fn stPosedBox(d:StDeform,node:u32)->Box{
- let at=d.boxes+node*ST_POSED_BOX;
- return Box(stVec3(at),stVec3(at+3u));
+ let at=d.nodes+node*ST_POSED_NODE;
+ return Box(stVec3(at),stVec3(at+ST_POSED_HIGH));
 }
+/** Four words of a posed mesh from word at of the table. */
+fn stPosedVec(at:u32)->vec4u{return vec4u(stTable[at],stTable[at+1u],stTable[at+2u],stTable[at+3u]);}
 /** Corner corner of the posed mesh d, counted from its record's first triangle. */
 fn stPosedCorner(d:StDeform,corner:u32)->vec3f{
  var vertex=corner;
@@ -51,7 +54,7 @@ struct StTrianglePoints{a:vec3f,b:vec3f,c:vec3f,}
 /** The corners of the triangle ti of the file, of the record whose first triangle is first, where the posed mesh d has them: the file's
  *  where d is none. */
 fn stTrianglePoints(ti:u32,first:u32,d:StDeform)->StTrianglePoints{
- if(d.boxes!=NO_INDEX){
+ if(d.nodes!=NO_INDEX){
   let corner=(ti-first)*3u;
   return StTrianglePoints(stPosedCorner(d,corner),stPosedCorner(d,corner+1u),stPosedCorner(d,corner+2u));
  }

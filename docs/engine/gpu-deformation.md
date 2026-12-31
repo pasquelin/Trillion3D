@@ -72,8 +72,9 @@ its rows read (`modules/deformation/tracedPoses.ts`,
 bank has its palette copied on the GPU from the float pool, where the bank pass posed it, before
 any ray is cast. A compute pass then poses the meshes, in the same image and before any ray is cast
 (`modules/deformation/tracedMeshes.ts`): each vertex once — the targets first, then the joints, then
-the waves, the blend shared with the stage (`geometry/cluster/skinBlendWgsl.ts`) —, then the box of
-each node, a depth at a time from the deepest to the root. The tree keeps the order it has at rest.
+the waves, the blend shared with the stage (`geometry/cluster/skinBlendWgsl.ts`) —, then each node, a
+depth at a time from the deepest to the root: the boxes of its children, quantised as the file's
+nodes hold them. The tree keeps the order it has at rest.
 The rays test those boxes and those triangles (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); a
 hit's normal is the deformed triangle's. The pass's kernels compile when the first deformed placement
 enters the scene the rays walk: until they land, it is met at rest. Such a mesh has no distance field
@@ -82,8 +83,13 @@ its rest pose would stand where it no longer is.
 
 What an image pays follows what moved, not the crowd:
 
-- a mesh is posed again only where its pose is another, or its place in the table: six floats a node
-  and three a vertex, within the memory the poses have;
+- a mesh is posed again only where its pose is another, or its place in the table: nineteen words a node
+  (`POSED_NODE_WORDS`) and three a vertex, within the memory the poses have;
+- a ray opens a posed placement by the box of its posed mesh, not by its rest grown by its reach
+  (`scPosedBox`, `lighting/rays/sceneTrace/sceneCullWgsl.ts`);
+- the culling of the rays bounds the crowd they meet, as it does every object: `atlasTraceCulling`,
+  with the distance `atlasTraceCullingRadius` and the angle `atlasTraceCullingAngle` under which an
+  object is left out. A lower radius or a larger angle takes the far characters out of the reflections;
 - a ray visits at most 8192 nodes and triangles of posed meshes, or `surfaceAtlasHardwareRayTracingMaxIterations`
   where it is higher, whatever a pose does to a tree; a mesh that does not deform counts none: past
   it, it answers as a ray that cannot conclude does (`stComplete`);

@@ -1,12 +1,14 @@
 import { NO_INDEX } from '../../../../math/src/wgsl/constants.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { pow2FromExponent } from '../../../../math/src/wgsl/integer.ts'
 import { transformPoint } from '../../../../math/src/wgsl/projection.ts'
 import { PALETTE_FLOATS } from '../../../../sdk-core/src/world/animation/engine.ts'
 import { WAVE_FLOATS } from '../../../../sdk-core/src/fluids/waves.ts'
 import {
   RAY_TRACING_LEAF_COUNT_SHIFT,
   RAY_TRACING_LEAF_OFFSET_MASK,
+  RAY_TRACING_MIN_EXPONENT,
   RAY_TRACING_NODE_BYTES,
   RAY_TRACING_RECORD_AT,
   RAY_TRACING_TRIANGLE_BYTES,
@@ -31,7 +33,8 @@ import {
   POSE_AT,
   POSE_PLACE,
   POSE_WORLD_FLOATS,
-  POSED_BOX_WORDS,
+  POSED_NODE_HIGH,
+  POSED_NODE_WORDS,
 } from '../../lighting/rays/sceneTrace/sceneTracePoseLayout.ts'
 import { sceneTraceParamsWgsl } from '../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 
@@ -62,7 +65,7 @@ const { params, geometry, table, jobs, slot } = TRACED_MESH_BINDING
 /**
  * THE MESHES A POSE MOVES, POSED FOR THE RAYS (#1867): for each placement whose pose changed, `poseVertices` moves each vertex of its run-time
  * tree once, as the deformation stage moves the vertices the rasters draw (`deformWgsl.ts`, `deformVertex`: the targets, then the joints,
- * then the waves), and `poseBoxes` writes each node's box over the vertices and the nodes under it: those the walk reads
+ * then the waves), and `poseBoxes` writes each node over the vertices and the nodes under it, its children's boxes quantised as the file's: those the walk reads
  * (`sceneTraceDeformWgsl.ts`). A dispatch writes the nodes of one depth: a node's children lie one deeper, written by the dispatch before.
  * A box is grown by a few units of the last place, as the file's are (`StNode.slack`), so that the slab test never misses what it holds.
  */
@@ -92,8 +95,10 @@ export const TRACED_MESH_WGSL = wgslProgram(
     TM_JOINT: PALETTE_FLOATS,
     TM_WORLD: POSE_WORLD_FLOATS,
     TM_WAVE: WAVE_FLOATS,
-    TM_BOX: POSED_BOX_WORDS,
+    TM_NODE: POSED_NODE_WORDS,
+    TM_HIGH: POSED_NODE_HIGH,
   })}
+${wgslConsts({ TM_MIN_EXPONENT: RAY_TRACING_MIN_EXPONENT }, 'i32')}
 @group(0) @binding(${geometry}) var<storage,read> stGeometry:array<vec4u>;
 @group(0) @binding(${table}) var<storage,read_write> stTable:array<u32>;
 @group(0) @binding(${jobs}) var<storage,read> tmJobs:array<vec4u>;
@@ -111,7 +116,7 @@ fn tmMeshOf(placement:u32)->TmMesh{
   let own=stTable[stParams.deformWord+rank];
   if(own!=0u){part=stParams.deformWord+own;}
  }
- return TmMesh(record,pose,part,boxes,boxes+TM_BOX*stTable[record+TM_NODES]);
+ return TmMesh(record,pose,part,boxes,boxes+TM_NODE*stTable[record+TM_NODES]);
 }
 fn tmVec3(at:u32)->vec3f{return bitcast<vec3f>(vec3u(stTable[at],stTable[at+1u],stTable[at+2u]));}
 fn tmWrite(at:u32,p:vec3f){
@@ -187,34 +192,65 @@ fn tmPosed(m:TmMesh,vertex:u32)->vec3f{
  let world=transformPoint(tmMatrix(at),p);
  return transformPoint(tmMatrix(at+16u),world+tmWaves(at+TM_WORLD,waves,world));
 }
-/** The box of node node (its rank among the record's) over what lies under it. */
-fn tmBox(m:TmMesh,node:u32){
+/** The exponent of the least power of two whose 255 steps span extent, as the file's nodes take theirs. */
+fn tmExponent(extent:f32)->i32{
+ if(extent<=0.0){return TM_MIN_EXPONENT;}
+ return clamp(i32((bitcast<u32>(extent/255.0)>>23u)&255u)-126,TM_MIN_EXPONENT,127);
+}
+/** Node node (its rank among the record's) over what lies under it, as the file lays a node: the box of each child on the grid of its own. */
+fn tmNode(m:TmMesh,node:u32){
  let at=(stTable[m.record+TM_FIRST_NODE]+node)*TM_NODE_VECS;
  let inner=stGeometry[at].w>>24u;
  let links=stGeometry[at+1u];
+ var lows:array<vec3f,TM_WIDTH>;
+ var highs:array<vec3f,TM_WIDTH>;
  var low=vec3f(3e38);
  var high=vec3f(-3e38);
  for(var slot=0u;slot<TM_WIDTH;slot++){
+  lows[slot]=vec3f(3e38);
+  highs[slot]=vec3f(-3e38);
   let bit=1u<<slot;
   if((inner&bit)!=0u){
-   let child=m.boxes+(links.x+countOneBits(inner&(bit-1u)))*TM_BOX;
-   low=min(low,tmVec3(child));
-   high=max(high,tmVec3(child+3u));
-   continue;
+   let child=m.boxes+(links.x+countOneBits(inner&(bit-1u)))*TM_NODE;
+   lows[slot]=tmVec3(child);
+   highs[slot]=tmVec3(child+TM_HIGH);
+  }else{
+   let code=(select(links.z,links.w,slot>=4u)>>((slot&3u)*8u))&255u;
+   let first=3u*(links.y+(code&TM_OFFSET_MASK));
+   for(var corner=first;corner<first+3u*(code>>TM_COUNT_SHIFT);corner++){
+    var vertex=corner;
+    if(m.part!=NO_INDEX){vertex=stTable[m.part+TM_HEAD+corner];}
+    let p=tmVec3(m.vertices+3u*vertex);
+    let slack=abs(p)*4.8e-7;
+    lows[slot]=min(lows[slot],p-slack);
+    highs[slot]=max(highs[slot],p+slack);
+   }
   }
-  let code=(select(links.z,links.w,slot>=4u)>>((slot&3u)*8u))&255u;
-  let first=3u*(links.y+(code&TM_OFFSET_MASK));
-  for(var corner=first;corner<first+3u*(code>>TM_COUNT_SHIFT);corner++){
-   var vertex=corner;
-   if(m.part!=NO_INDEX){vertex=stTable[m.part+TM_HEAD+corner];}
-   let p=tmVec3(m.vertices+3u*vertex);
-   let slack=abs(p)*4.8e-7;
-   low=min(low,p-slack);
-   high=max(high,p+slack);
-  }
+  low=min(low,lows[slot]);
+  high=max(high,highs[slot]);
  }
- tmWrite(m.boxes+node*TM_BOX,low);
- tmWrite(m.boxes+node*TM_BOX+3u,high);
+ let out=m.boxes+node*TM_NODE;
+ let exponents=vec3i(tmExponent(high.x-low.x),tmExponent(high.y-low.y),tmExponent(high.z-low.z));
+ let scale=vec3f(pow2FromExponent(exponents.x),pow2FromExponent(exponents.y),pow2FromExponent(exponents.z));
+ // Two words an axis, a byte a child: the least corners, then the greatest.
+ var grid:array<u32,12>;
+ for(var slot=0u;slot<TM_WIDTH;slot++){
+  if(lows[slot].x>highs[slot].x){continue;}
+  let least=vec3u(clamp(floor((lows[slot]-low)/scale),vec3f(0.0),vec3f(255.0)));
+  let most=vec3u(clamp(ceil((highs[slot]-low)/scale),vec3f(0.0),vec3f(255.0)));
+  let word=slot>>2u;
+  let shift=(slot&3u)*8u;
+  grid[word]|=least.x<<shift;
+  grid[2u+word]|=least.y<<shift;
+  grid[4u+word]|=least.z<<shift;
+  grid[6u+word]|=most.x<<shift;
+  grid[8u+word]|=most.y<<shift;
+  grid[10u+word]|=most.z<<shift;
+ }
+ tmWrite(out,low);
+ stTable[out+3u]=(u32(exponents.x)&255u)|((u32(exponents.y)&255u)<<8u)|((u32(exponents.z)&255u)<<16u)|(inner<<24u);
+ for(var word=0u;word<12u;word++){stTable[out+4u+word]=grid[word];}
+ tmWrite(out+TM_HIGH,high);
 }
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn ${TRACED_MESH_ENTRY.vertices}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) thread:u32){
@@ -227,7 +263,13 @@ fn ${TRACED_MESH_ENTRY.vertices}(@builtin(workgroup_id) group:vec3u,@builtin(loc
 fn ${TRACED_MESH_ENTRY.boxes}(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) thread:u32){
  let job=tmJobs[tmSlot.x+group.x];
  if(thread>=job.z){return;}
- tmBox(tmMeshOf(job.x),job.y+thread);
+ tmNode(tmMeshOf(job.x),job.y+thread);
 }`,
-  [NO_INDEX, WORKGROUP_THREADS_WGSL, transformPoint, sceneTraceParamsWgsl(0, params)],
+  [
+    NO_INDEX,
+    WORKGROUP_THREADS_WGSL,
+    pow2FromExponent,
+    transformPoint,
+    sceneTraceParamsWgsl(0, params),
+  ],
 )
