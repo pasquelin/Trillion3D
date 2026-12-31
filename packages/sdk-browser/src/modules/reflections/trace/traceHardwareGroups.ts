@@ -138,6 +138,7 @@ function traceGroup(
         pendingIn: { buffer: over },
         hits: { buffer: grids.hits(kit.words, kit.grid) },
         pendingOut: { buffer: out },
+        movers: { buffer: kit.inputs.movers },
       }),
       ...dagReadGroupEntries(kit.views),
     ],

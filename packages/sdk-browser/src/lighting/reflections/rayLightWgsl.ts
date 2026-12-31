@@ -92,19 +92,30 @@ fn reflectionHeld(at:vec3f,N:vec3f,noise:f32)->vec4f{
  if(!reflectionDone(REFLECTION_SCENE_COLOR)){return vec4f(0.0);}
  return reflectionLitHolds(at,N,noise);
 }
+/** Whether the opaque surfaces of the screen show the point at, its face N, this image (shown), and past the fade of its borders (whole); where it falls there and the depth under it. */
+struct ReflectionOnScreen{S:vec3f,z:f32,shown:bool,whole:bool,}
+fn reflectionOnScreen(at:vec3f,N:vec3f)->ReflectionOnScreen{
+ var on=ReflectionOnScreen(vec3f(0.0),0.0,false,false);
+ let size=view.viewport.xy;
+ if(reflectionView.traced.x==0u){return on;}
+ let clip=reflectionView.viewProj*vec4f(at,1.0);
+ if(clip.w<=0.0){return on;}
+ let S=clipToFramebuffer(clip,size);
+ if(any(S.xy<vec2f(0.0))||any(S.xy>=size)){return on;}
+ let cell=vec2i(S.xy);
+ on.S=S;
+ on.z=hizOpaqueDepth(cell);
+ let depth=surfaceLinearDepth(worldAt(vec2f(cell)+vec2f(0.5),on.z));
+ on.shown=abs(reflectionLinearDepth(clip)-depth)<reflectionView.light.y*max(depth,0.00001)&&dot(viewToEye(at),N)>=reflectionView.light.z;
+ on.whole=on.shown&&screenEdgeVignette(S.xy/size*2.0-1.0)>=1.0;
+ return on;
+}
 fn reflectionLitHolds(at:vec3f,N:vec3f,noise:f32)->vec4f{
  let none=vec4f(0.0);
- let size=view.viewport.xy;
- if(reflectionView.traced.x==0u){return none;}
- let clip=reflectionView.viewProj*vec4f(at,1.0);
- if(clip.w<=0.0){return none;}
- let S=clipToFramebuffer(clip,size);
- if(any(S.xy<vec2f(0.0))||any(S.xy>=size)){return none;}
- let cell=vec2i(S.xy);
- let z=hizOpaqueDepth(cell);
- let depth=surfaceLinearDepth(worldAt(vec2f(cell)+vec2f(0.5),z));
- if(abs(reflectionLinearDepth(clip)-depth)>=reflectionView.light.y*max(depth,0.00001)){return none;}
- if(dot(viewToEye(at),N)<reflectionView.light.z){return none;}
+ let on=reflectionOnScreen(at,N);
+ if(!on.shown){return none;}
+ let S=on.S;
+ let z=on.z;
  // Where the surface the hit lands on stood in the last image, and whether that image showed it there.
  let past=reflectionPast(worldAt(S.xy,z),S.xy,z);
  if(!past.valid){return none;}

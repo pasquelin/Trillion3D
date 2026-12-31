@@ -144,6 +144,20 @@ test('a copy is composited again in the clipmaps that hold it alone', () => {
   assert.equal(sum(regionsOf(field.image())), 0, 'once')
 })
 
+test('a copy that gives light is composited again in every clipmap, which holds it whatever its size (#1572)', () => {
+  const lamp = copyAt(3, 3, 0.05)
+  lamp.worn = { surface: { emissive: [0, 0, 60], version: 0, transparent: false } }
+  const field = standing([lamp])
+  field.arrive()
+  const plans = field.rest()
+  assert.ok(5 * Math.sqrt(3) <= minMeshRadius(settings, voxelOf(0)), 'too small for its size')
+  for (let index = 0; index < clipmaps; index++)
+    assert.ok(
+      plans.some((plan) => regionsOf(plan)[index] > 0),
+      `clipmap ${index}`,
+    )
+})
+
 test('an image composites a few cells again, as many images for ten times the copies', () => {
   const images = [2_000, 20_000].map((count) => {
     const field = standing(square(count, 200, 0.5))

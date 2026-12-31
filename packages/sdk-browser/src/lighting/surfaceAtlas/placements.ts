@@ -28,9 +28,9 @@ import { createPartRead } from './rereadPart.ts'
 import { createToldIndex } from './toldIndex.ts'
 import { createHeldSlots } from './heldSlots.ts'
 import { createRanker, type RankOfRoot } from './rootRanks.ts'
-import type { VisMaterial } from '../../visibility/materialType.ts'
 import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
+import type { ClusterRoot } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -55,28 +55,19 @@ import { frameRecord } from '../../frame/frameRecord.ts'
  */
 
 /** The roots the cache's placements follow, and the reflections' hit table ranks (`hitInstances.ts`): the
- *  ones the distance fields' scene placed, the HLOD cells' stand-ins among them, else the cut's. The one
- *  spelling of that list. */
+ *  ones the distance fields' scene placed, the HLOD cells' stand-ins among them, which wear nothing, else the
+ *  cut's. The one spelling of that list. */
 export const cacheRootsOf = (rt: Pick<WebgpuPagesRuntime, 'distanceFields' | 'layout'>) =>
-  rt.distanceFields?.scene.meshes.roots ?? rt.layout.selectionRoots
+  (rt.distanceFields?.scene.meshes.roots ?? rt.layout.selectionRoots) as readonly (TrackedRoot &
+    Pick<ClusterRoot<unknown>, 'worn'>)[]
 
-/** What the placements read of a root beyond what the distance fields' tracker does: the surface
- *  it wears, which says how it is captured. */
+/** What the placements read of a root beyond what the distance fields' tracker does. */
 export interface ImprintRoot extends TrackedRoot {
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`): it has no compiled imprints, and its box, `localBox`, makes them. */
   readonly runtime?: boolean
   readonly localBox?: Float64Array
   /** How far its deformation moves a vertex this frame (`ClusterRoot.deformReach`): its imprints' box grows by it (`grownImprints.ts`). */
   readonly deformReach?: number
-  readonly worn?: { readonly surface: Worn }
-}
-
-/** What a placement reads of a surface a root wears. */
-interface Worn {
-  readonly version: number
-  readonly transparent: boolean
-  readonly emissive: readonly number[]
-  readonly graph?: VisMaterial['graph']
 }
 
 /** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
