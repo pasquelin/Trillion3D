@@ -495,6 +495,14 @@ function viewOfGrid(
   return ensureMeshGridView(held, device, asked)
 }
 
+/** Empties what an image of `cells` cells counts in `view`. */
+function clearGrid(encoder: GPUCommandEncoder, view: MeshGridView, cells: number) {
+  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator])
+    encoder.clearBuffer(buffer)
+  // This image's cells alone: what follows them is the lists, written before they are read.
+  encoder.clearBuffer(view.cells, 0, gridCellBytes(cells))
+}
+
 /**
  * THE MESHES CULLED TO THE VIEW'S GRID, encoded: the buffers cleared, the meshes culled to the view, scattered by the draw of
  * their bounding spheres to the cells they reach, the runs of the cells allocated, the meshes compacted into them. Returns
@@ -550,10 +558,7 @@ export function encodeMeshGrid(
     },
   })
   device.queue.writeBuffer(view.params, 0, floats)
-  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator])
-    encoder.clearBuffer(buffer)
-  // This image's cells alone: what follows them is the lists, written before they are read.
-  encoder.clearBuffer(view.cells, 0, gridCellBytes(gridCellCount(shape.cells)))
+  clearGrid(encoder, view, gridCellCount(shape.cells))
   const groups = groupsOf(device, programs, view, inputs, panes)
   if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count, order))
     return undefined
