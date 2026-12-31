@@ -138,21 +138,18 @@ fn reflectionFieldBand(N:vec3f,R:vec3f,eye:f32)->f32{
 fn reflectionMeshReach(handover:f32,band:f32,most:f32)->f32{
  return max(handover,min(band,min(REFLECTION_MESH_BAND_MOST*msdf.distances.y*0.01,most)));
 }
-/** Whether the box of a mesh the cell \`cell\` lists, grown by \`grow\` centimetres, holds a point of the segment from \`head\` to \`tail\`
- *  (centimetres of the world; a point where they are one): the box a mesh's march clips a ray to (\`msdfTraceMesh\`). */
-fn reflectionMeshBoxMet(cell:u32,head:vec3f,tail:vec3f,grow:f32)->bool{
+/** Whether the box of the mesh of \`data\`, grown by \`grow\` centimetres, holds the world point \`at\` (centimetres): the box a mesh's march
+ *  clips a ray to (\`msdfTraceMesh\`). */
+fn reflectionMeshBoxHolds(data:DfObjectData,at:vec3f,grow:f32)->bool{
+ return all(abs(dfWorldToVolume(data,DfVec3(at,vec3f(0.0))))<=data.extent+vec3f(grow/data.volumeScale));
+}
+/** Whether the grown box of a mesh the cell \`cell\` lists holds \`at\` (\`reflectionMeshBoxHolds\`). */
+fn reflectionMeshBoxMet(cell:u32,at:vec3f,grow:f32)->bool{
  if(cell>=msdf.limits.y){return false;}
  let count=msdfGrid[cell*${CELL_WORDS}u];
  let first=msdfGrid[cell*${CELL_WORDS}u+1u];
  for(var k=0u;k<count&&first+k<msdf.limits.x;k++){
-  let data=loadFieldObjectData(msdfGrid[${MESH_GRID_LISTS_AT}+first+k]);
-  let a=dfWorldToVolume(data,DfVec3(head,vec3f(0.0)));
-  let b=dfWorldToVolume(data,DfVec3(tail,vec3f(0.0)));
-  let box=data.extent+vec3f(grow/data.volumeScale);
-  if(any(max(a,b)<-box)||any(min(a,b)>box)){continue;}
-  if(all(a==b)){return true;}
-  let span=segmentBoxSpan(a,b,-box,box);
-  if(span.x<span.y){return true;}
+  if(reflectionMeshBoxHolds(loadFieldObjectData(msdfGrid[${MESH_GRID_LISTS_AT}+first+k]),at,grow)){return true;}
  }
  return false;
 }
@@ -264,7 +261,7 @@ fn reflectionPaneNears(data:DfObjectData,ray:MsdfRay,span:ReflectionPaneSpan,nea
  *  stands before that point: so a second turn marches such a mesh as far as there, or
  *  as the mesh the ray met: its matter answers the ray, its empty box takes nothing of it. \`past\` is where the ray leaves the last box it goes near, \`firstMesh\` the first
  *  mesh the compaction found, and \`boxed\` whether a listed box of these, grown by \`grow\`, none under zero, holds the
- *  point \`at\` the screen met (\`reflectionMeshBoxMet\`). */
+ *  point \`at\` the screen met (\`reflectionMeshBoxHolds\`). */
 fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32,firstMesh:u32,at:vec3f,grow:f32)->ReflectionPaneHit{
  var out=ReflectionPaneHit(MsdfHit(ray.maxTrace,0u),false,0.0,false);
  if(cell>=msdf.limits.y){return out;}
@@ -285,7 +282,7 @@ fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32,firstMesh:u32,at:vec3f,grow
     if(!coarse&&k<32u){rest|=1u<<k;}
     continue;
    }
-   if(grow>=0.0&&!out.boxed){out.boxed=all(abs(dfWorldToVolume(data,DfVec3(at,vec3f(0.0))))<=data.extent+vec3f(grow/data.volumeScale));}
+   if(grow>=0.0&&!out.boxed){out.boxed=reflectionMeshBoxHolds(data,at,grow);}
    let bias=data.surfaceBias*data.volumeScale;
    var part=ray;
    part.maxTrace=most;
@@ -427,7 +424,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
   let reach=select(msdf.distances.y,farthest*100.0,farthest>handover);
   var fade=saturate(4.0*eye/msdf.distances.x-3.0);
   fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
-  if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),f32(reflectionView.temporal.y))){
+  if(fade<reflectionPixelNoise(g)){
    let surface=scMeshHit(traced.start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_IMPRINT_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
    // A surface no imprint lights takes the light such a surface is taken to give (\`reflectionUncardedLight\`), never black.
    var lit=surface.radiance;
@@ -443,7 +440,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  // stand-in: what the meshes' fields do not hold — goes on as the screen told it: the scene stage meets that surface or keeps the screen's
  // light (\`reflectionMetAnswers\`). One that met a mesh's box and that mesh's field left skimmed past it: the miss stands.
  if(met){
-  if(REFLECTION_LAYER==0u){boxed=reflectionMeshBoxMet(cell,at,at,grow);}
+  if(REFLECTION_LAYER==0u){boxed=reflectionMeshBoxMet(cell,at,grow);}
   if(!boxed){return;}
  }
  // The distance's lowest bit stays what the screen stage said of it (\`reflectionScreenMet\`), while the distance is the one it said it of.
