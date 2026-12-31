@@ -7,7 +7,7 @@ import { KEEP } from '../../../blend/equations.ts'
 import { OVER } from '../../../materials/surface/materialBlending.ts'
 import { OUTLINE_FORMAT } from './outlineTarget.ts'
 import { OUTLINE_WGSL } from './outlineWgsl.ts'
-import { CANVAS_FORMAT } from '../../../gpu/core/canvasFormat.ts'
+import { canvasFormat } from '../../../gpu/core/canvasFormat.ts'
 
 /** The line laid over what is there, premultiplied; the display keeps its alpha. */
 const LINE_BLEND: GPUBlendState = { color: OVER, alpha: KEEP }
@@ -34,7 +34,7 @@ export async function createOutlinePrograms(device: GPUDevice) {
     makeFullscreenPipeline(device, module, [selection, scan], 'over', [display]),
     makeFullscreenPipeline(device, module, [selection, scan], 'overPresent', [
       display,
-      { format: CANVAS_FORMAT, blend: LINE_BLEND },
+      { format: canvasFormat(), blend: LINE_BLEND },
     ]),
   ])
   return { selection, scan, across, over, overPresent }

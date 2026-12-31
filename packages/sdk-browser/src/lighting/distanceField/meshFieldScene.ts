@@ -18,6 +18,7 @@ import { sceneBindEntries } from './sceneBindings.ts'
 import { createBudget, createSceneGroup } from './sceneParts.ts'
 import { createStreaming } from './streaming.ts'
 import type { Vec3 } from './regionBounds.ts'
+import { createLitSurfaces } from './litSurfaces.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
@@ -61,6 +62,8 @@ export interface MeshFieldFrame {
   /** Whether an instance's draw distances cull it (`cutDrawDistanceCulling`), as the cut reads the
    *  switch; on where none. */
   readonly instanceDrawDistances?: boolean
+  /** Whether the image still shows a surface as it was before its last write (the material table's `holds`); none is where none. */
+  readonly held?: (surface: object) => boolean
   /** Whether the image is a barrier's (`textureConverging`): every copy that waits is composited again, none left to the next. */
   readonly barrier?: boolean
 }
@@ -90,6 +93,8 @@ type SceneParts = {
   streaming: ReturnType<typeof createStreaming>
   budget: ReturnType<typeof createBudget>
   group: ReturnType<typeof createSceneGroup>
+  /** The surfaces written since the last frame that began or stopped giving light. */
+  readonly lights: ReturnType<typeof createLitSurfaces>
   /** How many frames changed what the passes read of the fields: a placement added, moved or gone, a mip's records or bricks written. */
   revision: number
   /** The placements the last frame had. */
@@ -142,7 +147,8 @@ function updateScene(
     // Fields replaced are another shape of the scene: its roots are read again as a whole, once.
     frame.epoch + 2 * scene.replaced,
     maxRadius,
-    frame.revision,
+    // A surface that began or stopped giving light names no root: every placement is polled.
+    scene.lights.changed(frame.held) ? NaN : frame.revision,
     frame.writtenRank,
     frame.ranksEpoch,
     frame.barrier,
@@ -206,11 +212,12 @@ function createSceneParts(
 ): SceneParts {
   const meshes = tilesOf(new Map(), fields)
   const objects = createObjectBuffers(device)
+  const lights = createLitSurfaces()
   const empty = () => {
     const atlas = createAtlasState()
     return {
       atlas,
-      tracker: createObjectTracker(meshes, atlas, runtime, ended),
+      tracker: createObjectTracker(meshes, atlas, runtime, ended, lights.held),
       streaming: createStreaming(device, sceneLayout, ordered),
     }
   }
@@ -224,6 +231,7 @@ function createSceneParts(
     objects,
     budget: createBudget(),
     group: createSceneGroup(device, sceneLayout, objects),
+    lights,
     revision: 0,
     placed: 0,
   }
@@ -297,9 +305,10 @@ export function createMeshFieldScene(
 }
 
 /** What `scene` holds on the GPU given back. */
-function disposeScene({ streaming, objects, gpu }: SceneParts) {
+function disposeScene({ streaming, objects, lights, gpu }: SceneParts) {
   streaming.dispose()
   objects.dispose()
+  lights.dispose()
   gpu?.dispose()
 }
 

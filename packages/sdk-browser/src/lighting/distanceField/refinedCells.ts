@@ -13,7 +13,7 @@ import { holdBox, MAX_PARTIAL_REGIONS, reaches, type Placed } from './regionBoun
  * WHERE A CLIPMAP COMPOSITES AGAIN THE COPIES OF THE MESHES THAT TOOK A MIP, in cells of the world as large as those of its culling
  * grid (`cullWgsl.ts`): a copy marks those it reaches, and a frame composites a few of the marked, the nearest first, each once however many copies
  * marked it. So the arrival of a mip costs an image a few cells, whatever the number of copies. A clipmap holds only the copies
- * larger than its smallest mesh (`minMeshRadius`): the others mark nothing in it.
+ * larger than its smallest mesh (`minMeshRadius`), or that give light: the others mark nothing in it.
  */
 
 /** The copies a frame composites again, about, in all the clipmaps, each counted in every cell it marked: a whole one in the finest
@@ -54,8 +54,9 @@ export function cellMarker(
     Math.floor(Math.max(copy[k] - grow, min[k]) / size)
   const last = (copy: Float64Array, k: number) =>
     Math.floor(Math.min(copy[3 + k] + grow, max[k]) / size)
-  return ({ box: copy, root }: TrackedObject) => {
-    if (placedRadius(copy, root.placement) <= smallest || !reaches(copy, 0, box, influence)) return
+  return ({ box: copy, root, emits }: TrackedObject) => {
+    if (!emits && placedRadius(copy, root.placement) <= smallest) return
+    if (!reaches(copy, 0, box, influence)) return
     for (let z = first(copy, 2); z <= last(copy, 2); z++)
       for (let y = first(copy, 1); y <= last(copy, 1); y++)
         for (let x = first(copy, 0); x <= last(copy, 0); x++) {
