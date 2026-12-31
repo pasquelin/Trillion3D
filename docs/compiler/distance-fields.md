@@ -23,7 +23,6 @@ the manifest's `distanceFields` section.
   cell's actors together, in world space. An `approximate` layer's cell takes the bricks above on each
   axis. A `merge` or `simplify` layer's cell, wide and flat, takes the voxel of its longest axis on the
   others too, and at least 4 bricks an axis where the density gives as many. Version 4 ([FORMAT.md](../format/distancefieldsbin.md#distancefieldsbin)).
-
 - A cell whose bounding radius exceeds `distanceFieldMaxCellRadius` (100 000 cm) gets no field: the
   engine places none past `meshFieldMaxObjectRadius`, whose default is the same constant. A project
   that raises `meshFieldMaxObjectRadius` at run time raises `distanceFieldMaxCellRadius` as much and
