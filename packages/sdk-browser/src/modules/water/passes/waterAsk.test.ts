@@ -6,6 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
+import { createDeferred } from '../../../../../sdk-core/src/runtime/deferred.ts'
 import { servedFamily } from '../../../frame/slots/passSlot.fixture.ts'
 import {
   directLightResources,
@@ -58,7 +59,7 @@ test("a view held still stays held when the program of the water's vectors over 
   let asked = 0,
     landed = false
   // The compile ends when the test says, once the view is held, whatever the images take.
-  const { promise: compiled, resolve: land } = Promise.withResolvers<void>()
+  const { promise: compiled, resolve: land } = createDeferred<void>()
   const make = device.createComputePipeline.bind(device)
   device.createComputePipelineAsync = async (descriptor) => {
     if (descriptor.compute.entryPoint === 'waterTileVelocity') {
