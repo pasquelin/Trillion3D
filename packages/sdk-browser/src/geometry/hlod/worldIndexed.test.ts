@@ -110,6 +110,19 @@ test('a cell held reads its head in one request, and its bundles are then in', a
   assert.equal(roots.graph.read, graph.read + lower.recordBytes, 'read stays read')
 })
 
+test('the rows of an actor asked with its hold wait for its head, and come with that one request', async (t) => {
+  const { roots, ranges, lower } = await world(t)
+  const before = ranges.length,
+    { bundle, count } = roots.table.rows
+  assert.ok(count[lower.cell] > 0, 'the stated world gives the cell rows')
+  // As the partition holds an actor (`hlodHolds.ts`): its roots, then its rows, in one turn.
+  const placed = roots.hold(lower.cell),
+    rows = await roots.bytesOf(bundle[lower.cell])
+  await placed
+  assert.equal(rows.byteLength, roots.table.bundles[bundle[lower.cell]].bytes)
+  assert.deepEqual(ranges.slice(before), [rangeOf(lower.head)])
+})
+
 test('a head whose bytes are not its digest’s is refused before a word of it is decoded', async (t) => {
   const { roots, serving, lower } = await world(t)
   // A measure of its records: it would decode.
