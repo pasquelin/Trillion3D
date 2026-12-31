@@ -80,7 +80,7 @@ interface Actors {
   shortage: number
   tries: number
   on: boolean
-  /** Whether a read refused was said. */
+  /** Whether rows that could not be read were said. */
   refused: boolean
 }
 
@@ -134,22 +134,22 @@ const holdRows = (a: Actors, cell: number, priority?: number) => {
   if (!rows?.count[cell] || a.holding.has(cell) || !world?.bytesOf) return
   const stop = new AbortController()
   a.holding.set(cell, stop)
-  world.bytesOf(rows.bundle[cell], stop.signal, priority).then(
-    (bytes) => {
+  world
+    .bytesOf(rows.bundle[cell], stop.signal, priority)
+    .then((bytes) => {
       if (stop.signal.aborted) return
       const decoded = cellRowsOf(bytes, rows.count[cell], a.table?.version)
       a.landed.set(cell, decoded)
       a.unplaced.add(cell)
       countRows(a, decoded, 1)
-    },
+    })
     // A read refused is its hold's: the hold fails with it (`../partition/cellHolds.ts`). Said once a
-    // session: rows that never land keep the cell above from showing.
-    (error: unknown) => {
+    // session, as rows that do not decode are: rows that never land keep the cell above from showing.
+    .catch((error: unknown) => {
       if (stop.signal.aborted || a.refused) return
       a.refused = true
       console.warn(`[trillion3d] the far rows of world cell ${cell} could not be read: ${error}`)
-    },
-  )
+    })
 }
 
 /** Cell `cell`'s actor let go: its read let go, its rows parked and forgotten. */
