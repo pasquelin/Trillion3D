@@ -292,6 +292,10 @@ export function createBankTracks(frame: DeformationFrame) {
     get playing(): readonly BankedRoot[] {
       return banked.playing
     },
+    /** Whether a root plays a track posed otherwise than at the last image (`BankedRoot.moved`). */
+    get moved() {
+      return banked.playing.some(({ moved }) => moved)
+    },
     /** The tracks held: the rows of the table. */
     get count() {
       return t.tracks.length

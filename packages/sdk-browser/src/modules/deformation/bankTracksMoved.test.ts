@@ -66,7 +66,7 @@ function crowd(looping: boolean, read = true) {
     tracks.write(settings.scale, settings.blend)
     const { poses } = tracks
     tracks.play(VOTERS, settings.minScreenSize)
-    const moved = tracks.playing.some((banked) => banked.moved)
+    const { moved } = tracks
     assert.equal(tracks.poses > poses, moved, 'the count of the poses moves with them, and stands')
     return moved
   }
