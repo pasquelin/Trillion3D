@@ -256,20 +256,25 @@ test('the scatter fills the slices from the nearest pane of a column to the fart
 
 // Mutant: the noise of the image 0 at every image, a still scatter of the mesh and of the field's thick copy of it.
 test('in the last third of the reach a hit answers on some images and not on others, for the history to average', () => {
-  const answers = Array.from(
-    { length: 8 },
-    (_, turn) =>
-      meshRayRun({
-        R: toward(30),
-        field: BAND,
-        meets: 153,
-        z: NEAR / 5,
-        texel: PIXEL,
-        msdf: PERSPECTIVE,
-        turn,
-      }).stores.length,
-  )
-  assert.ok(answers.includes(0) && answers.includes(1), `${answers}`)
+  const answers = (averaged: boolean) =>
+    Array.from(
+      { length: 8 },
+      (_, turn) =>
+        meshRayRun({
+          R: toward(30),
+          field: BAND,
+          meets: 153,
+          z: NEAR / 5,
+          texel: PIXEL,
+          msdf: PERSPECTIVE,
+          turn,
+          averaged,
+        }).stores.length,
+    )
+  const turned = answers(true)
+  assert.ok(turned.includes(0) && turned.includes(1), `${turned}`)
+  // Mutant: the draw turns on a layer no history averages — the water's, its denoising off —, where it glitters.
+  assert.equal(new Set(answers(false)).size, 1, 'one answer at every image')
 })
 
 test('a pane farther than a mesh is traced at leaves its rays to the field', () => {
