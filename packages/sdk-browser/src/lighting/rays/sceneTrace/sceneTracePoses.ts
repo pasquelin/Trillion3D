@@ -1,5 +1,7 @@
 import { PALETTE_FLOATS } from '../../../../../sdk-core/src/world/animation/engine.ts'
+import { UNBOUNDED_EXTENT } from '../../../geometry/dag/placement/rootReach.ts'
 import { writeRanges, type RangeTarget } from '../../../geometry/dag/runWrites.ts'
+import { isSubmittedEncoder, onSettled } from '../../../gpu/core/frameRetire.ts'
 import {
   changedWords,
   growPoses,
@@ -91,11 +93,11 @@ function placePose(held: PosesHeld, rank: number, laid: LaidPose, source: PoseSo
 }
 
 /** The placement `rank` moved since the last image by its pose, its mark reaching `reach` at most in this image and the last: nothing in the first image, which has none
- *  before it. */
+ *  before it. A reach that bounds nothing is told finite: the movers' list makes a box of it, shared with the others of its cluster. */
 function noteMoved(held: PosesHeld, rank: number, reach: number) {
   if (held.image === 1) return
   held.index[rank] += POSE_MOVED
-  held.reaches[rank] = reach
+  held.reaches[rank] = Math.min(reach, UNBOUNDED_EXTENT)
 }
 
 /** The pose of the placement `rank`, whose root is given, its word in the index and its palette's copy noted where the GPU
@@ -171,6 +173,13 @@ const posesTarget =
     device.queue.writeBuffer(table, to, data, from, Math.min(size, held.used * 4 - offset))
   }
 
+/** The meshes `posed` on `encoder` due again where it was dropped before its submit: those another image named since stand for theirs. */
+function dueAgain(held: PosesHeld, encoder: GPUCommandEncoder, posed: readonly PosedMesh[]) {
+  if (isSubmittedEncoder(encoder)) return
+  for (const mesh of posed)
+    if (held.kept.has(mesh.rank) && !held.stale.has(mesh.rank)) held.stale.set(mesh.rank, mesh)
+}
+
 /**
  * The writer of the poses into `table` from the word `at`: `placements` words twice, then `room` words of poses. `write` brings them level
  * with the roots `ranks` names of `roots` (at most `placements`) and `source`, reading no other — `ranks` the placements that may have
@@ -227,10 +236,13 @@ export function posesWriter(
     },
     copy: (encoder: GPUCommandEncoder, pool: GPUBuffer) => copyPalettes(held, table, encoder, pool),
     /** Writes on `encoder`, by `pose`, the posed meshes of the placements whose pose is another since the last ones written: after the palettes' copy,
-     *  before any ray is cast. */
+     *  before any ray is cast. An image dropped before its submit posed none: they are due again. */
     pose(encoder: GPUCommandEncoder, pose: PoseMeshes, into: Omit<PosedInto, 'device' | 'table'>) {
-      if (held.stale.size) pose(encoder, { ...into, device, table }, [...held.stale.values()])
+      if (!held.stale.size) return
+      const posed = [...held.stale.values()]
+      pose(encoder, { ...into, device, table }, posed)
       held.stale.clear()
+      onSettled(encoder, () => dueAgain(held, encoder, posed))
     },
   }
 }
