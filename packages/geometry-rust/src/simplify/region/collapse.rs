@@ -149,6 +149,8 @@ pub struct Simplifier {
     /// Per material (`prepare::MATERIAL_MASK`), the area the collapses made gained less the area
     /// they lost (`moves.rs`): negative where a material thinned; empty unless `keep_area`.
     area_change: Vec<f32>,
+    /// Per triangle gathered by the evaluation under way (`ADJ_TRI`), its rank among the gathered.
+    adj_rank: Vec<u32>,
     /// Kept between collapses made: the vertices around and the pairs at one.
     near_verts: Vec<u32>,
     near_pairs: Vec<u32>,
@@ -204,11 +206,14 @@ impl Simplifier {
 
     /// Whether a live triangle runs the edge from `p0` to `p1` back, from `p1` to `p0`.
     fn runs_back(&self, p0: P, p1: P) -> bool {
-        (self.corner_hash.at(p1).iter()).any(|&corner| {
-            let corner = corner as usize;
-            p0 == self.position(self.indexes[next_corner(corner)])
-                && p1 == self.position(self.indexes[corner])
-        })
+        (self.corner_hash.at(p1).iter()).any(|&corner| self.runs_back_from(corner, p0, p1))
+    }
+
+    /// Whether corner `corner`, at `p1`, starts an edge that runs back to `p0`.
+    fn runs_back_from(&self, corner: u32, p0: P, p1: P) -> bool {
+        let corner = corner as usize;
+        p0 == self.position(self.indexes[next_corner(corner)])
+            && p1 == self.position(self.indexes[corner])
     }
 
     /// The live triangles, three vertices each, in triangle order.
