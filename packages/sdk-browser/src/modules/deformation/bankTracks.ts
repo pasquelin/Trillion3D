@@ -273,6 +273,13 @@ function playRoot(
   root.deformationOutputs = outputs
 }
 
+/** Every bank's floats end to end, each from where its tracks' rows say. */
+function pooledFloats({ floats, joined, starts }: TrackTable) {
+  const all = new Float32Array(floats)
+  joined.forEach((banks, k) => all.set(banks.pool, starts[k]))
+  return all
+}
+
 /** The tracks of a session whose records are `frame`'s (the header). */
 export function createBankTracks(frame: DeformationFrame) {
   const t: TrackTable = {
@@ -322,13 +329,8 @@ export function createBankTracks(frame: DeformationFrame) {
     renumber: (ranks: Renumbering, entries: Renumbering) =>
       renumberTracks(t, frame, banked, shared, { ranks, entries }),
     ...{ add, rest, plays, named, trackOf },
-    /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
-     *  reads, made again when one joins (`revision`). */
-    pool() {
-      const all = new Float32Array(t.floats)
-      t.joined.forEach((banks, k) => all.set(banks.pool, t.starts[k]))
-      return all
-    },
+    /** The floats the bank pass reads, made again when a bank joins (`revision`). */
+    pool: () => pooledFloats(t),
     write: (timeScale: number, blend: boolean) => writeTrackTable(t, timeScale, blend),
     /** What each banked root a frame plays (`playing`: none a class move parked) reads this frame,
      *  decided for the views `voters` under the run-time setting `minScreenSize` (`playRoots`). */
