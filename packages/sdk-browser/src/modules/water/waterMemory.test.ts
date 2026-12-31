@@ -136,7 +136,11 @@ for (const viewport of [
       async (session) => {
         const { rt } = session
         const told = () => waterBytes(rt, ...rt.gpu.allocatedSize)
-        assert.equal(told(), targetsHeld(session))
+        // This water covers little of the view, so no image copied the scene's depth: it is told all the same (`holdDepthCopy`), and nothing else is.
+        assert.equal(rt.blendState.waterTargets!.sceneDepth, undefined)
+        const [across, down] = rt.gpu.allocatedSize,
+          depthCopy = across * down * 4
+        assert.equal(told(), targetsHeld(session) + depthCopy)
         const asked = told(),
           extra = frameExtraBytes(rt, frameSizeOf(rt, {} as FrameSize))
         t.mock.timers.enable({ apis: ['setTimeout'] })
