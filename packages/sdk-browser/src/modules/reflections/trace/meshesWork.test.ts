@@ -193,3 +193,12 @@ test('a mesh the global field tells as finely is read by no pane ray that stays 
   assert.equal(over.fieldReads, alone.fieldReads)
   assert.deepEqual(over.widths, alone.widths)
 })
+
+test('the record of a mesh whose box a pane’s ray stays out of is read once, not again by the second turn', () => {
+  const slat = { centre: [0, 0, 150], half: 5 }
+  const ground = { centre: [0, -70, 60], half: 60, bias: 40 }
+  assert.deepEqual(paneRay(90, [slat, ground]).records, [0, 1])
+  // One it crosses is read again.
+  const wall = { centre: [0, 0, 60], half: 40, bias: 10 }
+  assert.deepEqual(paneRay(90, [slat, ground, wall]).records, [0, 1, 2, 2])
+})
