@@ -103,9 +103,8 @@ fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
    depth--;node=stack[depth];continue;
   }${hook(t.open, 2)}
   var nearest=0u;
-  var nearestSpan=0.0;
-  // Said apart: a span past the best hit's distance is no distance at all where that one is the far end of a path's ray.
-  var kept=false;
+  // Past the best hit's distance by a factor: one more is no distance at all where that one is the far end of a path's ray.
+  var nearestSpan=2.0*best.distance+1.0;
   for(var slot=0u;slot<${t.children};slot++){${hook(t.stop, 3)}
    let child=${t.child};
    if(!child.present){continue;}
@@ -119,16 +118,15 @@ fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
     }
     continue;
    }
-   if(!kept||span<nearestSpan){
-    if(kept&&nearestSpan<=best.distance){
+   if(span<nearestSpan){
+    if(nearestSpan<=best.distance){
      if(depth<${stackBound(t)}){stack[depth]=nearest;depth++;}else{${t.overflow}}
     }
     nearest=child.offset;
     nearestSpan=span;
-    kept=true;
    }else if(depth<${stackBound(t)}){stack[depth]=child.offset;depth++;}else{${t.overflow}}
   }
-  if(kept&&nearestSpan<=best.distance){node=nearest;continue;}
+  if(nearestSpan<=best.distance){node=nearest;continue;}
   if(depth==0u){break;}
   depth--;node=stack[depth];
  }
