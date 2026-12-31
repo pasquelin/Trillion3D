@@ -8,6 +8,7 @@ import { waterKeepsSun, waterMasks, waterWanted } from './waterAsked.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import {
   WATER_BED_FORMAT,
+  WATER_DEPTH_COPY,
   WATER_DEPTH_FORMAT,
   WATER_MASK_FORMAT,
   WATER_NORMALS_FORMAT,
@@ -68,12 +69,19 @@ function targetBytes(
   )
 }
 
-/** The bytes of the copy of the scene's depth while the water's targets are told without it (`targetBytes`): the device's ledger does not
- *  hold them, and a funding that reads the ledger keeps their room (`fundFrameTargets`). */
-export function waterUnmadeBytes(rt: WebgpuPagesRuntime) {
+/** The bytes of the copy of the scene's depth, told with the targets (`targetBytes`), that the device does not hold (`byLabel`, its ledger's): a funding
+ *  that reads the ledger keeps their room (`fundFrameTargets`). A copy given back counts until it is destroyed. */
+export function waterUnmadeBytes(
+  rt: WebgpuPagesRuntime,
+  byLabel: Readonly<Record<string, number>>,
+) {
   const targets = rt.blendState.waterTargets
-  if (!targets || targets.sceneDepth || !waterWanted(rt)) return 0
-  return targets.sceneColor.width * targets.sceneColor.height * texelBytesOf(WATER_DEPTH_FORMAT)!
+  if (!targets || !waterWanted(rt)) return 0
+  const { width, height } = targets.sceneColor
+  return Math.max(
+    0,
+    width * height * texelBytesOf(WATER_DEPTH_FORMAT)! - (byLabel[WATER_DEPTH_COPY] ?? 0),
+  )
 }
 
 /**

@@ -133,6 +133,8 @@ export const WATER_PARAMS_WORDS = WATER_LAYOUT.words
 export const WATER_AT = WATER_LAYOUT.at
 export const WATER_PARAMS_WGSL = wgslBlock('WATER_PARAMS_WGSL', [], WATER_LAYOUT.wgsl)
 
+/** The copy of the scene's depth, as the device's ledger names it (`waterUnmadeBytes`). */
+export const WATER_DEPTH_COPY = 'Trillion3D water scene depth'
 /** The format of the copy's linear depth, of the mask of the refraction and of the separated sun. */
 export const WATER_DEPTH_FORMAT: GPUTextureFormat = 'r32float'
 export const WATER_MASK_FORMAT: GPUTextureFormat = 'r8unorm'
