@@ -181,28 +181,37 @@ fn msdfScatterFs(v:ScatterVertex)->@location(0) vec4f{
 )
 
 /**
- * THE PANES' DEPTHS OF EACH COLUMN (`msdfPaneDepths`), 8 × 8 threads a column of the grid, each over every eighth pixel of the column's rows
- * and columns inside the view: the nearest and the farthest depth of the see-through surfaces this image's front pass drew to be reflected
+ * THE PANES' DEPTHS OF EACH COLUMN (`msdfPaneDepths`), 8 × 8 threads a column of the grid, each over every eighth square of four pixels of the
+ * column's rows and columns inside the view: the nearest and the farthest depth of the see-through surfaces this image's front pass drew to be reflected
  * (`FrontLayer`: reverse-Z, the opaque depth where its flags are none), raised into the column's words after the entries' count (`PANE_DEPTH_WORDS`, cleared to zero before the
- * pass). Cost: a flags load a pixel of the view, a depth load a pixel a pane covers.
+ * pass). Cost: a gather of the flags for four pixels of the view, one of the depths where a pane covers one of them.
  */
 export const MESH_GRID_PANE_DEPTHS_WGSL = wgslProgram(
   `@group(0) @binding(${B.scatterCount}) var<storage,read_write> scatterCount:array<atomic<u32>>;
 @group(0) @binding(${B.depth}) var paneDepth:texture_depth_2d;
 @group(0) @binding(${B.depth + 1}) var paneFlags:texture_2d<u32>;
+@group(0) @binding(${B.depth + 2}) var panePoint:sampler;
 @compute @workgroup_size(8,8)
 fn msdfPaneDepths(@builtin(workgroup_id) column:vec3u,@builtin(local_invocation_id) local:vec3u){
  let side=1u<<msdf.grid.w;
  let size=vec2u(msdf.view.xy);
  var nearest=0.0;
  var farthest=1.0;
- for(var y=local.y;y<side;y+=8u){
-  for(var x=local.x;x<side;x+=8u){
+ for(var y=2u*local.y;y<side;y+=16u){
+  for(var x=2u*local.x;x<side;x+=16u){
    let p=column.xy*side+vec2u(x,y);
-   if(any(p>=size)||textureLoad(paneFlags,vec2i(p),0).r==0u){continue;}
-   let z=textureLoad(paneDepth,vec2i(p),0);
-   nearest=max(nearest,z);
-   farthest=min(farthest,z);
+   if(any(p>=size)){continue;}
+   // The corner the four pixels share: a gather there reads them alone, the two of the lower row first.
+   let corner=vec2f(p+vec2u(1u))/vec2f(textureDimensions(paneFlags));
+   let flags=textureGather(0,paneFlags,panePoint,corner);
+   if(all(flags==vec4u(0u))){continue;}
+   let inside=p+vec2u(1u)<size;
+   let covered=(flags!=vec4u(0u))&vec4<bool>(inside.y,inside.x&&inside.y,inside.x,true);
+   let z=textureGather(paneDepth,panePoint,corner);
+   let near=select(vec4f(0.0),z,covered);
+   let far=select(vec4f(1.0),z,covered);
+   nearest=max(nearest,max(max(near.x,near.y),max(near.z,near.w)));
+   farthest=min(farthest,min(min(far.x,far.y),min(far.z,far.w)));
   }
  }
  if(nearest>0.0){
