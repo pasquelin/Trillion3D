@@ -43,16 +43,23 @@ its depth where they are, is shaded in `sceneColor`, and is laid back. Same imag
 - 2 and 4: none; `water.filters.w` is 1, `waterFourDepths` turns the scene's depth into metres at the read;
 - 5, 7, 11: over the listed tiles (`csWaterTileIds`, `waterTileVelocity` for 7);
 - 6: shaded colour laid on the scene over the listed tiles (`fsWaterColorLaid`), a pixel the water did not shade left;
-- with a fog, a haze or the loading mist over the sky (`encodeSkyFog`): the listed tiles are kept in `sceneColor` first, the fog of the sky
-  behind the water is laid on the lit scene itself, and 6 lays back what no water covers as it was.
+- with a fog, a haze or the loading mist over the sky (`encodeSkyFog`): the listed tiles are kept in `sceneColor` first. The fog of
+  the sky behind the water is laid on the lit scene itself. Step 6 then lays back, as it was, what no water covers.
 
 Past three quarters of the view's tiles (`WATER_WHOLE_QUARTERS`) a draw is one triangle over the view: a tile costs
-its 64 pixels, some 16 helper pixels on its diagonal and 6 vertices. Whole copies stay without the depth prepass, with the copy at
-half size, with a fog over the surfaces behind the water
-(`thinWaterUnderwaterFogWhenCameraIsAboveWater`), for a camera the surface may cross (clouds laid on the copy), and where the
-rectangles about the waters cover more than a fifth of the view (`TILED_SHARE`, `waterRectShare`): one copy then costs less.
+its 64 pixels, some 16 helper pixels on its diagonal and 6 vertices.
+
+Whole copies stay:
+
+- without the depth prepass, or with the copy at half size;
+- with a fog over the surfaces behind the water (`thinWaterUnderwaterFogWhenCameraIsAboveWater`);
+- for a camera the surface may cross: the clouds are laid on the copy;
+- where the rectangles about the waters cover more than a fifth of the view (`TILED_SHARE`, `waterRectShare`): one copy then costs less.
+
 The texture of the copied depth is made at the first whole copy and given back `IDLE_KEEP_IMAGES` images after the last
-(`holdDepthCopy`): a camera in and out of the crest makes nothing again.
+(`holdDepthCopy`): a camera in and out of the crest makes nothing again. The memory budget counts it all along
+(`waterBytes`): the image that makes it asks no budget again.
+
 Away from the grown tiles the water's depth holds the far plane, or water the scene hides: a reader takes water for what
 is nearer than the scene, never for what differs. `waterTileVelocity` is asked after the first image, where an image can
 dispatch it (`waterTileVelocityWanted`); until it lands `waterVelocity` writes the same vectors over the view.
