@@ -5,7 +5,7 @@ import { TRACED_MATERIAL_WORDS } from './materialWords.ts'
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { createMaskHold, type MaskHold } from './sceneMaskHold.ts'
 import { ensureSceneTrace, type SceneTrace, type TracedWorld } from './sceneTraceResources.ts'
-import { SCENE_TRACE_CELL_DRAWN } from './sceneTraceWgsl.ts'
+import { SCENE_BLOCKS_HEAD, SCENE_BLOCK_WORDS, SCENE_TRACE_CELL_DRAWN } from './sceneTraceWgsl.ts'
 
 /** A mask hold for the test `t`, disposed when it ends: the owner's is one for the traces it makes (the trace never makes one). */
 export function testHold(t: TestContext): MaskHold {
@@ -70,3 +70,6 @@ export const tableOf = (trace: { readonly table: GPUBuffer; readonly capacity: n
 /** A cell's word: drawn, a hit on it told by the rank `object` (none, by default: the rank plus one is zero). */
 export const drawn = (object?: number) =>
   (SCENE_TRACE_CELL_DRAWN | (object === undefined ? 0 : object + 1)) >>> 0
+
+/** The words a table keeps for `blocks` blocks of the placement tree's members, the word before them with them. */
+export const blockWords = (blocks: number) => SCENE_BLOCKS_HEAD + blocks * SCENE_BLOCK_WORDS
