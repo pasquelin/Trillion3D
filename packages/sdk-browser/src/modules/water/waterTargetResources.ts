@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { DEPTH_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import {
+  WATER_DEPTH_COPY,
   WATER_DEPTH_FORMAT,
   WATER_MASK_FORMAT,
   WATER_NORMALS_FORMAT,
@@ -25,11 +26,11 @@ const waterTexture = (
   format: GPUTextureFormat,
   size: GPUExtent3DDict,
   usage = attachmentUsage(),
-) => device.createTexture({ label: `Trillion3D water ${label}`, size, format, usage })
+) => device.createTexture({ label, size, format, usage })
 
 /** The copy of the scene's depth at `1 / factor` of the render targets, in metres (`holdDepthCopy`). */
 export const waterDepthCopy = (device: GPUDevice, width: number, height: number, factor: number) =>
-  waterTexture(device, 'scene depth', WATER_DEPTH_FORMAT, {
+  waterTexture(device, WATER_DEPTH_COPY, WATER_DEPTH_FORMAT, {
     width: ceilDiv(width, factor),
     height: ceilDiv(height, factor),
   })
@@ -47,7 +48,7 @@ export function waterTextures(
   const copy = { width: ceilDiv(width, factor), height: ceilDiv(height, factor) },
     full = { width, height }
   const texture = (label: string, format: GPUTextureFormat, size = full, usage?: number) =>
-    waterTexture(device, label, format, size, usage)
+    waterTexture(device, `Trillion3D water ${label}`, format, size, usage)
   return {
     sceneColor: texture('scene color', HDR_FORMAT, copy),
     waterDepth: texture(

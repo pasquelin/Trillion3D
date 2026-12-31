@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { waterSession } from './waterSession.fixture.ts'
 import { IDLE_KEEP_IMAGES } from '../../gpu/core/idleKeep.ts'
+import { destroyRetired, retire } from '../../gpu/core/frameRetire.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { frameSizeOf, type FrameSize } from '../../frame/backend/state/renderScale.ts'
 import { fundFrameTargets } from '../../frame/prepare/targetFunding.ts'
@@ -111,6 +112,13 @@ test("the pools' funding keeps the room of the copy of the scene's depth until a
     const { width, height } = targets.sceneDepth!
     assert.equal(gpuDeviceLedgerOf(rt.gpu.device)!.bytes, held + width * height * 4)
     assert.equal(funded(), before, 'the image that made the copy asks nothing more')
+    // Given back, its image still in flight: the ledger holds it, and it is counted once.
+    retire(rt.gpu.device!, targets.sceneDepth!)
+    targets.sceneDepth = undefined
+    assert.equal(funded(), before, 'nor the one that gives it back')
+    destroyRetired(rt.gpu.device!)
+    assert.equal(gpuDeviceLedgerOf(rt.gpu.device)!.bytes, held)
+    assert.equal(funded(), before, 'nor its end')
   } finally {
     await session.close()
   }

@@ -157,11 +157,12 @@ export function fundFrameTargets(
     vertexBytes +
     (setup.texturePools?.pool.allocatedBytes ?? 0) +
     sourceBytes
-  // What the targets are told with and no image made yet is in no ledger: its room is kept.
-  const unaccounted = ledger ? ledger.bytes + waterUnmadeBytes(rt) - separatelyHeld : 0
+  const unaccounted = (ledger?.bytes ?? separatelyHeld) - separatelyHeld
+  // What the targets in place are told with and no image made yet is in no ledger: its room is kept. New targets ask it in `bytes`.
+  const unmade = ledger ? waterUnmadeBytes(rt, ledger.byLabel) : 0
   const pools = admit({
     frameTargets: current
-      ? Math.max(0, unaccounted + gpu.targetBytes)
+      ? Math.max(0, unaccounted + gpu.targetBytes) + unmade
       : bytes + made + Math.max(0, unaccounted),
     frameShare: frameShareBytes(rt),
     shadowPool,
