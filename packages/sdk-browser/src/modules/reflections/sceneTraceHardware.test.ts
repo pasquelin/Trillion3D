@@ -10,7 +10,7 @@ import { MISS } from '../../lighting/rays/sceneTrace/sceneTraceHit.fixture.ts'
 import { reflectionHitWords } from '../../lighting/reflections/grids.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
 import { reflectionSceneTraceHardwareWgsl } from './sceneTraceHardware.ts'
-import { HIT, UNCARDED, stage } from './sceneTraceHardware.fixture.ts'
+import { ALBEDO, HIT, UNCARDED, stage, type Sun } from './sceneTraceHardware.fixture.ts'
 
 test('the ray goes in the eye’s frame, off the surface by the normal bias as far as it leans on it, passing the translucent but the panes the imprints hold, culling the back faces, meeting the first-person stand-ins and what the image’s culling left out', () => {
   const walk = stage({ trace: HIT })
@@ -134,6 +134,65 @@ test('a hit no imprint lights is lit all the same, never black, a hit; a trace a
   )
 })
 
+// Mutants: the size test removed or the screen's (such a hit then casts a shadow ray); the sun added whatever its shadow ray meets, or beside an imprint's light.
+/** A grid texel whose hit casts its own ray to the sun: one in sixteen. */
+const CASTS = [4, 4] as const
+
+test('a hit on an object too small to hold an imprint, which the screen does not show, takes the sun’s light beside the sky’s where a ray reaches the sun; the other hits seek no sun', () => {
+  const lit = (
+    sun: Sun | undefined,
+    light: Vec3 | null = null,
+    normal: Vec3 = [0, 1, 0],
+    screen = false,
+  ) => {
+    const ray = stage({ trace: { ...HIT, normal }, light, sun, screen })
+    const { answer, work } = ray(0, 0.05, [0, 1, 0], false, CASTS)
+    return { color: answer.color, toSun: ray.asked.toSun, work }
+  }
+  const near = (color: Vec3, wanted: number[]) =>
+    color.forEach((c, i) =>
+      assert.ok(Math.abs(c - wanted[i]!) < 0.02 * wanted[i]! + 1e-5, `${color} for ${wanted}`),
+    )
+  const share = (4 * ALBEDO) / Math.PI
+  const sunny = UNCARDED.map((c, i) => c + [1, 0.5, 0.25][i]! * share)
+  const small = lit({ half: 0.01 })
+  near(small.color, sunny)
+  assert.deepEqual(small.toSun!.direction, [0, 1, 0])
+  assert.notEqual(
+    (small.toSun!.flags as number) & 16384,
+    0,
+    'it meets the culled, as the mirror’s ray',
+  )
+  assert.equal(small.toSun!.tMax, 300, 'the scene’s reach, past the longest ray’s')
+  assert.equal(small.work, 18, 'the steps of the walk to the sun beside the mirror ray’s')
+  assert.equal(lit({ half: 0.01, casts: false }).work, 9, 'no walk to the sun: the mirror ray’s')
+  near(lit({ half: 0.01, blocked: true }).color, UNCARDED)
+  // Half a metal: its base colour is in its diffuse part and in its specular alike.
+  const half = lit({ half: 0.01, colour: [0.836, 0.836, 0.836], metalness: 0.5 })
+  near(
+    half.color,
+    sunny.map((c) => (c / ALBEDO) * 0.816),
+  )
+  const bare = lit({ half: 0.01, blocked: true, casts: false })
+  near(bare.color, sunny)
+  assert.equal(bare.toSun, undefined, 'a sun that casts no shadow is sought by no ray')
+  near(lit({ half: 0.01 }, [1, 2, 3]).color, [1, 2, 3])
+  // Its own constant colour, black but for a full red, reflects both lights in place of the average albedo.
+  near(lit({ half: 0.01, colour: [1, 0, 0] }).color, [sunny[0]! / ALBEDO, 0, 0])
+  // The screen shows it: the lit image lights it, no ray is cast.
+  assert.equal(lit({ half: 0.01, shown: true }, null, [0, 1, 0], true).toSun, undefined)
+  for (const [sun, normal] of [
+    [undefined, [0, 1, 0]],
+    [{ half: 5 }, [0, 1, 0]],
+    [{ half: 0 }, [0, 1, 0]],
+    [{ half: 0.01 }, [0, -1, 0]],
+  ] as [Sun | undefined, Vec3][]) {
+    const dark = lit(sun, null, normal)
+    near(dark.color, UNCARDED)
+    assert.equal(dark.toSun, undefined)
+  }
+})
+
 // Mutant: the imprints read before the lit image, as before (a hit the image shows whole then reads them all the same).
 test('a hit the lit image shows whole takes its light and reads no imprint; one it shows in part blends the imprints’ light by its weight; with the screen not traced the imprints alone light it', () => {
   const shown = stage({ trace: HIT, screen: true, held: [4, 5, 6, 1] })
@@ -187,4 +246,50 @@ test('the far trace of a ray that left the scene begins where it leaves the sphe
   assert.equal(run.reflectionDistantStart([10, 0, 0], [1, 0, 0], 10000), 0)
   // A surface outside the sphere starts at itself.
   assert.equal(run.reflectionDistantStart([1000, 0, 0], [1, 0, 0], 2000), 0)
+})
+
+test('one texel in sixteen seeks the sun, the ones around take what its ray said', () => {
+  type Texel = readonly [number, number]
+  // The rays of `before`, the sun then blocked or not as `sun` says at each, one image before where `old`; then the ray of `own`.
+  const colourAt = (sun: Sun, before: readonly Texel[], own: Texel = [5, 6], old = false) => {
+    const ray = stage({ trace: HIT, light: null, sun })
+    const at = (texel: Texel) => ray(0, 0.05, [0, 1, 0], false, texel)
+    for (const texel of before) at(texel)
+    const cast = !!ray.asked.toSun
+    ray.asked.toSun = undefined
+    if (old) ray.atImage(1)
+    const { answer } = at(own)
+    return { cast, own: !!ray.asked.toSun, red: answer.color[0]! }
+  }
+  const lit = colourAt({ half: 0.01 }, [CASTS])
+  assert.deepEqual([lit.cast, lit.own], [true, false], 'it casts none itself')
+  assert.ok(lit.red > UNCARDED[0]! + 0.2)
+  const dark = { cast: true, own: false, red: UNCARDED[0] }
+  assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [CASTS]), dark)
+  // None cast around it: nothing is known to hide the sun; neither does a ray of an older image say it.
+  const alone = { cast: false, own: false, red: lit.red }
+  assert.deepEqual(colourAt({ half: 0.01, blocked: true }, [[5, 5]]), alone)
+  // The casts farther away answer where the nearest did not.
+  const far = colourAt({ half: 0.01, blocked: true }, [[0, 0]])
+  assert.equal(far.red, UNCARDED[0], 'six texels away')
+  const old = colourAt({ half: 0.01, blocked: true }, [CASTS], [5, 6], true)
+  assert.equal(old.red, lit.red, 'an old answer')
+  // A texel that casts keeps its own answer, whatever its neighbours'.
+  const sun: Sun = { half: 0.01, blocked: false }
+  const ray = stage({ trace: HIT, light: null, sun })
+  for (const x of [0, 4]) ray(0, 0.05, [0, 1, 0], false, [x, 0])
+  sun.blocked = true
+  assert.equal(ray(0, 0.05, [0, 1, 0], false, CASTS).answer.color[0], UNCARDED[0], 'its own')
+  // A hit far behind this one says nothing of it.
+  const behind: Sun = { half: 0.01, blocked: true, far: 60 }
+  const deep = stage({ trace: HIT, light: null, sun: behind })
+  deep(0, 0.05, [0, 1, 0], false, CASTS)
+  behind.far = undefined
+  assert.ok(deep(0, 0.05, [0, 1, 0], false, [5, 6]).answer.color[0]! > UNCARDED[0]! + 0.2)
+  // A small thing alone, on ground that casts none: its texel in four casts, and its others take that answer.
+  const pebble = colourAt({ half: 0.01, blocked: true }, [[6, 6]], [7, 7])
+  assert.deepEqual(pebble, dark, 'in the shadow it stands in')
+  assert.equal(colourAt({ half: 0.01, blocked: true }, [CASTS], [6, 6]).own, false, 'not alone')
+  // Every texel says it itself under a sun that casts no shadow.
+  assert.equal(colourAt({ half: 0.01, casts: false }, []).red, lit.red)
 })

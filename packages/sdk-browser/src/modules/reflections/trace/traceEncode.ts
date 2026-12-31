@@ -14,6 +14,7 @@ import {
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { REFLECTION_SIDE } from '../../../lighting/reflections/constants.ts'
 import { resetListIn } from '../../../gpu/dispatch/list.ts'
+import type { SceneTrace } from '../../../lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { REFLECTION_GROUP } from '../../../lighting/rays/view/viewLayout.ts'
 import { encodeClosureFlags } from '../../../lighting/reflections/closureFlags.ts'
 import type { SurfaceBuffer } from '../../../materials/surface/surfaceBuffer.ts'
@@ -126,8 +127,9 @@ type TraceStages = Awaited<ReturnType<typeof createTraceStages>>
 
 /** The scene stage that casts the opaque surface's rays through the scene's triangles, compiled (`hardwareReflectionKernels`, `../reflectionPipelines.ts`). */
 interface HardwareStage {
-  /** The trace of the rays through the triangles, then `pipeline` answers from what they met. */
+  /** The trace of the rays through the triangles, `sun` that of the rays their hits cast to the sun, then `pipeline` answers from what they met. */
   hit(): GPUComputePipeline
+  sun(): GPUComputePipeline
   pipeline(): GPUComputePipeline
   /** The format of the surface atlas's final light the stage is for (`lightAtlasFormat`). */
   readonly light: LightAtlasFormat
@@ -381,26 +383,37 @@ function resetOwnLists(encoder: GPUCommandEncoder, run: TraceRun) {
     resetListIn(reflection.device, encoder, reflection.closureSides!.sides[at]!.grids.pending)
 }
 
-/** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, then the answer from the triangles they met (the second dispatch sees the first's writes), the groups those of the surface `hit` and `answer` name, the pipelines `kernels` the rays sent whole's, or a round of the own rays' (`dispatchOwnRays`). */
+/** The kernels the rays of the list sent whole run, in their order: that of the rays to the sun only where a hit may cast one (`TracedScene.sunCast`).
+ *  @internal */
+export const sceneKernels = ({
+  stage,
+  sunCast,
+}: {
+  stage: Pick<HardwareStage, 'hit' | 'sun' | 'pipeline'>
+  sunCast: boolean
+}): readonly GPUComputePipeline[] =>
+  sunCast ? [stage.hit(), stage.sun(), stage.pipeline()] : [stage.hit(), stage.pipeline()]
+
+/** The mirror rays through the scene's triangles over the list `over` (`trace.ts`): the trace of the rays, that of the ones their hits cast to the sun, then the answer from the triangles they met (each dispatch sees the writes of the one before), the groups those of the surface `hit` and `answer` name, the pipelines `kernels` the rays sent whole's, or a round of the own rays' (`dispatchOwnRays`). */
 function dispatchHardwareScene(
   pass: GPUComputePassEncoder,
   traced: {
     stage: HardwareStage
     groups: { maskedScene: GPUBindGroup; scene: GPUBindGroup }
+    sunCast: boolean
   },
   hit: GPUBindGroup,
   answer: GPUBindGroup,
   over: GPUBuffer,
-  kernels: readonly [GPUComputePipeline, GPUComputePipeline] = [
-    traced.stage.hit(),
-    traced.stage.pipeline(),
-  ],
+  kernels = sceneKernels(traced),
 ) {
-  pass.setPipeline(kernels[0])
   pass.setBindGroup(0, hit)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.maskedScene)
-  pass.dispatchWorkgroupsIndirect(over, 0)
-  pass.setPipeline(kernels[1])
+  for (let k = 0; k < kernels.length - 1; k++) {
+    pass.setPipeline(kernels[k])
+    pass.dispatchWorkgroupsIndirect(over, 0)
+  }
+  pass.setPipeline(kernels[kernels.length - 1])
   pass.setBindGroup(0, answer)
   pass.setBindGroup(REFLECTION_HARDWARE_SCENE.group, traced.groups.scene)
   pass.dispatchWorkgroupsIndirect(over, 0)
@@ -412,6 +425,8 @@ type Kernel = (typeof KERNELS)[number]
 interface TracedScene {
   stage: HardwareStage
   groups: ReturnType<typeof hardwareTraceGroups>
+  /** Whether a hit may cast a ray to the sun (`TraceInputs.sunCast`), none where the hits are lit again: the pass of those rays runs then alone. */
+  sunCast: boolean
 }
 
 /** One image's trace as its passes read it (`encodeReflectionTrace`). */
@@ -452,6 +467,21 @@ const traceRun = frameRecord({} as TraceRun)
 /** The image's trace through the scene's triangles, refilled at each image. */
 const tracedScene = frameRecord({} as TracedScene)
 
+/** The boxes of the placement tree's blocks joined before the opaque surface's rays sent whole to the triangles (`triangleRays`) walk it, in an image whose hits may cast rays
+ *  to the sun, which pay for them (`TracedScene.sunCast`): over the list of those rays, so that an image where no mirror shows any joins none. The rays then test the members one by one,
+ *  as in every other image (`stBlockEntry`).
+ *  @internal */
+export function joinSceneBlocks(
+  pass: GPUComputePassEncoder,
+  { sunCast }: Pick<TracedScene, 'sunCast'>,
+  scene: Pick<SceneTrace, 'joinBlocks'>,
+  rays: GPUBuffer,
+  depthGroup: GPUBindGroup,
+) {
+  // The join's own group stands where the depth pyramid's was.
+  if (sunCast && scene.joinBlocks(pass, rays)) pass.setBindGroup(REFLECTION_GROUP, depthGroup)
+}
+
 /** `hardware` and its groups over the image's scene rays `rays`, its hits' buffers sized on `grid`. */
 function tracedSceneOf(
   reflection: TraceResources,
@@ -459,6 +489,7 @@ function tracedSceneOf(
   rays: NonNullable<TraceInputs['rays']>,
   hardware: HardwareStage,
   grid: readonly [number, number],
+  lit: boolean,
 ) {
   tracedScene.stage = hardware
   tracedScene.groups = hardwareTraceGroups(
@@ -469,6 +500,7 @@ function tracedSceneOf(
     hardware.lit,
     grid,
   )
+  tracedScene.sunCast = !!inputs.sunCast && !lit
   return tracedScene
 }
 
@@ -511,7 +543,8 @@ function dispatchSurfaceKernels(
     pass.setPipeline(stages[side][kernel])
     pass.setBindGroup(0, groups[side][kernel][parity])
     pass.dispatchWorkgroupsIndirect(grids[LISTS[kernel]], 0)
-    if (kernel === 'scene' && opaque && traced)
+    if (kernel === 'scene' && opaque && traced) {
+      joinSceneBlocks(pass, traced, run.inputs.rays!.sceneTrace, grids.triangleRays, run.depthGroup)
       dispatchHardwareScene(
         pass,
         traced,
@@ -519,6 +552,7 @@ function dispatchSurfaceKernels(
         traced.groups.opaque,
         grids.triangleRays,
       )
+    }
   }
 }
 
@@ -751,7 +785,7 @@ export function encodeReflectionTrace(
   run.groups = traceGroups(reflection, stages, stages.layouts, inputs)
   run.traced =
     hardware && inputs.rays
-      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid)
+      ? tracedSceneOf(reflection, inputs, inputs.rays, hardware, grid, !!lit)
       : undefined
   run.own = own
   reflection.trace.parity ^= 1
