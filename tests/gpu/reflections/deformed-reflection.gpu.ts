@@ -1,15 +1,14 @@
 // A deformed mesh seen in a reflection (#1867), over a smooth metal floor (`deformedReflectionPage.ts`): tiles a water surface carries
 // (`Mesh.waves`), and a post skinned by two joints and swollen by one morph target. The GPU deformation stage moves what the rasters
-// draw, and the rays that meet the mesh move its triangles by the same pose (`stTrianglePoints`), its nodes grown by the pose's reach.
+// draw, and the rays that meet the mesh meet the triangles and the boxes a pass poses before them (`tracedMeshes.ts`).
 // The reflection target must be that of the rigid twin, made on the CPU where the deformation puts each vertex, and not that of the
 // subject at rest:
 // - at least `PASS_RATE` of the grid pixels where the twin or the rest shows something match the twin within the family's
 //   tolerance (`twinCompare.ts`);
 // - on the pixels where the twin and the rest differ (at least `TELLING`), at least `PASS_RATE` match the twin and at most
 //   `REST_RATE` the rest: the pose is seen, not the rest.
-// Mutants, each red (to be run once on a GPU): the waves left out of a ray's triangles (`stWavedPoint` answering `p`: the rest's
-// reflection); a waved placement's nodes not grown by the waves (`stNodeReach` answering 0 where the tree does not deform: crests
-// past their boxes missed).
+// Mutants, each red on a GPU: the waves left out of the pass that poses the meshes (`tmPosed`: the rest's reflection); the pass never
+// encoded (the tiles and the post lost).
 //
 //   node bench/dawn/proofs.ts tests/gpu/reflections/deformed-reflection.gpu.ts
 import test from 'node:test'

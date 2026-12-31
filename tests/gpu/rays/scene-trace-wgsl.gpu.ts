@@ -1,9 +1,9 @@
 // The scene trace's WGSL, its deformation among it, compiles and validates on the machine's device (#1867): every variant of the
 // library (`sceneTraceWgsl`: plain, with its `reach`, with its short walk, with both), each in the program the scene trace proof
-// casts with (`traceKernel`), its pipeline built over the layout that proof binds (`sceneTraceWgslPage.ts`). The deformed walk's
-// functions are in every variant — a pose's node reach (`stNodeReach`), a vertex's words (`stVertexWords`), the waves' displacement
-// (`waveOffsetOf`, in `stPoseWaves`) and a waved point (`stWavedPoint`) — and the Node gate only parses the text: here the GPU's own
-// compiler reads it. The proof can fail: a copy with a type error in each of those functions, and one with a syntax error, must
+// casts with (`traceKernel`), its pipeline built over the layout that proof binds (`sceneTraceWgslPage.ts`). The walk's reads of a
+// posed mesh are in every variant — a node's box (`stPosedBox`), a corner (`stPosedCorner`) and what bounds a ray's work (`stSpend`) —
+// and the Node gate only parses the text: here the GPU's own compiler reads it. The proof can fail: a copy with a type error in each of
+// those functions, and one with a syntax error, must
 // each be refused.
 //
 //   node bench/dawn/proofs.ts tests/gpu/rays/scene-trace-wgsl.gpu.ts
@@ -28,19 +28,16 @@ function edited(from: string, to: string) {
 }
 
 const MUTANTS = {
-  'stNodeReach type error': edited(
-    'if(d.pose==NO_INDEX){return 0.0;}',
-    'if(d.pose==NO_INDEX){return 0u;}',
+  'stPosedBox type error': edited(
+    'return Box(stVec3(at),stVec3(at+ST_POSED_HIGH));',
+    'return Box(stVec3(at),at+ST_POSED_HIGH);',
   ),
-  'stVertexWords syntax error': edited('select(0u,2u,targets>0u);', 'select(0u,2u,targets>0u)'),
-  'waveOffsetOf type error': edited(
-    'var d=vec3f(0.0);\n for(var i=0u;i<count;i++){',
-    'var d=vec3u(0u);\n for(var i=0u;i<count;i++){',
+  'stPosedCorner type error': edited(
+    'return stVec3(d.vertices+3u*vertex);',
+    'return stVec3(d.vertices+3.0*vertex);',
   ),
-  'stWavedPoint type error': edited(
-    'world+stPoseWaves(at,count,world)',
-    'world+stPoseWaves(at,count,1u)',
-  ),
+  'stTrianglePoints syntax error': edited('let corner=(ti-first)*3u;', 'let corner=(ti-first)*3u'),
+  'stSpend type error': edited('stWork++;', 'stWork+=1.0;'),
 }
 
 const texts = Object.entries({ ...SHIPPED, ...MUTANTS }).map(([name, code]) => ({ name, code }))
@@ -67,7 +64,7 @@ test('every variant of the scene trace, its deformed walk among it, compiles and
     [],
   )
   assert.deepEqual(uncaptured, [])
-  for (const name of ['stNodeReach', 'stVertexWords', 'stPoseWaves', 'stWavedPoint'])
+  for (const name of ['stPosedBox', 'stPosedCorner', 'stTrianglePoints', 'stSpend'])
     for (const code of Object.values(SHIPPED))
       assert.ok(code.includes(`fn ${name}(`), `${name} is compiled`)
   console.log(JSON.stringify({ adapter, variants: shipped.length }))

@@ -1,5 +1,5 @@
 // A bank's track seen in a reflection (#1867): posts that play a track of an animation bank are posed by the GPU (the bank pass), and
-// the scene trace copies that palette into their poses (`copyPoses`), their nodes reaching as far as the track's bounds. Three posts
+// the scene trace copies that palette into their poses (`copyPoses`) before it poses their meshes. Three posts
 // over a smooth metal floor play one track whose upper joint bends them by `MOVE` (`bankTrackCases.ts`): still at its last key from
 // the first image, moving there over a second, or jumping there in two frames. Once the world holds, the reflection target must show
 // the bent posts, as the family's exact geometry gives them (`expectedFloor`, `runtimeFamilyRays.ts`):

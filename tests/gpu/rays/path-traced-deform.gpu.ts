@@ -1,14 +1,12 @@
 // The path tracer on a deformed mesh (#1867): its paths meet a skinned and morphed mesh where its pose puts its triangles — the scene
-// trace's walk moves them by the pose (`stTrianglePoints`) and grows each node's box by how far the pose moves the triangles under
-// it (`stNodeReach`). A post skinned by two joints and swollen by one target (`deformedPost.ts`) is path traced at the
+// trace meets the triangles and the boxes a pass poses before the rays (`tracedMeshes.ts`). A post skinned by two joints and swollen by one target (`deformedPost.ts`) is path traced at the
 // same samples and seed as its rigid twin, whose vertices the CPU put where the pose puts them:
 // - at its bind pose, its image is its twin's: at most `TWIN_SHARE` of the pixels differ by more than `LEVELS`;
 // - posed (its upper joint carried, its target at weight 1), its image is its posed twin's, within the same bound: every path meets
 //   the posed triangles where they are;
 // - posed, its image is not its twin's at rest: at least `CONTROL_SHARE` of the pixels differ — the proof sees a pose.
-// Mutants, each red (to be run once on a GPU): the pose left out of the walk (`stTrianglePoints` reading the rest corners: the posed
-// image is the rest's); the nodes not grown (`stNodeReach` answering 0: the moved top missed by its node's box, holes in the post);
-// the target's moves skipped (`stSkinnedPoint` with no targets: the swelling lost).
+// Mutants, each red on a GPU: the pose left out of the walk (`stTrianglePoints` reading the rest corners: the posed image is the rest's);
+// the target's moves skipped (`tmPosed`: the swelling lost).
 //
 //   node bench/dawn/proofs.ts tests/gpu/rays/path-traced-deform.gpu.ts
 import test from 'node:test'
