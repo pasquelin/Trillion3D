@@ -211,8 +211,8 @@ test('the trace enters the world’s directory past the tree and loads a node in
   }
   // the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u
   {
-    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node,inst\);/)
-    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node,inst\);/)
+    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
+    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
     assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
   }
 })
@@ -267,14 +267,14 @@ test('an instance of the world’s HLOD enters the directory, which enters the a
   assert.ok(actor.indexOf('ST_CELL_DRAWN') < actor.indexOf('ST_RECORD_NODES'))
   assert.match(
     actor,
-    /\(flags&ST_TWO_SIDED\)!=0u,\(cell&ST_OBJECT_MASK\)-1u,NO_INDEX,stMasked\(dir\.placement,record,flags\),stNoDeform\(\)\);/,
+    /\(flags&ST_TWO_SIDED\)!=0u,\(cell&ST_OBJECT_MASK\)-1u,NO_INDEX,stMasked\(dir\.placement,record,flags\)\);/,
   )
   // An actor's translucent primitive is left out as a placement's is, but for a pane the imprints hold (`stLeavesOut`).
   assert.match(actor, /nodes==0u\|\|stLeavesOut\(dir\.placement,record,flags\)/)
   // An ordinary placement's hit is told by the placement.
   assert.match(
     SCENE_TRACE_PROBE,
-    /entry\.mirrored,\(flags&ST_TWO_SIDED\)!=0u,w,cells,!world&&stMasked\(w,record,flags\),deform\);/,
+    /entry\.mirrored,\(flags&ST_TWO_SIDED\)!=0u,w,cells,!world&&stMasked\(w,record,flags\)\);/,
   )
 })
 
@@ -285,9 +285,9 @@ test('the parameters name the directory and where the cells’ words lie', () =>
 })
 
 test('the walk’s stack holds what the compiler lets a walk need, and a node’s least exponent is the compiler’s', () => {
-  // Both walks, the structures' and the directory's, are given the stack the compiler bounds the need of every tree by.
+  // The walks, the structures', the posed meshes' and the directory's, are given the stack the compiler bounds the need of every tree by.
   const stacks = SCENE_TRACE_PROBE.match(/var stack:array<u32,(\d+)u?>;/g) ?? []
-  assert.equal(stacks.length, 2)
+  assert.equal(stacks.length, 3)
   for (const stack of stacks) assert.ok(stack.includes(`array<u32,${RAY_TRACING_STACK}u>`), stack)
   // The scale of a node is read at no exponent under the file's least, by the constant, never a literal.
   assert.match(
@@ -296,4 +296,21 @@ test('the walk’s stack holds what the compiler lets a walk need, and a node’
   )
   assert.equal(SCENE_TRACE_PROBE.match(/,ST_MIN_EXPONENT\)/g)?.length, 3)
   assert.doesNotMatch(SCENE_TRACE_PROBE, /,-126\)/)
+})
+
+// A compare a node and a triangle cost a scene of rigid bodies 0.3 ms an image on the GPU: the choice is made once, as a record is entered.
+test('the walk of a mesh that does not deform names no pose, in its nodes nor in its triangles', () => {
+  for (const name of [
+    'stNodeHead',
+    'stNodeOpen',
+    'stNodeOf',
+    'stTriangle',
+    'stTriangleAt',
+    'stBlas',
+  ]) {
+    const from = SCENE_TRACE_PROBE.indexOf(`fn ${name}(`)
+    assert.ok(from >= 0, name)
+    const text = SCENE_TRACE_PROBE.slice(from, SCENE_TRACE_PROBE.indexOf('\n}', from))
+    assert.doesNotMatch(text.replace(/\/\*\*.*|\/\/.*/g, ''), /[dD]eform|stPosed|stSpend/, name)
+  }
 })

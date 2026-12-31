@@ -289,9 +289,8 @@ struct StNode{corner:vec3f,scale:vec3f,slack:vec3f,internal:u32,childBase:u32,tr
 /** A placement taken into its primitive's space: its rank, its record, the first node, the nodes and
  *  the first triangle of the record, whether the world mirrors, whether the primitive is two-sided, the object its hits
  *  are told by, the word of the table where the cells of its instance begin for the world's directory (NO_INDEX
- *  for any other), whether its surface is masked, decided once here so that an opaque one never runs the any-hit test, and how its
- *  triangles deform (StDeform, sceneTraceDeformWgsl.ts: none but for a deformed placement's record). */
-struct StInstance{placement:u32,record:u32,firstNode:u32,nodes:u32,firstTriangle:u32,mirrored:bool,twoSided:bool,object:u32,cells:u32,masked:bool,deform:StDeform,}
+ *  for any other), and whether its surface is masked, decided once here so that an opaque one never runs the any-hit test. */
+struct StInstance{placement:u32,record:u32,firstNode:u32,nodes:u32,firstTriangle:u32,mirrored:bool,twoSided:bool,object:u32,cells:u32,masked:bool,}
 /** The trace in progress: its ray, whether it is done (a hit of an any-hit ray), whether it is
  *  complete — the answer to read once stTrace has returned —, and the steps spent. */
 var<private> stRay:StRay;
@@ -342,26 +341,21 @@ fn stScale(word:u32)->vec3f{
   pow2FromExponent(max(bitcast<i32>(word<<16u)>>24u,ST_MIN_EXPONENT)),
   pow2FromExponent(max(bitcast<i32>(word<<8u)>>24u,ST_MIN_EXPONENT)));
 }
-/** The node of rank rank in the file, of the instance inst — the corner and the exponents its pose gave it, where it has a posed mesh —, as far as its own box needs it: the first of its 80 bytes' five
+/** The node of rank rank in the file, as far as its own box needs it: the first of its 80 bytes' five
  *  vec4u (the corner and the exponents with the mask); the links, the metas and the boxes' bytes
  *  (stNodeOpen) are left zero. */
-fn stNodeHead(rank:u32,inst:StInstance)->StNode{
- var head:vec4u;
- if(inst.deform.nodes==NO_INDEX){head=stGeometry[rank*ST_NODE_VECS];}
- else{stSpend();head=stPosedVec(inst.deform.nodes+(rank-inst.firstNode)*ST_POSED_NODE);}
+fn stNodeHead(rank:u32)->StNode{return stNodeOf(stGeometry[rank*ST_NODE_VECS]);}
+/** The node whose first vec4u is head. */
+fn stNodeOf(head:vec4u)->StNode{
  let corner=bitcast<vec3f>(head.xyz);
  let scale=stScale(head.w);
  return StNode(corner,scale,(abs(corner)+scale*255.0)*2.4e-7,head.w>>24u,0u,0u,vec2u(0u),vec4u(0u),vec4u(0u),vec4u(0u));
 }
 /** The node nd of rank rank with the other four vec4u of its bytes (the links and the metas, the
- *  three groups of the boxes' bytes, the posed mesh's where the instance has one), laid in 16 bytes: what its children need. */
-fn stNodeOpen(nd:StNode,rank:u32,inst:StInstance)->StNode{
+ *  three groups of the boxes' bytes), laid in 16 bytes: what its children need. */
+fn stNodeOpen(nd:StNode,rank:u32)->StNode{
  let at=rank*ST_NODE_VECS;
  let links=stGeometry[at+1u];
- if(inst.deform.nodes!=NO_INDEX){
-  let own=inst.deform.nodes+(rank-inst.firstNode)*ST_POSED_NODE;
-  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stPosedVec(own+4u),stPosedVec(own+8u),stPosedVec(own+12u));
- }
  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stGeometry[at+2u],stGeometry[at+3u],stGeometry[at+4u]);
 }
 /** The grid the node's children are quantised on, its corner to 255 quanta, grown by the slack: a
@@ -434,18 +428,18 @@ const stTriangleWgsl = (
 ) => `/** The nearer of best and the triangle ti of the file against the ray in the instance's space, made ready for the walk
  *  (triangleRay): kept when nearer
  *  than the best hit, past the ray's tMin and not a front face the ray culls; its normal is the winding's, in the
- *  placement's space — of the triangle where the instance's pose puts it (stTrianglePoints); the weights of its second and third corners
- *  the test met it at are what the any-hit test
+ *  placement's space; the weights of its second and third corners the test met it at are what the any-hit test
  *  reads, divided for it alone, and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps, as sides divided at the trace's end. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
- if(inst.deform.nodes!=NO_INDEX){
-  stSpend();
-  if(stDone){return best;}
- }
- let corners=stTrianglePoints(ti,inst.firstTriangle,inst.deform);
- let a=corners.a;
- let b=corners.b;
- let c=corners.c;
+ // Three vec4u: the nine floats of the corners, then the cluster, the rank and a zero word.
+ let at=ti*ST_TRIANGLE_VECS;
+ let v0=stGeometry[stParams.triangleBase+at];
+ let v1=stGeometry[stParams.triangleBase+at+1u];
+ let v2=stGeometry[stParams.triangleBase+at+2u];
+ return stTriangleAt(inst,ray,ti,bitcast<vec3f>(v0.xyz),bitcast<vec3f>(vec3u(v0.w,v1.x,v1.y)),bitcast<vec3f>(vec3u(v1.z,v1.w,v2.x)),best);
+}
+/** stTriangle for the triangle ti whose corners are a, b and c: where the file has them, or where a pose puts them (stPosedTriangle). */
+fn stTriangleAt(inst:StInstance,ray:TriangleRay,ti:u32,a:vec3f,b:vec3f,c:vec3f,best:StHit)->StHit{
  let met=rayTriangleHit(ray,a,b,c,best.distance);
  let t=met.x;
  ${reach ? 'if(t>=best.distance){return best;}\n if(!stStep()){stReached=max(t,stRay.tMin);return best;}' : 'if(t>=best.distance||!stStep()){return best;}'}
@@ -465,12 +459,26 @@ fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  return StHit(t,inst.placement,inst.record,ti,inst.object,normal,select(vec2f(0.0),met.yz,(stRay.flags&ST_BARYCENTRIC)!=0u),met.w,front,inst.twoSided,true);
 }`
 
+/** What a walk reads its nodes by, and what it is told beside the instance: the file's, whose text no pose is named in, so that a scene that deforms
+ *  nothing pays none — a compare a node cost a scene of rigid bodies 0.3 ms an image. */
+const FILE_NODES = {
+  params: '',
+  load: 'var nd=stNodeHead(node);',
+  open: 'nd=stNodeOpen(nd,node);',
+}
+/** The posed mesh's, `deform` (`sceneTraceDeformWgsl.ts`). */
+const POSED_NODES = {
+  params: ',deform:StDeform',
+  load: 'var nd=stPosedHead(node-inst.firstNode,deform);',
+  open: 'nd=stPosedOpen(nd,node,node-inst.firstNode,deform);',
+}
+
 /** The wide traversal of one instance's nodes, `test` the line run on each leaf entry: the nearest hit under `limit`, ended at once by an any-hit ray. */
-function stInstanceWalk(name: string, test: string, visit: string) {
+function stInstanceWalk(name: string, test: string, visit: string, nodes = FILE_NODES) {
   return wideTraversal({
     name,
     from: 'stRay.tMin',
-    params: ',inst:StInstance',
+    params: `,inst:StInstance${nodes.params}`,
     returns: 'StHit',
     start:
       'var best=StHit(limit,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),1.0,false,false,false);',
@@ -482,8 +490,8 @@ function stInstanceWalk(name: string, test: string, visit: string) {
     children: 'ST_WIDTH',
     leaf: 'ST_LEAF_TRIANGLES',
     stack: BLAS_STACK,
-    load: 'var nd=stNodeHead(node,inst);',
-    open: 'nd=stNodeOpen(nd,node,inst);',
+    load: nodes.load,
+    open: nodes.open,
     visit,
     stop: 'if(stDone){break;}',
     test,
@@ -495,6 +503,15 @@ function stInstanceWalk(name: string, test: string, visit: string) {
 /** The walk of one primitive's structure, the engine's wide traversal. */
 const stBlasWgsl = (visit: string) =>
   stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', visit)
+
+/** The walk of a posed mesh, over its own nodes and triangles. */
+const stPosedBlasWgsl = (visit: string) =>
+  stInstanceWalk(
+    'stPosedBlas',
+    'best=stPosedTriangle(inst,deform,rayFrame,index,best);',
+    visit,
+    POSED_NODES,
+  )
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
@@ -512,7 +529,7 @@ fn stActor(dir:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit
  let flags=stTable[at+ST_RECORD_FLAGS];
  if(nodes==0u||stLeavesOut(dir.placement,record,flags)){return best;}
  // The actor's instance keeps the directory's placement, whose transform it is walked in; the any-hit test (stMaskKeeps) reads the actor's own material words, by the record's flag and the material rank it names.
- let inst=StInstance(dir.placement,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],dir.mirrored,(flags&ST_TWO_SIDED)!=0u,(cell&ST_OBJECT_MASK)-1u,NO_INDEX,stMasked(dir.placement,record,flags),stNoDeform());
+ let inst=StInstance(dir.placement,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],dir.mirrored,(flags&ST_TWO_SIDED)!=0u,(cell&ST_OBJECT_MASK)-1u,NO_INDEX,stMasked(dir.placement,record,flags));
  let hit=stBlas(origin,direction,best.distance,inst);
  if(hit.hit&&hit.distance<best.distance){return hit;}
  return best;
@@ -569,10 +586,11 @@ fn stEnterRecord(w:u32,record:u32,cells:u32,best:StHit)->StHit{
  var bound=Box(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX));
  if(deform.nodes!=NO_INDEX){bound=stPosedBox(deform,0u);}
  if(rayBoxFrom(bound.low,bound.high,entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
- let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags),deform);
+ let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags));
  // @cut triangles -> best keep: if(bitcast<f32>(inst.firstNode^inst.firstTriangle^inst.cells)+entry.origin.x+entry.direction.y<-1e30){stDone=true;}
  var hit:StHit;
  if(world){hit=stDirectory(entry.origin,entry.direction,best.distance,inst);}
+ else if(deform.nodes!=NO_INDEX){hit=stPosedBlas(entry.origin,entry.direction,best.distance,inst,deform);}
  else{hit=stBlas(entry.origin,entry.direction,best.distance,inst);}
  if(hit.hit&&hit.distance<best.distance){
   return hit;
@@ -727,6 +745,7 @@ export const sceneTraceWgsl = (group: number, first: number, reach = false, shor
       ...(reach ? [ST_REACHED] : []),
       stTriangleWgsl(reach),
       stBlasWgsl(visit),
+      stPosedBlasWgsl(visit),
       ST_ACTOR,
       stDirectoryWgsl(visit),
       ST_ENTER,

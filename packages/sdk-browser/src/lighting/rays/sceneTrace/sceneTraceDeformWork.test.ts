@@ -89,8 +89,8 @@ function hold(box: Box, low: number[], high = low) {
 type Child = { box: Box; offset: number; count: number; present: boolean }
 type Reads = {
   stDeformOf(placement: number, record: number): { nodes: number }
-  stNodeHead(rank: number, inst: object): object
-  stNodeOpen(node: object, rank: number, inst: object): { scale: number[] }
+  stPosedHead(rank: number, deform: object): object
+  stPosedOpen(node: object, file: number, rank: number, deform: object): { scale: number[] }
   stChild(node: object, slot: number, inst: object): Child
   stTrianglePoints(ti: number, first: number, deform: object): Record<'a' | 'b' | 'c', number[]>
 }
@@ -99,14 +99,14 @@ type Reads = {
 // least one rounded up; an axis written for another; the grid of twice the step.
 test('each child box of a posed node holds the posed triangles under it, no more than two steps of its grid past them', (t) => {
   const { reads } = cast(t, body(), bent(0.018), [0, 0, 4], [0, 0, -1])
-  const names = ['stDeformOf', 'stNodeHead', 'stNodeOpen', 'stChild', 'stTrianglePoints']
+  const names = ['stDeformOf', 'stPosedHead', 'stPosedOpen', 'stChild', 'stTrianglePoints']
   const run = shaderRun<Reads>(SCENE_TRACE_PROBE, names, { ...reads })
   const deform = run.stDeformOf(0, 0),
-    inst = { firstNode: 0, firstTriangle: 0, deform }
+    inst = { firstNode: 0, firstTriangle: 0 }
   let triangles = 0
   /** What lies under the node, exactly, the box it says of each child checked against it. */
   const under = (rank: number): Box => {
-    const node = run.stNodeOpen(run.stNodeHead(rank, inst), rank, inst),
+    const node = run.stPosedOpen(run.stPosedHead(rank, deform), rank, rank, deform),
       whole = empty()
     for (let slot = 0; slot < 8; slot++) {
       const { box, offset, count, present } = run.stChild(node, slot, inst)
