@@ -424,7 +424,9 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
   let reach=select(msdf.distances.y,farthest*100.0,farthest>handover);
   var fade=saturate(4.0*eye/msdf.distances.x-3.0);
   fade=max(fade,saturate((hit.distance-reach*0.7)/(reach*0.3)));
-  if(fade<reflectionEdgeNoise(g)){
+  // The draw stands still, shared between neighbours, on a layer whose rays nothing averages: it would glitter there.
+  let turn=select(0.0,f32(reflectionView.temporal.y),reflectionDone(REFLECTION_TEMPORAL));
+  if(fade<interleavedGradientNoise(vec2f(g)+vec2f(0.5),turn)){
    let surface=scMeshHit(traced.start+R*hit.distance,face,derived.instance,reflectionHitSpread(stored.cone)*hit.distance,MESH_IMPRINT_RADIUS,reflectionDone(REFLECTION_HI_RES_SURFACE),g);
    // A surface no imprint lights takes the light such a surface is taken to give (\`reflectionUncardedLight\`), never black.
    var lit=surface.radiance;
@@ -458,7 +460,7 @@ fn traceReflectionMeshes(@builtin(global_invocation_id) thread:vec3u,@builtin(nu
  * the gap and leaves the ray open — a mirror under a car showed the sky. A hit takes the light of its mesh's imprints at the point (`scMeshHit`, over the radius of the imprint
  * interpolation and the footprint of the ray's cone), fogged along the ray, with the sky light that leaks onto it, held to the ceiling of a ray; that light is a mover's where the hit
  * lies in the box a placement that moved stands in, grown by how far off its mesh the hit may stand (`reflectionMoverHolds`, `../../../lighting/reflections/moversWgsl.ts`; `msdfTraceDerived`'s `reach`): no lit image tells this stage the surface's motion. The hit fades out with the pixel's distance from the
- * camera (`viewEyeDistance`; a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise, turned each image so that the history averages the two answers, or under the middle of it where no history does (`reflectionEdgeNoise`): the fresh
+ * camera (`viewEyeDistance`; a quarter of the farthest a mesh is traced at, to the whole of it) and with its own distance (the last third of the reach it was looked for in); it answers where the fade is under the pixel's noise, turned each image (`ReflectionView.temporal.y`) where a history averages the two answers (`REFLECTION_TEMPORAL`): the fresh
  * grid is written whole and the ray's entry in the list of the rays missed is marked answered (`REFLECTION_MESH_ANSWERED`), which the scene stage leaves. A ray it does not answer goes on to the
  * scene stage from where this one left it: its entry holds the distance of the hit it faded out of, or the farthest a ray traces the meshes — never past it for a ray that met none in the band,
  * whose meshes it listed are the near ones alone. A pane's ray that came near no mesh (`reflectionPaneTrace`) keeps the distance the screen left it at.

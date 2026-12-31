@@ -256,7 +256,7 @@ test('the scatter fills the slices from the nearest pane of a column to the fart
 
 // Mutant: the noise of the image 0 at every image, a still scatter of the mesh and of the field's thick copy of it.
 test('in the last third of the reach a hit answers on some images and not on others, for the history to average', () => {
-  const answers = (averaged: boolean) =>
+  const answers = (averaged: boolean, texel = PIXEL) =>
     Array.from(
       { length: 8 },
       (_, turn) =>
@@ -265,7 +265,7 @@ test('in the last third of the reach a hit answers on some images and not on oth
           field: BAND,
           meets: 153,
           z: NEAR / 5,
-          texel: PIXEL,
+          texel,
           msdf: PERSPECTIVE,
           turn,
           averaged,
@@ -275,6 +275,9 @@ test('in the last third of the reach a hit answers on some images and not on oth
   assert.ok(turned.includes(0) && turned.includes(1), `${turned}`)
   // Mutant: the draw turns on a layer no history averages — the water's, its denoising off —, where it glitters.
   assert.equal(new Set(answers(false)).size, 1, 'one answer at every image')
+  // Mutant: one draw for the whole layer, a seam where the meshes end.
+  const beside = Array.from({ length: 8 }, (_, x) => answers(false, [PIXEL[0] + x, PIXEL[1]])[0])
+  assert.equal(new Set(beside).size, 2, `shared between neighbours: ${beside}`)
 })
 
 test('a pane farther than a mesh is traced at leaves its rays to the field', () => {
