@@ -57,8 +57,9 @@ const BLAS_STACK = RAY_TRACING_STACK
 /** The boxes of the trees a ray that asks it (`ST_SHORT_WALK`, in a program of `sceneTraceWgsl`'s `shortWalk`) tests, the placement tree's children and the primitives' nodes together: a pass waits for its
  *  slowest ray, and a ray that grazes a street walks the trees of every block along it, milliseconds on any machine. Past it the trace is incomplete: a nearer triangle may stay untested. */
 const ST_MOST_NODES = 512
-/** The nodes and the triangles of the primitives' trees a trace goes through at most (`stSpend`), counted together: forty times what the costliest
- *  ray of a crowd of thirty deformed bodies of 25 000 triangles takes (219), and little enough that a bad tree never costs the device. */
+/** The nodes and the triangles of the posed meshes a trace may go through whatever `params.maxIterations`, which lets it more where it is higher
+ *  (`stSpend`), counted together: forty times what the costliest ray of a crowd of thirty deformed bodies of 25 000 triangles takes (219), and
+ *  little enough that a pose that spoils a tree never costs the device. */
 const ST_MOST_WORK = 8192
 
 /** A cell's word in the table (`sceneTraceResources.ts`): the bit that says the cut draws the cell's actor, and under it
@@ -321,11 +322,13 @@ fn stLeavesOut(placement:u32,record:u32,flags:u32)->bool{
 const ST_REACHED = 'var<private> stReached:f32;'
 
 /** The reads of a node of the file, of a child's box and of the table's floats, and the step a triangle met costs. */
-const ST_NODE_READS = `/** A node of a primitive's tree visited, or a triangle tested, whether the ray meets it or not: past ST_MOST_WORK the trace is done and
- *  incomplete, whatever tree and whatever pose it walks, so that no ray holds the GPU. */
-fn stSpend(){
+const ST_NODE_READS = `/** A node of the posed mesh d visited, or a triangle of it tested, whether the ray meets it or not: past ST_MOST_WORK, or the setting where
+ *  it is higher, the trace is done and incomplete, so that no pose lets a ray hold the GPU. A mesh at rest counts none: its tree is
+ *  the file's, whatever moves. */
+fn stSpend(d:StDeform){
+ if(d.boxes==NO_INDEX){return;}
  stWork++;
- if(stWork>ST_MOST_WORK){stComplete=false;stDone=true;}
+ if(stWork>max(ST_MOST_WORK,stParams.maxIterations)){stComplete=false;stDone=true;}
 }
 /** A triangle met, a step of the trace: false, the trace done and incomplete, once the bound is spent. */
 fn stStep()->bool{
@@ -437,7 +440,7 @@ const stTriangleWgsl = (
  *  the test met it at are what the any-hit test
  *  reads, divided for it alone, and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps, as sides divided at the trace's end. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
- stSpend();
+ stSpend(inst.deform);
  if(stDone){return best;}
  let corners=stTrianglePoints(ti,inst.firstTriangle,inst.deform);
  let a=corners.a;
@@ -491,7 +494,11 @@ function stInstanceWalk(name: string, test: string, visit: string) {
 
 /** The walk of one primitive's structure, the engine's wide traversal. */
 const stBlasWgsl = (visit: string) =>
-  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', `stSpend();${visit}`)
+  stInstanceWalk(
+    'stBlas',
+    'best=stTriangle(inst,rayFrame,index,best);',
+    `stSpend(inst.deform);${visit}`,
+  )
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
@@ -679,8 +686,8 @@ ${placementTreeCast({
  * exponents and met by the slab test, the node's own box the grid its children are quantised on.
  * Every triangle the ray meets nearer than the best hit is a step of `params.maxIterations`, before
  * the ray's `tMin` and its culling and skipping flags judge it: the bound spent, the trace stops with the hit it holds and is
- * incomplete. Every node visited and every triangle tested counts too, whether the ray meets it or not: past `ST_MOST_WORK` the trace
- * stops the same way. The walks of a ray are bounded by their structures: the tree's boxes
+ * incomplete. Every node visited and every triangle tested of a posed mesh counts too, whether the ray meets it or not: past `ST_MOST_WORK`,
+ * or `params.maxIterations` where it is higher, the trace stops the same way. The walks of a ray are bounded by their structures: the tree's boxes
  * (`TREE_STEPS`) and the record's nodes, each visited once; a ray that asks a short walk (`ST_SHORT_WALK`) stops
  * the same way after `ST_MOST_NODES` boxes, whichever tree they are of. The stack of a structure's walk holds as many nodes as
  * the compiler lets any walk need (`RAY_TRACING_STACK`, `stack_need`: at a node the walk keeps the hit internal

@@ -70,13 +70,29 @@ test('a long skeleton bent whole costs a ray no more than a few times what it co
   assert.ok(posed.most <= 4 * rest.most, `${posed.most} nodes and triangles, ${rest.most} at rest`)
 })
 
-test('a ray that has gone through as many nodes and triangles as the bound stops, incomplete', (t) => {
+// Review of the bound: it stopped a ray whatever the setting, and a mesh that does not deform counted. Mutants, each red: the setting read no
+// more; a mesh at rest counted.
+test('a ray through a posed mesh stops at the bound, incomplete, or at the setting where it is higher', (t) => {
   const g = body(),
-    origin = [0, 0.93, 4],
-    direction = [0, 0, -1]
-  const whole = cast(t, g, undefined, origin, direction)
+    pose = bent(0),
+    shot = (bound?: object, posed: ReturnType<typeof bent> | undefined = pose) =>
+      cast(t, g, posed, [0, 0.93, 4], [0, 0, -1], { ...bound })
+  const whole = shot()
   assert.ok(whole.hit && whole.whole && whole.spent > 4)
-  const stopped = cast(t, g, undefined, origin, direction, { ST_MOST_WORK: 3 })
+  const stopped = shot({ ST_MOST_WORK: 3, maxIterations: 1 })
   assert.deepEqual([stopped.hit, stopped.whole], [false, false])
   assert.equal(stopped.spent, 3, 'no node opened and no triangle tested past it')
+  assert.equal(shot({ ST_MOST_WORK: 1, maxIterations: 4 }).spent, 4, 'the setting, higher')
+  const asked = shot({ ST_MOST_WORK: 3, maxIterations: whole.spent })
+  assert.deepEqual([asked.whole, asked.distance], [true, whole.distance], 'a setting high enough')
+})
+
+test('a ray through a mesh that does not deform counts none of its nodes and triangles', (t) => {
+  const rest = cast(t, body(), undefined, [0, 0.93, 4], [0, 0, -1])
+  const bound = { ST_MOST_WORK: 0, maxIterations: rest.spent - 1 }
+  const bounded = cast(t, body(), undefined, [0, 0.93, 4], [0, 0, -1], bound)
+  assert.deepEqual(
+    [bounded.whole, bounded.hit, bounded.distance, bounded.spent],
+    [true, true, rest.distance, rest.spent],
+  )
 })

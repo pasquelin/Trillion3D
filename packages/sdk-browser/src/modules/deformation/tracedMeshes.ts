@@ -1,4 +1,4 @@
-import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
+import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { RAY_TRACING_NODE_BYTES } from '../../../../sdk-core/src/contracts/rayTracingAbi.ts'
 import { startedComputeStagesOver } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -10,6 +10,7 @@ import {
   posedVertices,
   type PosedInto,
   type PosedMesh,
+  type PosedTree,
 } from '../../lighting/rays/sceneTrace/poseSource.ts'
 import { uniformSlots } from '../../session/memory/pools.ts'
 import {
@@ -61,39 +62,76 @@ export function depthsOf(nodes: Uint32Array) {
   return depths
 }
 
-/** What the pass runs for `posed`: the jobs, a workgroup's each, and the ranges of them each dispatch takes, the vertices of every mesh first,
- *  then the nodes of each depth, the deepest first; no range longer than `most` workgroups.
- *  @internal Read by tracedMeshes.test.ts. */
-export function tracedJobs(posed: readonly PosedMesh[], most: number) {
-  const jobs: number[] = [],
-    ranges: { first: number; count: number; vertices: boolean }[] = []
-  let first = 0
-  const add = (rank: number, from: number, end: number) => {
-    for (let at = from; at < end; at += WORKGROUP_THREADS)
-      jobs.push(rank, at, Math.min(end - at, WORKGROUP_THREADS), 0)
+/** The jobs of a tree, their placement left zero: those of its vertices, then those of each depth of its nodes, from the root's. */
+type TreeJobs = { readonly vertices: Uint32Array; readonly depths: readonly Uint32Array[] }
+const treeJobsHeld = new WeakMap<PosedTree, TreeJobs>()
+
+/** The jobs of the vertices or nodes from `from` to `end`, a workgroup's each. */
+function jobsBetween(from: number, end: number) {
+  const jobs = new Uint32Array(ceilDiv(end - from, WORKGROUP_THREADS) * TRACED_JOB_WORDS)
+  for (let at = from, w = 0; at < end; at += WORKGROUP_THREADS, w += TRACED_JOB_WORDS) {
+    jobs[w + 1] = at
+    jobs[w + 2] = Math.min(end - at, WORKGROUP_THREADS)
   }
-  const close = (vertices: boolean) => {
-    const end = jobs.length / TRACED_JOB_WORDS
-    for (; first < end; first += most)
-      ranges.push({ first, count: Math.min(end - first, most), vertices })
-    first = end
-  }
-  for (const { rank, tree } of posed) add(rank, 0, posedVertices(tree))
-  close(true)
-  const depths = posed.map(({ tree }) => depthsOf(tree.nodes))
-  for (let d = depths.reduce((most, own) => Math.max(most, own.length), 0) - 2; d >= 0; d--) {
-    posed.forEach(({ rank }, k) => {
-      if (d < depths[k].length - 1) add(rank, depths[k][d], depths[k][d + 1])
-    })
-    close(false)
-  }
-  return { jobs, ranges }
+  return jobs
 }
 
-/** The jobs of one scene trace, held over its table: what they were made for, their buffers, and the pass they were last run by. */
+function treeJobsOf(tree: PosedTree) {
+  let own = treeJobsHeld.get(tree)
+  if (own) return own
+  const depths = depthsOf(tree.nodes)
+  own = {
+    vertices: jobsBetween(0, posedVertices(tree)),
+    depths: depths.slice(1).map((end, d) => jobsBetween(depths[d], end)),
+  }
+  treeJobsHeld.set(tree, own)
+  return own
+}
+
+type JobRange = { readonly first: number; readonly count: number; readonly vertices: boolean }
+
+/** What the pass runs for `posed`: the jobs, a workgroup's each, laid in `room` where it holds them, their words, and the ranges of
+ *  them each dispatch takes, the vertices first, then the nodes of each depth, the deepest first; no range longer than `most`
+ *  workgroups. A tree's own are made once: a crowd whose movers change copies them.
+ *  @internal Read by tracedMeshes.test.ts. */
+export function tracedJobs(
+  posed: readonly PosedMesh[],
+  most: number,
+  room = new Uint32Array(0),
+): { jobs: Uint32Array<ArrayBuffer>; words: number; ranges: JobRange[] } {
+  const own = posed.map(({ tree }) => treeJobsOf(tree))
+  let words = 0,
+    deepest = 0
+  for (const { vertices, depths } of own) {
+    words += vertices.length
+    for (const depth of depths) words += depth.length
+    deepest = Math.max(deepest, depths.length)
+  }
+  const jobs = words > room.length ? new Uint32Array(nextPow2(words)) : room,
+    ranges: JobRange[] = []
+  let at = 0
+  const lay = (listOf: (own: TreeJobs) => Uint32Array | undefined, vertices: boolean) => {
+    let first = at / TRACED_JOB_WORDS
+    own.forEach((tree, k) => {
+      const list = listOf(tree)
+      if (!list) return
+      jobs.set(list, at)
+      for (const end = at + list.length; at < end; at += TRACED_JOB_WORDS) jobs[at] = posed[k].rank
+    })
+    for (const end = at / TRACED_JOB_WORDS; first < end; first += most)
+      ranges.push({ first, count: Math.min(end - first, most), vertices })
+  }
+  lay(({ vertices }) => vertices, true)
+  for (let d = deepest - 1; d >= 0; d--) lay(({ depths }) => depths[d], false)
+  return { jobs, words, ranges }
+}
+
+/** The jobs of one scene trace, held over its table: what they were laid for, their words, their buffers — made again only where they
+ *  are too small, so that a crowd whose movers change makes none —, and the pass they were last run by. */
 type HeldJobs = {
   posed: readonly PosedMesh[]
-  ranges: ReturnType<typeof tracedJobs>['ranges']
+  words: Uint32Array<ArrayBuffer>
+  ranges: readonly JobRange[]
   jobs: GPUBuffer
   slots: GPUBuffer
   group: GPUBindGroup
@@ -106,50 +144,64 @@ const JOBS_KEPT = 64
 const samePosed = (a: readonly PosedMesh[], b: readonly PosedMesh[]) =>
   a.length === b.length && a.every(({ rank, tree }, k) => rank === b[k].rank && tree === b[k].tree)
 
-/** The jobs of `posed` over the buffers of one trace, made at the pass `run`. */
-function jobsOf(
+/** The buffers of `bytes` bytes of jobs and `slotBytes` of dispatches over one trace's own, and their group. */
+function jobBuffers(
   device: GPUDevice,
-  posed: readonly PosedMesh[],
   { params, geometry, table }: PosedInto,
-  run: number,
-): HeldJobs {
-  const { jobs, ranges } = tracedJobs(posed, groupWidth(device.limits))
-  const words = new Uint32Array(jobs),
-    slot = uniformSlots(device.limits, Math.max(ranges.length, 1), 4)
-  const jobsBuffer = device.createBuffer({
+  bytes: number,
+  slotBytes: number,
+) {
+  const jobs = device.createBuffer({
     label: 'Trillion3D traced mesh jobs',
-    size: nextPow2(Math.max(words.byteLength, 16)),
+    size: nextPow2(Math.max(bytes, 16)),
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
-  device.queue.writeBuffer(jobsBuffer, 0, words)
-  const slots = uniformBuffer(device, 'Trillion3D traced mesh dispatches', slot.bytes)
-  const firsts = new Uint32Array(slot.bytes / 4)
-  ranges.forEach(({ first }, k) => (firsts[k * slot.strideWords] = first))
-  device.queue.writeBuffer(slots, 0, firsts)
-  const { layout } = kernels(device),
+  const slots = uniformBuffer(device, 'Trillion3D traced mesh dispatches', nextPow2(slotBytes)),
     at = TRACED_MESH_BINDING
   const group = device.createBindGroup({
-    layout,
+    layout: kernels(device).layout,
     entries: [
       { binding: at.params, resource: { buffer: params } },
       { binding: at.geometry, resource: { buffer: geometry } },
       { binding: at.table, resource: { buffer: table } },
-      { binding: at.jobs, resource: { buffer: jobsBuffer } },
+      { binding: at.jobs, resource: { buffer: jobs } },
       { binding: at.slot, resource: { buffer: slots, size: 16 } },
     ],
   })
-  return { posed, ranges, jobs: jobsBuffer, slots, group, run }
+  return { jobs, slots, group }
+}
+
+/** The jobs of `posed` over the buffers `into`, laid at the pass `run` in what `last` holds where that is large enough. As the poses
+ *  they follow, they are written once an image: a pose written is posed once (`posesWriter`). */
+function jobsOf(
+  device: GPUDevice,
+  posed: readonly PosedMesh[],
+  into: PosedInto,
+  run: number,
+  last?: HeldJobs,
+): HeldJobs {
+  const { jobs, words, ranges } = tracedJobs(posed, groupWidth(device.limits), last?.words)
+  const slot = uniformSlots(device.limits, Math.max(ranges.length, 1), 4)
+  const fits = last && last.jobs.size >= words * 4 && last.slots.size >= slot.bytes
+  const buffers = fits ? last : jobBuffers(device, into, words * 4, slot.bytes)
+  if (last && !fits) giveBack(device, last)
+  device.queue.writeBuffer(buffers.jobs, 0, jobs, 0, words)
+  const firsts = new Uint32Array(slot.bytes / 4)
+  ranges.forEach(({ first }, k) => (firsts[k * slot.strideWords] = first))
+  device.queue.writeBuffer(buffers.slots, 0, firsts)
+  const { slots, group } = buffers
+  return { posed, words: jobs, ranges, jobs: buffers.jobs, slots, group, run }
+}
+
+function giveBack(device: GPUDevice, { jobs, slots }: HeldJobs) {
+  retire(device, jobs)
+  retire(device, slots)
 }
 
 /** The pass over a device, its jobs kept a scene trace: a crowd that moves whole at each image makes them once. */
 export function createTracedMeshes(device: GPUDevice) {
   const held = new Map<GPUBuffer, HeldJobs>()
   let runs = 0
-  const drop = (table: GPUBuffer, { jobs, slots }: HeldJobs) => {
-    retire(device, jobs)
-    retire(device, slots)
-    held.delete(table)
-  }
   return {
     /** Whether the kernels run: their compile starts at the first ask, and their landing tells `gate`. */
     ready: (gate: LandingGate) => kernels(device).stages.swapped(gate),
@@ -158,12 +210,14 @@ export function createTracedMeshes(device: GPUDevice) {
       const { stages } = kernels(device)
       runs++
       let own = held.get(into.table)
-      if (!own || !samePosed(own.posed, posed)) {
-        if (own) drop(into.table, own)
-        held.set(into.table, (own = jobsOf(device, posed, into, runs)))
-      }
+      if (!own || !samePosed(own.posed, posed))
+        held.set(into.table, (own = jobsOf(device, posed, into, runs, own)))
       own.run = runs
-      for (const [table, jobs] of held) if (runs - jobs.run > JOBS_KEPT) drop(table, jobs)
+      for (const [table, jobs] of held)
+        if (runs - jobs.run > JOBS_KEPT) {
+          giveBack(device, jobs)
+          held.delete(table)
+        }
       const { stride } = uniformSlots(device.limits, 1, 4)
       const pass = encoder.beginComputePass({ label: TRACED_MESH_PASS })
       own.ranges.forEach(({ count, vertices }, k) => {
@@ -182,7 +236,8 @@ export function createTracedMeshes(device: GPUDevice) {
       return bytes
     },
     dispose() {
-      for (const [table, jobs] of held) drop(table, jobs)
+      for (const jobs of held.values()) giveBack(device, jobs)
+      held.clear()
     },
   }
 }

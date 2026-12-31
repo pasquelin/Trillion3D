@@ -84,7 +84,8 @@ What an image pays follows what moved, not the crowd:
 
 - a mesh is posed again only where its pose is another, or its place in the table: six floats a node
   and three a vertex, within the memory the poses have;
-- a ray visits at most `ST_MOST_WORK` nodes and triangles in all, whatever a pose does to a tree: past
+- a ray visits at most 8192 nodes and triangles of posed meshes, or `surfaceAtlasHardwareRayTracingMaxIterations`
+  where it is higher, whatever a pose does to a tree; a mesh that does not deform counts none: past
   it, it answers as a ray that cannot conclude does (`stComplete`);
 - a placement whose record no frame wrote since the last image is not read, and only the blocks of 64
   words that changed are uploaded (`lighting/rays/sceneTrace/keptPoses.ts`).
