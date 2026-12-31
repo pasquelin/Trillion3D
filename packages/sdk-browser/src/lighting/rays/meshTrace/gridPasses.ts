@@ -3,6 +3,7 @@ import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
 import type { MeshFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import {
+  computeSamplerEntry,
   computeUniformEntry,
   layoutsOf,
   namedEntries,
@@ -15,6 +16,7 @@ import { chainCompiled, pipelineLayoutOf } from '../../deferred/fullscreen.ts'
 import { programStarted, type LandingGate } from '../../deferred/compileLedger.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
@@ -86,6 +88,7 @@ const LAYOUTS = {
     params(),
     { binding: B.depth, visibility: COMPUTE, texture: { sampleType: 'depth' } },
     { binding: B.depth + 1, visibility: COMPUTE, texture: { sampleType: 'uint' } },
+    computeSamplerEntry(B.depth + 2, 'non-filtering'),
     write('scatterCount'),
   ],
   startOffsets: [
@@ -367,6 +370,7 @@ function groupsOf(
       group('paneDepths', named({ scatterCount: wholeBuffer(view.scatterCount) }), [
         { binding: B.depth, resource: panes.depth },
         { binding: B.depth + 1, resource: panes.flags },
+        { binding: B.depth + 2, resource: postSamplers(device).point },
       ]),
     startOffsets: group(
       'startOffsets',
