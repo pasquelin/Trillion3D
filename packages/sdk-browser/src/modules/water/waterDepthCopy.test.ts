@@ -8,7 +8,14 @@ import { destroyRetired, retire } from '../../gpu/core/frameRetire.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
 import { frameSizeOf, type FrameSize } from '../../frame/backend/state/renderScale.ts'
 import { fundFrameTargets } from '../../frame/prepare/targetFunding.ts'
-import { waterBytes } from './waterBytes.ts'
+import { DEFAULT_CACHED_BYTES } from '../../geometry/streaming/pageCache.ts'
+import type { ActiveGpuMemory } from '../../session/memory/activeMemory.ts'
+import { defaultGpuBudget, splitMemoryBudget } from '../../session/memory/memoryBudget.ts'
+import {
+  DEFAULT_GEOMETRY_POOL_BUDGET,
+  DEFAULT_TEXTURE_POOL_BUDGET,
+} from '../../../../sdk-core/src/contracts/poolBudgets.ts'
+import { waterBytes, waterUnmadeBytes } from './waterBytes.ts'
 import { openWaterFrame } from './passes/waterFrame.ts'
 import { waterViewOf, type WaterView } from './waterView.ts'
 
@@ -119,6 +126,44 @@ test("the pools' funding keeps the room of the copy of the scene's depth until a
     destroyRetired(rt.gpu.device!)
     assert.equal(gpuDeviceLedgerOf(rt.gpu.device)!.bytes, held)
     assert.equal(funded(), before, 'nor its end')
+  } finally {
+    await session.close()
+  }
+})
+
+test('the room kept for the copy takes nothing from the pools at the default total, and its own bytes at most from a smaller one', async () => {
+  const asked: ActiveGpuMemory[] = []
+  const session = waterSession({}, true, undefined, {
+    admitGpuMemory: (active) => {
+      asked.push({ ...active })
+      const { setup } = session.rt
+      return {
+        geometryPoolBytes: setup.geometryPool.budgetBytes,
+        texturePoolBytes: setup.texturePoolBudget,
+      }
+    },
+  })
+  try {
+    await session.backend.prepare()
+    await session.draw(3)
+    const { rt } = session,
+      room = waterUnmadeBytes(rt, gpuDeviceLedgerOf(rt.gpu.device)!.snapshot().byLabel)
+    assert.ok(room > 0, 'no image made the copy')
+    void fundFrameTargets(rt, frameSizeOf(rt, {} as FrameSize), 0, true)
+    const kept = asked.at(-1)!,
+      without = { ...kept, frameTargets: kept.frameTargets - room }
+    const split = (total: number, active: ActiveGpuMemory) =>
+      splitMemoryBudget(total, DEFAULT_CACHED_BYTES, undefined, active)
+    // The default total funds the frame, this copy in it, before the pools.
+    const { fixed, geometryPool, texturePool } = split(defaultGpuBudget(undefined, kept), kept)
+    assert.equal(geometryPool, DEFAULT_GEOMETRY_POOL_BUDGET)
+    assert.equal(texturePool, DEFAULT_TEXTURE_POOL_BUDGET)
+    // A total that leaves the two pools half of it.
+    const pools = (active: ActiveGpuMemory) => {
+      const pressed = split(fixed + DEFAULT_TEXTURE_POOL_BUDGET, active)
+      return pressed.geometryPool + pressed.texturePool
+    }
+    assert.equal(pools(without) - pools(kept), room)
   } finally {
     await session.close()
   }
