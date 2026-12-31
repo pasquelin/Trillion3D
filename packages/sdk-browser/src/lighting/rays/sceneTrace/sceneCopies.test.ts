@@ -40,7 +40,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { ensureSceneTrace, sceneTraceWords } from './sceneTraceResources.ts'
 import { SCENE_CULL_WORDS, SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
-import { CULLING, fileOf, testHold } from './sceneTraceTable.fixture.ts'
+import { blockWords, CULLING, fileOf, testHold } from './sceneTraceTable.fixture.ts'
 
 await families.modelCopies.load()
 
@@ -234,7 +234,7 @@ test('the copy words follow the placements’ materials once the session draws c
   // No copies drawn: no word of them; the parameters name none, as before a copy was drawn.
   assert.equal('copyWord' in SCENE_TRACE_PARAMS.at, false)
   const plain = ensureSceneTrace(undefined, device, file, 3, undefined, hold).sceneTrace!
-  assert.equal(sceneTraceWords(file, 3).table, 4 + 4 * PLACEMENT_WORDS)
+  assert.equal(sceneTraceWords(file, 3).table, 4 + 4 * PLACEMENT_WORDS + blockWords(1))
   // Copies drawn: the trace made again with five words a placement past the materials.
   const trace = ensureSceneTrace(plain, device, file, 3, undefined, hold, true).sceneTrace!
   assert.notEqual(trace, plain)
@@ -244,7 +244,7 @@ test('the copy words follow the placements’ materials once the session draws c
   const copyWord =
     params[P.materialWord]! +
     TRACED_MATERIAL_WORDS * (params[P.cellsWord]! - params[P.placementWord]!)
-  assert.equal(copyWord, 4 + 4 * PLACEMENT_WORDS, 'where `stCopyOf` finds them')
+  assert.equal(copyWord, 4 + 4 * PLACEMENT_WORDS + blockWords(1), 'where `stCopyOf` finds them')
   assert.equal(ensureSceneTrace(trace, device, file, 3, undefined, hold).sceneTrace, trace, 'kept')
   const moves: number[] = []
   const randoms = [0, 0.5, 0, 0]

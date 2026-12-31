@@ -43,6 +43,7 @@ function walk(nodes: TreeNode[]) {
       treeRoot: 0,
       placements: 64,
       worlds: 0,
+      blocks: 0,
     },
     doubleAsSingle: () => 0,
     treeWord: (n: number, word: number) => {

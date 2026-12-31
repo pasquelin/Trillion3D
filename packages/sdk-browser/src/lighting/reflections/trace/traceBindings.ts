@@ -490,6 +490,8 @@ export const hardwareHitLayout = oncePerDevice((device: GPUDevice) =>
       computeBufferEntry(B.pendingIn, 'read-only-storage'),
       computeBufferEntry(B.hits, 'storage'),
       computeBufferEntry(B.pendingOut, 'storage'),
+      // The movers' list, by which an answer about the sun is cast again where one stirred (`reflectionSunStirred`).
+      computeUniformEntry(B.movers),
     ],
   }),
 )
