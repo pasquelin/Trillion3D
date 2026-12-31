@@ -119,18 +119,12 @@ function createRootRanks() {
      *  the same at each call of a table), none is kept. */
     rank(roots: readonly TrackedRoot[], index: number, placed: boolean) {
       if (ranked(roots, index)) return
-      if (placed && grown(roots, index)) {
-        for (let at = rankedCount; at < roots.length; at++)
-          if (!ranks.has(roots[at])) ranks.set(roots[at], at)
-        rankedCount = roots.length
-        return
-      }
-      // Another list by its stand-ins alone (`joinedRoots.ts`) keeps the ranks of the cut's roots, where any was kept.
-      const before = rankedRoots?.deref(),
-        head =
-          placed && ranks.size && index === rankedIndex
-            ? sharedHead(before, rankedCount, roots)
-            : -1
+      // The list grown, or another by its stand-ins alone (`joinedRoots.ts`), keeps the ranks of its first roots, where any
+      // was kept.
+      const before = rankedRoots?.deref()
+      let head = -1
+      if (placed && ranks.size && index === rankedIndex)
+        head = grown(roots, index) ? rankedCount : sharedHead(before, rankedCount, roots)
       if (head < 0) ranks.clear()
       for (let at = head; at >= 0 && at < rankedCount; at++) ranks.delete(before![at])
       rankedRoots = new WeakRef(roots)
