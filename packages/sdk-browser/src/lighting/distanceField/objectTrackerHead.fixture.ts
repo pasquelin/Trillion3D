@@ -66,7 +66,7 @@ function resync(
     else {
       entry.root = same.root
       wanted.delete(key)
-      if (!updateObject(table, entry, at, same.rank, moving(same.rank), maxRadius))
+      if (!updateObject(table, entry, at, same.rank, moving(same.rank), maxRadius, roots))
         removeObject(table, at, roots)
     }
   }

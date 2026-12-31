@@ -1,7 +1,7 @@
 //! Keeping the mesh sound around a collapse: a triangle's quadric recomputed, a degenerate or
 //! repeated triangle removed, vertices equal in every float made one, a border edge's quadric
 //! recomputed, and the largest triangle kept aside for a simplification that would leave none.
-use super::{attributes, position, Backup, Simplifier, EDGE_WEIGHT, NONE, P};
+use super::{attributes, position, Backup, Simplifier, EDGE_WEIGHT, NONE};
 use crate::simplify::region::quadric::{self, EdgeQuadric};
 use trillion3d_math::geometry::triangle::{next_corner, prev_corner};
 
@@ -32,7 +32,9 @@ impl Simplifier {
         let material = self.materials[tri];
         let (v0, v1) = (self.indexes[edge], self.indexes[next_corner(edge)]);
         let (p0, p1) = (self.position(v0), self.position(v1));
-        let twin = (self.corner_hash.at(p1).iter().rev()).any(|&corner| {
+        // The corners at `p1`, read once: a twin among them, else a seam.
+        let at_p1 = self.corner_hash.at(p1);
+        let twin = at_p1.iter().any(|&corner| {
             let c = corner as usize;
             let (o0, o1) = (self.indexes[c], self.indexes[next_corner(c)]);
             v0 == o1 && v1 == o0 && material == self.materials[c / 3]
@@ -41,33 +43,12 @@ impl Simplifier {
             self.edge_valid[edge] = false;
             return;
         }
-        let seam = self.runs_back(p0, p1);
+        let seam = at_p1
+            .iter()
+            .any(|&corner| self.runs_back_from(corner, p0, p1));
         let weight = if seam { EDGE_WEIGHT * 0.5 } else { EDGE_WEIGHT };
         self.edge_quadrics[edge] = EdgeQuadric::new(quadric::wide(p0), quadric::wide(p1), weight);
         self.edge_valid[edge] = true;
-    }
-
-    /// The corner of triangle `tri` the collapse moves, 3 for none and 4 for more than one.
-    fn corner_moved(&self, tri: usize) -> usize {
-        let mut moved = 3;
-        for k in 0..3 {
-            if self.corner_flags[tri * 3 + k] & super::MERGE_MASK != 0 {
-                moved = if moved == 3 { k } else { 4 };
-            }
-        }
-        moved
-    }
-
-    /// The positions of triangle `tri`'s corners in winding order from the one corner the
-    /// collapse moves: that corner, the next, the last; none when it moves none or more than one.
-    pub fn moved_wedge(&self, tri: usize) -> Option<[P; 3]> {
-        let moved = self.corner_moved(tri);
-        if moved >= 3 {
-            return None;
-        }
-        let corner = tri * 3 + moved;
-        let corners = [corner, next_corner(corner), prev_corner(corner)];
-        Some(corners.map(|c| self.position(self.indexes[c])))
     }
 
     /// Removes triangle `tri`: its corners leave the lists and release their vertices, its piece

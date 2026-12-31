@@ -58,7 +58,7 @@ function fillSource(source: Source, entry: TrackedObject, drawScale: number, ins
   source.field = entry.field
   source.asset = entry.asset
   source.instance = entry.instance
-  source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark)
+  source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark, entry.emits)
   source.drawDistance = root.drawDistance
   source.drawScale = drawScale
   source.instanceDrawDistances = instances

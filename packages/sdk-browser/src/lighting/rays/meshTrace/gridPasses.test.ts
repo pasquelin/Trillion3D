@@ -104,6 +104,24 @@ test('cells that fill a binding leave the rays to the global field: no buffer th
   assert.equal(disposed, 1)
 })
 
+test('the entries the scatter was asked are copied one image in fifteen, and again once that image is submitted', async () => {
+  const made = grid()
+  const { gpu, device, held, inputs } = made
+  await encoded(made, device.createCommandEncoder())
+  const { view } = held
+  const image = async () => {
+    encodeMeshGrid(device, device.createCommandEncoder(), held, inputs())
+    view!.counts!.submitted()
+    await turns(2)
+  }
+  const copied = () => gpu.copies.filter(({ from }) => from === view!.scatterCount).length
+  assert.equal(copied(), 1, 'the first image')
+  for (let k = 0; k < 14; k++) await image()
+  assert.equal(copied(), 1)
+  await image()
+  assert.equal(copied(), 2)
+})
+
 test("a reference's grid orders its lists after the compaction, a play's has no such pass", async () => {
   const kernelsOf = async (ordered: boolean) => {
     const kit = grid()
