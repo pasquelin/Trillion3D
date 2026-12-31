@@ -290,6 +290,8 @@ fn reflectionPaneTrace(ray:MsdfRay,cell:u32,near:f32,firstMesh:u32,at:vec3f,grow
    var part=ray;
    part.maxTrace=most;
    if(coarse&&reflectionPaneEnters(data,ray,min(most,out.hit.distance))){
+    // Its surface is not the one the ray leaves: told at its whole width from the start, a wall thinner than its voxel is not stepped over.
+    part.initialMax=max(ray.initialMax,2.0*data.surfaceBias);
     out.hit=msdfTraceMesh(part,object,out.hit);
     continue;
    }

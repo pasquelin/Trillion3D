@@ -129,12 +129,13 @@ export const BAND = { fieldVoxel: 25 / 140, fieldSlope: 2 / 140 }
 /** No band: the field is not traced under the meshes. */
 export const NONE = { fieldVoxel: 0, fieldSlope: 0 }
 
-/** What the stage does with the ray `ray`: the reach it is traced to and where its trace begins (centimetres from its start), the cell its
- *  meshes are read from, what it writes in the fresh grid, its entry in the list of the rays missed after it, the reads it takes of the
+/** What the stage does with the ray `ray`: the reach it is traced to and where its trace begins (centimetres from its start), the largest distance
+ *  of a mesh's field each march is told it starts at (`widths`, volume units), the cell its meshes are read from, what it writes in the fresh grid, its entry in the list of the rays missed after it, the reads it takes of the
  *  meshes' fields, and for a pane's ray whether the first compaction lists it (`wanted`) and the rank, from 1, of the first mesh it goes near (`found`, `reflectionPaneWanted`). */
 export function meshRayRun(ray: MeshRay) {
   const reaches: number[] = []
   const begins: number[] = []
+  const widths: number[] = []
   const cells: number[] = []
   let fieldReads = 0
   // A pane's ray marches the surface of the meshes it came near of: the one it meets is a mesh of the cell.
@@ -186,12 +187,13 @@ export function meshRayRun(ray: MeshRay) {
       { distance: Math.min(traced.maxTrace, ray.meets), object: 0 }
     ),
     msdfTraceMesh: (
-      traced: { minTrace: number; maxTrace: number },
+      traced: { minTrace: number; maxTrace: number; initialMax: number },
       object: number,
       hit: { distance: number; object: number },
     ) => {
       reaches.push(traced.maxTrace)
       begins.push(traced.minTrace)
+      widths.push(traced.initialMax)
       const meets = boxes[object]?.meets ?? ray.meets
       return meets < Math.min(hit.distance, traced.maxTrace) ? { distance: meets, object } : hit
     },
@@ -217,6 +219,7 @@ export function meshRayRun(ray: MeshRay) {
     reach: reaches[0]!,
     begin: begins[0]!,
     begins,
+    widths,
     cell: cells[0]!,
     stores,
     entry: entries[0]!,
