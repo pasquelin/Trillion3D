@@ -46,6 +46,38 @@ const createLanding =
       if (!heads.at(cell)) session.admit(heads.land(cell, bytes))
     })
 
+/** The keeps of `heads`: a hold's, and a session's beside them. What a head brought leaves the catalogue
+ *  of the queue bound (`bound`) with its last keep; `left` is told each cell whose last hold went. */
+function createKeeps(
+  heads: WorldHeads,
+  bound: () => PageQueue | undefined,
+  left: (cell: number) => void,
+) {
+  /** Per cell, what lets each hold's keep of its head go. */
+  const keeps = new Map<number, (() => string[])[]>()
+  const forget = (gone: string[]) => void (gone.length && bound()?.forget(gone))
+  return {
+    /** Whether a hold keeps `cell`'s head, in or on its way. */
+    has: (cell: number) => keeps.has(cell),
+    /** A hold more keeps `cell`'s head. */
+    take: (cell: number) => appendTo(keeps, cell, heads.keep(cell)),
+    /** A hold of `cell` lets its head go. */
+    drop(cell: number) {
+      const own = keeps.get(cell)
+      forget(own?.pop()?.() ?? [])
+      if (!own || own.length) return
+      keeps.delete(cell)
+      left(cell)
+    },
+    /** `cell`'s head, in now, kept beside the holds till what this gives is called: a session draws
+     *  from its records past the last hold. */
+    keep(cell: number) {
+      const leave = heads.keep(cell)
+      return () => forget(leave())
+    },
+  }
+}
+
 /** The reads of `heads`, each cell's before its bundles are held, through the queue bound (`onBound`), whose
  *  catalogue lets go of what a head brought (`bound`):
  *  a read its session's close stopped is asked again of the next session's. A cell's holds are alike:
@@ -55,35 +87,22 @@ export function createHeadReads(
   onBound: OnBound,
   bound: () => PageQueue | undefined,
 ) {
-  /** Per cell, the holds that wait on its head, and what lets each hold's keep of it go; the cells kept
-   *  for the world's life; the sessions told each head that arrives. */
+  /** Per cell, the holds that wait on its head; the cells kept for the world's life; the sessions told
+   *  each head that arrives; the keeps of the holds. */
   const waiting = new Map<number, number>(),
-    keeps = new Map<number, (() => string[])[]>(),
     standing = new Set<number>(),
-    followers = createFollowers()
-  const forget = (gone: string[]) => void (gone.length && bound()?.forget(gone))
-  const drop = (cell: number) => {
-    const own = keeps.get(cell)
-    forget(own?.pop()?.() ?? [])
-    if (!own || own.length) return
-    keeps.delete(cell)
-    followers.left(cell)
-  }
+    followers = createFollowers(),
+    keeps = createKeeps(heads, bound, followers.left)
   const landed = createLanding(heads, onBound)
   return {
     follow: followers.follow,
     /** Whether a hold keeps `cell`'s head, in or on its way, or the world does. */
     wanted: (cell: number) => standing.has(cell) || keeps.has(cell),
-    /** `cell`'s head, in now, kept beside the holds till what this gives is called: a session draws
-     *  from its records past the last hold. */
-    keep(cell: number) {
-      const leave = heads.keep(cell)
-      return () => forget(leave())
-    },
+    keep: keeps.keep,
     /** `cell`'s head read as `asked` and taken by the session: whether its hold still stands. */
     async read(cell: number, asked: WorldHold) {
       countBy(waiting, cell, 1)
-      appendTo(keeps, cell, heads.keep(cell))
+      keeps.take(cell)
       asked.signal?.throwIfAborted()
       await landed(cell, asked)
       await followers.arrived(cell)
@@ -105,10 +124,10 @@ export function createHeadReads(
     letGo(cell: number) {
       if (!waiting.has(cell)) return false
       countBy(waiting, cell, -1)
-      drop(cell)
+      keeps.drop(cell)
       return true
     },
     /** A hold of `cell` whose head was in let go. */
-    left: drop,
+    left: keeps.drop,
   }
 }
