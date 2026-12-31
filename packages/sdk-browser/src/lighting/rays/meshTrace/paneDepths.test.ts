@@ -27,19 +27,23 @@ const depthOf = (x: number, y: number) =>
 test('each column of the grid is told its nearest and its farthest pane, the pixels past the view left out, the flags read four at once', () => {
   let flagsRead = 0
   const scatterCount = new Array<number>(1 + PANE_DEPTH_WORDS * COLUMNS[0] * COLUMNS[1]).fill(0)
-  const run = shaderRun(MESH_GRID_PANE_DEPTHS_WGSL, ['msdfPaneDepths'], {
-    msdf: { grid: [...COLUMNS, 1, Math.log2(SIDE)], view: [...VIEW, 0, 0] },
-    scatterCount,
-    paneFlags: 'flags',
-    paneDepth: 'depth',
-    panePoint: {},
-    textureDimensions: () => [...TEXTURE],
-    textureLoad: (texture: string, [x, y]: number[]) => {
-      if (texture === 'depth') return depthOf(x!, y!)
-      flagsRead++
-      return [covers(x!, y!) ? 1 : 0, 0, 0, 0]
+  const run = shaderRun<{ msdfPaneDepths: (column: number[], local: number[]) => void }>(
+    MESH_GRID_PANE_DEPTHS_WGSL,
+    ['msdfPaneDepths'],
+    {
+      msdf: { grid: [...COLUMNS, 1, Math.log2(SIDE)], view: [...VIEW, 0, 0] },
+      scatterCount,
+      paneFlags: 'flags',
+      paneDepth: 'depth',
+      panePoint: {},
+      textureDimensions: () => [...TEXTURE],
+      textureLoad: (texture: string, [x, y]: number[]) => {
+        if (texture === 'depth') return depthOf(x!, y!)
+        flagsRead++
+        return [covers(x!, y!) ? 1 : 0, 0, 0, 0]
+      },
     },
-  })
+  )
   for (let row = 0; row < COLUMNS[1]; row++)
     for (let column = 0; column < COLUMNS[0]; column++) {
       for (let k = 0; k < 64; k++) run.msdfPaneDepths([column, row, 0], [k % 8, k >> 3, 0])
