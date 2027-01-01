@@ -41,6 +41,10 @@ What a cell's field costs: 200 bytes of `distanceFields.bin`, and its bricks, wh
 their own, loaded one level of detail at a time. A cell too large for the engine to place costs
 nothing: it gets no field ([its radius](../distance-fields.md#distance-fields)).
 
+On a coast of 198 merged cells with a field, for example, the fields add 39.6 kB to
+`distanceFields.bin`. The bricks of these cells weigh 2.8 MB at the coarsest level, 15.8 MB at the
+middle one and 100.5 MB at the finest. The engine loads a finer level only where the image asks for it.
+
 On the GPU the bricks share the atlas of every field. It grows by 4 layers of bricks (33.5 MB at the
 default side) when it is full, up to the bound `meshFieldBrickAtlasDepth` sets. A layer pays none of
 it with `allowDistanceField: false`; its cells are then in no reflection once they are off the screen.
