@@ -180,12 +180,16 @@ export async function landing(pool: Pool, pass?: string) {
   throw new Error(`the water shown never landed${pass ? `, or ${pass} never ran` : ''}`)
 }
 
-/** Draws the pool, no water in it yet, until its image is held: the light's probes of a wide view on a busy card close in more images
+/** Draws `world` from `look` until its image is held: the light's probes of a wide view on a busy card close in more images
  *  than a proof waits (`frame`). */
-async function rested({ world }: Pool, waits = 8) {
+export async function rested(
+  world: Pool['world'],
+  look: Parameters<typeof frame>[1] = LOOK,
+  waits = 8,
+) {
   for (let wait = 1; ; wait++)
     try {
-      return await frame(world, LOOK)
+      return await frame(world, look)
     } catch (error) {
       if (wait === waits || !String(error).includes('never held')) throw error
       console.log(`wait ${wait}: ${String(error)}`)
@@ -205,7 +209,7 @@ export async function run({ size, rounds, warmup, images }: CostOptions) {
     pool = openPool(size)
   try {
     await pool.ready
-    await rested(pool)
+    await rested(pool.world)
     const time = await pool.world.diagnostic.time.open({ every: 1, drawStill: true })
     const taken: { round: number; name: Case; images: TimedImage[] }[] = []
     pool.show('whole')

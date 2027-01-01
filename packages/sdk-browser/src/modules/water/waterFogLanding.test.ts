@@ -6,7 +6,7 @@ import { validateSceneAtmosphere } from '../../../../sdk-core/src/scene/core/atm
 import { WATER_DEPTH_PASS, WATER_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { encodeSkyAndClouds, waterFogWaits } from '../../frame/render/encodeClouds.ts'
 import { noteFirstImage } from '../../lighting/deferred/compileLedger.ts'
-import { MEMBERS } from '../../frame/restGridScenes.fixture.ts'
+import { pond } from './waterSession.fixture.ts'
 import {
   FRONT,
   commandsUnder,
@@ -22,7 +22,7 @@ import { encodeColourCopy } from './passes/waterPassPhases.ts'
 
 /** Runs `use` over a view of the water under an atmosphere, warm, with the settings `settings`. */
 const underAir = (settings: object, use: (session: Session) => Promise<void>) =>
-  over([MEMBERS.water], FRONT, async (session) => {
+  over([pond], FRONT, async (session) => {
     const { rt, backend } = session
     rt.lights.store.setEnvironment({ exposure: 1, atmosphere: validateSceneAtmosphere(true) })
     write(session, settings)
@@ -105,7 +105,11 @@ test('the fog of the beds covers a whole copy, which a bent ray reads beyond the
   await underAir({}, async ({ rt }) => {
     const device = rt.gpu.device!
     const opened = openWaterFrame(rt, device, device.createCommandEncoder())!
-    const frame = { ...opened, fogCopy: waterFogCopy(rt, device), listed: true, prepass: true }
+    assert.equal(opened.tiled, true, 'an image that fogs the sky alone copies no scene')
+    const fogged = { ...opened, fogCopy: waterFogCopy(rt, device) }
+    // The scene kept on the tiles, then the fog of the sky laid on the image itself.
+    assert.deepEqual(copyDraws({ ...fogged, fogsBeds: false }), ['drawIndirect', 'drawIndirect'])
+    const frame = { ...fogged, tiled: false, listed: true, prepass: true }
     const whole = { ...frame, tiledCopy: false }
     assert.deepEqual(copyDraws({ ...whole, fogsBeds: true }), ['draw', 'draw'])
     assert.deepEqual(copyDraws({ ...whole, fogsBeds: false }), ['draw', 'drawIndirect'])
@@ -125,7 +129,8 @@ test('the setting that fogs the beds asks for their fog in an image that lays on
       const encoder = device.createCommandEncoder()
       encodeSkyAndClouds(rt, device, encoder, rt.run.gate.cam!, true)
       Object.assign(rt.gpu, { fogSphere: { plan: { count: 1 } } })
-      const { fogsBeds, fogCopy } = openWaterFrame(rt, device, encoder)!
+      const { fogsBeds, fogCopy, tiled } = openWaterFrame(rt, device, encoder)!
+      assert.equal(tiled, !asked, 'the fog of the beds is laid on a whole copy')
       return [fogsBeds, !!fogCopy]
     }
     assert.deepEqual(beds(true), [true, true])

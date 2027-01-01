@@ -38,6 +38,8 @@ export interface Shot {
   rough?: number
   /** The depth pyramid the image holds: the opaque scene's unless said, none, or one that holds the water too. */
   pyramid?: 'none' | 'water'
+  /** The water reads the scene where it was lit, its depth as it is, with no copy of it. */
+  tiled?: boolean
   /** The water's settings, their defaults unless said. */
   settings?: ThinWaterOptions
   reflection?: number

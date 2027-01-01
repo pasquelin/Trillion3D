@@ -43,6 +43,9 @@ export const WATER_FOG_COPY_ENTRY = 'fsWaterFogCopy'
  * - Where a surface lies there, the fog along the way from the eye to it, at the depth the copy holds, where the setting asks it
  *   (`water.fogs.y`, `thinWaterUnderwaterFogWhenCameraIsAboveWater`).
  *
+ * Where the scene is not copied (`water.filters.w`, `WaterFrame.tiled`), the fog of the sky is laid on the lit image itself, read as the copy
+ * is, and taken back where no water covers it (`encodeSkyFog`); never that of the surfaces, which the water may read beyond its tiles.
+ *
  * A pixel shown as it is and one that opts out of the fog are left.
  */
 const fogCopyText = `
@@ -83,7 +86,8 @@ fn skyBehindWater(full:vec2f,flag:u32,eye:vec3f)->vec4f{
 @fragment fn ${WATER_FOG_COPY_ENTRY}(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let coord=vec2i(pixel.xy);
  let linear=textureLoad(sceneLinear,coord,0).r;
- let bare=linear>=1e29;
+ // The scene's own depth where no copy of it is made: 0 where no surface is.
+ let bare=select(linear>=1e29,linear<=0.0,water.filters.w!=0u);
  if(select(water.fogs.y,water.fogs.x,bare)==0.0||view.viewport.z!=0.0){discard;}
  let factor=ceil(f32(textureDimensions(words).x)/f32(textureDimensions(sceneLinear).x));
  let full=min((pixel.xy+0.5)*factor,view.viewport.xy)-0.5;

@@ -12,7 +12,7 @@ import { gatedDevice } from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { landUntil } from '../../../lighting/deferred/swapIn.fixture.ts'
 import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
-import { encodeTileList } from './waterPassPhases.ts'
+import { encodeTileList } from './waterDepthPhases.ts'
 import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
 import { passSlot } from './waterCode.ts'
 import { litBlendPipelines } from '../../../blend/draw.ts'
@@ -34,6 +34,8 @@ const waterRt = (waveOps: boolean, items = 1, lit = { programs: [] }) =>
     vis: { blendPipelines: { water: { programs: [] }, lit: () => ({ water: lit }) } },
     blendState: { waterItems: Array.from({ length: items }, () => ({})) },
     context: { thinWaterWaveOps: waveOps },
+    // No pass of it reads the vectors: the water's patch of them is asked by none.
+    ...{ gpu: {}, bounce: { wanted: false } },
   }) as unknown as WebgpuPagesRuntime
 
 test('the subgroup tile list is started ahead where the scene holds water and its setting asks it, never by the held preparation', async () => {
@@ -66,8 +68,17 @@ test('a frame lists the tiles with the plain list while the subgroup one compile
   const encoder = gpu.device.createCommandEncoder()
   const set = pipelinesSetIn<GPUComputePipeline>(encoder)
   const buffer = gpu.device.createBuffer({ size: 64, usage: 0x88 })
+  const rt = {
+    blendState: { waterItems: [] },
+    gpu: { targetSize: [16, 16] },
+    run: {
+      gate: {
+        cam: { viewProjection: Float64Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) },
+      },
+    },
+  }
   const frame = {
-    encoder,
+    ...{ rt, encoder },
     stages,
     settings: { thinWaterWaveOps: true },
     listed: true,

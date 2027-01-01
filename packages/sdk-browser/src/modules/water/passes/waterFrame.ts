@@ -9,18 +9,13 @@ import { waterShadeLanded } from './waterProgramSet.ts'
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { shadowsCode, type ForwardFieldSun } from '../../shadows/engine.ts'
 import { waterExclusionsOf } from '../waterExclusions.ts'
-import { waterSceneGroups, writeWaterParams } from './waterGroups.ts'
+import { writeWaterParams } from './waterGroups.ts'
+import { waterSceneGroups } from './waterSceneGroups.ts'
+import { waterViewOf } from '../waterView.ts'
 import { waterPlaced } from './waterPlaced.ts'
-import {
-  waterFieldAsked,
-  waterKeepsSun,
-  waterProjectionAsked,
-  waterTargetsOf,
-  waterWanted,
-  type WaterSettings,
-  type WaterTargets,
-} from '../waterTargets.ts'
-import { waterShown } from '../waterShown.ts'
+import { waterFieldAsked, waterKeepsSun, waterProjectionAsked, waterWanted } from '../waterAsked.ts'
+import { waterTargetsOf, type WaterSettings, type WaterTargets } from '../waterTargets.ts'
+import { waterFitsTiles, waterShown } from '../waterShown.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
 
@@ -82,26 +77,36 @@ export interface WaterFrame {
   fieldSun: ForwardFieldSun | undefined
   /** The tiles that hold water are listed, for the colour copy, the composite or the sun's shadow. */
   listed: boolean
-  /** The colour copy and the composite are drawn over the listed tiles alone. */
+  /** The water's passes touch the tiles that hold water alone, and those about them (`drawsOverTiles`): the scene is read where it was
+   *  lit, and what is written on it is laid on the tiles. The scene is copied nowhere. */
+  tiled: boolean
+  /** The colour copy, where the scene is copied, and the composite are drawn over the listed tiles alone. */
   tiledCopy: boolean
   tiledComposite: boolean
 }
 
+/** Whether the water's passes touch its tiles alone (`WaterFrame.tiled`): the settings and the water's share of the view let them (`waterFitsTiles`), and nothing is laid
+ *  on a whole copy of the scene for the water to refract: neither a fog over the surfaces (`fogs`, `waterFogsOf`; that of the sky is
+ *  laid without one, `encodeSkyFog`) nor the clouds of a camera that may cross the surface (`encodeCloudsBehindWater`). */
+const drawsOverTiles = (rt: WebgpuPagesRuntime, fogs: ArrayLike<number>) =>
+  !fogs[1] && waterViewOf(rt).intersection !== 'possibly' && waterFitsTiles(rt)
+
 /** Which passes run over the tiles that hold water, listed from the water's depth (before the shading with the
- *  depth pass, after it without); `copyable` whether the colour copy may be tiled, `composited` whether the composite is drawn,
+ *  depth pass, after it without); `tiled` whether they all do, `copyable` whether the colour copy may be tiled, `composited` whether the composite is drawn,
  *  `shadowed` whether the sun's shadow is projected over them. */
 function tilingOf(
   settings: WaterSettings,
-  prepass: boolean,
+  tiled: boolean,
   copyable: boolean,
   composited: boolean,
   shadowed: boolean,
 ) {
-  const copiesTiled = settings.thinWaterTiledSceneColorCopy && copyable
+  const { thinWaterDepthPrepass: prepass, thinWaterTiledSceneColorCopy: asked } = settings,
+    copiesTiled = !tiled && prepass && asked && copyable
   const compositeTiled = settings.thinWaterTiledComposite && composited
   // Without the depth pass the list is made once the water is shaded: the colour copy before it cannot use it.
-  const listed = shadowed || compositeTiled || (prepass && copiesTiled)
-  return { listed, tiledCopy: listed && prepass && copiesTiled, tiledComposite: compositeTiled }
+  const listed = tiled || shadowed || compositeTiled || copiesTiled
+  return { tiled, listed, tiledCopy: copiesTiled, tiledComposite: compositeTiled }
 }
 
 /** The forward sun's shadows on the water of the image, refilled at each image (`writeWaterSun`). */
@@ -127,6 +132,7 @@ function writeWaterSun(
   settings: WaterSettings,
   pipelines: WaterPipelines,
   fogs: ReturnType<typeof waterFogsOf>,
+  tiled: boolean,
 ) {
   // Asked beside the shadow's own programs, so that they compile together.
   const landed = waterKeepsSun(rt) && waterShadeLanded(device, pipelines, rt.run.gate, true, false)
@@ -160,7 +166,7 @@ function writeWaterSun(
     layer: fieldSunLayer >= 0 ? fieldSunLayer : sunLayer,
     projected: sunLayer >= 0,
   }
-  writeWaterParams(rt, device, targets, settings, separated, sun, fogs, waterSun.placed)
+  writeWaterParams(rt, device, targets, settings, separated, sun, fogs, waterSun.placed, tiled)
 }
 
 /** The targets a view beside the main one drew water in, for as long as the view lives: let go, it leaves them to the main one. */
@@ -230,9 +236,9 @@ function waterFrameOf(
   if (targets.besideMain) drawnBeside.set(rt.gpu, targets)
   // The settings of the image, one reading.
   const settings = targets.watch.read(rt.context)
-  const prepass = settings.thinWaterDepthPrepass
   const fogs = waterFogsOf(rt, settings)
-  writeWaterSun(rt, device, targets, settings, pipelines, fogs)
+  const tiled = drawsOverTiles(rt, fogs)
+  writeWaterSun(rt, device, targets, settings, pipelines, fogs, tiled)
   const { separated, sunLayer, fieldSunLayer, fieldSun, placed } = waterSun
   const [width, height] = rt.gpu.targetSize
   // Its programs are asked with the water's own, whether a fog shows or not.
@@ -240,11 +246,12 @@ function waterFrameOf(
   const reflects = settings.thinWaterReflection !== 'disabled'
   const tiling = tilingOf(
     settings,
-    prepass,
+    tiled,
     !!targets.mask && targets.factor === 1,
     reflects || separated,
     sunLayer >= 0 || fieldSunLayer >= 0,
   )
+  const scene = waterSceneGroups(device, targets, hdrView, depthView, tiled, rt.run.frame)
   return {
     rt,
     device,
@@ -253,10 +260,10 @@ function waterFrameOf(
     depthView,
     depthTexture,
     pipelines,
-    exclusions: pipelines.exclusion ? waterExclusionsOf(rt, device, targets) : undefined,
+    exclusions: pipelines.exclusion ? waterExclusionsOf(rt, device, targets, scene) : undefined,
     targets,
     stages: waterScenePipelines(device),
-    scene: waterSceneGroups(device, targets, hdrView, depthView),
+    scene,
     settings,
     fogCopy: fogs[0] || fogs[1] ? fogCopy : undefined,
     fogsBeds: fogs[1] !== 0,
@@ -266,7 +273,7 @@ function waterFrameOf(
     height,
     copyWidth: ceilDiv(width, targets.factor),
     copyHeight: ceilDiv(height, targets.factor),
-    prepass,
+    prepass: settings.thinWaterDepthPrepass,
     reflects,
     separated,
     sunLayer,
