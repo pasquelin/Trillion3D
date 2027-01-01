@@ -34,7 +34,7 @@ import {
   type RipplePlaces,
   type Ripples,
 } from './ripplePlan.ts'
-import { waterWanted } from '../waterTargets.ts'
+import { waterWanted } from '../waterAsked.ts'
 import { drawnFrustum } from '../waterShown.ts'
 import { waterOrFloorShown } from '../caustics/floorShown.ts'
 import { frontRipplesLayout, waterRipplesLayout, waterRipplesOn } from './ripplesLent.ts'

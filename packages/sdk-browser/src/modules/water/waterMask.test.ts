@@ -32,7 +32,14 @@ function shareAt(x: number, y: number, flat: boolean, ranges: object) {
       waterMaskShader(),
       ['fsWaterMask'],
       {
-        water: { ...water, distanceRange: OFF, fresnelRange: OFF, depthRange: OFF, ...ranges },
+        water: {
+          ...water,
+          distanceRange: OFF,
+          fresnelRange: OFF,
+          depthRange: OFF,
+          filters: [0, 0, 0, 0],
+          ...ranges,
+        },
         ...{ waterDepthTexture: depth, opaqueDepth: {}, sceneLinear },
         dpdxFine: () => [1, 0, 0],
         dpdyFine: () => [0, 0, 1],
