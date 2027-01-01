@@ -22,6 +22,8 @@ import { appendTo } from '../../../../math/src/sequence/counts.ts'
 export interface HlodDraws {
   /** Whether the actor of HLOD cell `cell` of instance `instance` draws at the last cut. */
   draws(instance: number, cell: number): boolean
+  /** Moves whenever an answer of `draws` does (`WorldCells.drawRevision`); none asks every stand-in's again at each `join`. */
+  readonly drawRevision?: number
 }
 
 /** An HLOD actor's root among the cut's roots. */
@@ -124,6 +126,7 @@ export function createHlodObjects(fields: readonly MeshField[]) {
     source: readonly TrackedRoot[] | undefined
   let length = -1,
     rootsAt = -1,
+    drawsAt: number | undefined,
     head: JoinedHead = { length: 0 },
     cut: HlodDraws | undefined
   /** Every actor root whose cell has a field, its stand-ins, and whether each is drawn as `joined` holds them. */
@@ -131,13 +134,9 @@ export function createHlodObjects(fields: readonly MeshField[]) {
     standIns: ReturnType<typeof standIn>[] = []
   let placed = new Uint8Array(0)
   /** Whether the stand-ins still stand for `roots`: the same list, as long, naming the same roots
-   *  at its ranks (`index`), its world roots the same, the same world cells. */
+   *  at its ranks (`index`), the same world cells. */
   const standing = (roots: readonly TrackedRoot[], world: HlodDraws, index: number) =>
-    roots === source &&
-    roots.length === length &&
-    index === rootsAt &&
-    world === cut &&
-    worlds.every(({ root, rank }) => roots[rank] === root)
+    roots === source && roots.length === length && index === rootsAt && world === cut
   return {
     movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
@@ -165,7 +164,8 @@ export function createHlodObjects(fields: readonly MeshField[]) {
         )
         standIns = standInsOf(worlds, cells)
         placed = new Uint8Array(standIns.length)
-      }
+      } else if (drawsAt !== undefined && world.drawRevision === drawsAt) return joined
+      drawsAt = world.drawRevision
       for (let at = 0; at < standIns.length; at++) {
         const drawn = Number(world.draws(standIns[at].instance, standIns[at].field.mesh))
         if (placed[at] === drawn) continue
