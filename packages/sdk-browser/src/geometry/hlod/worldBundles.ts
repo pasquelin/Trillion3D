@@ -251,18 +251,26 @@ function createBundleReads(names: Names, counts: BundleCounts) {
 }
 
 /** The bytes read through the queue bound (`onBound`) for a reader of its own. */
-const bytesThrough = (names: Names, onBound: ReturnType<typeof createBundleReads>['onBound']) => ({
+const bytesThrough = (
+  names: Names,
+  onBound: ReturnType<typeof createBundleReads>['onBound'],
+  arrivals: ReturnType<typeof createHeadReads> | undefined,
+) => ({
   /** The file `page` names — the world's DAG —, read whole through the queue bound on `signal`
    *  (`readWhole`). */
   file: (page: StreamPage, signal?: AbortSignal) =>
     onBound(signal, (session) => readWhole(session, page, signal ?? session.signal)),
   /** The bytes of bundle `bundle`, read through the queue bound on `signal` at `priority` — one
    *  read with a hold's on its way, served from the cache once it is pinned —: an actor's rows,
-   *  which its cell holds with its root pages (`hlodRows.ts`). */
-  bytesOf: (bundle: number, signal?: AbortSignal, priority = PRIORITY_VISIBLE) =>
-    onBound(signal, (session) =>
+   *  which its cell holds with its root pages (`hlodRows.ts`). Its cell's head, which that hold
+   *  keeps, comes first: it alone says where the bundle lies. */
+  async bytesOf(bundle: number, signal?: AbortSignal, priority = PRIORITY_VISIBLE) {
+    await arrivals?.landedOf(bundle, { signal, priority })
+    signal?.throwIfAborted()
+    return onBound(signal, (session) =>
       session.readBytes(names.read(bundle), signal ?? session.signal, priority),
-    ),
+    )
+  },
 })
 
 /** What a session asks of the heads `arrivals` reads. */
@@ -314,7 +322,7 @@ export function createWorldBundles(table: WorldRoots, url: string, heads?: World
       arrivals?.left(cell)
     },
     ...headsThrough(arrivals),
-    ...bytesThrough(names, onBound),
+    ...bytesThrough(names, onBound, arrivals),
     /** The bundles the cells hold now, ascending, those refused for good left out. */
     held: () => [...held.keys()].filter(counts.followed).sort((a, b) => a - b),
     /** Tells `watcher` what becomes of each bundle the cells hold from now on, those held already

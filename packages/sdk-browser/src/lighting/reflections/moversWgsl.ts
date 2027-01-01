@@ -26,6 +26,7 @@ export const REFLECTION_MOVERS_WGSL = wgslBlock(
   'REFLECTION_MOVERS_WGSL',
   [moverListRead(B.movers), reflectionBindingsWgsl(REFLECTION_GROUP), segmentBoxSpan],
   `fn reflectionMoversListed()->bool{return (reflectionView.temporal.w&16u)!=0u;}
+fn reflectionMoversMissed()->bool{return (reflectionView.temporal.w&32u)!=0u;}
 fn reflectionMoverHolds(H:vec3f,reach:f32)->bool{
  if(!reflectionMoversListed()){return false;}
  let held=moverList.held.x;

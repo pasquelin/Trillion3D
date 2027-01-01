@@ -467,8 +467,9 @@ fn spSampledDiffuse(picked:SpPicked,N:vec3f,sphere:bool)->vec3f{
 
 /**
  * THE DIFFUSE LIGHT OF A PIXEL INTEGRATED NUMERICALLY (`spNumericalDiffuse`), the slow reference of the integral methods: the radiance of the probes `picked` at every texel of the
- * octahedron, in the finest level of their filtered radiance (inside its border), weighed by the cosine of its direction with the normal — the hemisphere's texels alone, all of them for a pixel with backface
- * diffuse light —, the sum normalised to two pi over the texels counted. The caller puts it under the occlusion (`distantLightRescale`).
+ * octahedron, in the finest level of their filtered radiance (inside its border), weighed by the cosine of its direction with the normal and by the solid angle of the
+ * equal-area map's texel, four pi over their count: a white furnace never reads over pi, whatever the texels the hemisphere's edge crosses. A pixel with backface diffuse
+ * light takes half of it. The caller puts it under the occlusion (`distantLightRescale`).
  */
 const numericalDiffuseWgsl = (mips: number) =>
   wgslBlock(
@@ -479,24 +480,22 @@ const numericalDiffuseWgsl = (mips: number) =>
  let side=res+2u*SP_MIP_BORDER;
  var places=picked.atlas;
  var sum=vec3f(0.0);
- var counted=0u;
  for(var y=0u;y<res;y++){
   for(var x=0u;x<res;x++){
    let d=equalAreaDecode((vec2f(f32(x),f32(y))+vec2f(0.5))/f32(res));
    let cosine=dot(d,s.N);
-   if(cosine>0.0||s.backface){
+   if(cosine>0.0){
     var radiance=vec3f(0.0);
     for(var corner=0u;corner<4u;corner++){
      if(picked.weights[corner]>0.0){
       radiance+=textureLoad(probeGather,vec2i(places[corner]*side+vec2u(x,y)+vec2u(SP_MIP_BORDER)),0).rgb*picked.weights[corner];
      }
     }
-    sum+=radiance*saturate(cosine);
-    counted++;
+    sum+=radiance*cosine;
    }
   }
  }
- return select(vec3f(0.0),sum*TWO_PI/f32(counted),counted>0u);
+ return sum*select(2.0*TWO_PI,TWO_PI,s.backface)/f32(res*res);
 }`,
   )
 

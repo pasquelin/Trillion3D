@@ -40,9 +40,11 @@ const MESH_TRACE_STAGES = [
 /** What each session's channel was told of the meshes' fields trace: each reason once. */
 const said = new WeakMap<object, Set<string>>()
 
-/** Tells the session once why the meshes' fields are not traced where they were asked (`why`): the rays then march the global field alone. */
-function sayMeshTraceRefused(
+/** Tells the session once, by its diagnostic `code`, what the meshes' fields trace lacks: they are not traced where they were asked and
+ *  the rays march the global field alone (`mesh-trace-refused`), or some are missing from their cells (`mesh-trace-short`). */
+function sayMeshTrace(
   rt: Pick<WebgpuPagesRuntime, 'diag'>,
+  code: string,
   why: string,
   details: Record<string, unknown> = {},
 ) {
@@ -50,7 +52,7 @@ function sayMeshTraceRefused(
   if (!known) said.set(rt.diag, (known = new Set()))
   if (known.has(why)) return
   known.add(why)
-  rt.diag.engineDiagnostic('mesh-trace-refused', why, { kind: 'warning', ...details })
+  rt.diag.engineDiagnostic(code, why, { kind: 'warning', ...details })
 }
 
 /** The settings of the meshes' fields trace of the view (`meshFieldTrace*`, on by default). */
@@ -66,8 +68,9 @@ export function meshTraceSettingsOf(
     if (!settings[stage] || granted >= wanted) continue
     settings[stage] = false
     if (settings.enabled)
-      sayMeshTraceRefused(
+      sayMeshTrace(
         rt,
+        'mesh-trace-refused',
         `The meshes' fields trace of the ${name} binds ${wanted} storage buffers in a compute stage and the device grants ${granted}: their rays march the global field alone`,
         { stage, wanted, granted },
       )
@@ -225,9 +228,14 @@ export function meshStageOf(
   const lists = encodeMeshGrid(device, encoder, state.grid, inputs)
   if (!lists) {
     if (state.grid.why)
-      sayMeshTraceRefused(rt, `${state.grid.why}: the rays march the global field alone`)
+      sayMeshTrace(
+        rt,
+        'mesh-trace-refused',
+        `${state.grid.why}: the rays march the global field alone`,
+      )
     return undefined
   }
+  if (state.grid.short) sayMeshTrace(rt, 'mesh-trace-short', state.grid.short)
   const { next } = state.identity
   next[0] = objects.generation
   next[1] = lists.params
