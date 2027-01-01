@@ -100,6 +100,8 @@ while its cell is visible and the cell it stands for is not.
   counted in readiness. A moving object's row hangs where its cell row does (world roots 40): under
   that core node, composed with it as any row under a moved parent: it moves as the node does, its
   motion vectors those of any composed row; its cell shown, its own row draws and the actor's not.
+  In a world of version 41 the rows are read once the cell's head is in: it alone says where they lie.
+  Rows that cannot be read or decoded are said in the console, once a session.
 - A switch drawing an actor whose layer asks a warm-up (every builder's but `instanced`'s) waits
   `hlodWarmupFrames` frames (`frame/prepare/hlodWarm.ts`), counted once a frame (main view's image);
   meanwhile the actor asks its geometry (pages of its first 16 bundles past root page) and its
