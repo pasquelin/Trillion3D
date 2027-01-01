@@ -11,7 +11,7 @@ export type CubeCaptureSettings = Omit<SceneCubeCapture, 'id' | 'matrix'>
 /** A fog sphere's settings (`SceneFogSphere`) but its name and its place, which its node gives. */
 export type FogSphereSettings = Omit<SceneFogSphere, 'id' | 'matrix'>
 /** A density volume's settings (`SceneDensityVolume`) but its name and its place, which its node gives. */
-export type DensityVolumeSettings = Omit<SceneDensityVolume, 'id' | 'matrix' | 'cache'> & {
+export interface DensityVolumeSettings extends Omit<SceneDensityVolume, 'id' | 'matrix' | 'cache'> {
   /** The loaded model whose file's nodes `source` and the graph name, where several models of the
    *  scene bring volumes: the first of them that cites one at that node, by default. */
   model?: Object3D

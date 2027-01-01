@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { FileVolumes, FollowedVolumes, SparseVolumesReader } from './file/engine.ts'
+import type { FileVolumes, FollowedVolumes, SparseVolumesReader } from './file/sparseVolumeLoad.ts'
 import type { SceneState } from './liveShadingState.ts'
 import { readSparse } from './sparseFiles.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'

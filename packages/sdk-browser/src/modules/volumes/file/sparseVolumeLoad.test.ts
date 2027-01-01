@@ -5,7 +5,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { unmetered } from '../../../geometry/cluster/byteMeter.ts'
-import { joinedVolumes } from '../sparseFiles.ts'
+import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import type { SceneState } from '../liveShadingState.ts'
+import { readSparse } from '../sparseFiles.ts'
 import { sparseVolumesReader, type SparseVolumesReader } from './sparseVolumeLoad.ts'
 import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
@@ -70,11 +72,13 @@ test('a read let go while it downloads is aborted, and the read asked after it i
   assert.equal(signals[1].aborted, false)
 })
 
-/** The volumes of every file `reader` follows, all read. */
+/** The volumes a scene holds of the files `reader` follows, all read. */
 async function joined(reader: SparseVolumesReader) {
-  const files = reader.files()
-  const read = files.map(async (file) => [file, await file.read()] as const)
-  return joinedVolumes(files, new Map(await Promise.all(read)))
+  const scene = { uploads: new Map(), landed: new Map() } as unknown as SceneState
+  const rt = { run: { gate: { resourcesChanged() {} } } } as unknown as WebgpuPagesRuntime
+  readSparse(rt, scene, reader)
+  await stepUntil(() => scene.landed.size === reader.files().length, 200, turns, 1)
+  return scene.sparse!
 }
 
 /** The manifest of a cache whose volumes file, of `bytes`, holds the volume node `node` cites. */
