@@ -22,6 +22,7 @@ import { viewPassBytes, viewTargetBytes } from '../backend/state/gpu.ts'
 import { cutLedgerBytes } from '../../geometry/dag/cut/cutBuffers.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
 import { taaWanted } from '../backend/state/gpu.ts'
+import { waterUnmadeBytes } from '../../modules/water/engine.ts'
 import { replacesStages } from '../../diagnostic/experiments/gpuVariant.ts'
 
 /** Admit proposed targets before makeTargets creates any resource. Pool floors use
@@ -157,9 +158,11 @@ export function fundFrameTargets(
     (setup.texturePools?.pool.allocatedBytes ?? 0) +
     sourceBytes
   const unaccounted = (ledger?.bytes ?? separatelyHeld) - separatelyHeld
+  // What the targets in place are told with and no image made yet is in no ledger: its room is kept. New targets ask it in `bytes`.
+  const unmade = ledger ? waterUnmadeBytes(rt, ledger.byLabel) : 0
   const pools = admit({
     frameTargets: current
-      ? Math.max(0, unaccounted + gpu.targetBytes)
+      ? Math.max(0, unaccounted + gpu.targetBytes) + unmade
       : bytes + made + Math.max(0, unaccounted),
     frameShare: frameShareBytes(rt),
     shadowPool,

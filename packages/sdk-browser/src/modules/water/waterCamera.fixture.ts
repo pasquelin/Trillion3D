@@ -43,6 +43,7 @@ export function waterWords(
   factor: number,
   options: ThinWaterOptions = {},
   strands?: readonly number[],
+  tiled = false,
 ) {
   viewProj.set(camera.viewProjection)
   const copy = size.map((side) => ceilDiv(side, factor)),
@@ -55,6 +56,7 @@ export function waterWords(
   const rt = {
     run: { gate: { cam: camera } },
     views: { active: {} },
+    blendState: { waterItems: [] },
     vis: {},
     gpu: { targetSize: size, displaySize: size, hair: strands && { depthRect: strands } },
   }
@@ -75,6 +77,7 @@ export function waterWords(
     sun,
     [0, 0, 0, 1],
     0,
+    tiled,
   )
   const word = (from: number, count = 4) => [...paramWords.subarray(from, from + count)]
   const water = {
@@ -88,6 +91,7 @@ export function waterWords(
     strands: word(WATER_AT.strands),
     tiles: [0, 0, ...size],
     modes: [0, 0, 0, factor],
+    filters: [...targets.paramInts.subarray(WATER_AT.filters, WATER_AT.filters + 4)],
   }
   return { water, copy }
 }

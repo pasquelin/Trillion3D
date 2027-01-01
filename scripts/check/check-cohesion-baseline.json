@@ -403,7 +403,7 @@
   },
   {
     "function": "packages/sdk-browser/src/post/taa/surfaceVelocityWgsl.ts::surfaceVelocityShader",
-    "lines": 83,
+    "lines": 78,
     "complexity": 2,
     "reason": "A shader assembled in one piece: the velocity stage's entries in one program text (the surface's own motion, then the thin water's, the strands' and the grass's blades' written over it), sharing the vectors' target, the depth and the motion's functions they all read; a piece apart would only cut one program's text in two."
   }

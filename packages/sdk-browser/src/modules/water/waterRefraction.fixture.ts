@@ -33,7 +33,7 @@ export function seen(shot: Shot) {
     camera = waterCamera(shot.pitch, display, shot.flat, shot.eye),
     at = shot.at ?? [0.5, 0.5]
   const size = display.map((side) => side * scale) as [number, number]
-  const { water, copy } = waterWords(camera, size, factor, shot.settings),
+  const { water, copy } = waterWords(camera, size, factor, shot.settings, undefined, shot.tiled),
     { depthRow, scene } = water
   // The ray of the image's place `uv`, and where it meets the height `y`.
   const { world, projection, eye } = camera
@@ -175,11 +175,25 @@ export function seen(shot: Shot) {
         })
       }
       places.push(uv)
-      if (shot.hidden && places.length > 1) return Array(4).fill(depthOf(P) - 1)
-      return texels.map((texel) => depthAt(texel[0]!, placeOfTexel(texel)))
+      for (const [column, row] of texels)
+        inView &&= column! >= 0 && row! >= 0 && column! < copy[0]! && row! < copy[1]!
+      const depths =
+        shot.hidden && places.length > 1
+          ? Array<number>(4).fill(depthOf(P) - 1)
+          : texels.map((texel) => depthAt(texel[0]!, placeOfTexel(texel)))
+      return shot.tiled ? depths.map((d, i) => rawDepth(d, placeOfTexel(texels[i]!))) : depths
     },
   })
-  let blocks = 0
+  let blocks = 0,
+    inView = true
+  /** The device's depth, in single precision as the scene holds it, of the depth `far` along the view at the place `uv` of the image. */
+  const rawDepth = (far: number, uv: Vec) => {
+    if (far >= 1e30) return 0
+    const { from, by } = rayOf(uv)
+    return Math.fround(
+      deviceDepth(along(from, by, (far - depthOf(from)) / dot(depthRow.slice(0, 3), by))),
+    )
+  }
   /** The device's depth of the cell `cell` of the pyramid's level `level`, the nearest its pixels show. */
   const nearestIn = (cell: Vec, level: number): number => {
     const [x, y] = cell.map((c, i) => Math.min(c, Math.ceil(size[i]! / 2 ** level) - 1)) as [
@@ -229,6 +243,8 @@ export function seen(shot: Shot) {
   const to = along(meets(read, -depth), P, -1)
   return {
     ...{ got: pixels(read), want: pixels(want), path: out.depth, length: length * 100 },
+    /** Every texel read lies in the view. */
+    inView,
     ...{ read, reads: places.length, whole, blocks, light: out.luminance[0]! },
     /** The index the bed is seen through, 0 where it is not most of what is shown; the texel read alone, and how far off it lies. */
     ...{ bend: out.seen.bend, place: out.seen.place },

@@ -42,7 +42,7 @@ import {
   wantedAhead,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { cacheReadOf, type CacheRead } from './cache.ts'
-import { volumeRests } from './rest.ts'
+import { cellsHeld, cellsRead, volumeRests } from './rest.ts'
 import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
 
 /** Asks the volume's kernels of the device off the frame once the scene's surfaces could read it: the frames are drawn without it while they compile. */
@@ -201,7 +201,9 @@ function publish(
   held.known = true
   held.previous.set(image.viewProjection)
   held.previousEye.set(image.eye)
-  held.frames = kept ? held.frames + 1 : 1
+  // Cells that came in begin their own history.
+  held.frames = kept && cellsHeld(held) ? held.frames + 1 : 1
+  held.past.set(held.window)
   held.horizon = v.translucentBounceTemporalReprojection
     ? historyImages(v.translucentBounceTemporalHistoryWeight)
     : 1
@@ -324,6 +326,7 @@ export function encodeTranslucentBounce(
   const triangles = trianglesStageOf(rt, device, held, v, coneFormat, light)
   const history = settleHistory(rt, held, grid, v, cam, cached, shared, !!triangles)
   const image = imageOf(rt, cam, history, triangles?.rays)
+  cellsRead(held.window, rt, v, grid)
   writeGiFrame(device, held, grid, v, image, READ)
   const pass = encoder.beginComputePass(PASS)
   encodeGiPasses(device, pass, held, kernels, grid, v, held.inputs, group, triangles)

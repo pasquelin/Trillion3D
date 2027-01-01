@@ -15,7 +15,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { notDrawn } from '../../placement/hidden.ts'
 import type { DeclaredSurface } from '../../visibility/passes/shadeCensus.ts'
 import { waterRuns } from './waterRuns.ts'
-import { waterWanted } from './waterTargets.ts'
+import { waterWanted } from './waterAsked.ts'
 
 export { causticsStandIn } from './caustics/causticsStandIn.ts'
 export { causticsReadWgsl, type CausticReadBindings } from './caustics/causticsReadWgsl.ts'
@@ -27,7 +27,7 @@ export {
 } from './ripples/ripplesLent.ts'
 export { RIPPLE_GROUP } from './ripples/layout.ts'
 export { RIPPLE_FRONT_WGSL } from './ripples/ripplesWgsl.ts'
-export { waterBytes } from './waterBytes.ts'
+export { waterBytes, waterUnmadeBytes } from './waterBytes.ts'
 export { programAsks, withWaterBody } from './waterBodyLane.ts'
 export {
   WATER_EXCLUSION_WGSL,
@@ -39,18 +39,18 @@ export {
   waterExclusionVolumes,
   waterTableGroup,
 } from './waterExclusions.ts'
-export { WATER_GROUP, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
+export { WATER_AT, WATER_GROUP, WATER_PARAMS_WORDS, WATER_SPECULAR_FORMAT } from './waterLayout.ts'
 export { createWaterPipelines, type WaterPipelines } from './waterPipelines.ts'
 export { waterFrontOf, waterTraces } from './waterReflection.ts'
 export {
-  disposeWaterTargets,
   waterFieldAsked,
   waterKeepsSun,
   waterProjectionAsked,
+  waterTileVelocityWanted,
   waterWanted,
-  type WaterTargets,
-} from './waterTargets.ts'
-export { onlyWater, onlyWaterFar, onlyWaterUnseen, waterShown } from './waterShown.ts'
+} from './waterAsked.ts'
+export { disposeWaterTargets, type WaterTargets } from './waterTargets.ts'
+export { onlyWater, onlyWaterFar, onlyWaterUnseen, waterRect, waterShown } from './waterShown.ts'
 export { waterViewOf } from './waterView.ts'
 
 /** Whether a mesh the scene declares, not cut yet, is water. */

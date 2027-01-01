@@ -26,6 +26,8 @@ const BED_SPREAD = [0.05, 0.1] as const
  * finite so that a weight of zero kills the sky's. `uv` is a fraction of the view, which takes the corner of
  * the copy's texture (`water.scene`); the mask, at the image's own size, is read at the same place of it. The weights given are taken by each texel's share of the refraction
  * (the mask's), `found` whether they were all zero before.
+ * Where the scene is read with no copy of it (`water.filters.w`), the texels are the scene's own, its depth made linear as the copy's is
+ * (`waterFourDepths`): the same four texels, the same numbers.
  * `waterBehindColor` reads the colour of the same texels by the same weights.
  * `waterNearest` gives the weights that read it at the nearest of them alone, `place` how far right and down of `uv` that texel lies, in texels, where the read
  * keeps that texel, the weights given elsewhere, dimmed by the share of the refraction the four let through. Between four texels an edge of the bed shows twice, a texel apart: the copy and the water's pixel share the
@@ -54,10 +56,27 @@ struct WaterBehind{depth:f32,weights:vec4f,found:bool,}
 const WATER_GATHER=0.5/256.0;
 // Where the four texels about \`uv\` are gathered.
 fn waterGatherAt(uv:vec2f)->vec2f{return (uv*water.scene.xy+WATER_GATHER)*water.scene.zw;}
-// The depths of the four texels about \`uv\`.
-fn waterDepths(uv:vec2f)->vec4f{
- return min(textureGather(0,waterDepth,waterPoint,waterGatherAt(uv)),vec4f(WATER_FAR));
+// The four depths a gather about \`texel\` read, linear: those of the copy are, those of the scene's own depth (\`water.filters.w\`) are made so
+// at the centres of their texels, by what makes the copy.
+fn waterFourDepths(texel:vec2f,read:vec4f)->vec4f{
+ if(water.filters.w==0u){return min(read,vec4f(WATER_FAR));}
+ let first=floor(texel-0.5)+0.5;
+ let size=vec2f(water.tiles.zw);
+ return vec4f(
+  waterLinearDepth(first+vec2f(0.0,1.0),size,read.x),
+  waterLinearDepth(first+vec2f(1.0,1.0),size,read.y),
+  waterLinearDepth(first+vec2f(1.0,0.0),size,read.z),
+  waterLinearDepth(first,size,read.w));
 }
+// Whether the scene hides the water's fragment at \`position\`: where the water is drawn over a depth that holds the scene's on its tiles
+// alone (\`water.filters.w\`), the depth test does not say it elsewhere.
+fn waterHidden(position:vec4f)->bool{
+ return water.filters.w!=0u&&position.z<textureLoad(waterDepth,vec2i(position.xy),0).r;
+}
+// The depths of the four texels gathered at \`at\`, a place of the texture (\`waterGatherAt\`).
+fn waterDepthsAt(at:vec2f)->vec4f{return waterFourDepths(at/water.scene.zw,textureGather(0,waterDepth,waterPoint,at));}
+// The depths of the four texels about \`uv\`.
+fn waterDepths(uv:vec2f)->vec4f{return waterDepthsAt(waterGatherAt(uv));}
 fn waterBehind(uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{return waterWeighed(waterDepths(uv),uv,surfaceDepth,slope);}
 // The same of the depths \`d4\` already read there.
 fn waterWeighed(d4:vec4f,uv:vec2f,surfaceDepth:f32,slope:f32)->WaterBehind{

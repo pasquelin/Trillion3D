@@ -11,6 +11,8 @@ import { waterFogCopyShader, WATER_SKY_TILE_ENTRY } from './passes/waterFogCopyW
 const ACROSS = 40,
   TILES = [ACROSS, 2, ACROSS * SIDE, 2 * SIDE]
 type At = [number, number]
+/** The first of the tiles that may hold water: the marks run from there. */
+const FIRST: At = [30, 1]
 
 /** The mask of the tiles once \`csWaterMark\` ran over \`tile\`, the scene's depth and the water's at its pixels from \`behind\` and \`water\`. */
 function marked(tile: At, behind: (x: number, y: number) => number, water: number) {
@@ -21,7 +23,7 @@ function marked(tile: At, behind: (x: number, y: number) => number, water: numbe
     csWaterMark: (id: number[], group: number[], lane: number) => void
   }>(waterTileKernels(false), ['csWaterMark'], {
     ...{ tileMask, waterDepthTexture, opaqueDepth: {}, tileHolds: 9 },
-    water: { tiles: TILES },
+    water: { tiles: TILES, filters: [0, 0, 0, 0], marked: [...FIRST, ACROSS, 2] },
     textureLoad: (of: object, [x, y]: At) => {
       const depth = behind(x % SIDE, y % SIDE)
       return of === waterDepthTexture ? Math.max(water, depth) : depth
@@ -35,8 +37,12 @@ function marked(tile: At, behind: (x: number, y: number) => number, water: numbe
   })
   const thread = (lane: number) =>
     csWaterMark(
-      [tile[0] * SIDE + (lane % SIDE), tile[1] * SIDE + Math.floor(lane / SIDE), 0],
-      [...tile, 0],
+      [
+        (tile[0] - FIRST[0]) * SIDE + (lane % SIDE),
+        (tile[1] - FIRST[1]) * SIDE + Math.floor(lane / SIDE),
+        0,
+      ],
+      [tile[0] - FIRST[0], tile[1] - FIRST[1], 0],
       lane,
     )
   others = () => {
