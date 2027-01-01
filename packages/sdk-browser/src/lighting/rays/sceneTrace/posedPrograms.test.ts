@@ -92,12 +92,12 @@ test('the first mesh that deforms is met at rest until every pass has its posed 
   }
   let frame = 0
   const image = (wanted: SceneMaskPrograms) => {
-    hold.settle(wanted, ++frame, undefined, NO_GATE)
+    const settled = hold.settle(wanted, ++frame, undefined, NO_GATE)
     const held = (['a', 'b'] as const).map(
       (name) => hold.use(name, '', passes[name], isReady)?.programs,
     )
     assert.equal(held[0], held[1], 'one set for every pass of an image')
-    assert.equal(hold.posed, !!held[0]?.posed, 'poses are admitted when the kernels read them')
+    assert.equal(settled, held[0], 'what the image admits its poses by is what its kernels are')
     return held[0]
   }
   for (let n = 0; n < 3; n++) assert.equal(image(rest), rest)

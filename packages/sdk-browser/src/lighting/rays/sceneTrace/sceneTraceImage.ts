@@ -48,6 +48,21 @@ export function tracedProgramsOf(rt: TracedScene, file: RayTracing) {
     : programs
 }
 
+/** The holds whose set meets the poses, as last settled (`settleTracedPrograms`): the image's trace holds poses only then. */
+const posedHolds = new WeakSet<MaskHold>()
+
+/** Settles `maskHold` for the image on the set `rt`'s rays are wanted to cut by over `file` (`tracedProgramsOf`), before the kernels ask it. */
+export function settleTracedPrograms(
+  maskHold: MaskHold,
+  rt: WebgpuPagesRuntime,
+  file: RayTracing,
+  report: Parameters<MaskHold['settle']>[2],
+) {
+  const held = maskHold.settle(tracedProgramsOf(rt, file), rt.run.frame, report, rt.run.gate)
+  if (held.posed) posedHolds.add(maskHold)
+  else posedHolds.delete(maskHold)
+}
+
 /** What says, on `rt`'s diagnostics, a pass whose kernels failed to compile for the graph masks a hold settled on (`MaskHold.settle`). */
 export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
   rt.diag.engineDiagnostic('scene-mask-hold', 'A pass failed to compile for the graph masks', {
@@ -77,7 +92,7 @@ export function imageSceneTrace(
   const roots = rt.layout.selectionRoots
   // Asked whatever the hold, so that the pass that poses the meshes compiles beside the rays' programs; met at rest until those name the poses.
   const admitted = admittedPoses(rt, held, device, file),
-    poses = maskHold.posed ? admitted : undefined
+    poses = posedHolds.has(maskHold) ? admitted : undefined
   const made = ensureSceneTrace(
     held,
     device,

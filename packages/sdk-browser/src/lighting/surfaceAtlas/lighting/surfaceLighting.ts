@@ -41,7 +41,7 @@ import {
   cullTracedPlacements,
   imageSceneTrace,
   maskHoldReport,
-  tracedProgramsOf,
+  settleTracedPrograms,
 } from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
@@ -649,11 +649,10 @@ function tracedNeeds(
   // The programs compile off the frame, only those of what is traced, each feature on its own: until a feature's are ready its
   // rays are the distance field's. The kernels are made over the held set of graph programs (`sceneMaskHold.ts`), which a join of the graph
   // replaces only when every pass that casts rays has its kernels ready for the new one.
-  const wanted = tracedProgramsOf(rt, file)
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
   state.holdReport ??= maskHoldReport(rt)
-  maskHold.settle(wanted, rt.run.frame, state.holdReport, rt.run.gate)
+  settleTracedPrograms(maskHold, rt, file, state.holdReport)
   const traced = {
     shadows: shadowsFit
       ? heldKernels(maskHold, 'surface shadows', format, shadowKernelsMaker(device, format))

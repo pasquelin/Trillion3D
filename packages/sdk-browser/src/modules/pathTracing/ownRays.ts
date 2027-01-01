@@ -14,7 +14,7 @@ import {
   cullTracedPlacements,
   imageSceneTrace,
   maskHoldReport,
-  tracedProgramsOf,
+  settleTracedPrograms,
 } from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
 import type { SceneTrace } from '../../lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { sceneRaysOver } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
@@ -66,7 +66,7 @@ export function pathTracingRays(
   if (!file || !cut) return undefined
   const own = ownOf(rt)
   resolveSurfaceAtlasSettings(rt.context, viewProbeSettingsOf(rt).level, own.settings)
-  own.maskHold.settle(tracedProgramsOf(rt, file), rt.run.frame, own.report, rt.run.gate)
+  settleTracedPrograms(own.maskHold, rt, file, own.report)
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
   const { sceneTrace, why } = imageSceneTrace(
