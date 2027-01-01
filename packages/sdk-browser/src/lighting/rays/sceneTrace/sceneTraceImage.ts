@@ -39,7 +39,8 @@ type TracedScene = Pick<WebgpuPagesRuntime, 'layout'> & {
 }
 
 /** The set of programs `rt`'s rays are wanted to cut by over `file` (`sceneMaskProgramsOf`), which meets the poses while the scene places a mesh that
- *  deforms (`posedRanks`): the table keeps the deformation of a mesh the scene let go, whose poses no ray meets. */
+ *  deforms (`posedRanks`): the table keeps the deformation of a mesh the scene let go, whose poses no ray meets.
+ *  @internal Read by posedPrograms.test.ts. */
 export function tracedProgramsOf(rt: TracedScene, file: RayTracing) {
   const programs = sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
     { deformation } = rt.vis

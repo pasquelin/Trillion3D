@@ -45,7 +45,6 @@ const posedHeld = new WeakMap<SessionDeformation, PosedHeld>()
  * (`SessionDeformation.recordRanks`) or a bank's track (`tracks.playing`) —, increasing. None let go for good (`ClusterRoot.left`) nor
  * parked by a class move (`ClusterRoot.retired`), nor whose tree the rays leave out (`leftOutOf`). Read again only once the roots grew, left, were
  * compacted, or the records, the banked roots or the trees left out changed: no image walks the cut's roots for them.
- * @internal Read by sceneTraceImagePoses.test.ts.
  */
 export function posedRanks(
   rt: Pick<WebgpuPagesRuntime, 'layout'>,
