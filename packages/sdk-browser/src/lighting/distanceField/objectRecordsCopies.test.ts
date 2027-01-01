@@ -108,3 +108,15 @@ test('the tracker names a copy that fades by its whole copy’s centre in the wo
   assert.deepEqual([...tracker.takeUpload()], [rankOf(still)])
   assert.deepEqual(Array.from(tracker.sourceOf(rankOf(still)).cullCentre!), [8, 1, 0])
 })
+
+test('another share of a voxel the surfaces are told off by writes every record again, once', () => {
+  const tracker = createObjectTracker(new Map([[0, [unitField]]]), atlas)
+  tracker.surfaceShare(0.25)
+  tracker.sync([rootAt(4), rootAt(8)], () => false, 0, 1e9)
+  assert.deepEqual([...tracker.takeUpload()], [0, 1])
+  tracker.surfaceShare(0.25)
+  assert.deepEqual([...tracker.takeUpload()], [], 'the share they were written at: nothing')
+  tracker.surfaceShare(0.5)
+  assert.deepEqual([...tracker.takeUpload()], [0, 1], 'still meshes too')
+  assert.deepEqual([...tracker.takeUpload()], [])
+})

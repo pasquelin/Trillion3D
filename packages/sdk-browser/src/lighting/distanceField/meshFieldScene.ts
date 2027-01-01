@@ -128,6 +128,15 @@ function beginAgain(device: GPUDevice, scene: SceneParts) {
   Object.assign(scene, scene.empty())
 }
 
+/** Writes the placements' records that changed, their surface `share` of a voxel wide, and says how many were. */
+function writeRecords({ tracker, objects }: SceneParts, share: number) {
+  tracker.surfaceShare(share)
+  const indices = tracker.takeUpload()
+  const written = objects.write(indices, tracker.sourceOf, share)
+  tracker.requeue(indices, written)
+  return written
+}
+
 /** Brings the scene `scene` of `device` level with `frame` and encodes the GPU's asks on `encoder`. */
 function updateScene(
   device: GPUDevice,
@@ -162,9 +171,7 @@ function updateScene(
   gpu.apply(atlas, step, budget, count)
   objects.ensure(count)
   tracker.drawScale(frame.drawScale ?? 1, frame.instanceDrawDistances ?? true)
-  const indices = tracker.takeUpload()
-  const written = objects.write(indices, tracker.sourceOf, settings.meshFieldSurfaceBiasExpand)
-  tracker.requeue(indices, written)
+  const written = writeRecords(scene, settings.meshFieldSurfaceBiasExpand)
   // Only the placements actually written count: those requeued for a later frame (the buffers are full) change nothing the passes read yet.
   if (written || step.records.length || step.added.length || count !== scene.placed)
     scene.revision++

@@ -17,6 +17,7 @@ export const meshGridCommonWgsl = (group: number, binding: number) =>
     [depthOfLogSlice],
     `${wgslConsts({
       MSDF_SLICES: MESH_GRID_FLAG.slices,
+      MSDF_PANES: MESH_GRID_FLAG.panes,
       MSDF_EMISSIVE: OBJECT_FLAGS.emissive,
       MSDF_VISIBLE: OBJECT_FLAGS.visible,
       MSDF_HIDDEN_AFFECTS: OBJECT_FLAGS.affectsIndirectLightingHidden,
