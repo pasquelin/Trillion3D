@@ -169,7 +169,7 @@ export interface CompilerEvent {
    *  computeWeightedNormals, skinnedWeldPosition, skinnedWeldNormal, skinnedWeldTexture,
    *  voxelRays, voxelLevel, voxelBackUp, voxelSeparable, voxelNdf, voxelOpacity, allowMeshAssemblies,
    *  distanceField, distanceFieldScale, distanceFieldTwoSided, distanceFieldDensity,
-   *  distanceFieldMaxResolution, maxMeshImprints, meshImprintMinDensity, meshImprintNormalThreshold,
+   *  distanceFieldMaxResolution, distanceFieldMaxCellRadius, maxMeshImprints, meshImprintMinDensity, meshImprintNormalThreshold,
    *  displacementMaps, displacementUvChannel, displacementEdgeSplit,
    *  positionPrecision, normalPrecision, tangentPrecision, objects }`
    *  — whether its pages store the build's tangents (default `false`), the share of its triangles

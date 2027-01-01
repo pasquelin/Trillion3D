@@ -1,12 +1,12 @@
 //! The distance field settings of a mesh's build (`meshBuild`, `MeshFieldSettingsWire`):
 //! whether the field is built, its resolution scale, whether it is built as two-sided, the voxel
-//! density and the most voxels along an axis (`distance_field::DistanceFieldSettings`). Each source
+//! density, the most voxels along an axis and the largest HLOD cell given one (`distance_field::DistanceFieldSettings`). Each source
 //! names them as it names the others (`mesh_build.rs`).
 use crate::compiler::args::reader::Reader;
 use crate::distance_field::abi::{
     DISTANCE_FIELD_DENSITY_RANGE, DISTANCE_FIELD_DENSITY_SETTING,
-    DISTANCE_FIELD_MAX_RESOLUTION_SETTING, DISTANCE_FIELD_SCALE_SETTING, DISTANCE_FIELD_SETTING,
-    DISTANCE_FIELD_TWO_SIDED_SETTING,
+    DISTANCE_FIELD_MAX_CELL_RADIUS_SETTING, DISTANCE_FIELD_MAX_RESOLUTION_SETTING,
+    DISTANCE_FIELD_SCALE_SETTING, DISTANCE_FIELD_SETTING, DISTANCE_FIELD_TWO_SIDED_SETTING,
 };
 use crate::distance_field::DistanceFieldSettings;
 use crate::Result;
@@ -19,11 +19,13 @@ pub(super) struct NamedDistanceField {
     as_if_two_sided: Option<bool>,
     density: Option<f64>,
     max_resolution: Option<u32>,
+    max_cell_radius: Option<f64>,
 }
 
 impl NamedDistanceField {
     /// The settings `read` holds: the scale a finite number of at least 0, the density a finite
-    /// number, the resolution a whole number of at least 1, the others booleans.
+    /// number, the resolution a whole number of at least 1, the radius a finite number of at
+    /// least 0, the others booleans.
     pub(super) fn of(read: &Reader<'_>) -> Result<Self> {
         let resolution = read.whole(
             DISTANCE_FIELD_MAX_RESOLUTION_SETTING,
@@ -44,6 +46,11 @@ impl NamedDistanceField {
                 "a finite number",
             )?,
             max_resolution: resolution.map(|n| u32::try_from(n).unwrap_or(u32::MAX)),
+            max_cell_radius: read.number(
+                DISTANCE_FIELD_MAX_CELL_RADIUS_SETTING,
+                (0.0, f64::MAX),
+                "a finite number of at least 0",
+            )?,
         })
     }
 
@@ -55,6 +62,7 @@ impl NamedDistanceField {
             as_if_two_sided: self.as_if_two_sided.or(lower.as_if_two_sided),
             density: self.density.or(lower.density),
             max_resolution: self.max_resolution.or(lower.max_resolution),
+            max_cell_radius: self.max_cell_radius.or(lower.max_cell_radius),
         }
     }
 
@@ -67,6 +75,8 @@ impl NamedDistanceField {
             as_if_two_sided: self.as_if_two_sided.unwrap_or(default.as_if_two_sided),
             density: self.density.unwrap_or(default.density),
             max_resolution: self.max_resolution.unwrap_or(default.max_resolution),
+            max_cell_radius: self.max_cell_radius.unwrap_or(default.max_cell_radius),
+            even: default.even,
         }
     }
 }
@@ -104,6 +114,7 @@ mod tests {
         let job = json!({
             "distanceFieldScale": 0.25, "distanceFieldDensity": 0.3,
             "distanceFieldTwoSided": true, "distanceFieldMaxResolution": 128,
+            "distanceFieldMaxCellRadius": 250000,
         });
         let read = |job: Value| MeshBuildOptions::read(Some(&job)).expect("reads");
         let field = read(job).hlod_distance_field();
@@ -112,6 +123,7 @@ mod tests {
             (field.density, field.max_resolution, field.as_if_two_sided),
             (0.3, 128, true)
         );
+        assert_eq!(field.max_cell_radius, 250_000.0);
         let off = read(json!({"distanceField": false})).hlod_distance_field();
         assert!(!off.generate);
     }

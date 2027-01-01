@@ -1,3 +1,4 @@
+import { sharedHead } from './joinedRoots.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { fieldTreeOf } from '../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
@@ -104,16 +105,25 @@ function wantedOf(
   }
 }
 
-/** Reads the roots again as a whole, `listRoot` listing in `index` the fields each is placed as:
- *  the placements gone removed, the new ones added, those of the roots `landed` as a landing's are. */
-function resync(placing: Placing, read: RootsRead, landed: Landed) {
+/** The ranks of `ranks` from `from` on let go; an empty set is left as it is: clearing one makes it a new table. */
+function letGoFrom(ranks: Set<number>, from: number) {
+  if (!ranks.size) return
+  if (from) {
+    for (const rank of ranks) if (rank >= from) ranks.delete(rank)
+  } else ranks.clear()
+}
+
+/** Reads the roots again from rank `from` on — 0: as a whole —, `listRoot` listing in `index` the fields each is
+ *  placed as: the placements of those ranks gone removed, the new ones added, those of the roots `landed` as a landing's
+ *  are. No placement stands for a root before `from` and one after: those are stand-ins (`joinedRoots.ts`). */
+function resync(placing: Placing, read: RootsRead, landed: Landed, from = 0) {
   const { table, index, listRoot } = placing,
     { roots, moving, maxRadius } = read
-  if (table.idle.size) table.idle.clear()
-  if (table.strayed.size) table.strayed.clear()
+  letGoFrom(table.idle, from)
+  letGoFrom(table.strayed, from)
   beginRead(index, roots)
   try {
-    for (let rank = 0; rank < roots.length; rank++) {
+    for (let rank = from; rank < roots.length; rank++) {
       const root = roots[rank]
       // A generation a class move replaced: its live one, at the same world, places it.
       if (!root.retired) listRoot(root, rank)
@@ -122,6 +132,7 @@ function resync(placing: Placing, read: RootsRead, landed: Landed) {
     const { objects } = table
     for (let at = objects.length - 1; at >= 0; at--) {
       const entry = objects[at]
+      if (entry.rank < from) continue
       const same = placedAt(index, entry.field, entry.root, entry.world)
       if (same < 0 || index.placed[same] !== entry.field) removeObject(table, at, roots)
       else {
@@ -290,16 +301,29 @@ function pollListed(table: ObjectTable, ascending: Int32Array, count: number, re
   return true
 }
 
-/** The roots a walk of them last read, their count, the scene's `epoch` and the layout's `ranks`
- *  then: a walk at the same four reads nothing new. Written over, never made again. */
+/** The roots a walk of them last read, their count, the scene's `epoch`, the layout's `ranks` and the largest
+ *  radius kept then: a walk at the same five reads nothing new. Written over, never made again. */
 interface LastRead {
   roots: readonly TrackedRoot[] | undefined
   count: number
   epoch: number
   ranks: number
+  maxRadius: number
 }
 
-const unread = (): LastRead => ({ roots: undefined, count: -1, epoch: NaN, ranks: NaN })
+const unread = (): LastRead => ({
+  roots: undefined,
+  count: -1,
+  epoch: NaN,
+  ranks: NaN,
+  maxRadius: NaN,
+})
+
+/** Where `maxRadius` is another than `read` was at, it holds nothing any more: a root that stands still may be let in, or left
+ *  out, so the next read is of them all. */
+function heldAt(read: LastRead, maxRadius: number) {
+  if (maxRadius !== read.maxRadius) Object.assign(read, unread(), { maxRadius })
+}
 
 /** Whether `roots` at `epoch` and `ranks` are other than `read` last held. */
 const otherThan = (read: LastRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) =>
@@ -307,6 +331,11 @@ const otherThan = (read: LastRead, roots: readonly TrackedRoot[], epoch: number,
   roots.length !== read.count ||
   epoch !== read.epoch ||
   ranks !== read.ranks
+
+/** How many first roots `roots` shares with `read`, at the same `epoch` and `ranks`, its stand-ins alone being others
+ *  (`sharedHead`); -1 where any root may be another. */
+const headOf = (read: LastRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) =>
+  epoch === read.epoch && ranks === read.ranks ? sharedHead(read.roots, read.count, roots) : -1
 
 /** Whether `roots` at `epoch` and `ranks` are the list `read` last held, roots added behind it. */
 const grownSince = (read: LastRead, roots: readonly TrackedRoot[], epoch: number, ranks: number) =>
@@ -412,10 +441,11 @@ function createLevelling(table: ObjectTable, placeCame: PlacesCame | undefined) 
 /** @internal The tracker's `sync` of the placements of `table`, `readWhole` reading the roots again
  *  as a whole where a poll cannot bring them level; `ended`, where given, placing the run-time
  *  fields that ended since the last sync, and `placeCame` the roots that came to the list — none of
- *  them read the roots again as a whole. */
+ *  them read the roots again as a whole. Where the list differs by its stand-ins alone, they alone are
+ *  read again, the other placements polled. */
 function createSync(
   table: ObjectTable,
-  readWhole: (read: RootsRead) => void,
+  readWhole: (read: RootsRead, from?: number) => void,
   ended?: PlacesEnded,
   placeCame?: PlacesCame,
 ) {
@@ -434,7 +464,8 @@ function createSync(
     ranks = 0,
     all = false,
   ) => {
-    const shaped = otherThan(last, roots, epoch, ranks)
+    heldAt(last, maxRadius)
+    let shaped = otherThan(last, roots, epoch, ranks)
     const version = ended ? ended.version() : NaN
     const landed = !!ended && (version !== lastVersion || ended.waiting())
     if (!shaped && !landed && revision === lastRevision) return
@@ -446,6 +477,13 @@ function createSync(
     lastRevision = NaN
     const since = lastVersion
     lastVersion = NaN
+    const head = shaped ? headOf(last, roots, epoch, ranks) : -1
+    if (head > 0) {
+      table.written.forget()
+      readWhole(read, head)
+      hold(last, roots, epoch, ranks)
+      shaped = false
+    }
     const grown = shaped && !!placeCame && grownSince(last, roots, epoch, ranks)
     // The fields that ended placed where the rest is level; a sync that throws there reads the roots
     // as a whole next, the trees it was handed let go.
@@ -470,7 +508,9 @@ function createSync(
  *  and `awaited` hearing those that await theirs, the trees no longer awaited let
  *  go, those `landings` still held placed as landed: made once. */
 function wholeReader(placing: Placing, awaited: Awaited, landings: Landings) {
-  return (read: RootsRead) => {
+  return (read: RootsRead, from = 0) => {
+    // Stand-ins await no field: the roots the last whole read found awaiting theirs stand.
+    if (from) return resync(placing, read, undefined, from)
     awaited.whole++
     awaited.read = false
     resync(placing, read, landings.left())

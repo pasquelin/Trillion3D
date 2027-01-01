@@ -174,6 +174,32 @@ test('the stand-ins are made again only when the roots, the world cells or the a
   assert.equal(hlod.join(roots, cut), roots)
 })
 
+test('an image where no actor’s draw moved asks no actor and reads no root', () => {
+  const { cut, drawn } = drawing([0, 0])
+  let asked = 0,
+    read = 0
+  const counted = {
+    drawRevision: 0,
+    draws: (instance: number, cell: number) => (asked++, cut.draws(instance, cell)),
+  }
+  const roots = new Proxy([actorOf(0), actorOf(3), rootAt(5, { mesh: 0 })], {
+    get: (list, key, self) => {
+      if (typeof key === 'string' && /^\d+$/.test(key)) read++
+      return Reflect.get(list, key, self)
+    },
+  })
+  const hlod = createHlodObjects(fields)
+  const joined = hlod.join(roots, counted)
+  assert.ok(asked > 0 && read > 0, 'the first image reads them')
+  asked = read = 0
+  for (let image = 0; image < 10; image++) assert.equal(hlod.join(roots, counted), joined)
+  assert.deepEqual([asked, read], [0, 0])
+  drawn.add('0:3')
+  counted.drawRevision++
+  assert.equal(hlod.join(roots, counted).length, joined.length + 1, 'an actor drawn more')
+  assert.ok(asked > 0)
+})
+
 test('a stand-in keeps its own id whichever actors join before it, and each instance numbers its cells apart', () => {
   const { cut } = drawing([0, 0], [0, 3], [1, 0], [1, 3])
   const hlod = createHlodObjects(fields)

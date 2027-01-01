@@ -116,7 +116,8 @@ export const VOXEL_REMEMBER_BELOW_RAYS = 32
  *    neighbours of a voxel dropped, every voxel a ray hit kept; or the coverage is handed over
  *    until no more voxels are left than it sums to (`false`, the default).
  *  - the distance field's settings (`distanceFieldAbi.ts`): `distanceField`, `distanceFieldScale`,
- *    `distanceFieldTwoSided`, `distanceFieldDensity`, `distanceFieldMaxResolution`.
+ *    `distanceFieldTwoSided`, `distanceFieldDensity`, `distanceFieldMaxResolution`,
+ *    `distanceFieldMaxCellRadius`.
  *  - `maxMeshImprints`: the most imprints the compiler keeps for a mesh, a whole number from 0 to
  *    `MAX_MESH_IMPRINTS`, by default 12. An imprint is a box looking at the mesh along one of the six axis
  *    directions (`meshImprintsAbi.ts`); more imprints cover its surface better and cost more when it is

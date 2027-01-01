@@ -1,3 +1,4 @@
+import { sharedHead } from '../distanceField/joinedRoots.ts'
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
@@ -118,17 +119,21 @@ function createRootRanks() {
      *  the same at each call of a table), none is kept. */
     rank(roots: readonly TrackedRoot[], index: number, placed: boolean) {
       if (ranked(roots, index)) return
-      if (placed && grown(roots, index)) {
-        for (let at = rankedCount; at < roots.length; at++)
-          if (!ranks.has(roots[at])) ranks.set(roots[at], at)
-        rankedCount = roots.length
-        return
-      }
+      // The list grown, or another by its stand-ins alone (`joinedRoots.ts`), keeps the ranks of its first roots, where any
+      // was kept.
+      const before = rankedRoots?.deref()
+      let head = -1
+      if (placed && ranks.size && index === rankedIndex)
+        head = grown(roots, index) ? rankedCount : sharedHead(before, rankedCount, roots)
+      if (head < 0) ranks.clear()
+      for (let at = head; at >= 0 && at < rankedCount; at++) ranks.delete(before![at])
       rankedRoots = new WeakRef(roots)
       rankedCount = roots.length
       rankedIndex = index
-      ranks.clear()
-      if (placed) roots.forEach((root, at) => void (ranks.has(root) || ranks.set(root, at)))
+      if (!placed) return
+      const rank = (root: TrackedRoot, at: number) => void (ranks.has(root) || ranks.set(root, at))
+      if (head < 0) roots.forEach(rank)
+      else for (let at = head; at < roots.length; at++) rank(roots[at], at)
     },
   }
 }

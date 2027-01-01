@@ -102,8 +102,8 @@ export const traceSceneManifest = () =>
 export const HLOD_OFFSET: Vec = [100, 0, -700]
 
 /** The two layers of the HLOD scene, in the expert form: the first instanced, the second merged, on the simple form's
- *  grids (each twice as coarse as the one before it) and with its settings, but for `allowDistanceField`: the merged
- *  layer's cells get a field, so the cut draws a stand-in for each of its actors, which tells a hit by that stand-in. */
+ *  grids (each twice as coarse as the one before it) and with its settings: the merged layer's cells get a field, so the
+ *  cut draws a stand-in for each of its actors, which tells a hit by that stand-in. */
 const HLOD_LAYERS: HlodOptions = {
   layers: [
     {
@@ -123,7 +123,6 @@ const HLOD_LAYERS: HlodOptions = {
       textureSizing: 'drawDistance',
       allowDoubleSided: false,
       maps: { normal: true, roughness: true, metallic: true, specular: true, emissive: true },
-      allowDistanceField: true,
     },
   ],
   default: 'hlod0',

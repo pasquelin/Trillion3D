@@ -10,6 +10,9 @@ import { packDagSelection } from './pack/pack.ts'
 import { dagPageUrls } from './pack/pack.fixture.ts'
 import { createDagResidencyUpload } from './residencyUpload.ts'
 import { pageResidency } from './readiness.fixture.ts'
+import type { DagRoot } from './types.ts'
+import { packings } from './pack/packSlots.fixture.ts'
+import { seatActor, slotInfoBase, slotsOf, unseatActor } from './pack/packSlots.ts'
 import { createFinerPages, FINER_PAGES, type FinerPages, type FinerShare } from './finerPages.ts'
 
 /** The shares a take hands over, all of them told. */
@@ -123,3 +126,63 @@ test('a share a take does not tell stays named, by its clusters or whole', () =>
   )
   assert.equal(finer.waiting, false)
 })
+
+test('a placement of no page names nothing, even where every share is named whole', () => {
+  const { roots } = packed(dagFixture()),
+    empty = { ...roots[0], pages: [] }
+  const finer = createFinerPages(packDagSelection([...roots, empty] as unknown as DagRoot[]))
+  finer.adopt({ waiting: true })
+  assert.deepEqual(
+    taking(finer).map(({ placements, ranks }) => [placements, ranks]),
+    roots.map(() => [1, null]),
+  )
+})
+
+/** An actor named by the slot it sits in, over the first worlds that place two; `late`, its records come and go with it. */
+function namedBySlot(late: boolean) {
+  let wide = 0
+  for (let seed = 1; wide < 3; seed++) {
+    const { cut, placementsOf, records } = packings(seed, 40, 30, late),
+      placed = [...placementsOf].filter(([, ws]) => ws.length > 1)
+    if (placed.length < 2) continue
+    const [[cell, actor], [next, other]] = placed
+    records?.come(cell)
+    const slots = cut.slots!,
+      taken = slotsOf(cut.worldSources[actor[0]] as DagRoot)
+    if (taken + 1 > slots.count) continue
+    const finer = createFinerPages(cut)
+    finer.note(slotInfoBase(slots, 0))
+    assert.deepEqual(taking(finer), [], 'every slot is empty')
+    const placementsNamed = () =>
+      taking(finer).map((share) => {
+        const ws: number[] = []
+        share.visit((w) => ws.push(w))
+        assert.equal(share.placements, ws.length)
+        for (const w of ws) assert.equal(finer.firstOf(w), share.first)
+        return [ws.reverse(), share.ranks]
+      })
+    for (const at of [0, 1]) {
+      seatActor(cut, at, actor)
+      const { pageCount } = cut.cutLinks[actor[0]]
+      // Its last cluster lies in its last slot.
+      finer.note(slotInfoBase(slots, at) + pageCount - 1)
+      assert.deepEqual(placementsNamed(), [[actor, [pageCount - 1]]], `seed ${seed}, slot ${at}`)
+      finer.note(slotInfoBase(slots, at))
+      unseatActor(cut, at, actor)
+      records?.go(cell)
+      assert.deepEqual(taking(finer), [], 'an actor that left is named no more')
+      records?.come(cell)
+    }
+    records?.come(next)
+    seatActor(cut, 0, other)
+    finer.note(slotInfoBase(slots, 0))
+    assert.deepEqual(placementsNamed(), [[other, [0]]], 'the next one in the slot')
+    wide += Number(taken > 1)
+  }
+}
+
+test('an actor that sits in a slot is named by the slot, whichever it takes; an empty slot names none', () =>
+  namedBySlot(false))
+
+test('an actor whose records come with its cell, as another list each time, is named by its slot too', () =>
+  namedBySlot(true))
