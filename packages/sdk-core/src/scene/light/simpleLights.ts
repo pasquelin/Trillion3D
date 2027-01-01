@@ -164,6 +164,35 @@ function recordOf(entry: BasicLightEntry): SceneLight {
 const lights = (entry: BasicLightEntry) =>
   entry.radius > 1e-4 || Math.max(entry.color[0], entry.color[1], entry.color[2]) > 1e-4
 
+/**
+ * The list `entries` gives after the list `held`: its entries that light anything, copied, or `held`
+ * itself where they hold the same values.
+ * @throws EngineError `INVALID_SCENE_LIGHT` naming the entry and the field out of its range, or an
+ * identity given twice.
+ */
+export function takeSimpleLights(
+  held: readonly BasicLightEntry[],
+  entries: readonly BasicLightEntry[],
+): readonly BasicLightEntry[] {
+  entries.forEach(check)
+  const seen = new Set<string>()
+  for (const [index, entry] of entries.entries()) {
+    const key = keyOf(entry)
+    if (key === undefined) continue
+    if (seen.has(key))
+      throw new EngineError(
+        'INVALID_SCENE_LIGHT',
+        `simple light ${index}: lightId ${key} is already given to another light`,
+        { field: 'lightId', value: entry.lightId },
+      )
+    seen.add(key)
+  }
+  const lit = entries.filter(lights)
+  return lit.length === held.length && lit.every((entry, slot) => sameEntry(entry, held[slot]!))
+    ? held
+    : lit.map(snapshot)
+}
+
 /** Whether two settings views of the same kind hold the same values. */
 function sameView(held: object, view: object) {
   for (const field in held) {
@@ -184,7 +213,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
   let records: SceneLight[] = []
   let held = 0
   // The lit entries of the list last handed, copied: the next list is compared with them.
-  let source: BasicLightEntry[] = []
+  let source: readonly BasicLightEntry[] = []
   let affects = new Uint8Array(0)
   let allowsSampled = new Uint8Array(0)
   let castsSampled = new Uint8Array(0)
@@ -220,43 +249,28 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
   return joined({
     /** Replaces the image's simple lights; entries that light nothing are left out. A list that holds what the last one did changes nothing; returns whether it did. */
     set(entries: readonly BasicLightEntry[]) {
-      entries.forEach(check)
-      const seen = new Set<string>()
-      for (const [index, entry] of entries.entries()) {
-        const key = keyOf(entry)
-        if (key === undefined) continue
-        if (seen.has(key))
-          throw new EngineError(
-            'INVALID_SCENE_LIGHT',
-            `simple light ${index}: lightId ${key} is already given to another light`,
-            { field: 'lightId', value: entry.lightId },
-          )
-        seen.add(key)
-      }
-      const lit = entries.filter(lights)
-      if (
-        lit.length === source.length &&
-        lit.every((entry, slot) => sameEntry(entry, source[slot]!))
-      )
-        return false
-      source = lit.map(snapshot)
-      if (lit.length * SCENE_LIGHT_FLOATS > packed.length) {
+      const next = takeSimpleLights(source, entries)
+      if (next === source) return false
+      source = next
+      const floats = source.length * SCENE_LIGHT_FLOATS
+      // None left: the room goes back. Otherwise it only grows (`capacity`).
+      if (!floats || floats > packed.length) {
         packed = new Float32Array(
-          grownLength(packed.length, Math.max(lit.length, MIN_SLOTS) * SCENE_LIGHT_FLOATS),
+          floats && grownLength(packed.length, Math.max(floats, MIN_SLOTS * SCENE_LIGHT_FLOATS)),
         )
         words = new Uint32Array(packed.buffer)
         affects = new Uint8Array(packed.length / SCENE_LIGHT_FLOATS)
         allowsSampled = new Uint8Array(affects.length)
         castsSampled = new Uint8Array(affects.length)
       }
-      records = lit.map(recordOf)
-      keys = lit.map(keyOf)
-      lit.forEach((entry, slot) => {
+      records = source.map(recordOf)
+      keys = source.map(keyOf)
+      source.forEach((entry, slot) => {
         affects[slot] = entry.affectsTranslucency ? 1 : 0
         allowsSampled[slot] = entry.allowSampledLighting ? 1 : 0
         castsSampled[slot] = entry.sampledCastsShadow ? 1 : 0
       })
-      held = lit.length
+      held = source.length
       write()
       epoch++
       return true
@@ -292,7 +306,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
     /** The identity of light `slot` (`BasicLightEntry.lightId`), none for a light without one: what a view follows it by from one image to the next. */
     identityOf: (slot: number) => keys[slot],
     /** The room the buffer keeps for them: 0 until the host hands any, then the most it has handed
-     *  (rounded up), never less — so a program or a buffer keyed on it changes a few times, not at every image. */
+     *  (rounded up) until the list is empty — so a program or a buffer keyed on it changes a few times, not at every image. */
     get capacity() {
       return packed.length / SCENE_LIGHT_FLOATS
     },

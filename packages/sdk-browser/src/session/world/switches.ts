@@ -20,6 +20,7 @@ import {
   pageAccessors,
   qualityScale,
   sessionAccessors,
+  simpleLightsWriter,
   type Held,
   type SwitchedRuntime,
 } from './heldSwitches.ts'
@@ -87,6 +88,7 @@ function applyHeld(
   if (held.renderScale !== given.renderScale) opened.setRenderScale(held.renderScale)
   if (held.maxFrameRate !== given.maxFrameRate) opened.setMaxFrameRate(held.maxFrameRate)
   if (held.drawing !== given.drawing) opened.setDrawing(held.drawing)
+  if (held.simpleLights.length) opened.setSimpleLights(held.simpleLights)
 }
 
 /** `base` with the accessors of `parts`, as written (`joined`): a getter stays a getter, so the
@@ -185,6 +187,7 @@ export function worldSwitches(
     ruledAccessors(families),
     ambientCubemapAccessors(held, families, runtime, invalidate),
     sessionAccessors(held, runtime, invalidate, drawn),
+    simpleLightsWriter(held, runtime, invalidate),
   )
 }
 /** What `worldSwitches` builds, named part by part, so the types that hold it refer to its parts
@@ -194,4 +197,5 @@ export type WorldSwitches = WorldBase &
   ReturnType<typeof rasterAccessors> &
   ReturnType<typeof ruledAccessors> &
   ReturnType<typeof ambientCubemapAccessors> &
-  ReturnType<typeof sessionAccessors>
+  ReturnType<typeof sessionAccessors> &
+  ReturnType<typeof simpleLightsWriter>
