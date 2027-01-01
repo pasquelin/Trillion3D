@@ -4,7 +4,7 @@ import { normalMatrix3 } from '../../../../math/src/matrix/matrix3.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
+import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK, surfaceShareOf } from './layout.ts'
 import { halfExtent } from './objectBoxes.ts'
 import { rowFadeGroup, type PlacementOf } from '../../placement/rows/rows.ts'
 
@@ -191,8 +191,9 @@ function writeTransforms(f32: Float32Array, d: number, { min, max }: MeshField) 
 
 /** The volume's extent at word `at`, then how far a surface is expanded when a distance is taken: a
  *  share of the finest mip's voxel. */
-function writeExtent(f32: Float32Array, at: number, field: MeshField, share: number) {
+function writeExtent(f32: Float32Array, at: number, field: MeshField, expand: number) {
   const bricks = field.mips[0].indirectionSize
+  const share = surfaceShareOf(expand)
   const size = length3(
     (share * extent[0]) / (bricks[0] * UNIQUE_BRICK),
     (share * extent[1]) / (bricks[1] * UNIQUE_BRICK),

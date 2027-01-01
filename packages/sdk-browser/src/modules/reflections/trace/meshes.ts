@@ -19,7 +19,10 @@ import {
   traceMeshListEntries,
   traceMeshParamsEntries,
 } from '../../../lighting/rays/meshTrace/stageLayout.ts'
-import { startMeshGridPrograms } from '../../../lighting/rays/meshTrace/gridPasses.ts'
+import {
+  paneDepthsStarted,
+  startMeshGridPrograms,
+} from '../../../lighting/rays/meshTrace/gridPasses.ts'
 import type { ReflectionSettings } from '../../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { meshesTraceReflections } from '../../../lighting/reflections/wanted.ts'
 import { reflectionLayout } from '../../../lighting/rays/view/layouts.ts'
@@ -81,7 +84,11 @@ export function reflectionMeshKernel(
       paramsGroup,
       compact,
       trace,
-      started: (gate: LandingGate) => bothStarted(compact, trace, gate),
+      // The front surface's rays read the cells their panes stand in: the grid's pass that finds them is compiled with it.
+      started: (gate: LandingGate) => {
+        const panes = layer === 0 || paneDepthsStarted(device, gate)
+        return bothStarted(compact, trace, gate) && panes
+      },
     }
   }
   let front: MeshStageKernel | undefined

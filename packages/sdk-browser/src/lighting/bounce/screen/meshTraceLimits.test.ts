@@ -155,6 +155,7 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
     context: { freezeTemporalSequences: true },
     diag: { engineDiagnostic: (_: string, message: string) => told.push(message) },
     distanceFields: {
+      settings: { meshFieldSurfaceBiasExpand: 0.25 },
       scene: {
         meshes: {
           count: 1,
