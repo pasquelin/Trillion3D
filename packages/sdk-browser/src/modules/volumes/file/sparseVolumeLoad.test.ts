@@ -77,7 +77,9 @@ async function joined(reader: SparseVolumesReader) {
   const scene = { uploads: new Map(), landed: new Map() } as unknown as SceneState
   const rt = { run: { gate: { resourcesChanged() {} } } } as unknown as WebgpuPagesRuntime
   readSparse(rt, scene, reader)
-  await stepUntil(() => scene.landed.size === reader.files().length, 200, turns, 1)
+  // Its reads themselves are awaited, which `readSparse` heard first: a slow machine checks a file's hash for longer than any count of turns.
+  await Promise.all(reader.files().map((file) => file.read()))
+  assert.equal(scene.landed.size, reader.files().length)
   return scene.sparse!
 }
 
