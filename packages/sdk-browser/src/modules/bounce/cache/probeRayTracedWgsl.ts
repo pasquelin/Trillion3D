@@ -52,7 +52,7 @@ export const probeRayTracedWgsl = (
     `probeRayTracedWgsl(${imprints.group},${imprints.imprints},${imprints.instances},${scene.group},${scene.first},${light},${sceneMaskKey(programs)},${hitShaded})`,
     [
       PROBE_RAY_WGSL,
-      sceneTraceWgsl(scene.group, scene.first),
+      sceneTraceWgsl(scene.group, scene.first, programs),
       ...(hitShaded
         ? [CACHE_LIT_MARKING_WGSL, sceneMaskWgsl(scene.group, scene.first, programs)]
         : [tracedHitLightWgsl(imprints, scene, light, programs)]),

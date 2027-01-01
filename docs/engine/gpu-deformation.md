@@ -77,7 +77,11 @@ depth at a time from the deepest to the root: the boxes of its children, quantis
 nodes hold them. The tree keeps the order it has at rest.
 The rays test those boxes and those triangles (`lighting/rays/sceneTrace/sceneTraceDeformWgsl.ts`); a
 hit's normal is the deformed triangle's. The pass's kernels compile when the first deformed placement
-enters the scene the rays walk: until they land, it is met at rest. Such a mesh has no distance field
+enters the scene the rays walk: until they land, it is met at rest. A program that casts rays has two
+texts (`SceneMaskPrograms.posed`): a scene that places no deformed mesh runs the one that names no
+pose and never compiles the other. The first such mesh has the posed programs compiled off the frame,
+and every pass swaps to them in one image (`lighting/rays/sceneTrace/sceneMaskHold.ts`); the last one
+gone, the rays go back to the others, both kept so that no return compiles. Such a mesh has no distance field
 (`fieldTreeOf`): a field built over its rest pose would stand where it no longer is.
 
 What an image pays follows what moved, not the crowd:

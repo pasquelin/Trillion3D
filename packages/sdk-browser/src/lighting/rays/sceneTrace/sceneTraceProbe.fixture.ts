@@ -1,5 +1,9 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
-import { sceneTraceLayoutEntries, sceneTraceWgsl } from './sceneTraceWgsl.ts'
+import {
+  sceneTraceLayoutEntries,
+  sceneTraceWgsl,
+  type SceneTraceVariant,
+} from './sceneTraceWgsl.ts'
 
 /** Where the probe binds the scene trace (`sceneTraceWgsl`): its group, and its first binding. */
 export const PROBE_GROUP = 1,
@@ -10,7 +14,7 @@ export const PROBE_GROUP = 1,
  * along +x, and writes the hit as floats and words: what the library's text is compiled as, beside the cut's
  * tables it lists in group 0, before any consumer exists. The result is the last binding of the group.
  */
-const probeOf = (blocks: boolean) =>
+const probeOf = (variant: SceneTraceVariant) =>
   wgslProgram(
     `@group(${PROBE_GROUP}) @binding(${PROBE_FIRST + sceneTraceLayoutEntries(PROBE_FIRST).length}) var<storage,read_write> traced:array<f32>;
 @compute @workgroup_size(1) fn traceProbe(){
@@ -24,9 +28,12 @@ const probeOf = (blocks: boolean) =>
  traced[6]=hit.normal.z;
  traced[7]=f32(u32(hit.frontFace)|(u32(hit.twoSided)<<1u)|(u32(hit.hit)<<2u)|(u32(stComplete)<<3u));
 }`,
-    [sceneTraceWgsl(PROBE_GROUP, PROBE_FIRST, false, false, blocks)],
+    [sceneTraceWgsl(PROBE_GROUP, PROBE_FIRST, variant)],
   )
-export const SCENE_TRACE_PROBE = probeOf(false)
+export const SCENE_TRACE_PROBE = probeOf({})
 
 /** The same program, its walk by the blocks of the placement tree's members (the `blocks` variant). */
-export const SCENE_BLOCKS_PROBE = probeOf(true)
+export const SCENE_BLOCKS_PROBE = probeOf({ blocks: true })
+
+/** The same program where the scene holds a mesh that deforms (the `posed` variant), for rays with no end. */
+export const SCENE_POSED_PROBE = probeOf({ posed: true, endless: true })

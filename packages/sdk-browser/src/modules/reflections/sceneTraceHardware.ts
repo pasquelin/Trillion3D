@@ -98,14 +98,11 @@ const DISTANT_START_WGSL = wgslFn(
 )
 
 /** The scene trace of the mirror rays, which walks the placement tree by the blocks joined for them (`joinSceneBlocks`, `trace/traceEncode.ts`). */
-const mirrorTraceWgsl = () =>
-  sceneTraceWgsl(
-    REFLECTION_HARDWARE_SCENE.group,
-    REFLECTION_HARDWARE_SCENE.first,
-    false,
-    false,
-    true,
-  )
+const mirrorTraceWgsl = ({ posed }: SceneMaskPrograms) =>
+  sceneTraceWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, {
+    posed,
+    blocks: true,
+  })
 
 /** What the two kernels of the rays write in the hits' buffer: the triangle each meets, then what the ray to the sun of its hit met; `lit` under the hit shading, whose blocks the program lists,
  *  as the scene trace's and the ray (`reflectionSceneRayOf`). */
@@ -214,7 +211,7 @@ export const reflectionSceneTraceHardwareWgsl = (
       REFLECTION_SCENE_TRACE_RESULT,
       ...(lit ? [HIT_LIGHT_WGSL, LIT_MATERIAL_WGSL] : []),
       surfaceHitImprintsWgsl(imprints, light),
-      mirrorTraceWgsl(),
+      mirrorTraceWgsl(programs),
       sceneMaskWgsl(REFLECTION_HARDWARE_SCENE.group, REFLECTION_HARDWARE_SCENE.first, programs),
       DISTANT_START_WGSL,
       reflectionSceneHitsWgsl(lit),

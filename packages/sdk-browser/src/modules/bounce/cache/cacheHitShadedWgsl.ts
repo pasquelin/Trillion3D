@@ -237,7 +237,7 @@ fn cacheLitDirect(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workg
       FLAT_INDEX_WGSL,
       DIRECT_LIGHT_WGSL,
       hitLightModeWgsl('cache.lit'),
-      sceneTraceWgsl(CACHE_TRACED_SCENE.group, CACHE_TRACED_SCENE.first),
+      sceneTraceWgsl(CACHE_TRACED_SCENE.group, CACHE_TRACED_SCENE.first, programs),
       sceneMaskWgsl(CACHE_TRACED_SCENE.group, CACHE_TRACED_SCENE.first, programs),
       CACHE_LIT_RAY_WGSL,
       litPathWgsl(CACHE_LIT_HOST),

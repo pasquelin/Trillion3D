@@ -54,7 +54,7 @@ export const traceKernel = (reach = false, short = false) =>
  answers[2u*i]=vec4u(bitcast<u32>(hit.distance),hit.placement,hit.triangle,u32(hit.hit)|(u32(stComplete)<<1u)|(u32(hit.frontFace)<<2u));
  answers[2u*i+1u]=vec4u(hit.object,0u,0u,0u);
 }`,
-    [sceneTraceWgsl(GROUP, 0, reach, short)],
+    [sceneTraceWgsl(GROUP, 0, { posed: true, reach, shortWalk: short })],
   )
 /** The program over the library as the scene trace proof casts it. */
 export const KERNEL = traceKernel()

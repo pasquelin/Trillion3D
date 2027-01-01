@@ -299,7 +299,7 @@ fn scJoin(b:u32){
 
 /** The pieces the culling reads, the copy's distance where the session draws copies (`copies`). */
 const sceneCullPieces = (copies: boolean) => [
-  sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),
+  sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params, true),
   DAG_READ_TABLES_WGSL,
   worldAtEyeWgsl('worlds'),
   worldTableWgsl('previous', { group: 0, binding: DAG_BINDING.previous, access: 'read' }),

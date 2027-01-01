@@ -162,7 +162,7 @@ ${shadowTraceEntry(SHADOW_TRACE_ENTRY)}`,
       shadowMaskBlockOf(format),
       CM_PER_M_WGSL,
       DIRECT_LIGHT_WGSL,
-      sceneTraceWgsl(SHADOW_TRACE_SCENE.group, SHADOW_TRACE_SCENE.first),
+      sceneTraceWgsl(SHADOW_TRACE_SCENE.group, SHADOW_TRACE_SCENE.first, programs),
       sceneMaskWgsl(SHADOW_TRACE_SCENE.group, SHADOW_TRACE_SCENE.first, programs),
     ],
   )

@@ -30,10 +30,7 @@ import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
-import {
-  sceneMaskProgramsOf,
-  type SceneMaskPrograms,
-} from '../../rays/sceneTrace/sceneMaskPrograms.ts'
+import { type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import {
   sceneTraceWords,
   type SceneTrace,
@@ -44,6 +41,7 @@ import {
   cullTracedPlacements,
   imageSceneTrace,
   maskHoldReport,
+  tracedProgramsOf,
 } from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
@@ -651,7 +649,7 @@ function tracedNeeds(
   // The programs compile off the frame, only those of what is traced, each feature on its own: until a feature's are ready its
   // rays are the distance field's. The kernels are made over the held set of graph programs (`sceneMaskHold.ts`), which a join of the graph
   // replaces only when every pass that casts rays has its kernels ready for the new one.
-  const wanted = sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies)
+  const wanted = tracedProgramsOf(rt, file)
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
   state.holdReport ??= maskHoldReport(rt)

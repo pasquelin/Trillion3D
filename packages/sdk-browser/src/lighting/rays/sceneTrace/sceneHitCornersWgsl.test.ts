@@ -30,7 +30,7 @@ const packColour = (r: number, g: number, b: number, a: number) =>
 const run = (corners: Corner[]) =>
   shaderRun<{
     stCornerSurface: (triangle: number, bary: [number, number], normalled: boolean) => Surface
-  }>(sceneHitCornersWgsl({ group: 1, first: 0 }), ['stCornerSurface'], {
+  }>(sceneHitCornersWgsl({ group: 1, first: 0 }, { posed: true }), ['stCornerSurface'], {
     stTable: corners.flat(),
     stParams: { cornerWord: 0 },
     unpack4x8unorm: (w: number) => [0, 8, 16, 24].map((s) => ((w >>> s) & 255) / 255),
@@ -77,7 +77,7 @@ test('the normal is the unit vector of the corners’ octahedral codes', () => {
 })
 
 test('the surface reads the record’s attribute and normal flags from the triangle', () => {
-  const text = wgslSource(sceneHitCornersWgsl({ group: 1, first: 0 }))
+  const text = wgslSource(sceneHitCornersWgsl({ group: 1, first: 0 }, { posed: true }))
   assert.match(text, new RegExp(`\\(flags&${RAY_TRACING_FLAG_ATTRIBUTES}u\\)!=0u`))
   assert.match(text, new RegExp(`\\(flags&${RAY_TRACING_FLAG_NORMALS}u\\)!=0u`))
   assert.match(text, /fn stHitSurface\(hit:StHit\)->StHitSurface\{/)
@@ -98,7 +98,7 @@ test('a posed hit is shaded by its posed triangle: its normal the trace took, it
       edge2: number[]
       attributed: boolean
     }
-  }>(sceneHitCornersWgsl({ group: 1, first: 0 }), ['stHitSurface'], {
+  }>(sceneHitCornersWgsl({ group: 1, first: 0 }, { posed: true }), ['stHitSurface'], {
     // One record, no attribute: a run-time record's flags.
     stTable: new Array<number>(16).fill(0),
     stParams: { cornerWord: 0 },

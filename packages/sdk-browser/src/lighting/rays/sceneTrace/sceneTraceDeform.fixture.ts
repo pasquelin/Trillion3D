@@ -10,7 +10,7 @@ import { withRuntimeTrees } from '../../../../../sdk-core/src/lighting/rayTracin
 import { drawnTriangles } from '../../../../../sdk-core/src/world/geometry/drawn.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
+import { SCENE_POSED_PROBE } from './sceneTraceProbe.fixture.ts'
 import { ensureSceneTrace } from './sceneTraceResources.ts'
 import { POSE_AT, POSE_WORLD_FLOATS, poseWavesAt, poseWordsOf } from './sceneTracePoseLayout.ts'
 import { posesWithin, type PosedTree, type PoseSource } from './poseSource.ts'
@@ -191,7 +191,7 @@ export function cast(
   }
   type Points = (...args: unknown[]) => unknown
   const plain = shaderRun<Record<string, Points>>(
-    SCENE_TRACE_PROBE,
+    SCENE_POSED_PROBE,
     ['stScale', ...(counted ? [counted] : [])],
     reads,
   )
@@ -199,7 +199,7 @@ export function cast(
   const watched = counted && plain[counted]
   const watch = watched ? { [counted!]: (...args: unknown[]) => (calls++, watched(...args)) } : {}
   // Each triangle the walk tests reads its corners once (`stTrianglePoints`): counted around the shipped function.
-  const shipped = shaderRun<{ stTrianglePoints: Points }>(SCENE_TRACE_PROBE, ['stTrianglePoints'], {
+  const shipped = shaderRun<{ stTrianglePoints: Points }>(SCENE_POSED_PROBE, ['stTrianglePoints'], {
     ...reads,
     ...watch,
   }).stTrianglePoints
@@ -211,7 +211,7 @@ export function cast(
     walkedWhole(): boolean
   }
   const run = shaderRun<Walk>(
-    `${SCENE_TRACE_PROBE}
+    `${SCENE_POSED_PROBE}
 fn walkedWhole()->bool{return stComplete;}`,
     ['stPlacementEntry', 'stEnter', 'walkedWhole'],
     {

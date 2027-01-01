@@ -270,6 +270,6 @@ fn ${TRACED_MESH_ENTRY.boxes}(@builtin(workgroup_id) group:vec3u,@builtin(local_
     WORKGROUP_THREADS_WGSL,
     pow2FromExponent,
     transformPoint,
-    sceneTraceParamsWgsl(0, params),
+    sceneTraceParamsWgsl(0, params, true),
   ],
 )
