@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
-import { createCullGroups, encodeSceneCull } from './sceneCullPass.ts'
+import { createCullGroups, encodeSceneBlocks, encodeSceneCull } from './sceneCullPass.ts'
 import { NO_GATE } from '../../deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling, pipelinesSettled } from '../../deferred/compileLedger.ts'
 
@@ -32,6 +32,30 @@ test('the words and the boxes are written each image, none before the kernel lan
   assert.equal(encode(5), true)
   assert.equal(encode(), true, 'each image')
   assert.equal(gpu.computePasses.length, 2)
+  const dispatches = () =>
+    gpu.computePasses.at(-1)!.commands.filter(([name]) => name === 'dispatchWorkgroups').length
+  assert.equal(dispatches(), 1, 'the placements alone: no image pays for the blocks here')
+})
+
+// Mutants: the join dispatched whatever the rays listed; another image's groups under it.
+test('the blocks are joined over the list of the rays that read them, with the culling’s groups', async () => {
+  const { gpu, device, bound, groups } = cullPass()
+  const encode = () =>
+    encodeSceneCull(device, device.createCommandEncoder(), groups, bound, 3, NO_GATE)
+  encode()
+  await new Promise((done) => setTimeout(done, 0))
+  encode()
+  const rays = device.createBuffer({ size: 32, usage: GPUBufferUsage.INDIRECT })
+  const pass = device.createCommandEncoder().beginComputePass()
+  encodeSceneBlocks(pass, groups, rays)
+  pass.end()
+  const [culling, join] = gpu.computePasses.slice(-2).map(({ commands }) => commands)
+  const setOf = (commands: typeof join, name: string) =>
+    commands!.filter(([said]) => said === name).map(([, args]) => args)
+  assert.deepEqual(setOf(join, 'setBindGroup'), setOf(culling, 'setBindGroup'))
+  assert.notDeepEqual(setOf(join, 'setPipeline'), setOf(culling, 'setPipeline'))
+  assert.deepEqual(setOf(join, 'dispatchWorkgroupsIndirect'), [[rays, 0]])
+  assert.deepEqual(setOf(join, 'dispatchWorkgroups'), [])
 })
 
 test('a first image with no placement waits on no culling kernel, whose compile starts all the same', () => {

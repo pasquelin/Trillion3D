@@ -202,6 +202,41 @@ test('an actor’s rows short past the growth asked for them wait for refused ro
   assert.deepEqual([actors.seated(0), actors.roomless(0), moved], [true, false, [0, 0]])
 })
 
+test('rows that cannot be read are said once a session, those let go never', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const { table } = actorOf(SHARED_ROOTS_VERSION, 1, laid([STILL], 4)),
+    placer = { placeActor: () => true, leaveActor() {} }
+  const actors = createActorRows(
+    { table, bytesOf: () => Promise.reject(new Error('gone')) },
+    placer,
+  )
+  actors.hold(0)
+  actors.release(0)
+  await turns(1)
+  assert.equal(warn.mock.callCount(), 0, 'let go before its read failed')
+  for (let hold = 0; hold < 2; hold++) {
+    actors.hold(0)
+    await turns(1)
+    actors.release(0)
+  }
+  assert.deepEqual(
+    warn.mock.calls.map((call) => call.arguments),
+    [['[trillion3d] the far rows of world cell 0 could not be read: Error: gone']],
+  )
+})
+
+test('rows whose bytes do not decode are said as those refused', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const { table } = actorOf(SHARED_ROOTS_VERSION, 1, laid([STILL], 4)),
+    placer = { placeActor: () => true, leaveActor() {} }
+  const actors = createActorRows({ table, bytesOf: async () => new Uint8Array(1) }, placer)
+  actors.hold(0)
+  await turns(1)
+  assert.equal(warn.mock.callCount(), 1)
+  assert.equal(actors.loaded.size, 0)
+  actors.release(0)
+})
+
 test('a table of 39 places its actor’s rows under the scene root, at their world: a node moved moves none', async () => {
   const s = scene()
   const actors = createActorRows(actorOf(39, 2, laid([STILL, { mesh: 7, y: 12 }], 2)), s.rows)

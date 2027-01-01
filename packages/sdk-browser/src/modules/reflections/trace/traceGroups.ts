@@ -48,6 +48,8 @@ export type TraceInputs = {
   /** This image's listing of the movers (`moverListRun`), encoded before the accumulation where no reader encoded it yet: none where no pose
    *  moved or the trace does not run. */
   moverRun?: MoverListRun
+  /** Whether a hit no imprint lights may cast a ray to the forward sun (`mirrorSunCasts`): not when absent. */
+  sunCast?: boolean
   /** The blue noise the ray generation draws a ray's direction from (`noiseViewOn`: the engine's
    *  once asked, a neutral texel before). */
   blue: GPUTextureView

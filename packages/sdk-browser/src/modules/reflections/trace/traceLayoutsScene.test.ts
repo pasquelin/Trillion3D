@@ -42,7 +42,7 @@ test('the scene stage is cast from the grid texel like the screen stage, and onl
   // A triangle met on a placement that moved is a mover's light, as the meshes' fields stage told the ray it answers again.
   assert.ok(
     hardware.includes(
-      'let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,0.001));',
+      'let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,0.001+0.00000762939453125*b.distance));',
     ),
   )
 })

@@ -1,9 +1,9 @@
 import type { PackedDag } from './types.ts'
 import type { FinerZones } from '../../lighting/shadows/casters/finerZones.ts'
 import type { ClusterStructureIndex } from '../selection/types.ts'
-import { infoAt, UNSEATED } from '../selection/placements.ts'
-import { slotOfShare } from './pack/packSlots.ts'
-import { shareAt, shareInfoBase } from './readiness.ts'
+import { infoAt } from '../selection/placements.ts'
+import { shareInfoBase, sittingShare, slotted } from './pack/packSlots.ts'
+import { lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { grownLength, resized } from '../../../../math/src/sequence/resized.ts'
 
 /** The cluster records named one by one at most between two takes, and the boxes a frame declares for
@@ -28,47 +28,50 @@ export interface FinerShare {
   visit(each: (world: number) => void): void
 }
 
-/** Placements linked together: the first and the last linked, and their count. */
-type Chain = { first: number; last: number; count: number }
+/** The placements linked together: the first and the last linked, and their count. */
+type Linked = { first: number; last: number; count: number }
+const noneLinked = (): Linked => ({ first: -1, last: -1, count: 0 })
 
-const unlinked = (): Chain => ({ first: -1, last: -1, count: 0 })
-
-/** The chain of a placement of `packed` that has pages: that of its share, `chains` of them based at
- *  `bases`. An HLOD actor takes one slot, then another, or none (`PackedDag.slots`): its placements
- *  are linked by its cell. The pages they share are another list each time its records come or go
- *  (`../../frame/prepare/lateActors.ts`). */
-function chainsOf(packed: PackedDag, bases: readonly number[], chains: readonly Chain[]) {
-  const actors = new Map<number, Chain>()
-  return (w: number) => {
-    const { cutLinks, infoShift, slots, worldSources } = packed
-    if (infoShift[w] !== UNSEATED) {
-      const s = shareAt(packed, bases, infoAt(infoShift, w, cutLinks[w].pageBase))
-      if (slotOfShare(slots, s) < 0) return chains[s]
-    }
-    const { cell } = worldSources[w].hlod!
-    let chain = actors.get(cell)
-    if (!chain) actors.set(cell, (chain = unlinked()))
-    return chain
+/** The placements placement `w` is linked with: those of its share (`ofShare`) — `s` where it is known,
+ *  else found by its first record in `bases` —, or of its cell's actor where that one takes slots. */
+function createLinkedWith(packed: PackedDag, bases: readonly number[], ofShare: readonly Linked[]) {
+  const ofCell = new Map<number, Linked>()
+  /** The cell of actor `w` that takes slots, -1 for any other placement. */
+  const cellOf = (w: number) => {
+    const { slots, world, worldSources } = packed,
+      root = worldSources[w]
+    return slots && world && slotted(root, world) ? root.hlod!.cell : -1
+  }
+  return (w: number, s?: number) => {
+    const cell = cellOf(w)
+    if (cell < 0)
+      return ofShare[
+        s ?? lastAtMost(bases, infoAt(packed.infoShift, w, packed.cutLinks[w].pageBase))
+      ]
+    let own = ofCell.get(cell)
+    if (!own) ofCell.set(cell, (own = noneLinked()))
+    return own
   }
 }
 
-/** The placements of `packed` linked by share, as the packing places them, once; an actor's share is
- *  the slot it sits in. */
+/** The placements of `packed` linked by share, as the packing places them, once. Those of an HLOD actor
+ *  that takes slots (`pack/packSlots.ts`) are linked by its cell: the slots it sits in are its share while
+ *  it does, another actor's next. */
 function placementsByShare(packed: PackedDag) {
-  /** Each share's first cluster record and its chain, that of a slot unused; per placement, the one
-   *  linked before it (-1: none); the placements linked so far. */
+  /** Each share's first cluster record and its placements; per placement, the one linked before it
+   *  (-1: none); the placements linked so far. */
   const bases: number[] = [],
-    chains: Chain[] = [],
-    chainOf = chainsOf(packed, bases, chains)
+    ofShare: Linked[] = []
   let before = new Int32Array(0),
     linked = 0
+  const linkedWith = createLinkedWith(packed, bases, ofShare)
   return {
     bases,
     /** The shares packed since the last call, by their first record. */
     name() {
       for (let s = bases.length; s < packed.shares.length; s++) {
         bases.push(shareInfoBase(packed, s))
-        chains.push(unlinked())
+        ofShare.push(noneLinked())
       }
     },
     /** The placements packed since the last call linked, `LINKED` at most; whether all are. */
@@ -80,25 +83,26 @@ function placementsByShare(packed: PackedDag) {
       for (; linked < end; linked++) {
         // A placement of no page has no cluster, and may share its base with another share's.
         if (!cutLinks[linked].pageCount) continue
-        const chain = chainOf(linked)
-        before[linked] = chain.last
-        if (chain.first < 0) chain.first = linked
-        chain.last = linked
-        chain.count++
+        const own = linkedWith(linked)
+        before[linked] = own.last
+        if (own.first < 0) own.first = linked
+        own.last = linked
+        own.count++
       }
       return linked === cutLinks.length
     },
-    /** The share cluster record `n` lies in. */
-    shareOf: (n: number) => shareAt(packed, bases, n),
     /** The first placement of the share placement `w` reads (`FinerShare.first`); -1: none. */
-    firstOf: (w: number) => (w < linked && packed.cutLinks[w].pageCount ? chainOf(w).first : -1),
-    /** Share `s`, named by `ranks`; undefined for a slot no actor sits in, or one of no page. */
+    firstOf: (w: number) => (w < linked && packed.cutLinks[w].pageCount ? linkedWith(w).first : -1),
+    /** The share that holds cluster record `n`. */
+    shareOf: (n: number) => sittingShare(packed.slots, lastAtMost(bases, n)),
+    /** Share `s`, named by `ranks`; none for a slot no actor starts in: what was named there left,
+     *  nor for a share of no page. */
     share(s: number, ranks: number[] | null): FinerShare | undefined {
       const w = packed.shares[s]
       if (w < 0) return undefined
-      const { first, last, count } = chainOf(w)
+      const { first, last, count } = linkedWith(w, s),
+        { structure, pageCount } = packed.cutLinks[w]
       if (first < 0) return undefined
-      const { structure, pageCount } = packed.cutLinks[first]
       return {
         ...{ first, structure, pageCount, ranks, placements: count, last },
         before: (w) => before[w],
@@ -113,25 +117,33 @@ function placementsByShare(packed: PackedDag) {
   }
 }
 
-/** The shares `whole` names whole, and those the cluster records `records`, each once, name, by share. What a slot's actor
- *  named before it left goes with it: the share is that of who sits there now, or none. */
+/** The shares `whole` names whole, and those the cluster records `records`, each once, name, by share. */
 function sharesNamed(
   placements: ReturnType<typeof placementsByShare>,
   whole: ReadonlySet<number>,
   records: Iterable<number>,
 ) {
   const named = new Map<number, FinerShare>()
-  const nameShare = (s: number, ranks: number[] | null) => {
+  /** Share `s`, named by `ranks` where it is not yet. */
+  const nameIn = (s: number, ranks: number[] | null) => {
     const share = named.get(s) ?? placements.share(s, ranks)
     if (share) named.set(s, share)
     return share
   }
-  for (const s of whole) nameShare(s, null)
+  for (const s of whole) nameIn(s, null)
+  // The records of a share come in a row: it is looked for once, not a record.
+  let share: FinerShare | undefined,
+    base = 0,
+    end = 0
   for (const record of records) {
-    const s = placements.shareOf(record),
-      share = nameShare(s, []),
-      rank = record - placements.bases[s]
-    if (share && rank < share.pageCount) share.ranks?.push(rank)
+    if (record < base || record >= end) {
+      const s = placements.shareOf(record)
+      share = nameIn(s, [])
+      base = placements.bases[s]
+      end = base + (share?.pageCount ?? 0)
+    }
+    // Another actor may sit there since the record was named, of fewer clusters.
+    if (record < end) share?.ranks?.push(record - base)
   }
   return named
 }

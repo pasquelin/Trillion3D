@@ -1,3 +1,4 @@
+import { REFLECTION_STAMP_REACH } from '../hitSunWgsl.ts'
 import { TOON_TABLES_NONE_WGSL } from '../../../lighting/toon/tablesWgsl.ts'
 import {
   NO_SCENE_MASKS,
@@ -291,7 +292,7 @@ ${tileListed('pendingOut', 'missed.missed', 'missed.entry', statistics ? 'flushT
 const traceScreenWgsl = (statistics: boolean, lanes: MarchLanes) =>
   [SCREEN_BEGIN_WGSL, screenEndWgsl(statistics), screenKernelWgsl(statistics, lanes)].join('\n')
 
-/** How far off its surface a hit through the triangles stands at most, metres: a float's error on a face, by which the box of a mover it lies on
+/** How far off its surface a hit through the triangles stands at most, metres, past what its record's last bits take away (`REFLECTION_STAMP_REACH`): a float's error on a face, by which the box of a mover it lies on
  *  is grown (`reflectionMoverHolds`), a point of a box's face never told outside it. */
 const TRIANGLE_HIT_REACH = '0.001'
 
@@ -315,6 +316,19 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  let at=flatIndex(thread,groups,${REFLECTION_SIDE * REFLECTION_SIDE}u);
  if(at<pendingIn.count){traceSceneHitRay(pendingIn.entries[at]);}
 }
+/** One thread a ray the ray generation sent whole to the triangles, between its trace and its answer: the ray its hit casts to the sun
+ *  (reflectionSceneSunStore). */
+@compute @workgroup_size(${REFLECTION_SIDE * REFLECTION_SIDE})
+fn traceSceneSun(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgroups) groups:vec3u){
+ let at=flatIndex(thread,groups,${REFLECTION_SIDE * REFLECTION_SIDE}u);
+ if(at>=pendingIn.count){return;}
+ let entry=pendingIn.entries[at];
+ let g=vec2u(entry.x&0xffffu,entry.x>>16u);
+ if(!reflectionCastsToSun(reflectionHits[reflectionHitAt(g)],g)){return;}
+ let own=reflectingPointAt(REFLECTION_LAYER,vec2i(reflectionPickedPixel(g)));
+ let stored=reflectionStoredRay(vec2i(g));
+ reflectionSceneSunStore(own.P,own.topN,reflectionRayLobe(stored.ray).R,bitcast<f32>(entry.y),g,stored.firstPerson);
+}
 /** The fresh texel of the triangles' answer b to the ray stored, cast from the point own: its light made finite and shown by the stage that answered
  *  it (reflectionShownBy), a mover's where the triangle met stands on a placement that moved, as the meshes' fields stage tells its hits
  *  (reflectionMoverHolds) — without it a moving block's reflection stayed in the histories behind it. A ray sent whole (traceScene) and a pixel's
@@ -322,7 +336,7 @@ fn traceSceneHit(@builtin(global_invocation_id) thread:vec3u,@builtin(num_workgr
  *  shading lights hits again, a mover's is told in that record besides (REFLECTION_HIT_MOVER) — the lit answer writes over this texel, and
  *  reads it there. */
 fn reflectionTrianglesFresh(own:ReflectingPoint,stored:ReflectionStoredRay,b:ReflectionEnd,at:vec2u)->vec4u{
- let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}));${
+ let moves=reflectionAnswerMoves(b.hit)||(b.hit&&reflectionMoverHolds(own.P+stored.ray.R*b.distance,${TRIANGLE_HIT_REACH}+${REFLECTION_STAMP_REACH}*b.distance));${
    lit
      ? `
  if(moves){reflectionHits[reflectionRecordOf(at)]|=${REFLECTION_HIT_MOVER}u;}`
