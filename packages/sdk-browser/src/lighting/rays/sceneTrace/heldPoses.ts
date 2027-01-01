@@ -1,3 +1,5 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { UNBOUNDED_EXTENT } from '../../../geometry/dag/placement/rootReach.ts'
 // What a writer of the poses in the scene trace's table holds (`sceneTracePoses.ts`), and how its words reach the table.
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { POSE_DIFFERS, type KeptPose } from './keptPoses.ts'
@@ -100,6 +102,27 @@ export function sendIndex(
   if (last < 0) return
   device.queue.writeBuffer(table, (at + first) * 4, index, first, last + 1 - first)
   written.set(index.subarray(first, last + 1), first)
+}
+
+/** What views still to be told waited for, by ranks that a compaction gave to other placements, let go before the image's poses are laid; then, over what the
+ *  image itself notes, told anew: every posed placement moved, as far as any had reached, and every one of the `count` placed where a view waited for one with no
+ *  pose left. Which one a rank named is no longer known. */
+export function renumberMoved({ views, kept }: PosesHeld, count: number) {
+  let far = 0
+  for (const { reach } of kept.values()) far = Math.max(far, reach)
+  const waiting = views.flatMap(({ moved }) => {
+    if (!moved.size) return []
+    const lost = [...moved.keys()].some((rank) => !kept.has(rank))
+    for (const reach of moved.values()) far = Math.max(far, reach)
+    moved.clear()
+    return { moved, lost }
+  })
+  far = Math.min(far, UNBOUNDED_EXTENT)
+  return () => {
+    for (const { moved, lost } of waiting)
+      for (const rank of lost ? Array(count).keys() : kept.keys())
+        moved.set(rank, clamp(kept.get(rank)?.reach ?? 0, far, UNBOUNDED_EXTENT))
+  }
 }
 
 /** What a writer of `room` words of poses after `placements` words at `at` holds before its first image. */
