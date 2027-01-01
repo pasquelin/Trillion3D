@@ -4,7 +4,6 @@
 // thicker and widens a surface with the way the ray went, could stop the ray on that mesh elsewhere than on the wall it leaves.
 import { minOf } from '../../../../../math/src/sequence/lists.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { CELL_WORDS } from '../../../lighting/rays/meshTrace/layout.ts'
 import { MESHES_PROGRAM } from './meshesRun.fixture.ts'
 
 type Vec3 = readonly [number, number, number]
@@ -60,28 +59,35 @@ const noiseAt = (p: readonly number[]) => {
 
 type Read = { mip: number; scaleBias: readonly [number, number]; numMips: number }
 const state = { ray: undefined as SweepRay | undefined, reads: 0, noisy: false }
+/** The record of the mesh of the ray at hand (`loadFieldObjectData`). */
+const record = () => {
+  const { mesh } = state.ray!
+  return {
+    extent: mesh.extent,
+    volumeScale: minOf(mesh.scale),
+    toWorldScale: mesh.scale,
+    surfaceBias: 0.5 * Math.sqrt(3) * mesh.voxel,
+    mostlyTwoSided: false,
+    asset: 0,
+    instance: 0,
+  }
+}
 const shipped = shaderRun<{
-  reflectionPaneTrace: (
+  reflectionPaneMayNear: (
+    data: object,
     ray: object,
-    cell: number,
+    reach: number,
     near: number,
-  ) => { hit: { distance: number; object: number }; neared: boolean }
-}>(MESHES_PROGRAM, ['reflectionPaneTrace'], {
-  msdf: { distances: [4000, 180, 0, 0], limits: [8, 1, 0, 0], trace: [0.6, 1, 1, 0] },
-  msdfGrid: [1, 0, ...Array.from({ length: CELL_WORDS }, () => 0)],
-  interleavedGradientNoise: () => 0.5,
-  loadFieldObjectData: () => {
-    const { mesh } = state.ray!
-    return {
-      extent: mesh.extent,
-      volumeScale: minOf(mesh.scale),
-      toWorldScale: mesh.scale,
-      surfaceBias: 0.5 * Math.sqrt(3) * mesh.voxel,
-      mostlyTwoSided: false,
-      asset: 0,
-      instance: 0,
-    }
-  },
+    bias: number,
+  ) => { may: boolean }
+  reflectionPaneNears: (
+    data: object,
+    ray: object,
+    span: object,
+    near: number,
+    bias: number,
+  ) => { neared: boolean }
+}>(MESHES_PROGRAM, ['reflectionPaneMayNear', 'reflectionPaneNears'], {
   dfWorldToVolume: (_: unknown, world: { hi: number[]; lo: number[] }) => {
     const { mesh } = state.ray!
     return world.hi.map((x, k) => (x + world.lo[k]! - mesh.centre[k]!) / mesh.scale[k]!)
@@ -97,26 +103,17 @@ const shipped = shaderRun<{
   },
 })
 
-/** What the shipped function says of `ray`, and the samples of the mesh's field it read. */
+/** What the shipped functions say of `ray` where it starts in the mesh's box (`reflectionPaneTrace`), and the samples of the mesh's field they read. */
 export function told(ray: SweepRay, noisy: boolean) {
   state.ray = ray
   state.reads = 0
   state.noisy = noisy
-  const { neared, hit } = shipped.reflectionPaneTrace(
-    {
-      start: ray.start,
-      dir: ray.dir,
-      minTrace: 1,
-      maxTrace: ray.reach,
-      expandByTime: false,
-      initialMax: 0,
-      dithered: false,
-      ditherCoord: [0, 0],
-    },
-    0,
-    ray.near,
-  )
-  return { neared, reads: state.reads, hit: hit.distance < ray.reach ? hit.distance : undefined }
+  const data = record()
+  const bias = data.surfaceBias * data.volumeScale
+  const cast = { start: ray.start, dir: ray.dir, minTrace: 1, maxTrace: ray.reach }
+  const span = shipped.reflectionPaneMayNear(data, cast, ray.reach, ray.near, bias)
+  const neared = span.may && shipped.reflectionPaneNears(data, cast, span, ray.near, bias).neared
+  return { neared, reads: state.reads }
 }
 
 /**

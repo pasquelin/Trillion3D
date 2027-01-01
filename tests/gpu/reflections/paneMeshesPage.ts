@@ -1,6 +1,7 @@
 // The engine side of the panes' meshes proof (`pane-meshes.gpu.ts`): a clear pane twelve metres down the view, a dark wall `gap` metres
 // behind it, and a row of glowing slats hung above the image, 0.7 m in front of the pane, which alone shows them. Each case is drawn
 // with the slats and without, held, and read; the pixels they change are their reflection. Y is up, a unit is a metre.
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { SUN } from '../../../bench/runner/lighting/lamps.ts'
 import type { CameraPose } from '../../../packages/sdk-core/src/contracts/base.ts'
@@ -45,25 +46,67 @@ const upright = (half: number, low: number, high: number, z: number) =>
     [0, 0, 1],
   )
 
-function manifestOf(gap: number, slats: boolean) {
+/** What stands between the pane and the slats: nothing, or one wide mesh the global field tells as finely as its own. Its matter is at its two
+ *  ends, far aside, its empty box alone on the rays' way (`arch`, 50 m wide: a voxel of 40 cm across, 5 cm else); or it has a dark wall there
+ *  too, 48 cm thick (`wall`), or 5 cm thick in a mesh 120 m wide (`thin`), whose field, cut in tiles, has voxels of 42 to 70 cm. The box of
+ *  that last one begins past the point where the rays leave the image: they enter it, and none can be leaving the mesh its pane stands on. */
+export type Before = 'nothing' | 'arch' | 'wall' | 'thin'
+
+/** The mesh `before` names, one shape of several boxes; none for nothing. */
+function beforeOf(before: Before) {
+  const side = before === 'thin' ? 60 : 25
+  const near = before === 'thin' ? -11.5 : -11.95
+  const ends = [-side, side - 1].map((x) => box([x, 5, near], [x + 1, 8.5, -9]))
+  const walls = {
+    nothing: [],
+    arch: ends,
+    wall: [...ends, box([-4, 7, -11.9], [4, 8.5, -11.42])],
+    thin: [...ends, box([-4, 7, -11.45], [4, 8.5, -11.4])],
+  }[before]
+  if (!walls.length) return []
+  const whole = { positions: [], normals: [], indices: [] } as ReturnType<typeof box>
+  for (const { positions, normals, indices } of walls) {
+    const base = whole.positions.length / 3
+    appendAll(whole.positions, positions)
+    appendAll(whole.normals, normals)
+    appendAll(
+      whole.indices,
+      indices.map((k) => k + base),
+    )
+  }
+  return [whole]
+}
+
+function manifestOf(gap: number, slats: boolean, before: Before) {
   const row = Array.from({ length: SLAT.count }, (_, k) => {
     const low: Vec = [leftOf(k), SLAT.low, SLAT.near - SLAT.side]
     return box(low, [low[0] + SLAT.side, low[1] + SLAT.height, SLAT.near])
   })
-  const shapes = [upright(8, 0, 9, PANE_Z - gap), upright(3, 5, 8, PANE_Z), ...(slats ? row : [])]
+  const dark = beforeOf(before)
+  const shapes = [
+    upright(8, 0, 9, PANE_Z - gap),
+    upright(3, 5, 8, PANE_Z),
+    ...dark,
+    ...(slats ? row : []),
+  ]
   const glass = {
     pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0 },
     extensions: { KHR_materials_transmission: { transmissionFactor: 1 } },
   }
   const glowing = colour([0.9, 0.9, 0.9], { emissiveFactor: [1, 1, 1] })
   return generatedModel(
-    `pane-meshes-${gap}${slats ? '' : '-bare'}`,
+    `pane-meshes-${gap}-${before}${slats ? '' : '-bare'}`,
     (directory) =>
       sceneSource(
         directory,
         shapes,
-        shapes.map((_, mesh) => ({ name: ['wall', 'pane'][mesh] ?? `slat ${mesh}`, mesh })),
-        shapes.map((_, mesh) => [colour([0.01, 0.01, 0.01]), glass][mesh] ?? glowing),
+        shapes.map((_, mesh) => ({ name: ['wall', 'pane'][mesh] ?? `before ${mesh}`, mesh })),
+        shapes.map(
+          (_, mesh) =>
+            [colour([0.01, 0.01, 0.01]), glass, ...dark.map(() => colour([0.01, 0.01, 0.01]))][
+              mesh
+            ] ?? glowing,
+        ),
       ),
     { simplification: 'none', meshBuild: { distanceField: true } },
   )
@@ -76,12 +119,12 @@ interface Drawn {
   errors: string[]
 }
 
-async function draw(gap: number, slats: boolean): Promise<Drawn> {
+async function draw(gap: number, slats: boolean, before: Before): Promise<Drawn> {
   const sink = await listenToWorldDevices()
   const { openMeasuredWorld } = await measurementSdk()
   const canvas = proofCanvas('pane-meshes')
   const world = await openMeasuredWorld(canvas, {
-    manifestUrl: manifestOf(gap, slats),
+    manifestUrl: manifestOf(gap, slats, before),
     scope: 'full',
     interactive: false,
     width: SIZE[0],
@@ -121,6 +164,7 @@ function mirrored(x: number, y: number, z: number): [number, number] {
  *  `covered`), and of those between two slats, two pixels off either at least, how many (`filled` of `between`). */
 export interface PaneReading {
   gap: number
+  before: Before
   covered: number
   shown: number
   between: number
@@ -129,8 +173,8 @@ export interface PaneReading {
   errors: string[]
 }
 
-async function read(gap: number): Promise<PaneReading> {
-  const [lit, bare] = await inTurn([true, false], (slats) => draw(gap, slats))
+async function read([gap, before]: readonly [number, Before]): Promise<PaneReading> {
+  const [lit, bare] = await inTurn([true, false], (slats) => draw(gap, slats, before))
   const count = (left: number, right: number, top: number, bottom: number) => {
     let all = 0,
       changed = 0
@@ -163,6 +207,7 @@ async function read(gap: number): Promise<PaneReading> {
   }
   return {
     gap,
+    before,
     covered,
     shown,
     between,
@@ -172,5 +217,12 @@ async function read(gap: number): Promise<PaneReading> {
   }
 }
 
-/** The pane near its wall, then the one before a deep room. */
-export const run = () => inTurn([0.4, 18], read)
+/** The pane near its wall, the one before a deep room, then that one with each mesh before the slats. */
+const CASES = [
+  [0.4, 'nothing'],
+  [18, 'nothing'],
+  [18, 'arch'],
+  [18, 'wall'],
+  [18, 'thin'],
+] as const
+export const run = () => inTurn(CASES, read)

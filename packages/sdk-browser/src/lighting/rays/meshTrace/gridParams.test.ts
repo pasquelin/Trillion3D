@@ -14,7 +14,9 @@ import {
   gridEntryCapacity,
   meshGridShape,
   writeMeshGridParams,
+  type MeshGridScene,
 } from './gridParams.ts'
+import { surfaceShareOf } from '../../distanceField/layout.ts'
 import { MESH_GRID_FLAG, MESH_GRID_PARAMS } from './layout.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 
@@ -53,7 +55,8 @@ test('the lists have the room the average count gives, held to a binding', () =>
   assert.equal(gridEntryCapacity(100, { averageCulledCount: 1e6 } as never, 1000), 50)
 })
 
-test('the uniform holds the grid, the distances and the trace settings', () => {
+/** The uniform of a 1920 x 1080 view, `scene` over what the test tells of the scene. */
+function written(scene: Partial<MeshGridScene> = {}) {
   const shape = meshGridShape([1920, 1080], 10, 4000, settings())
   const floats = new Float32Array(MESH_GRID_PARAMS.words)
   const words = new Uint32Array(floats.buffer)
@@ -79,8 +82,16 @@ test('the uniform holds the grid, the distances and the trace settings', () => {
       traceDistance: 180,
       sceneDetail: 2,
       entries: 777,
+      biasShare: 0.5,
+      panes: false,
+      ...scene,
     },
   })
+  return { shape, floats, words }
+}
+
+test('the uniform holds the grid, the distances and the trace settings', () => {
+  const { shape, floats, words } = written()
   const at = MESH_GRID_PARAMS.at
   assert.deepEqual([...words.slice(at.grid, at.grid + 4)], [30, 17, 22, 6])
   assert.deepEqual([...words.slice(at.limits, at.limits + 4)], [777, 30 * 17 * 22, 6, 5])
@@ -90,8 +101,14 @@ test('the uniform holds the grid, the distances and the trace settings', () => {
   assert.deepEqual([...floats.slice(at.distances, at.distances + 3)], [4000, 180, 15])
   assert.ok(Math.abs(floats[at.distances + 3] - 1 / Math.cos(Math.PI / 4)) < 1e-6)
   assert.deepEqual(
-    [...floats.slice(at.trace, at.trace + 3)].map((x) => Math.fround(x)),
-    [0.6, 32, 0.1].map((x) => Math.fround(x)),
+    [...floats.slice(at.trace, at.trace + 4)].map((x) => Math.fround(x)),
+    [0.6, 32, 0.1, 0.5].map((x) => Math.fround(x)),
   )
   assert.equal(gridCellCount(shape.cells), 30 * 17 * 22)
+})
+
+test('a share of none is told as the records hold it, for a mesh to stay finer than the global field', () => {
+  const { floats } = written({ biasShare: 0 })
+  assert.equal(floats[MESH_GRID_PARAMS.at.trace + 3], Math.fround(surfaceShareOf(0)))
+  assert.ok(surfaceShareOf(0) > 0)
 })
