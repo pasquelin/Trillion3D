@@ -174,3 +174,17 @@ test('the deformed meshes are met again once free bytes cover theirs, whatever t
   budget.bytes = rigid + Math.ceil((theirs * 17) / 16)
   assert.deepEqual([met(), budget.bytes - ledger.room], [32, rigid + theirs])
 })
+
+// Third review of #1879. Red before: the bytes of the deformed meshes alone were asked where no trace stood, so each image joined every tree again and said so.
+test('a scene refused without its deformed meshes too is not joined again at each image', (t) => {
+  const { rt, budget, said, meshes, tracerOf } = sessionOf([root(10, deformed())], 800_000)
+  Object.assign(rt.context, { rayTracing: { ...fileOf(), nodes: new Uint32Array(400_000) } })
+  const tracer = tracerOf(t)
+  assert.match(tracer.image()!, /memory budget/)
+  const scene = rayTracingOf(rt)
+  for (let k = 0; k < 4; k++) assert.match(tracer.image()!, /memory budget/)
+  assert.deepEqual([rayTracingOf(rt) === scene, said.length], [true, 1])
+  budget.bytes = 1_800_000
+  assert.equal(tracer.image(), undefined)
+  assert.deepEqual(meshes(), [3, 10], 'whole as soon as it fits')
+})
