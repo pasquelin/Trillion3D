@@ -10,8 +10,12 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { imageSceneTrace, maskHoldReport } from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
+import {
+  cullTracedPlacements,
+  imageSceneTrace,
+  maskHoldReport,
+  settleTracedPrograms,
+} from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
 import type { SceneTrace } from '../../lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { sceneRaysOver } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
 
@@ -23,6 +27,8 @@ interface OwnRays {
   readonly report: (pass: string) => void
   /** Why the device refused the trace, as last said: a refusal is said once, again only once a trace was made since. */
   said?: string
+  /** The last image a view that stands still drew (`followOwnWaves`). */
+  stillAt?: number
 }
 
 const owned = new WeakMap<WebgpuPagesRuntime, OwnRays>()
@@ -60,26 +66,33 @@ export function pathTracingRays(
   if (!file || !cut) return undefined
   const own = ownOf(rt)
   resolveSurfaceAtlasSettings(rt.context, viewProbeSettingsOf(rt).level, own.settings)
-  own.maskHold.settle(
-    sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
-    rt.run.frame,
-    own.report,
-    rt.run.gate,
-  )
+  settleTracedPrograms(own.maskHold, rt, file, own.report)
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
-  const { sceneTrace, why } = imageSceneTrace(own.sceneTrace, rt, device, file, own.maskHold, eye)
+  const { sceneTrace, why } = imageSceneTrace(
+    own.sceneTrace,
+    rt,
+    device,
+    file,
+    own.maskHold,
+    eye,
+    rt.run.frame - (own.stillAt ?? -Infinity) <= WAVES_HELD,
+  )
   own.sceneTrace = sceneTrace
   noteTraceRefusal(rt, why)
   if (!sceneTrace) return undefined
-  sceneTrace.cullPlacements(
-    encoder,
-    cut.views,
-    rt.run.gpuSelection?.previous,
-    rt.run.gate,
-    rt.vis.fadesCopies,
-  )
+  cullTracedPlacements(rt, encoder, sceneTrace, cut.views)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
+}
+
+/** The images the waves stand still for after a view that stood still drew: more than the views of a session take turns by. */
+const WAVES_HELD = 4
+
+/** Holds the waves the tracer's next images meet where the view just drawn stands still (`still`: nothing but the waves changed since its last image),
+ *  whatever its other views do: they stand still while samples add up, as the clouds do, for a wave that moved would start the run over at each
+ *  image. While every view moves, they go on. */
+export function followOwnWaves(rt: WebgpuPagesRuntime, still: boolean) {
+  if (still) ownOf(rt).stillAt = rt.run.frame
 }
 
 /** @internal Why the device refused the tracer's own trace at this image (`why`), none where it made one: said once, again only once a

@@ -20,7 +20,7 @@ export const sceneTraceAvoidWgsl = (
 ) =>
   wgslBlock(
     `SCENE_TRACE_AVOID_WGSL(${group},${first},${sceneMaskKey(programs)})`,
-    [sceneTraceWgsl(group, first), sceneMaskWgsl(group, first, programs)],
+    [sceneTraceWgsl(group, first, programs), sceneMaskWgsl(group, first, programs)],
     `${wgslConsts({
       ST_AVOID_CULL: SELF_INTERSECTION.cull,
       ST_AVOID_RETRACE: SELF_INTERSECTION.retrace,

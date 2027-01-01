@@ -85,8 +85,9 @@ export interface PageCutPayload {
   /** The reductions of its levels, none for a cut of one level. */ groups: ClusterGroup[]
   /** Their culling hierarchy, in the manifest's node layout (`page-codec-wasm/src/culling.rs`). */
   culling: CullingHierarchy
-  /** The tree rays walk over the cut's triangles (`rayTracingTreeOf`), made in the same task: only for faces that do not deform, and none
-   *  where its walk would not hold. Its buffers are transferred with the pages'. */
+  /** The tree rays walk over the cut's triangles (`rayTracingTreeOf`), made in the same task: only for faces, over their rest pose and
+   *  with what moves each corner where they deform (`RayTracingTree.deformation`), and none where its walk would not hold. Its buffers,
+   *  its deformation's among them, are transferred with the pages'. */
   rayTracing?: RayTracingTree
   /** A level cut's roots, the triangles its coarsest clusters draw: what an assembly of its
    *  placements climbs from. */
@@ -99,6 +100,9 @@ export interface PageCutPayload {
    *  decode, `[x, y, z, radius]` flat, each target's largest displacement, and a skin's box of the
    *  vertices no joint moves (`still`). */
   deformation?: { joints: number[]; targets: number[]; still?: number[] }
+  /** The bytes the deformation of its tree would have taken — its words in the scene trace's table —, past the
+   *  budget of a mesh (`RAY_TRACING_DEFORMATION_BUDGET`): the mesh got no tree, and is said (`noticeDeformedTreeRefused`). */
+  deformedTreeRefused?: { bytes: number; budget: number }
   /** The weights its skin named on joints the skin it is drawn through does not have, left out of
    *  its pages as the compiler leaves them out (`DrawnDeformation.skinJoints`,
    *  `SKIN_JOINT_UNKNOWN`): the highest such joint and how many weights went. */

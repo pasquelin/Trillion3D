@@ -56,6 +56,8 @@ export interface MeshImprints {
   readonly min: Vec3
   readonly max: Vec3
   readonly imprints: readonly MeshImprint[]
+  /** Whether they are those of a run-time mesh that deforms, whose surface moves in them. */
+  readonly deforms?: boolean
 }
 
 const refuse: SidecarRefusal = sidecarRefusal('mesh imprints')

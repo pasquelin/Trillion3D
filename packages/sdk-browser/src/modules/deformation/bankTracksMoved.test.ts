@@ -56,9 +56,11 @@ function crowd(looping: boolean, read = true) {
   const tracks = createBankTracks(createDeformationFrame())
   tracks.join(banks)
   const track = bankTrack(banks, 0)
-  const root = { pages: [], localBox: new Float64Array(6), world: IDENTITY_WORLD }
+  const root = {
+    ...{ pages: [], localBox: new Float64Array(6), world: IDENTITY_WORLD },
+  } as unknown as ClusterRoot<PageRec>
   const mesh: { bank?: BankTrack } = { bank: track }
-  tracks.add(0, root as unknown as ClusterRoot<PageRec>, mesh, 1)
+  tracks.add(0, root, mesh, 1)
   if (read) tracks.shared.set(root.pages, new Map([[track, []]]))
   const settings = { scale: 1, blend: true, minScreenSize: -1 }
   const image = (...steps: number[]) => {
@@ -70,7 +72,7 @@ function crowd(looping: boolean, read = true) {
     assert.equal(tracks.poses > poses, moved, 'the count of the poses moves with them, and stands')
     return moved
   }
-  return { image, owner, mesh, settings, track }
+  return { image, owner, mesh, settings, track, tracks, root }
 }
 
 /** `count` images, each after one step of `seconds`. */
@@ -131,4 +133,17 @@ test('every other way a root comes to draw another pose moves it once: its keys 
   assert.deepEqual([image(0.25), image(0.25)], [true, false], 'and plays it again')
   const unread = crowd(true, false)
   assert.deepEqual(images(unread.image, 6), new Array<boolean>(6).fill(false))
+})
+
+// Quality review of #1874 (#1867): each track counted its own marks, so a root that came to play another track of the same count kept the pose of the
+// first in the rays. Red before: the same mark.
+test('two tracks never hold the same mark', () => {
+  const { image, tracks } = crowd(true)
+  const { track, root } = crowd(true)
+  tracks.join(track.banks)
+  tracks.add(1, root, { bank: track }, 1)
+  tracks.shared.set(root.pages, new Map([[track, []]]))
+  image(0.25)
+  const [one, other] = [0, 1].map((rank) => tracks.trackOf(rank)!.poseMark)
+  assert.notEqual(one, other)
 })

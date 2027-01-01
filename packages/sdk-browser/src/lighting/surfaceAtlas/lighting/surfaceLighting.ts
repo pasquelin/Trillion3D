@@ -30,16 +30,19 @@ import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
-import {
-  sceneMaskProgramsOf,
-  type SceneMaskPrograms,
-} from '../../rays/sceneTrace/sceneMaskPrograms.ts'
+import { type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import {
   sceneTraceWords,
   type SceneTrace,
   type SceneTraceWords,
 } from '../../rays/sceneTrace/sceneTraceResources.ts'
-import { imageSceneTrace, maskHoldReport } from '../../rays/sceneTrace/sceneTraceImage.ts'
+import { imagePoseRoom } from '../../rays/sceneTrace/imagePoses.ts'
+import {
+  cullTracedPlacements,
+  imageSceneTrace,
+  maskHoldReport,
+  settleTracedPrograms,
+} from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import type { SurfaceTables } from '../tables.ts'
@@ -635,7 +638,7 @@ function tracedNeeds(
       : { why: 'the scene has no acceleration structures' }
   const selection = rt.run.gpuSelection
   const placements = rt.layout.selectionRoots.length
-  const scene = sceneTraceWords(file, placements, selection)
+  const scene = sceneTraceWords(file, placements, selection, imagePoseRoom(rt))
   const wantedTiles = shadows ? shape.directTiles * shape.maxLights : 0
   const shadowsFit = shadows && tracedRaysFit(device.limits, wantedTiles, scene, format)
   if (!shadowsFit && !tracedAloneFits(device.limits, radiosity || probes, scene, format))
@@ -646,11 +649,10 @@ function tracedNeeds(
   // The programs compile off the frame, only those of what is traced, each feature on its own: until a feature's are ready its
   // rays are the distance field's. The kernels are made over the held set of graph programs (`sceneMaskHold.ts`), which a join of the graph
   // replaces only when every pass that casts rays has its kernels ready for the new one.
-  const wanted = sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies)
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
   state.holdReport ??= maskHoldReport(rt)
-  maskHold.settle(wanted, rt.run.frame, state.holdReport, rt.run.gate)
+  settleTracedPrograms(maskHold, rt, file, state.holdReport)
   const traced = {
     shadows: shadowsFit
       ? heldKernels(maskHold, 'surface shadows', format, shadowKernelsMaker(device, format))
@@ -994,14 +996,7 @@ function lightStep(step: LightingStep) {
   state.rays = rays
   // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
   const placed = traced || scene || rays
-  if (placed)
-    placed.sceneTrace.cullPlacements(
-      encoder,
-      placed.views,
-      rt.run.gpuSelection?.previous,
-      rt.run.gate,
-      rt.vis.fadesCopies,
-    )
+  if (placed) cullTracedPlacements(rt, encoder, placed.sceneTrace, placed.views)
   const field = fieldShadowsOf(step, !!traced)
   if (field === 'waiting' || field === 'none') return field
   const stochastic = stochasticOf(state, device, shape, settings, format, !!traced, rt.run.gate)

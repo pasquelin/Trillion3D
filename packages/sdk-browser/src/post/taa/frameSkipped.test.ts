@@ -62,6 +62,7 @@ test('a history dropped while its image waits for its submit takes none of that 
   const state = createTaaFrameState()
   const rt = {
     run: { images: 4, gate: { revisions: { scene: 1, resources: 2 } } },
+    vis: {},
   } as unknown as WebgpuPagesRuntime
   const waiting = {} as GPUCommandEncoder
   keepImage(rt, waiting, state, [8, 4])
@@ -77,6 +78,7 @@ test('an image after a dropped history, which keeps its camera alone, brings bac
   const state = createTaaFrameState()
   const rt = {
     run: { images: 4, gate: { revisions: { scene: 1, resources: 2 } } },
+    vis: {},
   } as unknown as WebgpuPagesRuntime
   const a = {} as GPUCommandEncoder
   keepImage(rt, a, state, [8, 4])

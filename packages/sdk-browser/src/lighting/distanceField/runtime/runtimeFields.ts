@@ -11,6 +11,7 @@ import {
   type RayTracingTree,
 } from '../../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { TrackedRoot } from '../objectTable.ts'
+import { fieldTreeOf } from '../../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import { ABANDONED } from '../../../../../sdk-core/src/runtime/abandoned.ts'
 import type { FieldTaskRun } from '../../../geometry/work/workCode.ts'
 import { countedKernel, lap, newBuildClock, type FieldBuildRecord } from './buildClock.ts'
@@ -38,8 +39,8 @@ import type { KernelLine } from './voxelLine.ts'
 /**
  * THE DISTANCE FIELDS OF THE MESHES A WORLD CUT AT RUN TIME (`runtimeMeshFields`): a mesh no compiler saw has no field, so one is built
  * where the mesh is made, by the compiler's own program on the page's device. The triangles are those of the tree rays walk over the mesh
- * (`Primitive.rayTracing`), which every placement of the primitive shares and which is made only for a mesh that does not deform: a mesh that
- * does, or that has no tree, gets none. The build is cut in three where the work is: the CPU's first half (the scene, the grid, the bricks to
+ * (`Primitive.rayTracing`), which every placement of the primitive shares: a mesh that deforms (`fieldTreeOf`), or that has no tree, gets
+ * none. The build is cut in three where the work is: the CPU's first half (the scene, the grid, the bricks to
  * measure) and last (the voxels in doubt measured again, the field assembled) run in the page's workers (`tasks`), the voxels between them on
  * the device (`measureField`), so the page's frames never wait on a tree. A field is built once for each tree, and once a page for the
  * same triangles: a tree gets the field the page kept for them, ending as a build ends (`keptFields.ts`). The device sends one build
@@ -263,7 +264,7 @@ export function createRuntimeFields(
   const held = new WeakMap<RayTracingTree, Build['into']>()
   return {
     fieldOf(root) {
-      const { rayTracing } = root
+      const rayTracing = fieldTreeOf(root.rayTracing)
       if (!rayTracing) return undefined
       let state = held.get(rayTracing)
       if (!state) {

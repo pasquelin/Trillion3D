@@ -72,6 +72,8 @@ export interface CapturePage {
   /** Whether the light the page's imprint held is carried into the page's texels: the imprint had pages before
    *  the image. */
   readonly resampleLighting: boolean
+  /** Whether its mesh deforms (`MeshImprints.deforms`): its surface comes to texels that held none. */
+  readonly deforms: boolean
   /** Whether the copy is mirrored. */
   readonly axisXFlipped: boolean
   /** The imprint whose texels it takes instead of being drawn, -1 if it is drawn. */
@@ -148,14 +150,16 @@ function queuePage(
   const page = cache.pages.at(pageIndex)
   const place = c.space.allocate(page.subWidth, page.subHeight)
   if (!place) return false
+  const { placement } = cache.meshImprints.at(cache.imprints.at(imprintIndex).meshImprints)
   work.pages.push({
     imprint: imprintIndex,
     page: pageIndex,
-    placement: cache.meshImprints.at(cache.imprints.at(imprintIndex).meshImprints).placement,
+    placement,
     captureRect: place,
     atlasRect: { minX: page.minX, minY: page.minY, maxX: page.maxX, maxY: page.maxY },
     uv: [page.uvX0, page.uvY0, page.uvX1, page.uvY1],
     resampleLighting: resample,
+    deforms: !!cache.placements.get(placement)?.mesh.deforms,
     axisXFlipped,
     copyImprint,
     refresh,

@@ -5,15 +5,20 @@ import { weakValues } from '../../../../../sdk-core/src/runtime/weakValues.ts'
 import type { PixelProgram } from '../../../materials/graph/pixelProgram.ts'
 
 /** The graph programs whose `opacityMask` the any-hit test evaluates (`sceneMaskWgsl.ts`): the cutting programs of the session's rasters, sorted by key; `copies` where the session draws
- *  copies of models' instances and a mask reads what a copy carries, which the test then gives it (`stCopyOf`). */
-export type SceneMaskPrograms = readonly PixelProgram[] & { readonly copies?: boolean }
+ *  copies of models' instances and a mask reads what a copy carries, which the test then gives it (`stCopyOf`); `posed` where the scene holds a mesh that deforms, which the rays then meet in its pose (`posedProgramsOf`). */
+export type SceneMaskPrograms = readonly PixelProgram[] & {
+  readonly copies?: boolean
+  readonly posed?: boolean
+}
 
 /** No graph mask: the any-hit test keeps the triangles of a surface whose graph computes its mask whole. */
 export const NO_SCENE_MASKS: SceneMaskPrograms = []
 
-/** What tells two sets apart in the name of a text made over one: the keys of the programs, none for none, and whether it gives a copy's words. */
+/** What tells two sets apart in the name of a text made over one: the keys of the programs, none for none, and whether it gives a copy's words and meets the poses. */
 export const sceneMaskKey = (programs: SceneMaskPrograms) =>
-  programs.map((program) => program.key).join('.') + (programs.copies ? '+copies' : '')
+  programs.map((program) => program.key).join('.') +
+  (programs.copies ? '+copies' : '') +
+  (programs.posed ? '+posed' : '')
 
 /** The set each set is asked as in a session that draws copies, by the set: the one that gives a copy's words (`copies`) where a
  *  mask of it reads them, the set itself where none does — its masks read once, held while the set is. */
@@ -47,6 +52,22 @@ export function sceneMaskProgramsOf(rasters: GraphRasters, copies = false): Scen
   if (!held) {
     held = set.some(readsCopy) ? Object.assign([...set], { copies: true }) : set
     withCopies.set(set, held)
+  }
+  return held
+}
+
+/** The set each set is asked as where the scene holds a mesh that deforms, held while the set is: the kernels made over it are found again where a scene
+ *  that lost its last such mesh takes one again. */
+const withPoses = new WeakMap<SceneMaskPrograms, SceneMaskPrograms>()
+
+/** `programs` for rays that meet the meshes that deform in their poses (`SceneTraceVariant.posed`): one set for each. A scene that holds none keeps
+ *  `programs`, whose kernels name no pose, and never compiles these; one that takes its first is traced by the kernels it has, the mesh at rest, until
+ *  every pass has its own (`sceneMaskHold.ts`). */
+export function posedProgramsOf(programs: SceneMaskPrograms): SceneMaskPrograms {
+  let held = withPoses.get(programs)
+  if (!held) {
+    held = Object.assign([...programs], { copies: programs.copies, posed: true })
+    withPoses.set(programs, held)
   }
   return held
 }

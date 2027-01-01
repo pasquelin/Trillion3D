@@ -15,14 +15,16 @@ import { runtime } from './frame.fixture.ts'
 import { servedFamily } from '../../frame/slots/passSlot.fixture.ts'
 
 /** Image 5's verdict: the image an item's pose last moved in, whether an item is deformed or offset,
- *  and whether a deformation moves (a bank's track playing); no offset reads a clock. */
+ *  and whether a deformation moves (a bank’s track posed otherwise: one that stands is still), as this view
+ *  drew it last, 7 poses in); no offset reads a clock. */
 const verdict = (movedAt: number, unposed: boolean, deforming: boolean) =>
   layerMovers({
+    gpu: { velocity: { frame: { tracksSeen: 7 } } },
     blendState: { posesMovedAt: movedAt, unposed },
     run: { frame: 5 },
     vis: {
       deformationCompute: {},
-      deformation: { tracks: { count: deforming ? 1 : 0 }, frame: { moving: [] } },
+      deformation: { tracks: { count: 1, poses: deforming ? 8 : 7 }, frame: { moving: [] } },
       drawnClasses: createPresentClasses(),
     },
   } as unknown as WebgpuPagesRuntime)
@@ -32,7 +34,7 @@ test('a see-through surface moves by itself where an item’s pose moved this im
   assert.equal(verdict(4, false, false), false, 'it moved the image before, and stands')
   assert.equal(verdict(4, false, true), false, 'a deformed opaque body moves, no item deformed')
   assert.equal(verdict(4, true, true), true, 'an item deformed while a deformation moves')
-  assert.equal(verdict(4, true, false), false, 'an item deformed, no deformation moving')
+  assert.equal(verdict(4, true, false), false, 'an item deformed, its track stands')
 })
 
 test('the velocity stage tells a see-through surface’s motion apart from the image’s: an opaque placement moving moves none, a pane’s pose moved this image does', () => {
@@ -80,4 +82,23 @@ test("a pass slot's row moves the image by itself only while what it drew moves:
   moving = true
   frame(true)
   assert.equal(rt.gpu.velocity!.movers, true, 'the wind bends them: they move by themselves')
+})
+
+// Quality review of #1874 (#1867): the second view drawn at a step of the clock found its track posed already by the first, and took a character that
+// moves in it for still. Red before: still, the count of the poses read by no view.
+test('a banked character moves in each view until that view draws its pose, whichever drew it first', () => {
+  const { rt, frame } = runtime()
+  const tracks = { poses: 0 }
+  Object.assign(rt.vis, {
+    deformationCompute: {},
+    deformation: { tracks, frame: { moving: [] } },
+  })
+  frame(true)
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, false, 'its track stands')
+  tracks.poses++
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, true, 'posed for another view, new to this one')
+  frame(true)
+  assert.equal(rt.gpu.velocity!.movers, false, 'drawn here, it stands')
 })

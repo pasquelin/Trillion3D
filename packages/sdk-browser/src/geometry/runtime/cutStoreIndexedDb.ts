@@ -1,3 +1,4 @@
+import { treeArrays } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import { MIB } from '../../../../math/src/constants.ts'
 import type { PageCutPayload } from '../../../../sdk-core/src/page/taskContracts.ts'
 import type { CutStore } from './cutStore.ts'
@@ -21,11 +22,12 @@ const NAME = 'trillion3d-runtime-cuts',
 /** What the store says of a kept cut: its weight and when it was last read or written. */
 type Use = { bytes: number; used: number }
 
-/** The bytes a kept cut weighs: the buffers its pages are views on, its tree and its roots. */
+/** The bytes a kept cut weighs: the buffers its pages are views on, its tree (`treeArrays`: its deformation's among it) and its
+ *  roots. */
 function weight(cut: PageCutPayload) {
   const buffers = new Set<ArrayBufferLike>()
   for (const { index, geometry } of cut.pages) buffers.add(index.buffer).add(geometry.buffer)
-  if (cut.rayTracing) buffers.add(cut.rayTracing.nodes.buffer).add(cut.rayTracing.triangles.buffer)
+  for (const array of treeArrays(cut.rayTracing)) buffers.add(array.buffer)
   const roots = cut.roots?.drawn
   for (const array of [roots?.positions, roots?.normals, roots?.uvs, roots?.colors, roots?.indices])
     if (array) buffers.add(array.buffer)

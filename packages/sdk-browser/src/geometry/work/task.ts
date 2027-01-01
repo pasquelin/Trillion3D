@@ -2,9 +2,11 @@ import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import {
   rayTracingTreeOf,
   soupIndices,
+  treeArrays,
   type RayTracingTree,
 } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
+import { RAY_TRACING_DEFORMATION_BUDGET } from '../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import {
   PAGE_TASK_PROTOCOL,
@@ -107,11 +109,17 @@ async function cutOf(source: ArrayBuffer, transient?: boolean, share: readonly M
   const cut =
     (sharing && (await sharing.leadSharedCut(() => cutShareOf(drawn, levels), share, source))) ??
     (await cutDrawnTriangles(drawn, faces, blended, levels))
-  // Rays meet the triangles of a mesh as they stand at rest: the faces of one that does not deform,
-  // with its levels or not — a static surface is cut once (`session/world/cuts.ts`).
-  const tree =
-    faces && !drawn.deformation ? rayTracingTreeOf(drawn.positions, drawn.indices) : undefined
-  if (tree) cut.rayTracing = transient ? tree : await digested(tree)
+  // Rays meet the faces of a mesh as they stand at rest, with its levels or not — a static surface is
+  // cut once (`session/world/cuts.ts`) —, and a deforming one's corners carry what moves them.
+  const { positions, indices, deformation } = drawn
+  // A deformation past the budget gives the mesh no tree, said (`deformedTreeRefused`): one mesh never takes the rays from the scene.
+  const refused = (bytes: number) =>
+    void (cut.deformedTreeRefused = { bytes, budget: RAY_TRACING_DEFORMATION_BUDGET })
+  const tree = faces
+    ? rayTracingTreeOf(positions, indices, undefined, deformation, refused)
+    : undefined
+  // A deformed tree has no distance field (`fieldTreeOf`), so no key for one.
+  if (tree) cut.rayTracing = transient || tree.deformation ? tree : await digested(tree)
   if (statics && !transient) cut.flatFaces = await flatFacesFor(drawn)
   return cut
 }
@@ -158,13 +166,13 @@ async function assemblyOf(source: ArrayBuffer) {
 }
 
 /** The buffers a cut's answer hands over, each once: the one its pages are views on, its roots',
- *  its parents', its tree's and its flat faces'. */
+ *  its parents', its tree's (`treeArrays`: its deformation's among them) and its flat faces'. */
 function cutTransfer({ pages, roots, parents, rayTracing, flatFaces }: PageCutPayload) {
   const buffers = new Set<ArrayBufferLike>()
   for (const page of pages) buffers.add(page.index.buffer).add(page.geometry.buffer)
   const { positions, normals, uvs, colors, indices } = roots?.drawn ?? {}
   const owned = [positions, normals, uvs, colors, indices, parents]
-  const tables = [rayTracing?.nodes, rayTracing?.triangles, flatFaces?.planes, flatFaces?.masks]
+  const tables = [...treeArrays(rayTracing), flatFaces?.planes, flatFaces?.masks]
   for (const array of [...owned, ...tables]) if (array?.length) buffers.add(array.buffer)
   return [...buffers] as ArrayBuffer[]
 }

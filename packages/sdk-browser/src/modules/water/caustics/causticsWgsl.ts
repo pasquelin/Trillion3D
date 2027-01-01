@@ -1,7 +1,8 @@
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslModule } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslF32 } from '../../../../../math/src/wgsl/number.ts'
-import { WAVE_FLOATS, WAVE_TERMS } from '../../deformation/engine.ts'
+import { WAVE_TERMS } from '../../../geometry/cluster/waveTermsWgsl.ts'
+import { WAVE_FLOATS } from '../../deformation/engine.ts'
 import {
   CAUSTIC_DRAW_BINDINGS as D,
   CAUSTIC_DRAW_WORDS,

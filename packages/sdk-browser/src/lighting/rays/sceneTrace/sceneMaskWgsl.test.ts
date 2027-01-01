@@ -42,17 +42,17 @@ test('the bindings follow the scene trace’s three: the lanes and pages of the 
 })
 
 test('a program that lists the mask holds its test once, in place of the default that keeps every triangle', () => {
-  const text = wgslProgram('', [sceneTraceWgsl(0, 0), sceneMaskWgsl(0, 0)])
+  const text = wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true }), sceneMaskWgsl(0, 0)])
   assert.equal(text.match(/fn stMaskKeeps\(/g)?.length, 1)
   assert.match(text, /fn stMaskKeeps[^{]*\{\s*let flags=/)
   assert.match(text, /stMaskKeeps\(inst\.placement,inst\.record,ti,/)
-  const plain = wgslProgram('', [sceneTraceWgsl(0, 0)])
+  const plain = wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true })])
   assert.match(plain, /fn stMaskKeeps\([^)]*\)->bool\{return true;\}/)
 })
 
 test('a ray that forces every surface opaque skips the test', () => {
   assert.match(
-    wgslProgram('', [sceneTraceWgsl(0, 0)]),
+    wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true })]),
     /\(stRay\.flags&ST_FORCE_OPAQUE\)==0u&&!stMaskKeeps/,
   )
 })
@@ -70,7 +70,7 @@ test('a placement’s cutout is written beside its material: the threshold, the 
 })
 
 test('a cutout whose base map reads a texture set past the first takes the cutout coordinate of the corners where the record names that set', () => {
-  const text = wgslProgram('', [sceneTraceWgsl(0, 0), sceneMaskWgsl(0, 0)])
+  const text = wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true }), sceneMaskWgsl(0, 0)])
   assert.match(
     text,
     new RegExp(
@@ -86,7 +86,7 @@ test('a cutout whose base map reads a texture set past the first takes the cutou
 })
 
 test('a surface cut by its graph is kept whole by a test without the graph’s program, and cut by the graph’s mask where the program is listed', () => {
-  const none = wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0)])
+  const none = wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0)])
   assert.match(
     none,
     new RegExp(`if\\(\\(bits&${TRACED_MASK_FLAGS.graph}u\\)!=0u\\)\\{return true;\\}`),
@@ -95,7 +95,7 @@ test('a surface cut by its graph is kept whole by a test without the graph’s p
   const surface = cutting(2)
   const programs = sceneMaskProgramsOf(graphRastersOf([surface]))
   assert.equal(programs.length, 1)
-  const text = wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, programs)])
+  const text = wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0, programs)])
   const b = sceneMaskBindings(0)
   assert.match(
     text,
@@ -144,14 +144,14 @@ test('rasters that made another array of programs cutting by the same ones give 
 })
 
 test('a mapped or graph-cut surface on a triangle without corner attributes is read at the coordinate zero, as a mesh without a texture set is drawn', () => {
-  const text = wgslProgram('', [sceneTraceWgsl(0, 0), sceneMaskWgsl(0, 0)])
+  const text = wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true }), sceneMaskWgsl(0, 0)])
   assert.match(text, /var uv=vec2f\(0\.0\);\s*var vertexAlpha=1\.0;/)
   assert.doesNotMatch(text, /else if\(\(bits&\d+u\)!=0u\)\{return true;\}/)
   assert.match(text, /alpha\*=maskAlpha\(stTable\[at\+\d+u\],uv,/)
 })
 
 test('the triangles of an HLOD actor are tested with the actor’s own material words, by the rank its record names', () => {
-  const text = wgslProgram('', [sceneTraceWgsl(0, 0), sceneMaskWgsl(0, 0)])
+  const text = wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true }), sceneMaskWgsl(0, 0)])
   assert.match(
     text,
     /fn stMaskWord\(placement:u32,record:u32,flags:u32\)->u32\{\s*if\(\(flags&ST_IS_ACTOR\)==0u\)\{return stParams\.materialWord\+placement\*ST_MATERIAL_WORDS;\}\s*let rank=stTable\[record\*ST_RECORD_WORDS\+ST_RECORD_PRIMITIVE\];\s*return select\(stParams\.actorWord\+rank\*ST_MATERIAL_WORDS,NO_INDEX,rank==NO_INDEX\);/,
@@ -182,12 +182,12 @@ test('the programs the rays cut by are sorted by key, whatever order they joined
 })
 
 test('the masked surface is decided once per instance: an opaque instance never runs the any-hit test per triangle', () => {
-  const text = wgslProgram('', [sceneTraceWgsl(0, 0), sceneMaskWgsl(0, 0)])
+  const text = wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true }), sceneMaskWgsl(0, 0)])
   assert.match(text, /if\(inst\.masked&&\(stRay\.flags&ST_FORCE_OPAQUE\)==0u&&!stMaskKeeps\(/)
   assert.equal(text.match(/fn stMasked\(/g)?.length, 1)
   assert.match(text, /fn stMasked[^{]*\{\s*let at=stMaskWord\(/)
   assert.match(
-    wgslProgram('', [sceneTraceWgsl(0, 0)]),
+    wgslProgram('', [sceneTraceWgsl(0, 0, { posed: true })]),
     /fn stMasked\([^)]*\)->bool\{return false;\}/,
   )
 })

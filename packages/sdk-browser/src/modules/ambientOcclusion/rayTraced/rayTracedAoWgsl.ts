@@ -179,6 +179,9 @@ export const rayTracedAoProgram = (programs: SceneMaskPrograms = NO_SCENE_MASKS)
     REFLECTION_CONSTANTS_WGSL,
     reflectionBindingsWgsl(REFLECTION_GROUP),
     reflectionLightViewWgsl(REFLECTION_GROUP),
-    sceneTraceWgsl(RAY_TRACED_AO_SCENE.group, RAY_TRACED_AO_SCENE.first, true),
+    sceneTraceWgsl(RAY_TRACED_AO_SCENE.group, RAY_TRACED_AO_SCENE.first, {
+      posed: programs.posed,
+      reach: true,
+    }),
     sceneMaskWgsl(RAY_TRACED_AO_SCENE.group, RAY_TRACED_AO_SCENE.first, programs),
   ])

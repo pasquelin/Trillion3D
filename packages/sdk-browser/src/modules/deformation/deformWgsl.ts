@@ -20,11 +20,12 @@ import { CLUSTER_HEADER_WGSL } from '../../geometry/cluster/headerWgsl.ts'
 import { clusterDecodeWgsl } from '../../geometry/cluster/decodeWgsl.ts'
 import { PAGE_INFO_STRUCT_WGSL } from '../../visibility/shader/pageWgsl.ts'
 import { PAGE_POINTS_WGSL } from '../../visibility/shader/pageGeometryWgsl.ts'
-import { WAVE_TERMS } from './waveTermsWgsl.ts'
-
-/** Where a deformation record lies: the float storage that holds it, and the prefix its reads are
- *  named with (`deformRecordFns`). */
-export type DeformRecordSource = { source: string; prefix: string }
+import { WAVE_TERMS } from '../../geometry/cluster/waveTermsWgsl.ts'
+import {
+  paletteJointFn,
+  skinBlendFn,
+  type PaletteSource,
+} from '../../geometry/cluster/skinBlendWgsl.ts'
 
 /** Where record `r`'s parts start: palette, morph weights, world matrices, waves. */
 const DEFORM_AT_WGSL = wgslBlock(
@@ -36,19 +37,13 @@ const DEFORM_AT_WGSL = wgslBlock(
 /**
  * THE READS OF A DEFORMATION RECORD (`layout.ts`), written once for every storage a record lies in —
  * the passes' float pool (`positions`) —: a word of
- * it, joint `j` of the palette at `at` (`count` joints, the last one standing for a larger rank),
- * its three rows, and where the record's parts start (`DeformAt`), this frame's or the last one's.
+ * it, joint `j` of the palette at `at` (`paletteJointFn`, shared with the scene trace's reads of a pose),
+ * and where the record's parts start (`DeformAt`), this frame's or the last one's.
  */
-const deformRecordFns = ({
-  source,
-  prefix,
-}: DeformRecordSource) => `fn ${prefix}Word(at:u32)->u32{return bitcast<u32>(${source}[at]);}
-fn ${prefix}Joint(at:u32,j:u32,count:u32)->mat3x4f{
- let b=at+min(j,count-1u)*${PALETTE_FLOATS}u;
- return mat3x4f(${source}[b],${source}[b+1u],${source}[b+2u],${source}[b+3u],
-  ${source}[b+4u],${source}[b+5u],${source}[b+6u],${source}[b+7u],
-  ${source}[b+8u],${source}[b+9u],${source}[b+10u],${source}[b+11u]);
-}
+const deformRecordFns = (source: PaletteSource) => {
+  const { prefix, float } = source
+  return `fn ${prefix}Word(at:u32)->u32{return bitcast<u32>(${float('at')});}
+${paletteJointFn(source)}
 fn ${prefix}At(r:u32,previous:bool)->DeformAt{
  var a:DeformAt;
  a.kinds=${prefix}Word(r+select(${RECORD_WORD.kinds}u,${RECORD_WORD.previousKinds}u,previous));
@@ -61,34 +56,10 @@ fn ${prefix}At(r:u32,previous:bool)->DeformAt{
  a.weights+=select(0u,a.targets,previous);
  return a;
 }`
-
-/**
- * THE BLEND OF A PALETTE'S JOINTS, written once for every vertex a record moves — a page's
- * (`deformSkin`) —: a point (`w` 1) or a direction
- * (`w` 0) carried by the weighed sum of its joints, renormalised by the weights' total, untouched
- * where they sum to none. `weight` and `joint` are the expressions of influence `k`'s weight and
- * joint, over the function's own `params`.
- */
-const deformSkinFn = (
-  { prefix }: DeformRecordSource,
-  {
-    name,
-    params,
-    influences,
-    weight,
-    joint,
-  }: { name: string; params: string; influences: string; weight: string; joint: string },
-) => `fn ${name}(${params},at:u32,count:u32,v:vec4f)->vec3f{
- var result=vec3f(0.0);var total=0.0;
- for(var k=0u;k<${influences};k++){
-  let weight=${weight};total+=weight;
-  if(weight!=0.0){result+=weight*(v*${prefix}Joint(at,${joint},count));}
- }
- if(total>0.0){return result/total;}return v.xyz;
-}`
+}
 
 /** The passes' record reads: the float pool every pass binds as `positions`. */
-const PAGE_RECORD: DeformRecordSource = { source: 'positions', prefix: 'deform' }
+const PAGE_RECORD: PaletteSource = { prefix: 'deform', float: (at) => `positions[${at}]` }
 
 /**
  * THE GPU DEFORMATION STAGE, in WGSL: a page vertex moved by its placement's record
@@ -130,7 +101,7 @@ fn deformMorphValue(h:ClusterHeader,page:PageInfo,t:u32,vertex:u32,normal:bool)-
 }
 ${deformRecordFns(PAGE_RECORD)}
 /** A point (\`w\` 1) or a direction (\`w\` 0) carried by the palette's blend of all joints. */
-${deformSkinFn(PAGE_RECORD, {
+${skinBlendFn(PAGE_RECORD, {
   name: 'deformSkin',
   params: 'h:ClusterHeader,page:PageInfo,vertex:u32',
   influences: 'h.influences',

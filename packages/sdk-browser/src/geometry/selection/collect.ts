@@ -1,3 +1,4 @@
+import { fieldTreeOf } from '../../../../sdk-core/src/lighting/rayTracingDeformation.ts'
 import type { ClusterManifest, Primitive } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { sourceSurface, type PageSurface } from '../pages/surface.ts'
 import { spriteMark } from '../../visibility/shader/spriteWgsl.ts'
@@ -91,6 +92,9 @@ export type Collected = {
 export const carriesField = (draw: DrawSource, fielded: boolean) =>
   fielded && !(draw.casting & (SHADOWLESS_ROOT | NO_DISTANCE_FIELD_ROOT))
 
+/** Whether a mesh cut at run time has a tree a field is built from (`fieldTreeOf`). */
+const buildsField = ({ runtime, rayTracing }: Primitive) => !!runtime && !!fieldTreeOf(rayTracing)
+
 /** An empty collection. */
 export const collectedSink = (): Collected => ({
   roots: [],
@@ -146,7 +150,7 @@ export function createCollector(
     const distanceField = carriesField(
       draw,
       !!options.distanceFieldMeshes?.()?.has(primitive.mesh) ||
-        (!!options.runtimeDistanceFields && !!primitive.runtime && !!primitive.rayTracing),
+        (!!options.runtimeDistanceFields && buildsField(primitive)),
     )
     const pages = createPageRecords(
       primitive,

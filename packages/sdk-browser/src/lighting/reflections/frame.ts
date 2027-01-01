@@ -145,7 +145,11 @@ export function listImageMovers(
 ) {
   inputs.moverRun = traced && temporal ? moverListRun(rt, device) : undefined
   frame.moversListed = !!inputs.moverRun
-  frame.moversUnlisted = traced && !frame.moversListed && !!rt.run.gpuSelection?.posesMoving
+  // What deforms in place moves no pose of the cut's: the trace alone tells it (`SceneTrace.movingPoses`).
+  const deforms = () =>
+    mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)?.sceneTrace.movingPoses() !== undefined
+  frame.moversUnlisted =
+    traced && !frame.moversListed && (!!rt.run.gpuSelection?.posesMoving || deforms())
 }
 
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward

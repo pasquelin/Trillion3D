@@ -38,6 +38,34 @@ test('a field is built once for a tree, a few turns after it is asked, and the v
   assert.equal(kernels, 1)
 })
 
+// #1867: a deformed shape has no field — the field's traces meet it in the scene the rays are cast through, deformed exactly. Mutant:
+// the guard left out, a field asked and built over its rest pose.
+test('a tree that deforms gets no field and starts no build', async () => {
+  const fields = createRuntimeFields(
+    () => () => assert.fail('no kernel runs'),
+    { plan: () => assert.fail('no field is planned'), finish: () => assert.fail('nor finished') },
+    assert.ifError,
+    () => assert.fail('nothing is built'),
+  )
+  const corners = new Uint32Array(12 * 3)
+  const deformed = {
+    ...treeOf(1),
+    deformation: {
+      influences: 0,
+      targets: 1,
+      verticesAt: 0,
+      movesAt: 0,
+      vertices: 0,
+      words: corners,
+    },
+  }
+  assert.equal(fields.fieldOf(root(deformed)), undefined)
+  assert.equal(fields.awaits(root(deformed)), false, 'nor is one awaited')
+  await settle()
+  assert.equal(fields.version, 0)
+  assert.equal(fields.building, false)
+})
+
 test('two trees get two fields with two numbers', async () => {
   const fields = createRuntimeFields(() => dropping, tasksIn(), assert.ifError, nothing)
   const [a, b] = [1, 2].map((size) => root(treeOf(size)))

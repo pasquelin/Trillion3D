@@ -27,6 +27,7 @@ import {
 import { worldAtEyeWgsl } from '../../../geometry/dag/shader/worldPoseWgsl.ts'
 import { worldTableWgsl } from '../../../geometry/dag/worlds/worldTable.ts'
 import { sceneHitVelocityEntry } from './sceneHitVelocityWgsl.ts'
+import { POSE_AT, POSE_MOVED, POSE_PLACE, POSED_NODE_HIGH } from './sceneTracePoseLayout.ts'
 import { MARGIN } from '../../../geometry/dag/placement/placementTree.ts'
 import { eyeAsSingle, TREE_BLOCK } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
@@ -101,6 +102,10 @@ const SC_CONSTS_TEXT = wgslConsts({
   SC_MODE_DISTANCE_OR_ANGLE: SCENE_CULL_MODE.distanceOrSolidAngle,
   SC_UNDRAWN_WORD: SCENE_CULL_UNDRAWN,
   SC_MOVED: SCENE_CULL_MOVED,
+  SC_POSE_MOVED: POSE_MOVED,
+  SC_POSE_PLACE: POSE_PLACE,
+  SC_POSE_MESH: POSE_AT.mesh,
+  SC_POSED_HIGH: POSED_NODE_HIGH,
   SC_WORDS: SCENE_CULL_WORDS,
   SC_BLOCK_WORDS: SCENE_BLOCK_WORDS,
   SC_BLOCK: TREE_BLOCK,
@@ -174,10 +179,29 @@ fn scWorldBox(centre:vec3f,extent:vec3f)->ScPlaced{
  return ScPlaced(0u,placed-grown,placed+grown);
 }
 /** \`SC_MOVED\` where placement \`w\`, its world at the eye \`world\`, moved since the last drawn frame: the previous image drew it at another
- *  (the test of \`placementMotionAtEye\`, at the trace's eye); none where it stands as it was drawn. */
+ *  (the test of \`placementMotionAtEye\`, at the trace's eye), or the pose that deforms it is another than the last image's (\`SC_POSE_MOVED\`);
+ *  none where it stands as it was drawn. */
 fn scMoved(w:u32,world:mat4x4f)->u32{
+ if(stParams.poseWord!=NO_INDEX&&(stCulled[stParams.poseWord+w]&SC_POSE_MOVED)!=0u){return SC_MOVED;}
  let before=previousWorldAtEye(w,stParams.eyeXY,stEyeZ());
  return select(0u,SC_MOVED,any(world[0]!=before[0])||any(world[1]!=before[1])||any(world[2]!=before[2])||any(world[3]!=before[3]));
+}`
+
+/** The world box of a placement whose mesh the image posed (`scPosedBox`). */
+const SC_POSED_TEXT = `/** The world box of the posed mesh of a placement, where it has one (\`known\`). */
+struct ScPosed{known:bool,low:vec3f,high:vec3f,}
+/** The world box of placement \`w\`'s mesh as this image posed it, its world at the eye \`world\`: the box of the root of its posed tree, written
+ *  before this pass, holds the pose alone, where its mark's reach grows the rest on every side by the most any vertex could move, and had a
+ *  ray open the placements it passes beside. The culling still judges by the reach, as the cut does. */
+fn scPosedBox(w:u32,world:mat4x4f)->ScPosed{
+ if(stParams.poseWord==NO_INDEX){return ScPosed(false,vec3f(0.0),vec3f(0.0));}
+ let pose=stCulled[stParams.poseWord+w]&SC_POSE_PLACE;
+ if(pose==0u){return ScPosed(false,vec3f(0.0),vec3f(0.0));}
+ let at=stParams.poseWord+stCulled[stParams.poseWord+pose+SC_POSE_MESH];
+ let low=bitcast<vec3f>(vec3u(stCulled[at],stCulled[at+1u],stCulled[at+2u]));
+ let high=bitcast<vec3f>(vec3u(stCulled[at+SC_POSED_HIGH],stCulled[at+SC_POSED_HIGH+1u],stCulled[at+SC_POSED_HIGH+2u]));
+ let box=scWorldBox((world*vec4f((low+high)*0.5,1.0)).xyz,transformHalfExtent(world,(high-low)*0.5));
+ return ScPosed(true,box.low,box.high);
 }`
 
 /** What the image keeps of a placement (`scCulled`), the copy that fades measured where the session draws copies (`copies`). */
@@ -197,7 +221,11 @@ fn scCulled(w:u32)->ScPlaced{
  let world=worldsWorldAtEye(w,stParams.eyeXY,stEyeZ());
  let moved=scMoved(w,world);
  placed.word=moved;
- if(reachUnbounded(mark)){return placed;}
+ let posed=scPosedBox(w,world);
+ if(reachUnbounded(mark)){
+  if(posed.known){placed.low=posed.low;placed.high=posed.high;}
+  return placed;
+ }
  let reach=vec3f(markReach(mark));
  let low=nodesLow(root)-reach;
  let high=nodesHigh(root)+reach;
@@ -205,6 +233,7 @@ fn scCulled(w:u32)->ScPlaced{
  let centre=(world*vec4f((low+high)*0.5,1.0)).xyz;
  let extent=transformHalfExtent(world,half);
  placed=scWorldBox(centre,extent);
+ if(posed.known){placed.low=posed.low;placed.high=posed.high;}
  placed.word=moved;
  // The draw distances a placement names: the least of a primitive's, both of an instance of an instanced mesh's.
  // A placement that names none reads no word of them.
@@ -270,7 +299,7 @@ fn scJoin(b:u32){
 
 /** The pieces the culling reads, the copy's distance where the session draws copies (`copies`). */
 const sceneCullPieces = (copies: boolean) => [
-  sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params),
+  sceneTraceParamsWgsl(SCENE_CULL_GROUP, SCENE_CULL_BINDING.params, true),
   DAG_READ_TABLES_WGSL,
   worldAtEyeWgsl('worlds'),
   worldTableWgsl('previous', { group: 0, binding: DAG_BINDING.previous, access: 'read' }),
@@ -315,7 +344,8 @@ const sceneCullPieces = (copies: boolean) => [
  * Beside whether it is left out, the word of a placement a ray can meet holds whether its pose moved since the last drawn frame
  * (`SCENE_CULL_MOVED`): its world at the eye is not the one the previous image drew it at (`previousWorldAtEye`, the poses the last
  * drawn frame drew, `../../../geometry/dag/previousPoses.ts`) — the test the motion of a placement makes (`placementMotionAtEye`), at the
- * trace's eye, so a placement a ray finds with a speed (`stHitVelocity`) is one the word says moved, and a still one is the same words.
+ * trace's eye, so a placement a ray finds with a speed (`stHitVelocity`) is one the word says moved, and a still one is the same words —, or
+ * its joints or morph targets moved in place (`POSE_MOVED`, `sceneTracePoses.ts`; its waves alone do not: water stays where it lies).
  * A ray that asks it passes the movers by (`ST_SKIP_MOVING`). An object no traced ray meets, or one parked, has no motion told:
  * its word is `SCENE_CULL_UNDRAWN` alone.
  *
@@ -325,7 +355,7 @@ const sceneCullPieces = (copies: boolean) => [
  */
 export const sceneCullWgsl = (copies: boolean) =>
   wgslProgram(
-    `${SC_CONSTS_TEXT}\n${SC_BOUNDS_TEXT}\n${scCullInstanceText(copies)}\n${SC_PLACED_TEXT}\n${scCulledText(copies)}\n${SC_KERNEL_TEXT}\n${SC_BLOCK_TEXT}`,
+    `${SC_CONSTS_TEXT}\n${SC_BOUNDS_TEXT}\n${scCullInstanceText(copies)}\n${SC_PLACED_TEXT}\n${SC_POSED_TEXT}\n${scCulledText(copies)}\n${SC_KERNEL_TEXT}\n${SC_BLOCK_TEXT}`,
     sceneCullPieces(copies),
   )
 

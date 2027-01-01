@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
+import { Mat3 } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { wgslSource } from '../../../../../math/src/wgsl/source.fixture.ts'
 import { sceneHitCornersWgsl } from './sceneHitCornersWgsl.ts'
 import {
@@ -29,7 +30,7 @@ const packColour = (r: number, g: number, b: number, a: number) =>
 const run = (corners: Corner[]) =>
   shaderRun<{
     stCornerSurface: (triangle: number, bary: [number, number], normalled: boolean) => Surface
-  }>(sceneHitCornersWgsl({ group: 1, first: 0 }), ['stCornerSurface'], {
+  }>(sceneHitCornersWgsl({ group: 1, first: 0 }, { posed: true }), ['stCornerSurface'], {
     stTable: corners.flat(),
     stParams: { cornerWord: 0 },
     unpack4x8unorm: (w: number) => [0, 8, 16, 24].map((s) => ((w >>> s) & 255) / 255),
@@ -76,9 +77,51 @@ test('the normal is the unit vector of the corners’ octahedral codes', () => {
 })
 
 test('the surface reads the record’s attribute and normal flags from the triangle', () => {
-  const text = wgslSource(sceneHitCornersWgsl({ group: 1, first: 0 }))
+  const text = wgslSource(sceneHitCornersWgsl({ group: 1, first: 0 }, { posed: true }))
   assert.match(text, new RegExp(`\\(flags&${RAY_TRACING_FLAG_ATTRIBUTES}u\\)!=0u`))
   assert.match(text, new RegExp(`\\(flags&${RAY_TRACING_FLAG_NORMALS}u\\)!=0u`))
   assert.match(text, /fn stHitSurface\(hit:StHit\)->StHitSurface\{/)
   assert.match(text, /stCornerSurface\(hit\.triangle,hit\.bary,/)
+})
+
+// Review round 2, #11 (#1867): a hit the trace met on a placement its pose moves is a run-time record's, which carries no corner
+// attribute (`withRuntimeTrees` clears them): its surface is the geometry's where the pose put it — the normal the trace took of the
+// posed triangle (`StHit.normal`, `faceNormal` of `stTrianglePoints`), its edges the posed triangle's —, never a rest normal beside a
+// posed point. Mutant, red: the edges or the normal read off the rest triangle.
+test('a posed hit is shaded by its posed triangle: its normal the trace took, its edges where the pose put it', () => {
+  const posed = { a: [0, 0, 0], b: [2, 0, 0], c: [0, 0, 3] }
+  let asked: unknown
+  const { stHitSurface } = shaderRun<{
+    stHitSurface: (hit: object) => {
+      normal: number[]
+      edge1: number[]
+      edge2: number[]
+      attributed: boolean
+    }
+  }>(sceneHitCornersWgsl({ group: 1, first: 0 }, { posed: true }), ['stHitSurface'], {
+    // One record, no attribute: a run-time record's flags.
+    stTable: new Array<number>(16).fill(0),
+    stParams: { cornerWord: 0 },
+    stDeformOf: (placement: number, record: number) => (asked = { placement, record }),
+    stTrianglePoints: () => posed,
+    worldsLinear: () =>
+      new Mat3([
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ]),
+  })
+  const hit = { record: 0, triangle: 0, placement: 4, normal: [0, -1, 0], bary: [0, 0] }
+  const surface = stHitSurface(hit)
+  assert.equal(surface.attributed, false)
+  assert.deepEqual(surface.normal, [0, -1, 0], 'the posed triangle’s normal the trace took')
+  assert.deepEqual(
+    [surface.edge1, surface.edge2],
+    [
+      [2, 0, 0],
+      [0, 0, 3],
+    ],
+    'its posed edges',
+  )
+  assert.deepEqual(asked, { placement: 4, record: 0 }, 'the pose of the placement met')
 })

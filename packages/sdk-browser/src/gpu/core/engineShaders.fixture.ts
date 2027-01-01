@@ -23,6 +23,7 @@ import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.t
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
 import { copyShaders } from './engineShaders.copies.fixture.ts'
+import { POSED_SHADERS } from './engineShaders.posed.fixture.ts'
 import { RECT_LIGHT_ATLAS_SHADERS } from './engineShaders.rectLightAtlas.fixture.ts'
 import { TOON_SHADERS } from './engineShaders.toon.fixture.ts'
 import { HIT_SHADING_SHADERS } from './engineShaders.hitShading.fixture.ts'
@@ -139,6 +140,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...BODY_SHADOW_SHADERS,
   ...PATH_TRACING_SHADERS,
   ...copyShaders(),
+  ...POSED_SHADERS,
   ...RECT_LIGHT_ATLAS_SHADERS,
   ...TOON_SHADERS,
   ...HIT_SHADING_SHADERS,
