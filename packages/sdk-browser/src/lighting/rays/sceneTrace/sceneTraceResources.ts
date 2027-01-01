@@ -716,8 +716,9 @@ function tracedScene(
       source: PoseSource,
       holdWaves?: boolean,
       view?: object,
+      ranksEpoch?: number,
     ) {
-      poses?.write(roots, ranks, source, holdWaves, view)
+      poses?.write(roots, ranks, source, holdWaves, view, ranksEpoch)
     },
     /** Another number once a pose the rays meet is another, 0 where the table holds none: what an image that adds its samples up starts over at. */
     poseRevision: () => poses?.revision() ?? 0,
@@ -757,7 +758,7 @@ export function ensureSceneTrace(
   maskHold: MaskHold,
   copies = false,
   poses = 0,
-): { sceneTrace?: SceneTrace; why?: string } {
+): TraceAnswer {
   const kept = held?.key[0] === file ? held.shape : undefined,
     shape = shapeOf(file, placements, world, kept, copies, poses, askedShape)
   const asked = TRACE_KEY
@@ -775,6 +776,13 @@ export function ensureSceneTrace(
   asked[0] = undefined
   return answer
 }
+
+/** The scene trace asked, or why it is refused, and whether the memory budget alone did. */
+type TraceAnswer = { sceneTrace?: SceneTrace; why?: string; short?: boolean }
+
+/** The traces held of each scene, by its file. */
+const traceCounts = new WeakMap<RayTracing, number>()
+export const tracesOf = (file: RayTracing | undefined) => (file && traceCounts.get(file)) ?? 0
 
 /** The key a scene trace is asked for: its file, then the placements, the instances and the cells it has room for and whether it
  *  holds the copies' words, and the words of the poses it has room for (`TableShape`). */
@@ -798,7 +806,7 @@ function makeTraceSet(
   shape: TableShape,
   maskHold: MaskHold,
   asked: readonly unknown[],
-): { sceneTrace?: SceneTrace; why?: string } {
+): TraceAnswer {
   const words = tableWords(file, shape)
   // An actor's cell word is read at its cell in an instance's row of `shape.cells` words, unchecked by the trace: a file
   // whose actors name a cell the cut does not pack is refused, the trace held given back.
@@ -823,5 +831,12 @@ function makeTraceSet(
     (allocator) => allocate(allocator, words),
     (buffers) => tracedScene(device, file, buffers, shape, maskHold),
   )
-  return { sceneTrace: resources, why }
+  if (!resources) return { why, short: true }
+  const give = resources.dispose
+  traceCounts.set(file, tracesOf(file) + 1)
+  resources.dispose = () => {
+    traceCounts.set(file, tracesOf(file) - 1)
+    give()
+  }
+  return { sceneTrace: resources }
 }

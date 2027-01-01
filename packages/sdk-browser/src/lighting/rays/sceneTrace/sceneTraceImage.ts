@@ -13,7 +13,7 @@ import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { admittedPoses, posedRanks } from './imagePoses.ts'
-import { fewerDeformed } from './refusedTrees.ts'
+import { rigidAlone } from './refusedTrees.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
@@ -97,7 +97,7 @@ function nameMaskReads(sceneTrace: SceneTrace, rt: WebgpuPagesRuntime, device: G
  * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds —, the poses of its
  * deformed placements written where a run-time tree of the scene deforms (`sceneTracePoses.ts`, as many as the device's budget leaves room for (`admittedPoses`), their waves as last where `holdWaves`, the palettes of those that play a bank's
  * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. Where the memory budget refuses
- * it, it is made without the last meshes that deform (`refusedTrees.ts`). What the surface atlas's lighting
+ * it, it is made without the meshes that deform (`refusedTrees.ts`). What the surface atlas's lighting
  * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(
@@ -126,8 +126,8 @@ export function imageSceneTrace(
   )
   const { sceneTrace } = made
   if (!sceneTrace) {
-    const fewer = fewerDeformed(rt, poses?.room ?? 0)
-    return fewer ? imageSceneTrace(undefined, rt, device, fewer, maskHold, eye, holdWaves) : made
+    const rigid = made.short && rigidAlone(rt)
+    return rigid ? imageSceneTrace(undefined, rt, device, rigid, maskHold, eye, holdWaves) : made
   }
   nameMaskReads(sceneTrace, rt, device)
   const { textures, mapsSampler } = rt.vis
@@ -147,6 +147,7 @@ export function imageSceneTrace(
     poses?.source ?? NO_POSES,
     holdWaves,
     viewKey(rt.gpu),
+    rt.layout.ranksEpoch,
   )
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {
