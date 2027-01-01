@@ -2,7 +2,15 @@
 // without a box always.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { onlyWaterFar, onlyWaterUnseen, surfaceInView, waterShown } from './waterShown.ts'
+import {
+  onlyWaterFar,
+  onlyWaterUnseen,
+  surfaceInView,
+  waterShown,
+  waterRect,
+  waterRectShare,
+  waterTileRect,
+} from './waterShown.ts'
 import { prepareBlend } from '../../frame/render/encodeBlend.ts'
 import { sheet, wavesAt } from './caustics/plan.fixture.ts'
 import type { WaterItem } from './waterWaves.ts'
@@ -197,4 +205,60 @@ test('a hidden row a cell holds is judged where it would show; once its cell unl
   assert.ok(!far())
   setRowCell(rows, 0, undefined)
   assert.ok(far())
+})
+
+test('the waters share the image by the rectangles about their boxes, a hidden one by none and one without a box by the whole of it', () => {
+  // Half the image high; from its middle to its right edge, then half of that past the edge.
+  const pool = sheet([0, -5, 0, 1, 5, 1], null),
+    half = sheet([-1, -5, 0, 0, 5, 1], null)
+  assert.equal(waterRectShare(viewOf(0, [pool])), 1 / 4)
+  assert.equal(waterRectShare(viewOf(0.5, [pool])), 1 / 8)
+  assert.equal(waterRectShare(viewOf(3, [pool])), 0)
+  assert.equal(waterRectShare(viewOf(0, [pool, half])), 1 / 2)
+  assert.equal(waterRectShare(viewOf(0, [pool, { ...half, hidden: true }])), 1 / 4)
+  assert.equal(waterRectShare(viewOf(0, [{ ...pool, bounds: undefined }])), 1)
+})
+
+test('the tiles that may hold water are those of the rectangle about the waters drawn, a pixel about it', () => {
+  // From the middle of the image to its right edge, a quarter of its height from each side: pixels 320 to 640, 120 to 360.
+  const pool = sheet([0, -5, 0, 1, 5, 1], null)
+  assert.deepEqual([...waterTileRect(viewOf(0, [pool]))], [39, 14, 80, 46])
+  assert.deepEqual([...waterTileRect(viewOf(0, [{ ...pool, bounds: undefined }]))], [0, 0, 80, 60])
+  const [x, y, endX, endY] = waterTileRect(viewOf(0, [{ ...pool, hidden: true }]))
+  assert.ok(endX! <= x! && endY! <= y!, 'none')
+})
+
+/** `viewOf` under an eye at the origin that looks down the depth, half a side seen at each unit of it. */
+function eyed(waterItems: object[]) {
+  const rt = viewOf(0, waterItems)
+  rt.run.gate.cam.viewProjection.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0.1, 0])
+  return rt
+}
+
+test('a water behind the eye or aside of the view takes nothing from the one it shows', () => {
+  const pool = sheet([-1, -1, -5, 1, 1, -4], null),
+    behind = sheet([-1, -1, 4, 1, 1, 5], null),
+    // About the eye's own depth: a corner before it, a corner behind.
+    aside = sheet([40, -1, -1, 41, 1, 1], null),
+    far = sheet([40, -1, -5, 41, 1, -4], null)
+  const share = waterRectShare(eyed([pool])),
+    tiles = [...waterTileRect(eyed([pool]))],
+    rect = [...waterRect(new Float64Array(4), eyed([pool]), 8)]
+  assert.ok(share < 0.1)
+  for (const [name, other] of Object.entries({ behind, aside, far })) {
+    const rt = eyed([pool, other])
+    assert.equal(waterRectShare(rt), share, name)
+    assert.deepEqual([...waterTileRect(rt)], tiles, name)
+    assert.deepEqual([...waterRect(new Float64Array(4), rt, 8)], rect, name)
+  }
+})
+
+test('the rectangle the next images read reaches the edge a water past it may come in by', () => {
+  // Its left side lies 80 pixels past the right edge of the image, 640 pixels wide.
+  const pool = sheet([-1, -1, -5, 1, 1, -4], null),
+    near = sheet([5, -1, -4, 6, 1, -4], null)
+  const right = (margin: number) => waterRect(new Float64Array(4), eyed([pool, near]), margin)[2]
+  assert.equal(right(100), 640)
+  assert.equal(right(40), right(8))
+  assert.ok(right(40)! < 640)
 })

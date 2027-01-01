@@ -20,7 +20,7 @@ const near = (got: number, want: number, what = '') =>
 /** What the fog of its own textures leaves of the image under a fog letting \`a\` through. */
 const left = (a: number) => a * (1 - (1 - a) * SCATTER[0]!)
 
-/** What a pixel of the scene's copy takes: \`fogs\` the water's word, the scene behind it and what is laid over the water. */
+/** What a pixel of the scene's copy takes, or, `tiled`, of the scene itself: \`fogs\` the water's word, the scene behind it and what is laid over the water. */
 function copied({
   fogs = [1, 0, 0, 1],
   linear = 1e30,
@@ -31,6 +31,7 @@ function copied({
   view = 0,
   front = FRONT,
   air = 1,
+  tiled = 0,
 }) {
   let laid = 0
   const words = {},
@@ -40,7 +41,7 @@ function copied({
     waterFogCopyShader(false).replaceAll('discard;', 'return;'),
     [WATER_FOG_COPY_ENTRY],
     {
-      water: { fogs },
+      water: { fogs, filters: [0, 0, 0, tiled] },
       view: {
         viewport: [8, 8, 0, 0],
         camera: [0, 0, 0, 1],
@@ -57,7 +58,13 @@ function copied({
       },
       textureDimensions: () => [8, 8],
       textureLoad: (of: unknown) =>
-        of === waterDepth ? (covered ? 0.5 : 0) : of === 'linear' ? [linear] : [linear < 9 ? 1 : 0],
+        of === waterDepth
+          ? covered
+            ? 0.5
+            : 0
+          : of === 'linear'
+            ? [linear]
+            : [(tiled ? linear > 0 : linear < 9) ? 1 : 0],
       worldAt: () => [0, 0, 1],
       depthRow: () => [0, 0, 0, 10],
       lightShaftMask: () => shaft,
@@ -112,6 +119,12 @@ test('a copy that asks no fog under the sky, or none over the surfaces, keeps it
   assert.deepEqual(copied({ linear: 5, fogs: [0, 1, 0, 1] }).out!.map(Math.fround), [
     ...[0.3, 0.3, 0.3, 0.5].map(Math.fround),
   ])
+})
+
+test('with no copy of the scene its own depth tells the sky, which takes the same fog', () => {
+  const haze: Four = [0.2, 0.2, 0.2, 0.8]
+  assert.deepEqual(copied({ tiled: 1, linear: 0, haze }), copied({ haze }))
+  assert.deepEqual(copied({ tiled: 1, linear: 0.004 }), { out: undefined, laid: 0 }, 'a far bed')
 })
 
 test('the sky’s share of a water pixel is read back beside its reflectance, a grey one or a metal’s', () => {

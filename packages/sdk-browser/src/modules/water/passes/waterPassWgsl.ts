@@ -16,6 +16,10 @@ import { waterTileVertexWgsl } from '../waterTileVertexWgsl.ts'
  * (`waterTileVertex`, the list at binding 4) where the scene is copied only where the water is.
  * Bindings: `WATER_COPY_BINDINGS`.
  *
+ * WHAT IS LAID ON TILES ALONE, texel for texel, with the same bindings: `fsWaterDepthLaid`, a depth over another, the nearest kept by the
+ * depth test — no part of a depth texture is copied in WebGPU, a draw takes the copy's place —, and `fsWaterColorLaid`, the water
+ * shaded apart over the image, but where no water was shaded (an alpha under zero, what the target is cleared to).
+ *
  * THE MASK (`fsWaterMask`): the share of its refraction a water pixel keeps, packed with the flag
  * that it is water (`waterMaskPack`); a pixel the water's depth (the prepass's copy of the scene's depth,
  * written over where the water is nearest) did not change is no water, mask 0. The share is the
@@ -50,12 +54,20 @@ const COPY_WGSL = wgslBlock(
  let at=min(position.xy*f32(water.modes.w),vec2f(water.tiles.zw)-0.5);
  let uv=at/vec2f(textureDimensions(sceneColor));
  return vec4f(textureSampleLevel(sceneColor,bilinear,uv,0.0).rgb,1.0);
+}
+@fragment fn fsWaterDepthLaid(@builtin(position) position:vec4f)->@builtin(frag_depth) f32{
+ return textureLoad(sceneDepth,vec2i(position.xy),0);
+}
+@fragment fn fsWaterColorLaid(@builtin(position) position:vec4f)->@location(0) vec4f{
+ let shaded=textureLoad(sceneColor,vec2i(position.xy),0);
+ if(shaded.a<0.0){discard;}
+ return shaded;
 }`,
 )
 
 const MASK_WGSL = wgslBlock(
   'WATER_MASK_WGSL',
-  [WATER_MATH_WGSL, fresnelSchlick],
+  [WATER_MATH_WGSL, fresnelSchlick, waterTileVertexWgsl(0, M.tiles)],
   `@group(0) @binding(${M.params}) var<uniform> water:WaterParams;
 @group(0) @binding(${M.waterDepth}) var waterDepthTexture:texture_depth_2d;
 @group(0) @binding(${M.opaqueDepth}) var opaqueDepth:texture_depth_2d;
@@ -80,7 +92,8 @@ fn faded(value:f32,range:vec4f)->f32{
  let V=normalize(toEye);
  let N=normalize(cross(dx,dy));
  share*=faded(fresnelSchlick(vec3f(0.04),1.0,abs(dot(V,N))).g,water.fresnelRange);
- let behind=textureLoad(sceneLinear,at/vec2i(i32(water.modes.w)),0).r;
+ let read=textureLoad(sceneLinear,at/vec2i(i32(water.modes.w)),0).r;
+ let behind=select(read,waterLinearDepth(vec2f(at)+0.5,size,read),water.filters.w!=0u);
  share*=faded(behind-linear,water.depthRange);
  return waterMaskPack(true,share);
 }`,
@@ -89,4 +102,4 @@ fn faded(value:f32,range:vec4f)->f32{
 /** The copies' program text. */
 export const waterCopyShader = () => wgslModule(COPY_WGSL, FULLSCREEN_VERTEX)
 /** The mask's program text. */
-export const waterMaskShader = () => wgslModule(MASK_WGSL, FULLSCREEN_VERTEX)
+export const waterMaskShader = () => wgslModule(MASK_WGSL)
