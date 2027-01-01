@@ -21,7 +21,7 @@ import {
   states,
   type State,
 } from './liveShadingState.ts'
-import { FOLLOWS_ONE } from './session.fixture.ts'
+import { followsOne } from './session.fixture.ts'
 
 installGpuGlobals()
 
@@ -71,10 +71,10 @@ test("a view's volumes let go give their bytes back to the budget at once, destr
 function sessionOf() {
   const { device } = fakeDevice()
   let forgets = 0
-  const reader = Object.assign(() => new Promise<never>(() => {}), {
-    forget: () => void forgets++,
-    ...FOLLOWS_ONE,
-  })
+  const reader = followsOne(
+    () => new Promise<never>(() => {}),
+    () => void forgets++,
+  )
   const main = { gpu: {} }
   const rt = {
     gpu: main.gpu,

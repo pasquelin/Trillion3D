@@ -36,7 +36,7 @@ import {
 import { type DensityVolumeShadowMap } from './beerShadowMapGpu.ts'
 import type { PackResources } from './beerShadowMapPack.ts'
 import { type SparseVolumeFrameGpu, uploadSparseVolumeFrame } from './sparseVolumeGpu.ts'
-import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
+import type { FileVolumes, FollowedVolumes, SparseVolumes } from './file/sparseVolumeLoad.ts'
 import type { VoxelGrids } from './voxelGridShadows.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
@@ -107,6 +107,8 @@ export interface SceneState {
   /** The volumes read, and the files their read was asked for last (`SparseVolumesReader.revision`), refused or not. */
   sparse?: SparseVolumes
   filesRead?: number
+  /** What each file followed brought, by its record. */
+  readonly landed: Map<FollowedVolumes, FileVolumes>
   /** Set once the part is replaced or dropped: a read of the sparse volumes' file still running lands nowhere. */
   closed: boolean
   /** The frame uploaded of each volume slot (`uploadOf`'s `owner`): the one it shows. */
@@ -195,6 +197,7 @@ export const sceneOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
         programs: new WeakMap(),
         closed: false,
         uploads: new Map(),
+        landed: new Map(),
         standBeerOut: new Map(),
         frames: new Map(),
         lastClock: NaN,
