@@ -49,25 +49,7 @@ fn stPosedCorner(d:StDeform,corner:u32)->vec3f{
  if(d.corners!=NO_INDEX){vertex=stTable[d.corners+corner];}
  return stVec3(d.vertices+3u*vertex);
 }
-/** The node of rank rank of the posed mesh d, as far as its own box needs it (stNodeHead), counted (stSpend). */
-fn stPosedHead(rank:u32,d:StDeform)->StNode{
- stSpend();
- return stNodeOf(stPosedVec(d.nodes+rank*ST_POSED_NODE));
-}
-/** That node with what its children need (stNodeOpen): the links and the metas of the file's node node, the boxes the pose gave it. */
-fn stPosedOpen(nd:StNode,node:u32,rank:u32,d:StDeform)->StNode{
- let links=stGeometry[node*ST_NODE_VECS+1u];
- let own=d.nodes+rank*ST_POSED_NODE;
- return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stPosedVec(own+4u),stPosedVec(own+8u),stPosedVec(own+12u));
-}
-/** The nearer of best and the triangle ti of the file where the pose of d puts it (stTriangleAt), counted (stSpend). */
-fn stPosedTriangle(inst:StInstance,d:StDeform,ray:TriangleRay,ti:u32,best:StHit)->StHit{
- stSpend();
- if(stDone){return best;}
- let at=stTrianglePoints(ti,inst.firstTriangle,d);
- return stTriangleAt(inst,ray,ti,at.a,at.b,at.c,best);
-}
-/** The three corners of a triangle, in its placement's space: a posed one's for its walk, any hit's for who reads it again (sceneHitCornersWgsl.ts). */
+/** The three corners of a triangle, in its placement's space. */
 struct StTrianglePoints{a:vec3f,b:vec3f,c:vec3f,}
 /** The corners of the triangle ti of the file, of the record whose first triangle is first, where the posed mesh d has them: the file's
  *  where d is none. */
