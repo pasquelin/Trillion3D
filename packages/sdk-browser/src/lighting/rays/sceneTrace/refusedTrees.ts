@@ -1,66 +1,80 @@
-import {
-  geometryWordsOf,
-  withRuntimeTrees,
-} from '../../../../../sdk-core/src/lighting/rayTracingRuntime.ts'
+import { withRuntimeTrees } from '../../../../../sdk-core/src/lighting/rayTracingRuntime.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
-import { sayLeftOut, scenesHeld, type SceneOfRays } from './runtimeRays.ts'
+import { deformationRoom, sayLeftOut, scenesHeld, type SceneOfRays } from './runtimeRays.ts'
 import { sceneTraceWords } from './sceneTraceResources.ts'
 import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 
-// The deformed meshes the memory budget has no room for, left out of the scene of the rays (`runtimeRays.ts`) where a trace of it is refused.
+/**
+ * THE DEFORMED MESHES THE MEMORY BUDGET HAS NO ROOM FOR (#1867), left out of the scene of the rays (`runtimeRays.ts`) where a trace of it is refused. One choice
+ * for all the traces of a cut: the last refused asks less, and the others are made again over what is left. It is made again from the whole once the budget has
+ * free what two traces would take more, the surface atlas's and the path tracer's: whichever asks first, neither is refused for it.
+ */
 
-/** What the budget must leave past the bytes it refused before the trees it left out are asked again: a trace at its very edge would go and come. */
-const REFUSED_SLACK = 17 / 16
+/** What a trace is counted at, past its bytes: the device may round a buffer up, and a trace at the very edge of the budget would go and come. */
+const SLACK = 17 / 16
+/** The traces a cut may have at once. */
+const TRACES = 2
 
-/** The bytes the trace of `rt`'s scene asks with `poses` words of poses. */
-function bytesAsked({ layout, run, vis }: SceneOfRays, file: RayTracing, poses: number) {
+/** The bytes a trace of `rt`'s scene `file` is counted at, with `poses` words of poses. */
+function countedBytes({ layout, run, vis }: SceneOfRays, file: RayTracing, poses: number) {
   const { length } = layout.selectionRoots
-  const { geometry, table } = sceneTraceWords(
-    file,
-    length,
-    run?.gpuSelection,
-    poses,
-    vis?.drawsCopies,
-  )
-  return (geometry + table + SCENE_TRACE_PARAMS.words) * 4
+  const words = sceneTraceWords(file, length, run?.gpuSelection, poses, vis?.drawsCopies)
+  return (words.geometry + words.table + SCENE_TRACE_PARAMS.words) * 4 * SLACK
 }
+
+/** The bytes the least scene asks (`fewerDeformed`), by the scene refused: an image that finds no room even for it makes nothing again. */
+const leastOf = new WeakMap<RayTracing, number>()
 
 /**
- * The scene of `rt`'s rays once the memory budget refused the trace `owner` asked of it with `poses` words of poses, its held one given back: the last
- * trees that deform left out, whole, as many as what it lacks, and said; so a budget nearly full loses some deformed meshes, never the rays. None where
- * the budget has the room, or no tree that deforms is left: the refusal is then another's.
+ * The scene of `rt`'s rays once the memory budget refused a trace of it with `poses` words of poses, the one held given back: the last trees that deform left
+ * out, whole, as few as the budget asks, and said; so a budget nearly full loses some deformed meshes, never the rays. None where the budget has the room, or has none
+ * even for what does not deform — the first tree where all do —: the refusal is then another's.
  */
-export function fewerDeformed(rt: SceneOfRays, owner: object, poses: number) {
-  const before = scenesHeld.get(rt.layout)
-  if (!before?.made?.deformations) return undefined
-  const bytes = bytesAsked(rt, before.made, poses)
-  let over = bytes - ledgerRoom(rt.gpu?.device)
-  if (over <= 0) return undefined
-  const { trees } = before,
-    leftOut = new Set(before.leftOut)
-  for (let k = trees.length - 1; k >= 0 && over > 0; k--) {
-    const { tree } = trees[k]!
-    if (!tree.deformation || leftOut.has(tree)) continue
-    leftOut.add(tree)
-    over -= (tree.deformation.words.length + geometryWordsOf(tree)) * 4
+export function fewerDeformed(rt: SceneOfRays, poses: number) {
+  const before = scenesHeld.get(rt.layout),
+    refused = before?.made
+  if (!refused?.deformations) return undefined
+  const room = ledgerRoom(rt.gpu?.device),
+    asked = countedBytes(rt, refused, poses)
+  if (asked <= room) return undefined
+  const { file, trees } = before!,
+    held = trees.filter(({ tree }) => !before!.leftOut?.has(tree)),
+    deformed = held.filter(({ tree }) => tree.deformation)
+  /** The scene without the last `count` trees that deform, and what it is counted at. */
+  const without = (count: number) => {
+    const gone = new Set(deformed.slice(deformed.length - count))
+    const kept = held.filter((tree) => !gone.has(tree)),
+      made = withRuntimeTrees(file, kept)!
+    return { kept, made, bytes: countedBytes(rt, made, poses) }
   }
-  const kept = trees.filter(({ tree }) => !leftOut.has(tree))
+  let most = deformed.length
+  if (!file && most === held.length) most--
+  if (most < 1 || (leastOf.get(refused) ?? 0) > room) return undefined
+  let chosen = without(most)
+  leastOf.set(refused, chosen.bytes)
+  if (chosen.bytes > room) return undefined
+  // As few as fit: each try is counted on the scene itself.
+  for (let least = 1; least < most;) {
+    const middle = (least + most) >> 1,
+      tried = without(middle)
+    if (tried.bytes > room) least = middle + 1
+    else {
+      most = middle
+      chosen = tried
+    }
+  }
+  const { kept, made, bytes } = chosen,
+    keeps = new Set(kept)
   sayLeftOut(rt, kept, trees)
-  const made = withRuntimeTrees(before.file, kept)
-  // The most asked: a second refusal of the same image asks less.
-  const refused = { owner, bytes: Math.max(bytes, before.refused?.bytes ?? 0) }
+  const whole = Math.max(asked, before!.refused?.whole ?? 0)
   scenesHeld.set(rt.layout, {
-    ...before,
-    ...{ made, leftOut, refused, room: before.leftOut ? before.room : Infinity },
+    ...before!,
+    made,
+    leftOut: new Set(trees.filter((tree) => !keeps.has(tree)).map(({ tree }) => tree)),
+    refused: { whole, free: TRACES * (whole - bytes / SLACK) },
+    // The table's own limit, where it left some out, read on what is left.
+    room: before!.room === Infinity || !before!.leftOut ? Infinity : deformationRoom(rt, made),
   })
   return made
-}
-
-/** Has the next image ask again the trees the budget left out of the trace of `owner`, which holds `bytes`, once it has the room it lacked. */
-export function askRefusedAgain({ layout, gpu }: SceneOfRays, owner: object, bytes: number) {
-  const before = scenesHeld.get(layout)
-  if (before?.refused?.owner !== owner) return
-  if (ledgerRoom(gpu?.device) + bytes >= before.refused.bytes * REFUSED_SLACK)
-    scenesHeld.set(layout, { ...before, trees: [], count: -1, refused: undefined })
 }

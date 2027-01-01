@@ -7,7 +7,7 @@ import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracing
 import { tracedPoseSource, type SessionDeformation } from '../../../modules/deformation/engine.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { posesWithin, type PoseSource } from './poseSource.ts'
-import { leftOutOf, rayTracingOf } from './runtimeRays.ts'
+import { leftOutOf, rayTracingOf, sceneHeldOf } from './runtimeRays.ts'
 import { poseRoomLeft, sceneTraceWords, type SceneTrace } from './sceneTraceResources.ts'
 
 // The placements whose poses an image's traces read, and how many of them the device has room for (`sceneTraceImage.ts`).
@@ -99,7 +99,7 @@ const roomPassed = new WeakSet<WebgpuPagesRuntime>()
 /** The words the poses of `rt`'s scene may take: what one binding leaves past the rest of the table, so that a crowd's poses never make the device
  *  refuse the scene's rays. */
 function poseBudget(rt: WebgpuPagesRuntime) {
-  const file = rayTracingOf(rt)
+  const file = sceneHeldOf(rt.layout) ?? rayTracingOf(rt)
   const placements = rt.layout.selectionRoots.length
   // The table with the least room for poses, so that their index is counted, and with the copy words where the session draws copies.
   const others = file
@@ -178,10 +178,11 @@ export function roomedPoses(
   return { ranks: near.slice(0, count).sort((a, b) => a - b), room }
 }
 
-/** An image's poses: the view and the frame they were read for, their source, the ranks that may have one and the words they take. */
+/** An image's poses: the view and the frame they were read for, the trees the rays left out then, their source, the ranks that may have one and the words they take. */
 type ImagePoses = {
   view: object
   frame: number
+  leftOut: ReturnType<typeof leftOutOf>
   source: PoseSource
   ranks: readonly number[]
   room: number
@@ -193,12 +194,14 @@ const imagePosesHeld = new WeakMap<WebgpuPagesRuntime, ImagePoses>()
 function imagePoses(rt: WebgpuPagesRuntime) {
   const deformation = rt.vis.deformation
   if (!deformation?.any) return undefined
-  const view = viewKey(rt.gpu)
+  const view = viewKey(rt.gpu),
+    leftOut = leftOutOf(rt.layout)
   let held = imagePosesHeld.get(rt)
-  if (held?.frame !== rt.run.frame || held.view !== view) {
+  // A tree the budget left out within the image (`fewerDeformed`) has no record in the table: no pose either.
+  if (held?.frame !== rt.run.frame || held.view !== view || held.leftOut !== leftOut) {
     const source = posesOf(rt)!
     const { ranks, room } = roomedPoses(rt, posedRanks(rt, deformation), source)
-    imagePosesHeld.set(rt, (held = { view, frame: rt.run.frame, source, ranks, room }))
+    imagePosesHeld.set(rt, (held = { view, frame: rt.run.frame, leftOut, source, ranks, room }))
   }
   // Met at rest until the pass that poses the meshes runs: its compile starts with the first placement that asks it.
   if (!held.ranks.length || !rt.vis.deformationCompute?.traced.ready(rt.run.gate)) return undefined

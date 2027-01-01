@@ -13,7 +13,7 @@ import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { admittedPoses, posedRanks } from './imagePoses.ts'
-import { askRefusedAgain, fewerDeformed } from './refusedTrees.ts'
+import { fewerDeformed } from './refusedTrees.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
@@ -126,10 +126,9 @@ export function imageSceneTrace(
   )
   const { sceneTrace } = made
   if (!sceneTrace) {
-    const fewer = fewerDeformed(rt, maskHold, poses?.room ?? 0)
+    const fewer = fewerDeformed(rt, poses?.room ?? 0)
     return fewer ? imageSceneTrace(undefined, rt, device, fewer, maskHold, eye, holdWaves) : made
   }
-  askRefusedAgain(rt, maskHold, sceneTrace.bytes)
   nameMaskReads(sceneTrace, rt, device)
   const { textures, mapsSampler } = rt.vis
   sceneTrace.syncPlacements(

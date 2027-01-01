@@ -12,6 +12,7 @@ import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createPlacedTrees, placesTree, type TracedRoot } from './runtimeTrees.ts'
 import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
+import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
 import { sceneTraceWords } from './sceneTraceResources.ts'
 
@@ -38,8 +39,8 @@ interface Held {
   /** The trees left out for want of room in the table, and the words their choice left the deformations. */
   readonly leftOut: ReadonlySet<object> | undefined
   readonly room: number
-  /** Where the memory budget left trees out: the trace it refused, by its owner, and the bytes that one asked (`fewerDeformed`). */
-  readonly refused?: { readonly owner: object; readonly bytes: number }
+  /** Where the memory budget left trees out (`fewerDeformed`): the bytes the scene asked with them, and those free from which they are asked again. */
+  readonly refused?: { readonly whole: number; readonly free: number }
   /** What reads the trees of the cut's roots, those that may read otherwise alone. */
   readonly treesOf: ReturnType<typeof createPlacedTrees>
   roots: readonly unknown[]
@@ -163,7 +164,10 @@ export type SceneOfRays = Pick<WebgpuPagesRuntime, 'context' | 'layout'> &
 const TABLE_SHARE = 7 / 8
 
 /** The words the deformations of a scene of rays `made` may take in its table on `rt`'s device. */
-function deformationRoom({ gpu, layout, run, vis }: SceneOfRays, made: RayTracing | undefined) {
+export function deformationRoom(
+  { gpu, layout, run, vis }: SceneOfRays,
+  made: RayTracing | undefined,
+) {
   const { length } = layout.selectionRoots
   const rest = made
     ? sceneTraceWords(made, length, run?.gpuSelection, 0, vis?.drawsCopies).table -
@@ -173,8 +177,9 @@ function deformationRoom({ gpu, layout, run, vis }: SceneOfRays, made: RayTracin
 }
 
 /** Whether the choice of the trees of `before` still holds: its deformations fit where the table grew, and those left out have no more room than
- *  they were refused. A scene that deforms nothing asks nothing. */
-function choiceHolds(rt: SceneOfRays, { made, leftOut, room }: Held) {
+ *  they were refused, in the table as in the memory budget. A scene that deforms nothing asks nothing. */
+function choiceHolds(rt: SceneOfRays, { made, leftOut, room, refused }: Held) {
+  if (refused && ledgerRoom(rt.gpu?.device) >= refused.free) return false
   const words = made?.deformations?.length ?? 0
   if (!words && !leftOut) return true
   const now = deformationRoom(rt, made)
@@ -223,6 +228,9 @@ function sceneWithin(rt: SceneOfRays, file: RayTracing | undefined, trees: reado
   const byTable = whole.deformations.length > room
   return { made, leftOut, room: byTable ? deformationRoom(rt, made) : Infinity }
 }
+
+/** The scene of the rays of the cut of `layout` as last asked: what an image reads past its first ask, so that it casts through one scene. */
+export const sceneHeldOf = (layout: Layout) => scenesHeld.get(layout)?.made
 
 /** The trees of the cut of `layout` the rays leave out, for want of room; none where they hold every one. */
 export const leftOutOf = (layout: Layout) => scenesHeld.get(layout)?.leftOut
