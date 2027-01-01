@@ -41,17 +41,16 @@ import {
   playbackSeconds,
   bufferOf,
   dropIdleScene,
-  dropUploads,
   releaseViewVolumes,
   sceneOf,
   states,
   stepImage,
 } from './liveShadingState.ts'
 import { type SparseVolumes } from './file/sparseVolumeLoad.ts'
+import { readSparse } from './sparseFiles.ts'
 import { publishDensityVolumeShadowBuffer } from './volumeShadowRead.ts'
 import { volumesDrawn, volumesUnderTransparents } from './wanted.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** A setting of the density volumes, as a number. */
 type Settings = (field: DensityVolumeField) => number
@@ -149,30 +148,6 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   scene.holders.add(viewKey(gpu))
   if (scene.filesRead !== reader.revision()) readSparse(rt, scene, reader)
   return scene.sparse ? held : undefined
-}
-
-/** The sparse volumes' file read for the scene's part (`SceneState.sparse`), the view drawn again
- *  once it lands. Apart from `heldStateOf`: the closures that hear the read capture what they write,
- *  and a call holding them made its scope at each image, the file read or not. */
-function readSparse(
-  rt: WebgpuPagesRuntime,
-  scene: State['scene'],
-  reader: NonNullable<WebgpuPagesRuntime['context']['sparseVolumesFile']>,
-) {
-  const asked = (scene.filesRead = reader.revision())
-  const late = () => scene.closed || scene.filesRead !== asked
-  reader()
-    .then((sparse) => {
-      if (late()) return
-      scene.sparse = sparse
-      // A cache gone from the scene leaves no frame of its volumes on the GPU.
-      dropUploads(scene, (_, { entry }) => !sparse.volumes.includes(entry))
-      rt.run.gate.resourcesChanged(CAUSE.volumeGrid)
-    })
-    .catch((error: unknown) => {
-      if (late()) return
-      rt.diag.diagnosticFailure('sparse-volumes-load-failed', error)
-    })
 }
 
 /** Lets go of the maps the last image built for the volumes' shadows. */

@@ -19,9 +19,9 @@ import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/de
 import { defaultEngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
-import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
+import type { FileVolumes } from './file/sparseVolumeLoad.ts'
 import { beginFrame } from './liveShadingContext.ts'
-import { FOLLOWS_ONE } from './session.fixture.ts'
+import { followsOne } from './session.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
@@ -48,8 +48,7 @@ function volumesSession() {
   } as unknown as SparseVolumeEntry
   const sparse = {
     volumes: [entry],
-    volumeOfNode: (node: number) => (node === 0 ? entry : undefined),
-  } as unknown as SparseVolumes
+  } as unknown as FileVolumes
   const target = device.createTexture({
     size: [64, 64],
     format: 'rgba16float',
@@ -69,7 +68,7 @@ function volumesSession() {
     views: { main, active: main, persistent: [] },
     context: {
       sceneDensityVolumes: store,
-      sparseVolumesFile: Object.assign(async () => sparse, { forget() {}, ...FOLLOWS_ONE }),
+      sparseVolumesFile: followsOne(async () => sparse),
     },
     lights: { store: { unlit: true }, buffer: {} },
     run: {

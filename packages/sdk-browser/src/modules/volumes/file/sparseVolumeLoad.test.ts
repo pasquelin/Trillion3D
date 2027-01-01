@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
 import { unmetered } from '../../../geometry/cluster/byteMeter.ts'
-import { sparseVolumesReader } from './sparseVolumeLoad.ts'
+import { joinedVolumes } from '../sparseFiles.ts'
+import { sparseVolumesReader, type SparseVolumesReader } from './sparseVolumeLoad.ts'
 import { turns, stepUntil } from '../../../../../../tests/kit/turns.ts'
 
 const FILE = 'sparseVolumes.bin'
@@ -29,16 +30,15 @@ test('the volumes file is read once however often it is asked, and again once it
     undefined,
     unmetered,
   )
-  assert.ok(reader, 'a manifest that announces the file has a reader')
   assert.equal(fetched.mock.callCount(), 0, 'nothing read before the first call')
 
-  const first = await reader()
-  assert.equal(await reader(), first, 'asked again, the same read answers')
+  const first = await reader.files()[0].read()
+  assert.equal(await reader.files()[0].read(), first, 'asked again, the same read answers')
   assert.equal(fetched.mock.callCount(), 1)
 
   reader.forget()
   assert.equal(fetched.mock.callCount(), 1, 'letting go reads nothing')
-  assert.notEqual(await reader(), first, 'let go, the file is read again')
+  assert.notEqual(await reader.files()[0].read(), first, 'let go, the file is read again')
   assert.equal(fetched.mock.callCount(), 2)
 })
 
@@ -59,16 +59,23 @@ test('a read let go while it downloads is aborted, and the read asked after it i
     undefined,
     unmetered,
   )!
-  const stopped = reader()
+  const stopped = reader.files()[0].read()
   await stepUntil(() => signals.length, 200, turns, 1)
   assert.equal(signals.length, 1, 'its download under way')
   reader.forget()
   await assert.rejects(stopped)
   assert.equal(signals[0].aborted, true, 'the download let go is aborted')
-  await reader()
+  await reader.files()[0].read()
   assert.equal(fetched.mock.callCount(), 2, 'one download more, none beside it')
   assert.equal(signals[1].aborted, false)
 })
+
+/** The volumes of every file `reader` follows, all read. */
+async function joined(reader: SparseVolumesReader) {
+  const files = reader.files()
+  const read = files.map(async (file) => [file, await file.read()] as const)
+  return joinedVolumes(files, new Map(await Promise.all(read)))
+}
 
 /** The manifest of a cache whose volumes file, of `bytes`, holds the volume node `node` cites. */
 async function citing(node: number, bytes: Uint8Array<ArrayBuffer>) {
@@ -100,20 +107,20 @@ test('a cache that joins after the opening brings its volumes, and one that leav
   assert.equal(reader.announced(), true)
   assert.notEqual(reader.revision(), opened)
   assert.equal(fetched.mock.callCount(), 0, 'following reads nothing')
-  assert.equal((await reader()).volumeOfNode(3)?.uri, 'smoke.vdb')
+  assert.equal((await joined(reader)).volumeOfNode(3)?.uri, 'smoke.vdb')
   assert.equal(fetched.mock.callCount(), 1)
 
-  const joined = reader.revision()
+  const followed = reader.revision()
   reader.follow([ground, smoke])
-  assert.equal(reader.revision(), joined, 'the same caches change nothing')
+  assert.equal(reader.revision(), followed, 'the same caches change nothing')
 
   reader.follow([ground, smoke, fire])
-  const both = await reader()
+  const both = await joined(reader)
   assert.ok(both.volumeOfNode(3) && both.volumeOfNode(5))
   assert.equal(fetched.mock.callCount(), 2, 'the file held is not read again')
 
   reader.follow([ground, fire])
-  assert.equal((await reader()).volumeOfNode(3), undefined)
+  assert.equal((await joined(reader)).volumeOfNode(3), undefined)
   reader.follow([ground])
   assert.equal(reader.announced(), false)
   assert.equal(fetched.mock.callCount(), 2)
@@ -126,7 +133,7 @@ test('two caches that cite a volume at one node: the first answers, or the one n
   const fire = { metadata: await citing(1, bytes), base: 'https://cache.test/fire/' }
   const reader = sparseVolumesReader(smoke, undefined, unmetered)
   reader.follow([smoke, fire])
-  const both = await reader()
+  const both = await joined(reader)
   const [first, second] = both.volumes
   assert.notEqual(first, second)
   assert.equal(both.volumeOfNode(1), first)
@@ -134,5 +141,5 @@ test('two caches that cite a volume at one node: the first answers, or the one n
   assert.equal(both.volumeOfNode(1, fire.base), second)
   assert.equal(both.volumeOfNode(1, 'https://cache.test/gone/'), undefined)
   reader.follow([fire])
-  assert.equal((await reader()).volumeOfNode(1), second, 'the first gone, the other answers')
+  assert.equal((await joined(reader)).volumeOfNode(1), second, 'the first gone, the other answers')
 })
