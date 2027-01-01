@@ -49,7 +49,8 @@ export function createGrownImprints() {
     let imprints = bySteps.get(step)
     if (!imprints) {
       const grown = box.map((bound, k) => bound + (k < 3 ? -step : step))
-      bySteps.set(step, (imprints = meshImprintsFromBounds(-1 - count++, grown)))
+      imprints = { ...meshImprintsFromBounds(-1 - count++, grown), deforms: step > 0 }
+      bySteps.set(step, imprints)
     }
     return imprints
   }

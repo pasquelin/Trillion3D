@@ -139,8 +139,15 @@ export const NO_MESH_IMPRINTS = 0xffffffff
 export const PAGE_ENTRY_WORDS = 16
 /** Bits of an entry's flags: a page that takes the texels of another imprint instead of being drawn, a
  *  copy that is read mirrored, a page whose texels dilate by one, a page whose imprint held pages before
- *  the image, whose light is resampled into the page (`CapturePage.resampleLighting`). */
-export const PAGE_FLAGS = { copy: 1, flipped: 2, dilate: 4, resampleLighting: 8 } as const
+ *  the image, whose light is resampled into the page (`CapturePage.resampleLighting`),
+ *  and that its mesh deforms (`CapturePage.deforms`): a texel its surface comes to takes the light of the nearest it was at. */
+export const PAGE_FLAGS = {
+  copy: 1,
+  flipped: 2,
+  dilate: 4,
+  resampleLighting: 8,
+  deforms: 16,
+} as const
 
 /** The parameters of the capture's kernels: the sides, the pages and tiles the dispatch is over — the
  *  tiles listed from `tileBase` —, whether the pages' light is resampled (`resample`), whether the

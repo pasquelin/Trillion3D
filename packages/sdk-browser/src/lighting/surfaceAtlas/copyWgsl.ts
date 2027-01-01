@@ -90,6 +90,7 @@ ${wgslConsts({
   FLAG_FLIPPED: PAGE_FLAGS.flipped,
   FLAG_DILATE: PAGE_FLAGS.dilate,
   FLAG_RESAMPLE_LIGHTING: PAGE_FLAGS.resampleLighting,
+  FLAG_DEFORMS: PAGE_FLAGS.deforms,
   IMPRINT_WORDS,
   AT_IMPRINTS_AT: TABLE_AT.imprintsAt,
   INVALID_DEPTH: INVALID_DEPTH_WORD,
@@ -337,6 +338,39 @@ var<workgroup> framesSum:array<f32,${TILE * TILE}>;
 var<workgroup> keptFactors:array<atomic<u32>,FACTOR_TILE_WORDS>;
 var<workgroup> carried:u32;`
 
+/**
+ * THE LIGHT A SURFACE THAT MOVES IN ITS IMPRINT CARRIES (`FLAG_DEFORMS`): a texel a deformed surface comes to had none when it was last lit, and would
+ * be black in every reflection until its page is lit again. It takes the light of the nearest texel its tile finds that had one: each thread
+ * of the tile looks at one place (`carryOffset`), the nearest found serves them all.
+ */
+const carriedLight = (
+  light: LightAtlasFormat,
+  words: number,
+) => `struct Carried{direct:vec3f,indirect:vec3f,covered:bool,}
+var<workgroup> nearDirect:array<vec3f,CARRY_LANES>;
+var<workgroup> nearIndirect:array<vec3f,CARRY_LANES>;
+var<workgroup> nearest:atomic<u32>;
+/** Where the thread \`lane\` of a tile looks, in texels from its centre: eight ways round, twice as far every eight threads. */
+fn carryOffset(lane:u32)->vec2f{
+ let way=f32(lane&7u)*0.78539816;
+ return vec2f(cos(way),sin(way))*f32(2u<<(lane>>3u));
+}
+/** The light the imprint held at \`uv\`, of the texels that had a surface alone. */
+fn carriedAt(imprint:ScImprint,index:u32,uv:vec2f)->Carried{
+ var c=Carried(vec3f(0.0),vec3f(0.0),false);
+ if(any(uv<vec2f(0.0))||any(uv>vec2f(1.0))){return c;}
+ let s=scComputeSample(imprint,index,scImprintLocal(imprint.extent,uv,0.0).xy,0.0,true);
+ if(!s.valid){return c;}
+ let b=scGatherBase(s.uv);
+ let weights=s.weights*select(vec4f(0.0),vec4f(1.0),scDepths4(b)<vec4f(1.0));
+ let sum=dot(weights,vec4f(1.0));
+ if(!(sum>0.0)){return c;}
+ c.covered=true;
+ c.direct=${lightReaderOf(light)}(directAtlas,b,weights/sum);
+ if(params.radiosity!=0u){c.indirect=${words === 1 ? 'scLight4' : 'scIndirect4'}(indirectAtlas,b,weights/sum);}
+ return c;
+}`
+
 /** The light-carrying resample up to the carry: the texel's work item, and the light and factors the
  *  atlas held for its imprint, read before the image changed the tables. A page whose imprint held no light
  *  (the flag is the tile's, shared by the workgroup) carries none: its texels, accumulation and factors are
@@ -350,8 +384,9 @@ fn resampleLightingPages(@builtin(workgroup_id) group:vec3u,@builtin(num_workgro
  if(slot>=params.tiles){return;}
  let w=workAt(slot,texel.xy);
  let at=vec2i(w.capture);
- if(lane==0u){carried=w.flags&FLAG_RESAMPLE_LIGHTING;}
- if(workgroupUniformLoad(&carried)==0u){
+ if(lane==0u){carried=w.flags;}
+ let flags=workgroupUniformLoad(&carried);
+ if((flags&FLAG_RESAMPLE_LIGHTING)==0u){
   textureStore(outDirect,at,${lightTexelPlain(light, 'vec3f(0.0)')});
   ${indirectStore(words, 'outIndirect', 'at', 'vec3f(0.0)')}
   if(lane==0u){
@@ -381,6 +416,17 @@ fn resampleLightingPages(@builtin(workgroup_id) group:vec3u,@builtin(num_workgro
   }
   let first=factorTileWord(vec2u(s.uv*scAtlasSide())/CAPTURE_TILE,u32(scAtlasSide())/CAPTURE_TILE);
   for(var i=0u;i<FACTOR_TILE_WORDS;i++){factors[i]=oldFactors[first+i];}
+ }
+ if((flags&FLAG_DEFORMS)!=0u){
+  let centre=mix(w.uv.xy,w.uv.zw,(vec2f(w.local-texel.xy)+vec2f(0.5*f32(CAPTURE_TILE)))/size);
+  let near=carriedAt(imprint,w.info.z,centre+carryOffset(lane)*(w.uv.zw-w.uv.xy)/size);
+  nearDirect[lane]=near.direct;nearIndirect[lane]=near.indirect;
+  if(near.covered){atomicMax(&nearest,CARRY_LANES-lane);}
+  workgroupBarrier();
+  let found=atomicLoad(&nearest);
+  let own=carriedAt(imprint,w.info.z,imprintUv);
+  if(own.covered){direct=own.direct;indirect=own.indirect;}
+  else if(found>0u){direct=nearDirect[CARRY_LANES-found];indirect=nearIndirect[CARRY_LANES-found];}
  }`
 
 /** The light-carrying resample from the light read on: the light stored to the capture atlas, then the
@@ -421,6 +467,8 @@ export const resampleLightingProgramOf = (compressed: boolean, light: LightAtlas
     [
       resampleLightingDeclarations(light),
       words === 1 ? '' : INDIRECT_GATHER,
+      wgslConsts({ CARRY_LANES: TILE * TILE }),
+      carriedLight(light, words),
       resampleLightingCarry(light, words),
       resampleLightingStore(light, words),
     ]

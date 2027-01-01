@@ -454,7 +454,8 @@ function pageEntriesOf(pages: readonly CapturePage[], dilate: boolean, lists: re
       (copy ? PAGE_FLAGS.copy : 0) |
       (page.axisXFlipped ? PAGE_FLAGS.flipped : 0) |
       (dilate && !copy ? PAGE_FLAGS.dilate : 0) |
-      (page.resampleLighting ? PAGE_FLAGS.resampleLighting : 0)
+      (page.resampleLighting ? PAGE_FLAGS.resampleLighting : 0) |
+      (page.deforms ? PAGE_FLAGS.deforms : 0)
     floats.set(uv, base + 8)
     entryWords[base + 12] = Math.max(page.copyImprint, 0)
     const own: Tiles = copy ? 'copy' : 'draw'
