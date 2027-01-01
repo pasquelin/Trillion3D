@@ -98,12 +98,14 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   `meshFieldTraceDistance`. The view's one grid lists the meshes about its panes too, whatever stands
   behind them: a pass over the front layer's flags and depth (`MESH_GRID_PANE_DEPTHS_WGSL`) tells each
   column of the grid its nearest and its farthest pane, and the scatter fills the slices between the two
-  beside those of the opaque surface. An image that traces no pane runs no such pass. A
+  beside those of the opaque surface. An image that traces no pane runs no such pass
+  and pays nothing. A shop window before which thin bars stand costs about 0.8 ms more than panes that
+  skip those meshes, on an Apple GPU, for a display of 4112 x 2294. A
   hit answers the ray. One that came near a mesh and missed it is marched through the global field
   from a voxel past where it leaves the mesh's box, itself grown by a voxel: that field holds the mesh
   a voxel thicker, and its march widens it. A mesh the global field tells as finely
   (`reflectionPaneFiner`) is left to it, but for a ray that neared another mesh: the field takes that
-  ray up past the mesh it neared, so what stands before is marched too, by its own field. A ray is near a mesh, by the
+  ray up past the mesh it neared, so what stands before is marched too, by its own field, where the ray crosses its box. A ray is near a mesh, by the
   mesh's own field, where it stands within a voxel of it, and no farther from it than the way it went,
   while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the
   wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
