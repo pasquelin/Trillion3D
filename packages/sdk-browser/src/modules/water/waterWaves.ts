@@ -7,7 +7,7 @@ import { blendNodeOf, notDrawn } from '../../placement/hidden.ts'
 /** A water item as what follows its waves reads it. */
 export type WaterItem = Pick<
   BlendGpuItem,
-  'bounds' | 'drawSource' | 'placement' | 'hidden' | 'surface'
+  'bounds' | 'drawSource' | 'placement' | 'hidden' | 'surface' | 'retired'
 >
 
 /** The mesh of a water item, with what the water of a world gives it. */

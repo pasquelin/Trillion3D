@@ -10,6 +10,7 @@ import { FILTER_GI_BINDING } from './filterWgsl.ts'
 import { INTEGRATE_GI_BINDING } from './integrateWgsl.ts'
 import {
   TRANSLUCENT_BOUNCE_FRAME,
+  type CellWindow,
   TRANSLUCENT_BOUNCE_GROUP,
   translucentBounceFootprintLevel,
   translucentBounceJitter,
@@ -36,6 +37,9 @@ export interface TranslucentBounceState {
   /** The unjittered view-projection, set at its eye, and the eye of the last image traced (`GiImage`). */
   readonly previous: Float32Array
   readonly previousEye: Float64Array
+  /** The cells this image makes, and those of the history (`cellsRead`, `rest.ts`). */
+  readonly window: CellWindow
+  readonly past: CellWindow
   /** The images traced since the history began over, and the images a still view takes to make the volume whole. */
   frames: number
   horizon: number
@@ -80,6 +84,8 @@ export function newGiState(rt: WebgpuPagesRuntime): TranslucentBounceState {
     law: new Float64Array(LAW_WORDS),
     previous: new Float32Array(16),
     previousEye: new Float64Array(3),
+    window: new Uint32Array(4),
+    past: new Uint32Array(4),
     frames: 0,
     horizon: 0,
     marks: 'none',
@@ -210,6 +216,9 @@ function writeGiFrameFilter(
   )
 }
 
+/** Half a cell, less than the step of the texture units' weights. */
+const HALF = 0.499
+
 /** The frame's uniform written for an image: the grid, the view, the slices' law, the jitters, the settings of the trace, the filter and the
  *  history. Nothing is allocated by a call. */
 export function writeGiFrame(
@@ -225,6 +234,18 @@ export function writeGiFrame(
   writeGiFrameTrace(FRAME_VIEWS, at, grid, v, image)
   writeGiFrameFilter(f, at, v, image, read)
   f.set(state.previous, at.previous)
+  const { window, past } = state
+  FRAME_VIEWS.u.set(window, at.window)
+  // Half a cell inside each edge the cells stop at within the image: a read past it mixes the cell beside, which was not made. A hair less, so that
+  // the last cells find their own history in a still view.
+  putVec4(
+    f,
+    at.past,
+    past[0] ? (past[0] + HALF) / grid.x : 0,
+    past[1] ? (past[1] + HALF) / grid.y : 0,
+    past[2] < grid.x ? (past[2] - HALF) / grid.x : 1,
+    past[3] < grid.y ? (past[3] - HALF) / grid.y : 1,
+  )
   // The eye's travel since the image before, subtracted in double precision.
   putVec4(
     f,
@@ -278,7 +299,7 @@ function fixedGroups(
 /** The three axes of the filter, in order. */
 const FILTER_AXES = ['filterX', 'filterY', 'filterZ'] as const
 
-/** The passes of an image in `pass`: the trace of the cells' cones, through the scene's triangles where `triangles` (one dispatch: a cone that meets nothing reads the probe cache),
+/** The passes of an image in `pass`, over the cells it makes (`TranslucentBounceState.window`): the trace of the cells' cones, through the scene's triangles where `triangles` (one dispatch: a cone that meets nothing reads the probe cache),
  *  else through the distance field, the filter's axes where it is on, the integration into the volume of this image's turn; `reflection` is group 1 of the trace and the integration. */
 export function encodeGiPasses(
   device: GPUDevice,
@@ -293,10 +314,13 @@ export function encodeGiPasses(
 ) {
   const tracing = v.translucentBounceTracingResolution
   const filtered = v.translucentBounceSpatialFilter
-  const cellsX = ceilDiv(grid.x, TRANSLUCENT_BOUNCE_GROUP)
-  const cellsY = ceilDiv(grid.y, TRANSLUCENT_BOUNCE_GROUP)
-  const coneX = ceilDiv(grid.x * tracing, TRANSLUCENT_BOUNCE_GROUP)
-  const coneY = ceilDiv(grid.y * tracing, TRANSLUCENT_BOUNCE_GROUP)
+  const { window } = state,
+    across = window[2] - window[0],
+    down = window[3] - window[1]
+  const cellsX = ceilDiv(across, TRANSLUCENT_BOUNCE_GROUP)
+  const cellsY = ceilDiv(down, TRANSLUCENT_BOUNCE_GROUP)
+  const coneX = ceilDiv(across * tracing, TRANSLUCENT_BOUNCE_GROUP)
+  const coneY = ceilDiv(down * tracing, TRANSLUCENT_BOUNCE_GROUP)
   pass.setBindGroup(1, reflection)
   if (triangles) {
     pass.setPipeline(triangles.pipeline)

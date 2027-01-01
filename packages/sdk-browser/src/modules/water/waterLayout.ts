@@ -35,6 +35,7 @@ export const WATER_MASK_BINDINGS = {
   waterDepth: 1,
   opaqueDepth: 2,
   sceneLinear: 3,
+  tiles: 4,
 } as const
 export const WATER_TILE_BINDINGS = {
   params: 0,
@@ -45,11 +46,25 @@ export const WATER_TILE_BINDINGS = {
   args: 5,
   ids: 6,
   dispatch: 7,
+  grown: 8,
+  draws: 9,
 } as const
 
 /** The bindings of group 0 of the sun shadow's draw over the listed tiles (`waterSunShadow.ts`): the uniform, the
  *  suns' mask the projection wrote (`pagedShadow/projection/waterSunProjection.ts`) and the list. */
 export const WATER_SHADOW_BINDINGS = { params: 0, mask: 1, tiles: 2 } as const
+
+/** The words of the tiles' counts (`tileArgs`): the indirect draw of the list, six vertices a tile, then the count of the grown
+ *  list; and of the draws the passes over either list run by (`tileDraws`), four words each, the grown list's after the list's. */
+export const WATER_TILE_ARGS = { count: 1, grownCount: 4, words: 5 } as const
+export const WATER_TILE_DRAWS = { listed: 0, grown: 4, words: 8 } as const
+/** The first vertex of the draw of the whole view, past the six of a tile (`waterTileVertex`). */
+export const WATER_VIEW_VERTEX = 6
+
+/** The share of the view's tiles, in quarters, past which a pass over a list draws one triangle over the whole view in its place.
+ *  A listed tile is two triangles: 64 pixels, 16 more shaded beside the four blocks of two by two its diagonal crosses, and 6
+ *  vertices, 86 in all. The triangle shades each tile of the view 64 times, listed or not: it costs less from 64 / 86 of them on. */
+export const WATER_WHOLE_QUARTERS = 3
 
 /** The pixels across a tile of the lists (`waterTileKernels`) and the water's surface targets' formats:
  *  the normal and the roughness in half floats, the reflectance and the water flag in bytes — an
@@ -80,10 +95,12 @@ export const WATER_REFLECTION_CODE = {
  * gather never reads past it (`min`, `max`); `modes` the reflection technique (`x`), whether the refraction mask is
  * read (`y`), whether the clouds shade the sun on the water (`z`); `distanceRange`, `fresnelRange` and
  * `depthRange` the refraction culling's, each the two ends of its fade (`x`, `y`; `z` 1 where it is on);
- * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `filters` whether the
+ * `tiles` the tiles across and down the view (`xy`) and its size in pixels (`zw`); `marked` those that may hold water, a rectangle: its first tile (`xy`) and
+ * the one past its last (`zw`, `waterTileRect`); `filters` whether the
  * water's own shadow of the sun is left to the projection's (`x`, `thinWaterPagedShadowFiltering`, set for an image that
  * projects it; the distance-field mask leaves it as it is), whether the sun is kept apart from the rest of the water's light (`y`, the separated sun) and the
- * layer of the projection's and the distance-field mask the forward sun is (`z`); `refraction` how the bent ray is followed (`waterMet`): the way across the
+ * layer of the projection's and the distance-field mask the forward sun is (`z`), and whether the scene is read where it was lit, with no copy
+ * of it (`w`, `WaterFrame.tiled`): the depth read behind the water is then the scene's own, not yet linear; `refraction` how the bent ray is followed (`waterMet`): the way across the
  * image from one place it reads to the next, a share of the view's height (`x`), and the most places it reads (`y`);
  * the metres a texel of the copy covers a metre from the eye, at any depth in an orthographic view (`z`), what is told of the bed: 1 read at the nearest texel
  * and its place told, 2 that it is shown alone (`w`, `waterPlaced`); `strands` the pixels
@@ -104,6 +121,7 @@ const FIELDS = [
   ['depthRange', 'vec4f'],
   ['tiles', 'vec4u'],
   ['filters', 'vec4u'],
+  ['marked', 'vec4u'],
   ['refraction', 'vec4f'],
   ['strands', 'vec4f'],
   ['fogs', 'vec4f'],
@@ -115,6 +133,8 @@ export const WATER_PARAMS_WORDS = WATER_LAYOUT.words
 export const WATER_AT = WATER_LAYOUT.at
 export const WATER_PARAMS_WGSL = wgslBlock('WATER_PARAMS_WGSL', [], WATER_LAYOUT.wgsl)
 
+/** The copy of the scene's depth, as the device's ledger names it (`waterUnmadeBytes`). */
+export const WATER_DEPTH_COPY = 'Trillion3D water scene depth'
 /** The format of the copy's linear depth, of the mask of the refraction and of the separated sun. */
 export const WATER_DEPTH_FORMAT: GPUTextureFormat = 'r32float'
 export const WATER_MASK_FORMAT: GPUTextureFormat = 'r8unorm'

@@ -88,12 +88,13 @@ const giTrianglesEntry = (
     ],
     `@group(0) @binding(${TRACE_GI_LIGHT}) var coneLight:texture_storage_3d<${format},write>;
 @compute @workgroup_size(${TRANSLUCENT_BOUNCE_GROUP},${TRANSLUCENT_BOUNCE_GROUP},1)
-fn ${TRACE_GI_TRIANGLES_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(workgroup_id) block:vec3u,@builtin(local_invocation_index) lane:u32){
+fn ${TRACE_GI_TRIANGLES_ENTRY}(@builtin(global_invocation_id) at:vec3u,@builtin(local_invocation_index) lane:u32){
  giParams();
+ let id=giConeTexel(at);
  let res=u32(gi.trace.x);
  let cell=vec3u(id.xy/res,id.z);
- let share=giCellShare(id,block,lane);
- if(any(cell>=gi.grid.xyz)){return;}
+ let share=giCellShare(id,lane);
+ if(any(cell>=vec3u(gi.window.zw,gi.grid.z))){return;}
  var radiance=vec3f(0.0);
  if(share.seen){
   let cone=vec2f(id.xy-cell.xy*res);

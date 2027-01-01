@@ -7,6 +7,7 @@ import { bounceLitImage } from '../../lighting/bounce/screen/cast.ts'
 import { tessellationDrawable, tessellationWanted } from '../../visibility/tessellation/wanted.ts'
 import { firstImageShown, programSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { motionWanted } from '../../modules/effects/engine.ts'
+import { waterTileVelocityWanted } from '../../modules/water/engine.ts'
 import { slotsMoveBySelf } from '../../frame/slots/run.ts'
 import {
   cameraSeen,
@@ -76,6 +77,14 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const programs = velocityProgram(device, wpo)
   programSwapped(device, displaced ? programs.displaced : programs.flat, rt.run.gate)
   programSwapped(device, programs.water, rt.run.gate)
+}
+
+/** Starts the thin water's patch over its tiles, no frame held, once the session showed its first image, where an image may dispatch it
+ *  (`waterTileVelocityWanted`): the patch over the view, which the stage's own programs come with (`askVelocity`), writes the same vectors
+ *  until it lands: its landing is told to no one, a view held still stays held. Called by the water's code at each frame's entry (`PassSlotCode.ask`). */
+export function askWaterVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!firstImageShown(device) || !drawsVelocity(rt) || !waterTileVelocityWanted(rt)) return
+  velocityProgram(device, velocityWpo(rt.vis.rasters.offsets)).waterTiles().start()
 }
 
 /** Asks the hair strands' patch of the stage's program (`askHairVelocityProgram`) where the

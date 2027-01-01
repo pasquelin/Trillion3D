@@ -34,6 +34,37 @@ asked by its code (`PassSlotCode.ask`), the blend program's water stage and pipe
     (`surfaceReflection`), faded in over 50 cm above scene, dimmed by fog;
 11. water depth copied over the scene's.
 
+Tiled (`thinWaterTiledSceneColorCopy`, `drawsOverTiles` in `passes/waterFrame.ts`) the scene is not copied: the bent ray may
+read as far as the image's edge, so tiles grown by its reach would be the whole view. The water reads the lit scene and
+its depth where they are, is shaded in `sceneColor`, and is laid back. Same image; what changes in the steps:
+
+- 1: water drawn alone into a cleared depth, tiles listed (3), scene depth laid (`fsWaterDepthLaid`) on them and on
+  each tile beside (`tileGrown`), which the shadow upsample and the derivatives read;
+- 2 and 4: none; `water.filters.w` is 1, `waterFourDepths` turns the scene's depth into metres at the read;
+- 5, 7, 11: over the listed tiles (`csWaterTileIds`, `waterTileVelocity` for 7);
+- 6: shaded colour laid on the scene over the listed tiles (`fsWaterColorLaid`), a pixel the water did not shade left;
+- with a fog, a haze or the loading mist over the sky (`encodeSkyFog`): the listed tiles are kept in `sceneColor` first. The fog of
+  the sky behind the water is laid on the lit scene itself. Step 6 then lays back, as it was, what no water covers.
+
+Past three quarters of the view's tiles (`WATER_WHOLE_QUARTERS`) a draw is one triangle over the view: a tile costs
+its 64 pixels, some 16 helper pixels on its diagonal and 6 vertices.
+
+Whole copies stay:
+
+- without the depth prepass, or with the copy at half size;
+- with a fog over the surfaces behind the water (`thinWaterUnderwaterFogWhenCameraIsAboveWater`);
+- for a camera the surface may cross: the clouds are laid on the copy;
+- where the rectangles about the waters cover more than a fifth of the view (`TILED_SHARE`, `waterRectShare`): one copy then costs less.
+
+The texture of the copied depth is made at the first whole copy and given back `IDLE_KEEP_IMAGES` images after the last
+(`holdDepthCopy`): a camera in and out of the crest makes nothing again. The memory budget counts it all along
+(`waterBytes`, `waterUnmadeBytes`): the image that makes it asks nothing more of the pools.
+
+Away from the grown tiles the water's depth holds the far plane, or water the scene hides: a reader takes water for what
+is nearer than the scene, never for what differs. `waterTileVelocity` is asked after the first image, where an image can
+dispatch it (`waterTileVelocityWanted`); until it lands `waterVelocity` writes the same vectors over the view.
+`tileMask`, `tileList`, `tileGrown`, `tileDraws` and `tileDispatch` (`WaterTargets`) are the one list of water tiles.
+
 With the camera out of the water (`waterViewOf`, stage `after`), the sky is laid before these passes, which cover and refract it, and
 the fog, the haze and the clouds after them (`encodeSkyAndClouds`, `encodeAfterWater`). A pixel no opaque surface drew has a surface flag of 0,
 the sky's and the water's before it alike: `view.reflection.z` (`writeWaterLaid`) has the fog tell them apart by the depth, and
@@ -211,6 +242,13 @@ cells it uncovers and traces them as it would had the volume never stopped: all 
 at half their side once the budget is spent, from a cache of its own or from the world's. Those cells
 have no history in either case. A pane, the fog or a density volume keeps every one of these passes, and
 the shadow a water casts through its object's own map is still drawn (`transparentsReady`).
+
+In the image, a water that alone reads the translucent light volume has only the cells about it made: those of
+the rectangle about the waters, grown by the cells their light is made of (`cellsAbout`): the one a read mixes, those the filter averages, two for the history. The volume's passes
+run over that window alone (`gi.window`), as do the marks of the probes the cells read; the filter averages no cell outside it, and a cell takes no history
+from beyond the window of the image before (`gi.past`). A pane, the fog or a density volume has every cell made.
+The tiles that may hold water are bounded in the same way: the marks run over the rectangle about the waters drawn
+(`waterTileRect`), not over the view.
 
 Fine ripples (`thinWaterRipples`, off by default; `modules/water/ripples/`) are normals alone. The
 `water` family's code makes their images once, on the GPU (`csRippleImage`): two layers of 256²

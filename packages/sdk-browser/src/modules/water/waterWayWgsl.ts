@@ -84,7 +84,7 @@ fn waterFree(e:WaterEye,ray:WaterRay,along:f32,step:f32,most:f32)->WaterFree{
  var free=WaterFree(0.0,0.0,vec4f(0.0));
  while(free.count<most){
   let at=along+(free.count+1.0)*step;
-  free.next=min(textureGather(0,waterDepth,waterPoint,start+across*(at/(ray.w+at*ray.gain))),vec4f(WATER_FAR));
+  free.next=waterDepthsAt(start+across*(at/(ray.w+at*ray.gain)));
   let room=min(min(free.next.x,free.next.y),min(free.next.z,free.next.w))-e.depth-at*deeper;
   if(room<=sunk){break;}
   free.count+=1.0;

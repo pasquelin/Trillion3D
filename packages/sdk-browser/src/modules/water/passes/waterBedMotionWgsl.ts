@@ -140,7 +140,7 @@ fn waterBedAt(p:vec2i){
  let ends=p+vec2i(round(pixelVelocity(perspectiveDivide(met).xy-perspectiveDivide(base).xy)));
  let foot=clamp(ends,vec2i(0),vec2i(view.render.xy)-1);
  let bed=textureLoad(opaqueDepth,foot,0);
- let there=fallTo(P,foot,min(bed,textureLoad(waterDepth,foot,0)));
+ let there=fallTo(P,foot,bed);
  if(there>0.0){way*=there/fall;fall=there;}
  let now=base+view.prevViewProj*vec4f(way.xyz,0.0);
  if(now.w<=0.0){return;}

@@ -5,7 +5,12 @@ import { preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { OVER, TRANSMIT } from '../../../materials/surface/materialBlending.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { STAGE, VERTEX_FRAGMENT } from '../waterLayout.ts'
-import type { WaterSettings, WaterTargets } from '../waterTargets.ts'
+import {
+  behindWater,
+  type WaterSceneGroups,
+  type WaterSettings,
+  type WaterTargets,
+} from '../waterTargets.ts'
 import { waterViewOf } from '../waterView.ts'
 import {
   waterFogCopyShader,
@@ -47,7 +52,12 @@ function fogCopyStage(device: GPUDevice, fogLayout: GPUBindGroupLayout, fogSpher
       primitive: { topology: 'triangle-list' },
     }),
   )
-  return { layout, whole: whole!, tiled: tiled!, groups: new WeakMap<WaterTargets, GPUBindGroup>() }
+  return {
+    layout,
+    whole: whole!,
+    tiled: tiled!,
+    groups: new WeakMap<WaterSceneGroups, GPUBindGroup>(),
+  }
 }
 
 /** The draw of each fog pass, by its layout: made as the first image with water meets it, whether a fog shows or not, so that a fog the
@@ -66,15 +76,17 @@ export function waterFogCopy(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return { stage, fog: fog.group, ready: whole && tiled }
 }
 
-/** Draws the fog on the scene's copy, `pass` drawing into it over the whole copy or, `tiled`, the listed tiles. */
+/** Draws the fog on the scene behind the water, `pass` drawing into its copy, or into the image the water reads in place of one, over the
+ *  whole of it or, `tiled`, the listed tiles. `scene` the groups of the image, the depth it reads theirs (`behindWater`). */
 export function drawWaterFogCopy(
   device: GPUDevice,
   pass: GPURenderPassEncoder,
   { stage, fog }: NonNullable<ReturnType<typeof waterFogCopy>>,
   targets: WaterTargets,
+  scene: WaterSceneGroups,
   tiled: boolean,
 ) {
-  let group = stage.groups.get(targets)
+  let group = stage.groups.get(scene)
   if (!group) {
     group = device.createBindGroup({
       label: LABEL,
@@ -83,11 +95,11 @@ export function drawWaterFogCopy(
         { binding: B.params, resource: { buffer: targets.params } },
         { binding: B.tiles, resource: { buffer: targets.tileList } },
         { binding: B.mask, resource: { buffer: targets.tileMask } },
-        { binding: B.linear, resource: targets.views.sceneDepth },
+        { binding: B.linear, resource: behindWater(targets, scene).depth },
         { binding: B.water, resource: targets.views.waterDepth },
       ],
     })
-    stage.groups.set(targets, group)
+    stage.groups.set(scene, group)
   }
   pass.setPipeline((tiled ? stage.tiled : stage.whole).get()!)
   pass.setBindGroup(0, fog)
