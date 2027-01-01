@@ -72,6 +72,23 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
     pass,
   })
 
+/** What the any-hit test of `sceneTrace` reads, named for `rt`'s image: the stand-ins until the atlas and the sampler are named. */
+function nameMaskReads(sceneTrace: SceneTrace, rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { textures, mapsSampler } = rt.vis
+  const reads = sceneTrace.maskReads
+  if (textures && mapsSampler) {
+    const table = rt.vis.materialTable.viewFor(device),
+      frame = rt.vis.graphFrame.bufferOn(device)
+    if (
+      reads.color !== textures.color ||
+      reads.sampler !== mapsSampler ||
+      reads.table !== table ||
+      reads.frame !== frame
+    )
+      sceneTrace.maskReads = { color: textures.color, sampler: mapsSampler, table, frame }
+  } else if (reads !== sceneMaskNone(device)) sceneTrace.maskReads = sceneMaskNone(device)
+}
+
 /**
  * THE SCENE TRACE `held` BROUGHT UP TO AN IMAGE: made once for its size and file (`ensureSceneTrace`; `why` says what the device's
  * budget refused), its any-hit test reading the atlas, the surfaces' records and the graph frame the rasters read and cutting by the
@@ -113,19 +130,8 @@ export function imageSceneTrace(
     return fewer ? imageSceneTrace(undefined, rt, device, fewer, maskHold, eye, holdWaves) : made
   }
   askRefusedAgain(rt, maskHold, sceneTrace.bytes)
+  nameMaskReads(sceneTrace, rt, device)
   const { textures, mapsSampler } = rt.vis
-  const reads = sceneTrace.maskReads
-  if (textures && mapsSampler) {
-    const table = rt.vis.materialTable.viewFor(device),
-      frame = rt.vis.graphFrame.bufferOn(device)
-    if (
-      reads.color !== textures.color ||
-      reads.sampler !== mapsSampler ||
-      reads.table !== table ||
-      reads.frame !== frame
-    )
-      sceneTrace.maskReads = { color: textures.color, sampler: mapsSampler, table, frame }
-  } else if (reads !== sceneMaskNone(device)) sceneTrace.maskReads = sceneMaskNone(device)
   sceneTrace.syncPlacements(
     roots,
     selection,
