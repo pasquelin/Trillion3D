@@ -60,3 +60,25 @@ test('a view that skipped images is told the farthest a pose reached in them', (
   assert.equal(reached(), 10)
   assert.ok(words()[0] >= POSE_MOVED)
 })
+
+// Second review of #1879: the moves a view waits for are held by rank, and a compaction gives the rank to another placement. Red before: the new bearer of the rank told
+// moved, the placement that moved told still.
+test('after a compaction, a view still to be told is told that every posed placement moved', () => {
+  const { poses, roots, words, image, writer } = crowd(3)
+  const views = [{}, {}]
+  for (const view of views) image(undefined, view, 0)
+  roots[2].reach = 30
+  poses[2].x = 5
+  image(undefined, views[0], 0)
+  // The first one leaves: the others go down a rank.
+  for (const list of [poses, roots] as unknown[][]) list.splice(0, 1)
+  image([0, 1], views[1], 1)
+  const reaches = () => [...new Float32Array(words().buffer).slice(3, 5)]
+  assert.deepEqual(
+    [0, 1].map((rank) => words()[rank] >= POSE_MOVED),
+    [true, true],
+  )
+  assert.deepEqual(reaches(), [30, 30], 'as far as any had reached')
+  image([0, 1], views[1], 1)
+  assert.equal(writer.moving(), false, 'once')
+})

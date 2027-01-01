@@ -40,6 +40,8 @@ export type PosesHeld = {
   /** The views whose images it wrote, held weakly, each with the placements whose pose moved by more than its waves, or was lost, since its last
    *  image, whichever view's image wrote it, and how far each reached at most meanwhile. */
   readonly views: { readonly view: WeakRef<object>; readonly moved: Map<number, number> }[]
+  /** The compactions of the ranks when the last image was written (the layout's `ranksEpoch`): one more, and a rank names another placement. */
+  epoch: number
   /** Whether a pose moved since the last image of the view this one is. */
   told: boolean
   /** The ranks whose word the index holds, as written last. */
@@ -125,6 +127,7 @@ export function newHeld(at: number, placements: number, room: number): PosesHeld
     differs: POSE_DIFFERS.none,
     holdWaves: false,
     views: [],
+    epoch: 0,
     told: false,
     ranks: [],
   }
