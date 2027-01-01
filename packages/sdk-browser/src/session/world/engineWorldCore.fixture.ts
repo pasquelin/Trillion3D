@@ -121,6 +121,7 @@ export function engineWorld(
     options: () => ({ manifestUrl: '', interactive: false, ...given }),
     ownEngine: given.engine !== undefined,
     drawing: () => given.drawing !== false,
+    simpleLights: () => [],
     ...{ opened() {}, frame, drawn: () => false },
     display: () => ({ exposure: 1, toneMapping: 'filmic', ...display }),
     modules: createWorldModules({ canvas, changed: () => {} }),

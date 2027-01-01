@@ -111,12 +111,14 @@ export type {
 } from '../../sdk-core/src/modules/audio/soundSettings.ts'
 export {
   CubeCapture,
+  DensityVolume,
   FogSphere,
   PlacedObject,
   PlanarReflection,
 } from '../../sdk-core/src/world/object/placedObjects.ts'
 export type {
   CubeCaptureSettings,
+  DensityVolumeSettings,
   FogSphereSettings,
   PlanarReflectionSettings,
 } from '../../sdk-core/src/world/object/placedObjects.ts'

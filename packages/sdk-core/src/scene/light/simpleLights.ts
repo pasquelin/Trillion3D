@@ -164,6 +164,35 @@ function recordOf(entry: BasicLightEntry): SceneLight {
 const lights = (entry: BasicLightEntry) =>
   entry.radius > 1e-4 || Math.max(entry.color[0], entry.color[1], entry.color[2]) > 1e-4
 
+/**
+ * The list `entries` gives after the list `held`: its entries that light anything, copied, or `held`
+ * itself where they hold the same values.
+ * @throws EngineError `INVALID_SCENE_LIGHT` naming the entry and the field out of its range, or an
+ * identity given twice.
+ */
+export function takeSimpleLights(
+  held: readonly BasicLightEntry[],
+  entries: readonly BasicLightEntry[],
+): readonly BasicLightEntry[] {
+  entries.forEach(check)
+  const seen = new Set<string>()
+  for (const [index, entry] of entries.entries()) {
+    const key = keyOf(entry)
+    if (key === undefined) continue
+    if (seen.has(key))
+      throw new EngineError(
+        'INVALID_SCENE_LIGHT',
+        `simple light ${index}: lightId ${key} is already given to another light`,
+        { field: 'lightId', value: entry.lightId },
+      )
+    seen.add(key)
+  }
+  const lit = entries.filter(lights)
+  return lit.length === held.length && lit.every((entry, slot) => sameEntry(entry, held[slot]!))
+    ? held
+    : lit.map(snapshot)
+}
+
 /** Whether two settings views of the same kind hold the same values. */
 function sameView(held: object, view: object) {
   for (const field in held) {
@@ -173,142 +202,143 @@ function sameView(held: object, view: object) {
   return true
 }
 
+type Lanes = Pick<LightLanes, 'contactView' | 'shadowView'>
+
+/** What the simple lights hold: the packed table, each slot's record, switches and identity, the
+ *  settings they are written under and the views they were last folded with. */
+function emptyTable(lanes: Lanes) {
+  const packed = new Float32Array(0)
+  return {
+    packed,
+    words: new Uint32Array(packed.buffer),
+    records: [] as SceneLight[],
+    // The lit entries of the list last handed, copied: the next list is compared with them.
+    source: [] as readonly BasicLightEntry[],
+    affects: new Uint8Array(0),
+    allowsSampled: new Uint8Array(0),
+    castsSampled: new Uint8Array(0),
+    keys: [] as (string | undefined)[],
+    classic: 0,
+    epoch: 0,
+    allowed: true,
+    hairLit: true,
+    sampledMode: DEFAULT_SAMPLED_MODE,
+    folded: { contactView: { ...lanes.contactView }, shadowView: { ...lanes.shadowView } },
+  }
+}
+type SimpleTable = ReturnType<typeof emptyTable>
+
+/** Gives the table the room of `count` lights, which only grows (`capacity`). */
+function reserve(table: SimpleTable, count: number) {
+  const floats = count * SCENE_LIGHT_FLOATS,
+    { length } = table.packed
+  if (floats <= length) return
+  table.packed = new Float32Array(
+    grownLength(length, Math.max(floats, MIN_SLOTS * SCENE_LIGHT_FLOATS)),
+  )
+  table.words = new Uint32Array(table.packed.buffer)
+  const slots = table.packed.length / SCENE_LIGHT_FLOATS
+  table.affects = new Uint8Array(slots)
+  table.allowsSampled = new Uint8Array(slots)
+  table.castsSampled = new Uint8Array(slots)
+}
+
+/** Writes the records into the table under the views' present settings, under a new `epoch`. */
+function write(table: SimpleTable, lanes: Lanes) {
+  const { packed, words, sampledMode, folded } = table
+  const into = { packed, words, contactView: lanes.contactView, shadowView: lanes.shadowView }
+  table.classic = 0
+  table.records.forEach((record, slot) => {
+    const base = slot * SCENE_LIGHT_FLOATS
+    writeLightFields(into, base, record)
+    // A simple light holds no shadow map: no slice, as a scene light that has none.
+    packed[base + LIGHT_FIELD.shadowSlice] = NO_SHADOW_SLICE
+    // Which pass lights it where a view lights with the sampled lighting: the classic one unless the setting hands it over.
+    const sampledTakes = sampledMode === 2 || (sampledMode === 1 && table.allowsSampled[slot] === 1)
+    if (!sampledTakes) table.classic++
+    // A whole number held as the float of its value: exact, and no subnormal for a backend to flush.
+    packed[base + LIGHT_FIELD.simpleWord] =
+      (sampledTakes ? 0 : SIMPLE_WORD.classic) |
+      (sampledTakes && table.castsSampled[slot] === 1 ? SIMPLE_WORD.sampledShadow : 0) |
+      (table.affects[slot] === 1 ? SIMPLE_WORD.translucency : 0)
+  })
+  Object.assign(folded.contactView, lanes.contactView)
+  Object.assign(folded.shadowView, lanes.shadowView)
+  table.epoch++
+}
+
+/** What the renderer reads of the table. */
+const tableReaders = (table: SimpleTable) => ({
+  /** How many simple lights the image lights: none where the renderer does not take them. */
+  get count() {
+    return table.allowed ? table.source.length : 0
+  },
+  /** How many of them only the classic pass lights (the sampled lighting takes the others). */
+  get classicCount() {
+    return table.allowed ? table.classic : 0
+  },
+  /** The identity of light `slot` (`BasicLightEntry.lightId`), none for a light without one: what a view follows it by from one image to the next. */
+  identityOf: (slot: number) => table.keys[slot],
+  /** The room the buffer keeps for them: 0 until the host hands any, then the most it has handed
+   *  (rounded up), never less, an empty list included — so a program, a buffer or a history keyed on it
+   *  changes a few times, not at every image nor each time an effect stops and starts again. */
+  get capacity() {
+    return table.packed.length / SCENE_LIGHT_FLOATS
+  },
+  /** The lights, `SCENE_LIGHT_FLOATS` each. */
+  get packed() {
+    return table.packed
+  },
+  /** Whether the hair strands are lit by the simple lights. */
+  get hairLit() {
+    return table.hairLit
+  },
+  /** Whether light `slot` is injected into the translucent light volume. */
+  affectsTranslucency: (slot: number) => table.affects[slot] === 1,
+  /** Bumped at every `set` that changes the list, every change of the settings and every change of the views the lights are folded with. */
+  get epoch() {
+    return table.epoch
+  },
+})
+
 /**
  * The simple lights of the image as the GPU reads them: `SCENE_LIGHT_FLOATS` a light, packed as the
  * store's lights are, with no header (`SceneLightStore.simple`). `lanes` are the store's views: a simple
  * light's kind and contact lanes are folded with them, and written again when they change (`fold`).
  */
-export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shadowView'>) {
-  let packed = new Float32Array(0)
-  let words = new Uint32Array(packed.buffer)
-  let records: SceneLight[] = []
-  let held = 0
-  // The lit entries of the list last handed, copied: the next list is compared with them.
-  let source: BasicLightEntry[] = []
-  let affects = new Uint8Array(0)
-  let allowsSampled = new Uint8Array(0)
-  let castsSampled = new Uint8Array(0)
-  let keys: (string | undefined)[] = []
-  let classic = 0
-  let epoch = 0
-  let allowed = true
-  let hairLit = true
-  let sampledMode = DEFAULT_SAMPLED_MODE
-  const folded = { contactView: { ...lanes.contactView }, shadowView: { ...lanes.shadowView } }
-
-  /** Writes the records into the table under the views' present settings. */
-  function write() {
-    const into = { packed, words, contactView: lanes.contactView, shadowView: lanes.shadowView }
-    classic = 0
-    records.forEach((record, slot) => {
-      const base = slot * SCENE_LIGHT_FLOATS
-      writeLightFields(into, base, record)
-      // A simple light holds no shadow map: no slice, as a scene light that has none.
-      packed[base + LIGHT_FIELD.shadowSlice] = NO_SHADOW_SLICE
-      // Which pass lights it where a view lights with the sampled lighting: the classic one unless the setting hands it over.
-      const sampledTakes = sampledMode === 2 || (sampledMode === 1 && allowsSampled[slot] === 1)
-      if (!sampledTakes) classic++
-      // A whole number held as the float of its value: exact, and no subnormal for a backend to flush.
-      packed[base + LIGHT_FIELD.simpleWord] =
-        (sampledTakes ? 0 : SIMPLE_WORD.classic) |
-        (sampledTakes && castsSampled[slot] === 1 ? SIMPLE_WORD.sampledShadow : 0) |
-        (affects[slot] === 1 ? SIMPLE_WORD.translucency : 0)
-    })
-    Object.assign(folded.contactView, lanes.contactView)
-    Object.assign(folded.shadowView, lanes.shadowView)
-  }
-  return joined({
+export function createSimpleLights(lanes: Lanes) {
+  const table = emptyTable(lanes)
+  return joined(tableReaders(table), {
     /** Replaces the image's simple lights; entries that light nothing are left out. A list that holds what the last one did changes nothing; returns whether it did. */
     set(entries: readonly BasicLightEntry[]) {
-      entries.forEach(check)
-      const seen = new Set<string>()
-      for (const [index, entry] of entries.entries()) {
-        const key = keyOf(entry)
-        if (key === undefined) continue
-        if (seen.has(key))
-          throw new EngineError(
-            'INVALID_SCENE_LIGHT',
-            `simple light ${index}: lightId ${key} is already given to another light`,
-            { field: 'lightId', value: entry.lightId },
-          )
-        seen.add(key)
-      }
-      const lit = entries.filter(lights)
-      if (
-        lit.length === source.length &&
-        lit.every((entry, slot) => sameEntry(entry, source[slot]!))
-      )
-        return false
-      source = lit.map(snapshot)
-      if (lit.length * SCENE_LIGHT_FLOATS > packed.length) {
-        packed = new Float32Array(
-          grownLength(packed.length, Math.max(lit.length, MIN_SLOTS) * SCENE_LIGHT_FLOATS),
-        )
-        words = new Uint32Array(packed.buffer)
-        affects = new Uint8Array(packed.length / SCENE_LIGHT_FLOATS)
-        allowsSampled = new Uint8Array(affects.length)
-        castsSampled = new Uint8Array(affects.length)
-      }
-      records = lit.map(recordOf)
-      keys = lit.map(keyOf)
-      lit.forEach((entry, slot) => {
-        affects[slot] = entry.affectsTranslucency ? 1 : 0
-        allowsSampled[slot] = entry.allowSampledLighting ? 1 : 0
-        castsSampled[slot] = entry.sampledCastsShadow ? 1 : 0
+      const source = takeSimpleLights(table.source, entries)
+      if (source === table.source) return false
+      table.source = source
+      reserve(table, source.length)
+      table.records = source.map(recordOf)
+      table.keys = source.map(keyOf)
+      source.forEach((entry, slot) => {
+        table.affects[slot] = entry.affectsTranslucency ? 1 : 0
+        table.allowsSampled[slot] = entry.allowSampledLighting ? 1 : 0
+        table.castsSampled[slot] = entry.sampledCastsShadow ? 1 : 0
       })
-      held = lit.length
-      write()
-      epoch++
+      write(table, lanes)
       return true
     },
     /** Whether the renderer takes them (the setting `allowCheapLights`), whether hair is lit by them
      *  (`hairSimpleLights`) and which of them the sampled lighting takes (`sampledSimpleLights`): a change moves `epoch`. */
     configure(allow: boolean, hair: boolean, sampled = DEFAULT_SAMPLED_MODE) {
-      if (allowed === allow && hairLit === hair && sampledMode === sampled) return
-      allowed = allow
-      hairLit = hair
-      sampledMode = sampled
-      write()
-      epoch++
+      if (table.allowed === allow && table.hairLit === hair && table.sampledMode === sampled) return
+      table.allowed = allow
+      table.hairLit = hair
+      table.sampledMode = sampled
+      write(table, lanes)
     },
     /** The store's views (`lanes`) were changed: writes the lights again, under a new `epoch`, if they differ from those the lights were last written under. */
     fold() {
-      if (
-        sameView(folded.contactView, lanes.contactView) &&
-        sameView(folded.shadowView, lanes.shadowView)
-      )
-        return
-      write()
-      epoch++
-    },
-    /** How many simple lights the image lights: none where the renderer does not take them. */
-    get count() {
-      return allowed ? held : 0
-    },
-    /** How many of them only the classic pass lights (the sampled lighting takes the others). */
-    get classicCount() {
-      return allowed ? classic : 0
-    },
-    /** The identity of light `slot` (`BasicLightEntry.lightId`), none for a light without one: what a view follows it by from one image to the next. */
-    identityOf: (slot: number) => keys[slot],
-    /** The room the buffer keeps for them: 0 until the host hands any, then the most it has handed
-     *  (rounded up), never less — so a program or a buffer keyed on it changes a few times, not at every image. */
-    get capacity() {
-      return packed.length / SCENE_LIGHT_FLOATS
-    },
-    /** The lights, `SCENE_LIGHT_FLOATS` each. */
-    get packed() {
-      return packed
-    },
-    /** Whether the hair strands are lit by the simple lights. */
-    get hairLit() {
-      return hairLit
-    },
-    /** Whether light `slot` is injected into the translucent light volume. */
-    affectsTranslucency: (slot: number) => affects[slot] === 1,
-    /** Bumped at every `set` that changes the list, every change of the settings and every change of the views the lights are folded with. */
-    get epoch() {
-      return epoch
+      const { contactView, shadowView } = table.folded
+      if (sameView(contactView, lanes.contactView) && sameView(shadowView, lanes.shadowView)) return
+      write(table, lanes)
     },
   })
 }

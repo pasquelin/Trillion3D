@@ -132,7 +132,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
 }
 
 /**
- * The page's lights, its environment and the lit view written into the store of a session about to
+ * The page's lights, its simple lights, its environment and the lit view written into the store of a session about to
  * prepare (`ExplorerSource.lights`), as the frame's apply writes them through the session: its
  * preparation compiles the programs the lit first image binds beside the others, never at the first
  * frames. The sync keeps what it stored, so the first frame's finds nothing to write again; the
@@ -143,6 +143,7 @@ function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightS
   const { add, set, replace, remove } = store
   const api = { addLight: add, setLight: set, replaceLight: replace, removeLight: remove }
   store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
+  store.setSimpleLights(inputs.simpleLights())
 }
 
 /** An opening, or what it needs first, failed: said, unless disposal cut it short. */

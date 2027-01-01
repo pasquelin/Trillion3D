@@ -263,7 +263,7 @@ function engineContext(
     ...lightOfMeshes(inputs, worldRoots, light, onContentRefused),
     rayTracingFile: rayTracingReader(metadata, inputs.base, signal, unmetered),
     hairStrandsFile: hairStrandsReader(metadata, inputs.base, signal, unmetered),
-    sparseVolumesFile: sparseVolumesReader(metadata, inputs.base, signal, unmetered),
+    sparseVolumesFile: sparseVolumesReader({ metadata, base: inputs.base }, signal, unmetered),
     lightProfileFile: lightProfileReader(inputs.base, signal),
     ...lightmap,
     frameBudget: inputs.frameBudget,

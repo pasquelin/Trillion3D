@@ -477,8 +477,8 @@ export interface EngineContext extends SettingOptions, WorldModuleGates {
   /** The reader of the strands of the cache's curves (`hairStrands.bin`), none for a cache whose scene
    *  carries none; called only while the strands are on (`hairStrands`). */
   hairStrandsFile?: HairStrandsReader
-  /** The reader of the cache's sparse volumes (`sparseVolumes.bin`), none for a cache whose scene cites
-   *  none; called only while a density volume its module draws is declared, its read let go
+  /** The reader of the sparse volumes (`sparseVolumes.bin`) of the caches the scene draws from, which
+   *  announces none where none cites any; called only while a density volume its module draws is declared, its read let go
    *  when the module stops (`forget`). */
   sparseVolumesFile?: SparseVolumesReader
   /** The reader of the cache's light profiles (`light-profile-*.bin`), called for each profile a light names that is not yet held

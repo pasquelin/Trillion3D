@@ -1,3 +1,4 @@
+import type { BasicLightEntry } from '../../../../sdk-core/src/scene/light/simpleLights.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { SceneFog } from '../../../../sdk-core/src/scene/core/fog.ts'
 import type { ResolvedAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
@@ -36,6 +37,8 @@ export type WorldRuntimeInputs = {
   cachedPages?: () => number
   /** Whether the world draws its frames (`world.drawing`): its held switch, read in place. */
   drawing: () => boolean
+  /** The world's simple lights (`world.setSimpleLights`), read as a session opens. */
+  simpleLights: () => readonly BasicLightEntry[]
   /** Runs on every new session, before its first frame: diagnostic mode, pools, the switches
    *  changed since it was `given` its options. */
   opened: (explorer: MeasuredWorld, given: MeasuredWorldOptions) => void

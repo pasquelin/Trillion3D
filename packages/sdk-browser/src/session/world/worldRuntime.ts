@@ -225,6 +225,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     viewport: views.mainRect,
     placeMain: views.follow,
     drawing: () => switches.held.drawing,
+    simpleLights: () => switches.held.simpleLights,
     cachedPages: () => pools.pageCache.pageCount,
     // A bench page's factory (`MeasuredWorldOptions.engine`), passed through `sessionOptions`.
     ownEngine: 'engine' in options,

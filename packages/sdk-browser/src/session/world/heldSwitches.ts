@@ -27,6 +27,10 @@ import {
   resolveAmbientCubemap,
   type AmbientCubemapOptions,
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
+import {
+  takeSimpleLights,
+  type BasicLightEntry,
+} from '../../../../sdk-core/src/scene/light/simpleLights.ts'
 import { renewSkyLightCubemap } from '../../../../sdk-core/src/modules/sky/engine.ts'
 
 /** What of the world's runtime the switches reach: its open session, whether a session read the
@@ -76,6 +80,8 @@ export function heldSwitches(
     ambientCubemap: options.ambientCubemap ?? undefined,
     // The particle pools the world's emitters attach (`world.particles`); none by default.
     particles: [] as ParticlePool[],
+    // The simple lights the page last handed (`simpleLightsWriter`); none by default.
+    simpleLights: [] as readonly BasicLightEntry[],
   }
 }
 
@@ -222,3 +228,24 @@ export function sessionAccessors(
     },
   }
 }
+
+/** The simple lights of the world (`world.setSimpleLights`), held for every session it opens and
+ *  written into the open one in place. */
+export const simpleLightsWriter = (
+  held: Held,
+  runtime: () => SwitchedRuntime,
+  invalidate: () => void,
+) => ({
+  /** Lights the next images with `entries` (`BasicLightEntry`), lights no object of the scene holds
+   *  — sparks, effects —, in place of the list before. The list lasts until another is handed; an
+   *  empty one takes the lights away, their room kept for the next list while the session is open. The same list again changes nothing.
+   *  @throws EngineError `INVALID_SCENE_LIGHT` naming what an entry gives out of its range.
+   *  @example world.setSimpleLights([{ position: [0, 1, 0], radius: 4, color: [4e4, 2e4, 5e3] }]) */
+  setSimpleLights(entries: readonly BasicLightEntry[]) {
+    const next = takeSimpleLights(held.simpleLights, entries)
+    if (next === held.simpleLights) return
+    held.simpleLights = next
+    runtime().explorer?.setSimpleLights(next)
+    invalidate()
+  },
+})
