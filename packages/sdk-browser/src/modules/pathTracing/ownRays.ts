@@ -10,11 +10,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewProbeSettingsOf } from '../../lighting/bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../../lighting/rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
-import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
 import {
   cullTracedPlacements,
   imageSceneTrace,
   maskHoldReport,
+  tracedProgramsOf,
 } from '../../lighting/rays/sceneTrace/sceneTraceImage.ts'
 import type { SceneTrace } from '../../lighting/rays/sceneTrace/sceneTraceResources.ts'
 import { sceneRaysOver } from '../../lighting/surfaceAtlas/lighting/surfaceLighting.ts'
@@ -66,12 +66,7 @@ export function pathTracingRays(
   if (!file || !cut) return undefined
   const own = ownOf(rt)
   resolveSurfaceAtlasSettings(rt.context, viewProbeSettingsOf(rt).level, own.settings)
-  own.maskHold.settle(
-    sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
-    rt.run.frame,
-    own.report,
-    rt.run.gate,
-  )
+  own.maskHold.settle(tracedProgramsOf(rt, file), rt.run.frame, own.report, rt.run.gate)
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
   const { sceneTrace, why } = imageSceneTrace(

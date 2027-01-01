@@ -58,7 +58,7 @@ function fadingFoliage(copies = true) {
 test('every module over a mask that reads a copy declares every name it reads: the scene trace’s any-hit test and the path tracer’s', () => {
   const programs = fadingFoliage()
   assert.equal(programs.copies, true)
-  const trace = wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, programs)])
+  const trace = wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0, programs)])
   assert.match(
     trace,
     /if\(maskReadsCopy\(m\)\)\{mgInstance=stCopyOf\(placement\);\}return maskGraphValue\(m,/,
@@ -74,7 +74,7 @@ test('every module over a mask that reads a copy declares every name it reads: t
   const plainSession = fadingFoliage(false)
   assert.equal(plainSession.copies, undefined)
   assert.doesNotMatch(
-    wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, plainSession)]),
+    wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0, plainSession)]),
     /stCopyOf|maskReadsCopy/,
   )
   // A mask that reads none reads no copy word, in a session that draws copies too.
@@ -84,7 +84,7 @@ test('every module over a mask that reads a copy declares every name it reads: t
   const none = sceneMaskProgramsOf(graphRastersOf([{ graph: plain }]), true)
   assert.equal(none.copies, undefined)
   assert.doesNotMatch(
-    wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, none)]),
+    wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0, none)]),
     /stCopyOf/,
   )
 })
@@ -109,7 +109,7 @@ function anyHit(programs: ReturnType<typeof fadingFoliage>, metres: number, copy
   words[material + A.mask] = TRACED_MASK_FLAGS.masked | TRACED_MASK_FLAGS.graph
   words.set(copy, COPY_WORD + SCENE_COPY_WORDS)
   const run = shaderRun<{ stMaskKeeps: (...args: unknown[]) => boolean }>(
-    wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, programs)]),
+    wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0, programs)]),
     ['stMaskKeeps'],
     {
       stTable: words,
@@ -151,7 +151,7 @@ test('the any-hit test cuts a copy inside its fade band as a raster’s cutout t
   const table = new Uint32Array(256)
   table[COPY_WORD + 3 * SCENE_COPY_WORDS] = new Uint32Array(new Float32Array([0.25]).buffer)[0]!
   const run = shaderRun<{ stCopyOf: (placement: number) => number[] }>(
-    wgslProgram('', [sceneTraceWgsl(1, 0), sceneMaskWgsl(1, 0, programs)]),
+    wgslProgram('', [sceneTraceWgsl(1, 0, {}), sceneMaskWgsl(1, 0, programs)]),
     ['stCopyOf'],
     { stTable: table, stParams: PARAMS },
   )

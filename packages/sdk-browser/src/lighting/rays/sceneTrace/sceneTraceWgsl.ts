@@ -48,7 +48,7 @@ import {
 } from './materialWords.ts'
 import type { SceneTrace } from './sceneTraceResources.ts'
 import { WIDE_TRAVERSAL_WGSL, wideTraversal } from '../wideTraversalWgsl.ts'
-import { ST_DEFORM_WGSL } from './sceneTraceDeformWgsl.ts'
+import { AT_REST, POSED, ST_POSED_WGSL } from './sceneTraceDeformWgsl.ts'
 
 /** The nodes a structure's walk keeps for later, the stack its walk is given: as many as the compiler lets a walk of any tree
  *  of the file need (`RAY_TRACING_STACK`, `stack_need`), so that the walk of a tree is never cut short by it. */
@@ -57,10 +57,6 @@ const BLAS_STACK = RAY_TRACING_STACK
 /** The boxes of the trees a ray that asks it (`ST_SHORT_WALK`, in a program of `sceneTraceWgsl`'s `shortWalk`) tests, the placement tree's children and the primitives' nodes together: a pass waits for its
  *  slowest ray, and a ray that grazes a street walks the trees of every block along it, milliseconds on any machine. Past it the trace is incomplete: a nearer triangle may stay untested. */
 const ST_MOST_NODES = 512
-/** The nodes and the triangles of the posed meshes a trace may go through whatever `params.maxIterations`, which lets it more where it is higher
- *  (`stSpend`), counted together: forty times what the costliest ray of a crowd of thirty deformed bodies of 25 000 triangles takes (219), and
- *  little enough that a pose that spoils a tree never costs the device. */
-const ST_MOST_WORK = 8192
 
 /** A cell's word in the table (`sceneTraceResources.ts`): the bit that says the cut draws the cell's actor, and under it
  *  (`SCENE_TRACE_CELL_OBJECT_MASK`) the object a hit on the actor is told to a hit table by (`StHit.object`), plus one: zero for an
@@ -83,10 +79,9 @@ const SCENE_TRACE_CELL_OBJECT_MASK = 0x7fffffff
  * each placement, nonzero for one left out of the image): its mode, its switches (`SCENE_CULL_FLAGS`), the
  * direction the view looks along and the scale of the instances' draw distances, and whether the translucent primitives of a mesh that has
  * an opaque one are left out of the rays that ask it (`ST_SKIP_TRANSLUCENT`; `skipsTranslucentSections`, one by default), and where in the table the
- * placements' material words begin (`materialWord`, `TRACED_MATERIAL_WORDS` a placement, which the traced translucency reads a hit's material from), where in the geometry the triangles begin (`triangleBase`, in `vec4u`), and where in the table the corners' attributes, their cutout coordinates and the material words of the HLOD actors begin (`cornerWord`, `maskWord`, `actorWord`, `TRACED_MATERIAL_WORDS` for each rank an actor's record names), and where the deformation table of the records that deform begins (`deformWord`, `RayTracing.deformations`: a word for each record, zero for one that does not deform, else where its part lies from `deformWord`), `NO_INDEX` where none deforms; and where the poses of the deformed placements begin (`poseWord`, `sceneTracePoses.ts`: a word
- * for each placement, zero for one that does not deform, else where its pose lies from `poseWord`), `NO_INDEX` where none deforms.
+ * placements' material words begin (`materialWord`, `TRACED_MATERIAL_WORDS` a placement, which the traced translucency reads a hit's material from), where in the geometry the triangles begin (`triangleBase`, in `vec4u`), and where in the table the corners' attributes, their cutout coordinates and the material words of the HLOD actors begin (`cornerWord`, `maskWord`, `actorWord`, `TRACED_MATERIAL_WORDS` for each rank an actor's record names).
  */
-export const SCENE_TRACE_PARAMS = fieldLayout('StParams', [
+const PARAMS_AT_REST = [
   ['eyeXY', 'vec4u'],
   ['eyeZ', 'vec2u'],
   ['cullRadius', 'f32'],
@@ -114,18 +109,27 @@ export const SCENE_TRACE_PARAMS = fieldLayout('StParams', [
   ['actorWord', 'u32'],
   ['worldWord', 'u32'],
   ['worlds', 'u32'],
-  ['deformWord', 'u32'],
-  ['poseWord', 'u32'],
   ['blockWord', 'u32'],
   ['blocks', 'u32'],
-] as const)
+] as const
 
-/** The parameters' uniform `stParams` at binding `binding` of group `group`: what the trace and the culling pass share. */
-export const sceneTraceParamsWgsl = (group: number, binding: number) =>
+/** Those parameters, then, last, so that a program that names no pose reads the same uniform without them, where the deformation table of the
+ *  records that deform begins (`deformWord`, `RayTracing.deformations`: a word for each record, zero for one that does not deform, else where its
+ *  part lies from `deformWord`) and where the poses of the deformed placements begin (`poseWord`, `sceneTracePoses.ts`: a word for each
+ *  placement, zero for one that does not deform, else where its pose lies from `poseWord`): `NO_INDEX` where none deforms. */
+export const SCENE_TRACE_PARAMS = fieldLayout('StParams', [
+  ...PARAMS_AT_REST,
+  ['deformWord', 'u32'],
+  ['poseWord', 'u32'],
+] as const)
+const REST_PARAMS = fieldLayout('StParams', PARAMS_AT_REST)
+
+/** The parameters' uniform `stParams` at binding `binding` of group `group`: what the trace and the culling pass share; with the words of the poses where `posed`. */
+export const sceneTraceParamsWgsl = (group: number, binding: number, posed: boolean) =>
   wgslBlock(
-    `sceneTraceParams(${group},${binding})`,
+    `sceneTraceParams(${group},${binding}${posed ? ',posed' : ''})`,
     [],
-    `${SCENE_TRACE_PARAMS.wgsl}
+    `${(posed ? SCENE_TRACE_PARAMS : REST_PARAMS).wgsl}
 @group(${group}) @binding(${binding}) var<uniform> stParams:StParams;
 /** The eye's z words as the world at the eye takes its second operand (worldAtEyeWgsl): the x and y words are stParams.eyeXY. */
 fn stEyeZ()->vec4u{return vec4u(stParams.eyeZ,0u,0u);}`,
@@ -133,14 +137,14 @@ fn stEyeZ()->vec4u{return vec4u(stParams.eyeZ,0u,0u);}`,
 
 /**
  * The scene trace's declarations in group `group` from binding `first` (`sceneTraceLayoutEntries`
- * is their layout): `stParams`, `stGeometry` (the file's nodes, five `vec4u` a node, then from `stParams.triangleBase` its triangles, three `vec4u` a triangle), `stTable` (which also holds, from `stParams.cornerWord`, the attributes of the triangles' corners, from `stParams.maskWord`, their cutout coordinates and, from `stParams.deformWord`, how the triangles of the records that deform move). The trace takes two storage bindings, so that the programs that bind it stay within a stage's eight. The placement tree and the
+ * is their layout): `stParams`, `stGeometry` (the file's nodes, five `vec4u` a node, then from `stParams.triangleBase` its triangles, three `vec4u` a triangle), `stTable` (which also holds, from `stParams.cornerWord`, the attributes of the triangles' corners and, from `stParams.maskWord`, their cutout coordinates). The trace takes two storage bindings, so that the programs that bind it stay within a stage's eight. The placement tree and the
  * placements' worlds are not here: they are the cut's record tables, listed beside
  * (`DAG_READ_TABLES_WGSL`, group 0 at the culling's bindings).
  */
-const sceneTraceBindings = (group: number, first: number) =>
+const sceneTraceBindings = (group: number, first: number, posed: boolean) =>
   wgslBlock(
-    `sceneTraceBindings(${group},${first})`,
-    [sceneTraceParamsWgsl(group, first)],
+    `sceneTraceBindings(${group},${first}${posed ? ',posed' : ''})`,
+    [sceneTraceParamsWgsl(group, first, posed)],
     `@group(${group}) @binding(${first + 1}) var<storage,read> stGeometry:array<vec4u>;
 @group(${group}) @binding(${first + 2}) var<storage,read> stTable:array<u32>;`,
   )
@@ -237,7 +241,6 @@ const SCENE_TRACE_CONSTS = wgslConsts({
   ST_CELL_DRAWN: SCENE_TRACE_CELL_DRAWN,
   ST_OBJECT_MASK: SCENE_TRACE_CELL_OBJECT_MASK,
   ST_WIDTH: RAY_TRACING_WIDTH,
-  ST_MOST_WORK,
   ST_LEAF_TRIANGLES: RAY_TRACING_LEAF_TRIANGLES,
   ST_LEAF_COUNT_SHIFT: RAY_TRACING_LEAF_COUNT_SHIFT,
   ST_LEAF_OFFSET_MASK: RAY_TRACING_LEAF_OFFSET_MASK,
@@ -282,7 +285,7 @@ const SCENE_TRACE_CONSTS = wgslConsts({
 const SCENE_TRACE_SIGNED_CONSTS = wgslConsts({ ST_MIN_EXPONENT: RAY_TRACING_MIN_EXPONENT }, 'i32')
 
 /** The constants, the structures and the state of the trace in progress. */
-const ST_TYPES = `${SCENE_TRACE_CONSTS}
+const stTypesWgsl = (pose: typeof AT_REST) => `${SCENE_TRACE_CONSTS}
 ${SCENE_TRACE_SIGNED_CONSTS}
 struct StRay{origin:vec3f,direction:vec3f,tMin:f32,tMax:f32,flags:u32,}
 /** A hit: its distance, the placement it met, its record, its triangle in the file and the object a hit table names its surface by (the
@@ -297,17 +300,14 @@ struct StNode{corner:vec3f,scale:vec3f,slack:vec3f,internal:u32,childBase:u32,tr
 /** A placement taken into its primitive's space: its rank, its record, the first node, the nodes and
  *  the first triangle of the record, whether the world mirrors, whether the primitive is two-sided, the object its hits
  *  are told by, the word of the table where the cells of its instance begin for the world's directory (NO_INDEX
- *  for any other), whether its surface is masked, decided once here so that an opaque one never runs the any-hit test, and how its
- *  triangles deform (StDeform, sceneTraceDeformWgsl.ts: none but for a deformed placement's record). */
-struct StInstance{placement:u32,record:u32,firstNode:u32,nodes:u32,firstTriangle:u32,mirrored:bool,twoSided:bool,object:u32,cells:u32,masked:bool,deform:StDeform,}
+ *  for any other), and whether its surface is masked, decided once here so that an opaque one never runs the any-hit test. */
+struct StInstance{placement:u32,record:u32,firstNode:u32,nodes:u32,firstTriangle:u32,mirrored:bool,twoSided:bool,object:u32,cells:u32,masked:bool,${pose.field}}
 /** The trace in progress: its ray, whether it is done (a hit of an any-hit ray), whether it is
  *  complete — the answer to read once stTrace has returned —, and the steps spent. */
 var<private> stRay:StRay;
 var<private> stDone:bool;
 var<private> stComplete:bool;
 var<private> stSteps:u32;
-/** The nodes visited and the triangles tested in the primitives' trees by the trace in progress. */
-var<private> stWork:u32;
 /** Whether the trace in progress leaves out the primitive of the record flags flags: its mesh is translucent whole (ST_ALL_TRANSLUCENT),
  *  whatever the image asks, unless the ray meets translucent geometry (ST_MEET_TRANSLUCENT); or it is translucent, the ray asks it (ST_SKIP_TRANSLUCENT) and the image tests the mesh sections' visibility;
  *  or it wears a sky material (ST_SKY) and the ray does not meet it (ST_MEET_SKY, a path tracer's camera ray): the project excludes the sky (excludesSky), or the ray is a path tracer's (ST_PATH_RAY), which ignores that setting. */
@@ -330,14 +330,7 @@ fn stLeavesOut(placement:u32,record:u32,flags:u32)->bool{
 const ST_REACHED = 'var<private> stReached:f32;'
 
 /** The reads of a node of the file, of a child's box and of the table's floats, and the step a triangle met costs. */
-const ST_NODE_READS = `/** A node of a posed mesh visited, or a triangle of it tested, whether the ray meets it or not: past ST_MOST_WORK, or the setting where
- *  it is higher, the trace is done and incomplete, so that no pose lets a ray hold the GPU. A mesh at rest counts none: its tree is
- *  the file's, whatever moves. */
-fn stSpend(){
- stWork++;
- if(stWork>max(ST_MOST_WORK,stParams.maxIterations)){stComplete=false;stDone=true;}
-}
-/** A triangle met, a step of the trace: false, the trace done and incomplete, once the bound is spent. */
+const ST_NODE_READS = `/** A triangle met, a step of the trace: false, the trace done and incomplete, once the bound is spent. */
 fn stStep()->bool{
  if(stSteps>=stParams.maxIterations){stComplete=false;stDone=true;return false;}
  stSteps++;
@@ -350,26 +343,20 @@ fn stScale(word:u32)->vec3f{
   pow2FromExponent(max(bitcast<i32>(word<<16u)>>24u,ST_MIN_EXPONENT)),
   pow2FromExponent(max(bitcast<i32>(word<<8u)>>24u,ST_MIN_EXPONENT)));
 }
-/** The node of rank rank in the file, of the instance inst — the corner and the exponents its pose gave it, where it has a posed mesh —, as far as its own box needs it: the first of its 80 bytes' five
+/** The node of rank rank in the file, as far as its own box needs it: the first of its 80 bytes' five
  *  vec4u (the corner and the exponents with the mask); the links, the metas and the boxes' bytes
  *  (stNodeOpen) are left zero. */
-fn stNodeHead(rank:u32,inst:StInstance)->StNode{
- var head:vec4u;
- if(inst.deform.nodes==NO_INDEX){head=stGeometry[rank*ST_NODE_VECS];}
- else{stSpend();head=stPosedVec(inst.deform.nodes+(rank-inst.firstNode)*ST_POSED_NODE);}
+fn stNodeHead(rank:u32)->StNode{
+ let head=stGeometry[rank*ST_NODE_VECS];
  let corner=bitcast<vec3f>(head.xyz);
  let scale=stScale(head.w);
  return StNode(corner,scale,(abs(corner)+scale*255.0)*2.4e-7,head.w>>24u,0u,0u,vec2u(0u),vec4u(0u),vec4u(0u),vec4u(0u));
 }
 /** The node nd of rank rank with the other four vec4u of its bytes (the links and the metas, the
- *  three groups of the boxes' bytes, the posed mesh's where the instance has one), laid in 16 bytes: what its children need. */
-fn stNodeOpen(nd:StNode,rank:u32,inst:StInstance)->StNode{
+ *  three groups of the boxes' bytes), laid in 16 bytes: what its children need. */
+fn stNodeOpen(nd:StNode,rank:u32)->StNode{
  let at=rank*ST_NODE_VECS;
  let links=stGeometry[at+1u];
- if(inst.deform.nodes!=NO_INDEX){
-  let own=inst.deform.nodes+(rank-inst.firstNode)*ST_POSED_NODE;
-  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stPosedVec(own+4u),stPosedVec(own+8u),stPosedVec(own+12u));
- }
  return StNode(nd.corner,nd.scale,nd.slack,nd.internal,links.x,links.y,links.zw,stGeometry[at+2u],stGeometry[at+3u],stGeometry[at+4u]);
 }
 /** The grid the node's children are quantised on, its corner to 255 quanta, grown by the slack: a
@@ -439,22 +426,14 @@ const ST_ACCUMULATES_DEFAULT = wgslFn(
 /** One triangle of the file against the ray, in the instance's space. */
 const stTriangleWgsl = (
   reach: boolean,
+  pose: typeof AT_REST,
 ) => `/** The nearer of best and the triangle ti of the file against the ray in the instance's space, made ready for the walk
  *  (triangleRay): kept when nearer
  *  than the best hit, past the ray's tMin and not a front face the ray culls; its normal is the winding's, in the
- *  placement's space — of the triangle where the instance's pose puts it (stTrianglePoints); the weights of its second and third corners
- *  the test met it at are what the any-hit test
+ *  placement's space; the weights of its second and third corners the test met it at are what the any-hit test
  *  reads, divided for it alone, and, for a ray that asks them (ST_BARYCENTRIC), what the hit keeps, as sides divided at the trace's end. */
 fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
- if(inst.deform.nodes!=NO_INDEX){
-  stSpend();
-  if(stDone){return best;}
- }
- let corners=stTrianglePoints(ti,inst.firstTriangle,inst.deform);
- let a=corners.a;
- let b=corners.b;
- let c=corners.c;
- let met=rayTriangleHit(ray,a,b,c,best.distance);
+${pose.corners} let met=rayTriangleHit(ray,a,b,c,best.distance);
  let t=met.x;
  ${reach ? 'if(t>=best.distance){return best;}\n if(!stStep()){stReached=max(t,stRay.tMin);return best;}' : 'if(t>=best.distance||!stStep()){return best;}'}
  let normal=faceNormal(a,b,c);
@@ -473,10 +452,17 @@ fn stTriangle(inst:StInstance,ray:TriangleRay,ti:u32,best:StHit)->StHit{
  return StHit(t,inst.placement,inst.record,ti,inst.object,normal,select(vec2f(0.0),met.yz,(stRay.flags&ST_BARYCENTRIC)!=0u),met.w,front,inst.twoSided,true);
 }`
 
-/** The wide traversal of one instance's nodes, `test` the line run on each leaf entry: the nearest hit under `limit`, ended at once by an any-hit ray. */
-function stInstanceWalk(name: string, test: string, visit: string) {
+/** The wide traversal of one instance's nodes, `test` the line run on each leaf entry and `read` what reads a node: the nearest hit under `limit`, ended at once by an any-hit ray. */
+function stInstanceWalk(
+  name: string,
+  test: string,
+  visit: string,
+  endless: boolean,
+  read: Pick<typeof AT_REST, 'load' | 'open'> = AT_REST,
+) {
   return wideTraversal({
     name,
+    endless,
     from: 'stRay.tMin',
     params: ',inst:StInstance',
     returns: 'StHit',
@@ -490,8 +476,8 @@ function stInstanceWalk(name: string, test: string, visit: string) {
     children: 'ST_WIDTH',
     leaf: 'ST_LEAF_TRIANGLES',
     stack: BLAS_STACK,
-    load: 'var nd=stNodeHead(node,inst);',
-    open: 'nd=stNodeOpen(nd,node,inst);',
+    load: read.load,
+    open: read.open,
     visit,
     stop: 'if(stDone){break;}',
     test,
@@ -501,13 +487,15 @@ function stInstanceWalk(name: string, test: string, visit: string) {
 }
 
 /** The walk of one primitive's structure, the engine's wide traversal. */
-const stBlasWgsl = (visit: string) =>
-  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', visit)
+const stBlasWgsl = (visit: string, endless: boolean, pose: typeof AT_REST) =>
+  stInstanceWalk('stBlas', 'best=stTriangle(inst,rayFrame,index,best);', visit, endless, pose)
 
 /** The actor of an entry of the world's directory, entered as a placement is: the entry (a box where a triangle's corners are,
  *  then the actor's rank among the actors' records, a zero word and its HLOD cell) read, the cell's word asked whether the cut
  *  draws the actor, and, if it does, the actor's record entered and its structure walked. */
-const ST_ACTOR = `/** The nearer of best and what the ray meets of the actor of the entry ti of the directory dir: none if the cut
+const stActorWgsl = (
+  pose: typeof AT_REST,
+) => `/** The nearer of best and what the ray meets of the actor of the entry ti of the directory dir: none if the cut
  *  does not draw its cell, else its structure walked in the space of the directory's placement, whose box the walk met. */
 fn stActor(dir:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit{
  let tail=stGeometry[stParams.triangleBase+ti*ST_TRIANGLE_VECS+ST_TAIL_VEC];
@@ -520,18 +508,20 @@ fn stActor(dir:StInstance,origin:vec3f,direction:vec3f,ti:u32,best:StHit)->StHit
  let flags=stTable[at+ST_RECORD_FLAGS];
  if(nodes==0u||stLeavesOut(dir.placement,record,flags)){return best;}
  // The actor's instance keeps the directory's placement, whose transform it is walked in; the any-hit test (stMaskKeeps) reads the actor's own material words, by the record's flag and the material rank it names.
- let inst=StInstance(dir.placement,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],dir.mirrored,(flags&ST_TWO_SIDED)!=0u,(cell&ST_OBJECT_MASK)-1u,NO_INDEX,stMasked(dir.placement,record,flags),stNoDeform());
+ let inst=StInstance(dir.placement,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],dir.mirrored,(flags&ST_TWO_SIDED)!=0u,(cell&ST_OBJECT_MASK)-1u,NO_INDEX,stMasked(dir.placement,record,flags)${pose.none});
  let hit=stBlas(origin,direction,best.distance,inst);
  if(hit.hit&&hit.distance<best.distance){return hit;}
  return best;
 }`
 
 /** The walk of the world's directory, the same traversal over a tree of actors' boxes. */
-const stDirectoryWgsl = (visit: string) =>
-  stInstanceWalk('stDirectory', 'best=stActor(inst,origin,direction,index,best);', visit)
+const stDirectoryWgsl = (visit: string, endless: boolean) =>
+  stInstanceWalk('stDirectory', 'best=stActor(inst,origin,direction,index,best);', visit, endless)
 
 /** Where a ray meets a placement, read before anything of it is, and the placement entered and taken into its primitive's space. */
-const ST_ENTER = `/** Where the ray from origin, inverse the inverse of its direction, enters the world box of placement w, past limit where it meets
+const stEnterWgsl = (
+  pose: typeof AT_REST,
+) => `/** Where the ray from origin, inverse the inverse of its direction, enters the world box of placement w, past limit where it meets
  *  none, the image's culling left it out (sceneCullWgsl.ts), or it moved since the last drawn frame and the ray passes the movers by
  *  (ST_SKIP_MOVING): one word and two corners of the table, where the world's matrix alone would be sixteen doubles and an inverse. A
  *  placement the culling wrote no box of, unbounded or not culled yet, is met from the ray's start. */
@@ -572,12 +562,8 @@ fn stEnterRecord(w:u32,record:u32,cells:u32,best:StHit)->StHit{
  if((stRay.flags&ST_ONLY_TRANSLUCENT)!=0u&&(stTable[stParams.materialWord+w*ST_MATERIAL_WORDS+ST_MATERIAL_FLAGS_AT]&ST_MATERIAL_TRANSLUCENT)==0u){return best;}
  let entry=placementEnter(w,stParams.eyeXY,stParams.eyeZ,stRay.origin,stRay.direction);
  if(!entry.found||((stRay.flags&ST_SHADOW)!=0u&&(entry.mark&ST_CASTS_NO_SHADOW)!=0u)||((stRay.flags&ST_MEET_WORLD_SPACE)==0u&&(entry.mark&ST_WORLD_SPACE_ROOT)!=0u)){return best;}
- // A deformed placement's triangles where its pose puts them, in the box of its posed mesh.
- let deform=stDeformOf(w,select(record,NO_INDEX,world));
- var bound=Box(stVec3(at+ST_RECORD_BOX_MIN),stVec3(at+ST_RECORD_BOX_MAX));
- if(deform.nodes!=NO_INDEX){bound=stPosedBox(deform,0u);}
- if(rayBoxFrom(bound.low,bound.high,entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
- let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags),deform);
+${pose.enter} if(rayBoxFrom(${pose.box},entry.origin,rayInverseDirection(entry.direction),stRay.tMin,best.distance)>best.distance){return best;}
+ let inst=StInstance(w,record,stTable[at+ST_RECORD_FIRST_NODE],nodes,stTable[at+ST_RECORD_FIRST_TRIANGLE],entry.mirrored,(flags&ST_TWO_SIDED)!=0u,w,cells,!world&&stMasked(w,record,flags)${pose.own});
  // @cut triangles -> best keep: if(bitcast<f32>(inst.firstNode^inst.firstTriangle^inst.cells)+entry.origin.x+entry.direction.y<-1e30){stDone=true;}
  var hit:StHit;
  if(world){hit=stDirectory(entry.origin,entry.direction,best.distance,inst);}
@@ -614,14 +600,14 @@ const stTraceWgsl = (
   shortWalk: boolean,
   blocks: boolean,
   visit: string,
+  pose: typeof AT_REST,
 ) => `/** The trace of ray: see the library's comment. */
 fn stTrace(ray:StRay)->StHit{
  stRay=ray;
  stDone=false;
  stComplete=true;
  stSteps=0u;
- stWork=0u;
-${shortWalk ? ` stBoxesLeft=select(0xffffffffu,${ST_MOST_NODES}u,(ray.flags&ST_SHORT_WALK)!=0u);\n` : ''}${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),1.0,false,false,false);
+${pose.start}${shortWalk ? ` stBoxesLeft=select(0xffffffffu,${ST_MOST_NODES}u,(ray.flags&ST_SHORT_WALK)!=0u);\n` : ''}${reach ? ' stReached=ray.tMax;\n' : ''} var best=StHit(ray.tMax,NO_INDEX,NO_INDEX,NO_INDEX,NO_INDEX,vec3f(0.0),vec2f(0.0),1.0,false,false,false);
 ${placementTreeCast({
   eyeXY: 'stParams.eyeXY',
   eyeZ: 'stParams.eyeZ',
@@ -657,6 +643,15 @@ ${placementTreeCast({
  if(best.hit&&(ray.flags&ST_BARYCENTRIC)!=0u){best.bary/=best.sides;}
  return best;
 }`
+
+/** What a program asks of the scene trace beside its bindings (`sceneTraceWgsl`). */
+export type SceneTraceVariant = {
+  readonly posed?: boolean
+  readonly reach?: boolean
+  readonly shortWalk?: boolean
+  readonly blocks?: boolean
+  readonly endless?: boolean
+}
 
 /**
  * THE SCENE TRACE: one ray against the compiled primitives' acceleration structures
@@ -707,8 +702,7 @@ ${placementTreeCast({
  * exponents and met by the slab test, the node's own box the grid its children are quantised on.
  * Every triangle the ray meets nearer than the best hit is a step of `params.maxIterations`, before
  * the ray's `tMin` and its culling and skipping flags judge it: the bound spent, the trace stops with the hit it holds and is
- * incomplete. Every node visited and every triangle tested of a posed mesh counts too, whether the ray meets it or not: past `ST_MOST_WORK`,
- * or `params.maxIterations` where it is higher, the trace stops the same way. The walks of a ray are bounded by their structures: the tree's boxes
+ * incomplete. The walks of a ray are bounded by their structures: the tree's boxes
  * (`TREE_STEPS`) and the record's nodes, each visited once; a ray that asks a short walk (`ST_SHORT_WALK`) stops
  * the same way after `ST_MOST_NODES` boxes, whichever tree they are of. The stack of a structure's walk holds as many nodes as
  * the compiler lets any walk need (`RAY_TRACING_STACK`, `stack_need`: at a node the walk keeps the hit internal
@@ -718,19 +712,20 @@ ${placementTreeCast({
  *
  * `reach` adds `stReached`, read by a program that wants the distance a bound-stopped trace had got to (`ST_REACHED`); the text of the programs that do not ask is unchanged. `blocks` makes the walk test one box
  * for eight members of the placement tree, in the images that join them (`SceneTrace.joinBlocks`), member by member in the others. `shortWalk` counts the nodes for the rays of a program that ask a short walk (`ST_SHORT_WALK`), which have an answer to leave where the walk stops.
+ * `posed` has the trace meet the meshes that deform where the image's poses put them (`sceneTraceDeformWgsl.ts`): the set of programs says it (`SceneMaskPrograms.posed`), and a scene that deforms nothing runs a
+ * text that names no pose, for the one compare a node takes more costs each ray. `endless` is for the rays with no end, a path's (`WideTraversal.endless`).
  */
 export const sceneTraceWgsl = (
   group: number,
   first: number,
-  reach = false,
-  shortWalk = false,
-  blocks = false,
+  { posed, reach = false, shortWalk = false, blocks = false, endless = false }: SceneTraceVariant,
 ) => {
+  const pose = posed ? POSED : AT_REST
   const visit = shortWalk ? 'stNode();' : ''
   return wgslBlock(
-    `SCENE_TRACE_WGSL(${group},${first}${reach ? ',reach' : ''}${shortWalk ? ',short' : ''}${blocks ? ',blocks' : ''})`,
+    `SCENE_TRACE_WGSL(${group},${first}${reach ? ',reach' : ''}${shortWalk ? ',short' : ''}${blocks ? ',blocks' : ''}${endless ? ',endless' : ''}${posed ? ',posed' : ''})`,
     [
-      sceneTraceBindings(group, first),
+      sceneTraceBindings(group, first, !!posed),
       DAG_READ_TABLES_WGSL,
       worldAtEyeWgsl('worlds'),
       PLACEMENT_ENTER_WGSL,
@@ -751,27 +746,27 @@ export const sceneTraceWgsl = (
       ST_ACCUMULATES_DEFAULT,
     ],
     [
-      ST_TYPES,
+      stTypesWgsl(pose),
       ST_NODE_READS,
-      ST_DEFORM_WGSL,
+      ...(posed ? [ST_POSED_WGSL] : []),
       ...(shortWalk ? [ST_SHORT_WALK_WGSL] : []),
       ...(reach ? [ST_REACHED] : []),
-      stTriangleWgsl(reach),
-      stBlasWgsl(visit),
-      ST_ACTOR,
-      stDirectoryWgsl(visit),
-      ST_ENTER,
+      stTriangleWgsl(reach, pose),
+      stBlasWgsl(visit, endless, pose),
+      stActorWgsl(pose),
+      stDirectoryWgsl(visit, endless),
+      stEnterWgsl(pose),
       ...(blocks ? [ST_BLOCK_ENTRY_WGSL] : []),
-      stTraceWgsl(reach, shortWalk, blocks, visit),
+      stTraceWgsl(reach, shortWalk, blocks, visit, pose),
     ].join('\n'),
   )
 }
 
 /** `stOccluded(ray)`, listed by the programs that ask only whether a ray is stopped (the shadow rays' helper): by a hit (the first, for a shadow ray), or by a trace that did not finish, whose walk may have left a nearer triangle untested. */
-export const sceneOccludedWgsl = (group: number, first: number) =>
+export const sceneOccludedWgsl = (group: number, first: number, variant: SceneTraceVariant) =>
   wgslFn(
     'stOccluded',
-    [sceneTraceWgsl(group, first)],
+    [sceneTraceWgsl(group, first, variant)],
     `fn stOccluded(ray:StRay)->bool{
  let hit=stTrace(ray);
  return hit.hit||!stComplete;

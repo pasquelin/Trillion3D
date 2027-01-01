@@ -1,3 +1,4 @@
+import { posedProgramsOf, sceneMaskProgramsOf } from './sceneMaskPrograms.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
 import {
@@ -10,7 +11,7 @@ import { traceViewOf } from '../../surfaceAtlas/lighting/params.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
-import { admittedPoses } from './imagePoses.ts'
+import { admittedPoses, posedRanks } from './imagePoses.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
@@ -31,6 +32,20 @@ const NO_POSES: PoseSource = {
   markOf: () => undefined,
   poseWords: () => 0,
   writePose: () => -1,
+}
+
+type TracedScene = Pick<WebgpuPagesRuntime, 'layout'> & {
+  vis: Pick<WebgpuPagesRuntime['vis'], 'rasters' | 'drawsCopies' | 'deformation'>
+}
+
+/** The set of programs `rt`'s rays are wanted to cut by over `file` (`sceneMaskProgramsOf`), which meets the poses while the scene places a mesh that
+ *  deforms (`posedRanks`): the table keeps the deformation of a mesh the scene let go, whose poses no ray meets. */
+export function tracedProgramsOf(rt: TracedScene, file: RayTracing) {
+  const programs = sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies),
+    { deformation } = rt.vis
+  return file.deformations && deformation && posedRanks(rt, deformation).length > 0
+    ? posedProgramsOf(programs)
+    : programs
 }
 
 /** What says, on `rt`'s diagnostics, a pass whose kernels failed to compile for the graph masks a hold settled on (`MaskHold.settle`). */
@@ -60,7 +75,9 @@ export function imageSceneTrace(
 ) {
   const selection = rt.run.gpuSelection
   const roots = rt.layout.selectionRoots
-  const poses = admittedPoses(rt, held, device, file)
+  // Asked whatever the hold, so that the pass that poses the meshes compiles beside the rays' programs; met at rest until those name the poses.
+  const admitted = admittedPoses(rt, held, device, file),
+    poses = maskHold.posed ? admitted : undefined
   const made = ensureSceneTrace(
     held,
     device,

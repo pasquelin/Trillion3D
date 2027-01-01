@@ -133,8 +133,8 @@ test('the trace enters the world’s directory past the tree and loads a node in
   }
   // the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u
   {
-    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node,inst\);/)
-    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node,inst\);/)
+    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
+    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
     assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
   }
 })
@@ -189,14 +189,14 @@ test('an instance of the world’s HLOD enters the directory, which enters the a
   assert.ok(actor.indexOf('ST_CELL_DRAWN') < actor.indexOf('ST_RECORD_NODES'))
   assert.match(
     actor,
-    /\(flags&ST_TWO_SIDED\)!=0u,\(cell&ST_OBJECT_MASK\)-1u,NO_INDEX,stMasked\(dir\.placement,record,flags\),stNoDeform\(\)\);/,
+    /\(flags&ST_TWO_SIDED\)!=0u,\(cell&ST_OBJECT_MASK\)-1u,NO_INDEX,stMasked\(dir\.placement,record,flags\)\);/,
   )
   // An actor's translucent primitive is left out as a placement's is, but for a pane the imprints hold (`stLeavesOut`).
   assert.match(actor, /nodes==0u\|\|stLeavesOut\(dir\.placement,record,flags\)/)
   // An ordinary placement's hit is told by the placement.
   assert.match(
     SCENE_TRACE_PROBE,
-    /entry\.mirrored,\(flags&ST_TWO_SIDED\)!=0u,w,cells,!world&&stMasked\(w,record,flags\),deform\);/,
+    /entry\.mirrored,\(flags&ST_TWO_SIDED\)!=0u,w,cells,!world&&stMasked\(w,record,flags\)\);/,
   )
 })
 

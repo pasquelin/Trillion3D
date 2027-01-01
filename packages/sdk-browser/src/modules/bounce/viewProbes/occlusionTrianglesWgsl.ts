@@ -147,7 +147,7 @@ ${occlusionTrianglesKernel(shape, rays, bias, overflow)}`,
       sampleCosineHemisphere,
       SP_OCCLUSION_CELLS,
       ...(shape.bentNormal ? [SP_BENT_WGSL] : []),
-      sceneTraceWgsl(OCCLUSION_TRIANGLES_SCENE.group, OCCLUSION_TRIANGLES_SCENE.first),
+      sceneTraceWgsl(OCCLUSION_TRIANGLES_SCENE.group, OCCLUSION_TRIANGLES_SCENE.first, programs),
       sceneMaskWgsl(OCCLUSION_TRIANGLES_SCENE.group, OCCLUSION_TRIANGLES_SCENE.first, programs),
     ],
   )

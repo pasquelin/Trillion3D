@@ -86,9 +86,9 @@ export const PT_FINISH_BOUNCE_WGSL = (
       PT_HIT_SURFACE_WGSL,
       PT_VOLUME_LIGHTING_WGSL(clouds),
       clouds ? PT_CLOUD_PHASE_WGSL : PT_AIR_PHASE_WGSL,
-      sceneTraceWgsl(scene.group, scene.first),
+      sceneTraceWgsl(scene.group, scene.first, { posed: programs.posed, endless: true }),
       sceneMaskWgsl(scene.group, scene.first, programs),
-      sceneOccludedWgsl(scene.group, scene.first),
+      sceneOccludedWgsl(scene.group, scene.first, { posed: programs.posed, endless: true }),
     ],
     `@group(${scene.group}) @binding(${scene.first + PT_FINISH_BINDINGS.hits}) var<storage,read> ptHits:array<vec4u>;
 @group(${scene.group}) @binding(${scene.first + PT_FINISH_BINDINGS.materials}) var<storage,read> ptMaterials:array<vec4u>;

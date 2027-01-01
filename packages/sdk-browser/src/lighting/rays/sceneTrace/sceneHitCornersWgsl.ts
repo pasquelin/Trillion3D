@@ -7,7 +7,7 @@ import {
   RAY_TRACING_FLAG_ATTRIBUTES,
   RAY_TRACING_FLAG_NORMALS,
 } from '../../../../../sdk-core/src/contracts/rayTracingAbi.ts'
-import { sceneTraceWgsl } from './sceneTraceWgsl.ts'
+import { sceneTraceWgsl, type SceneTraceVariant } from './sceneTraceWgsl.ts'
 
 /** The surface a hit has between its triangle's corners, before it is taken to the world: see `stCornerSurface`. */
 const CORNER_SURFACE_TEXT = `struct StCornerSurface{uv:vec2f,uvEdge1:vec2f,uvEdge2:vec2f,normal:vec3f,colour:vec4f,}
@@ -47,8 +47,24 @@ const CORNER_SURFACE = wgslBlock(
   CORNER_SURFACE_TEXT,
 )
 
+/** The edges of a hit's triangle in the world, where the file has its corners. */
+const FILE_EDGES = ` let at=hit.triangle*ST_TRIANGLE_VECS;
+ let v0=stGeometry[stParams.triangleBase+at];
+ let v1=stGeometry[stParams.triangleBase+at+1u];
+ let v2=stGeometry[stParams.triangleBase+at+2u];
+ let a=bitcast<vec3f>(v0.xyz);
+ let edges=worldsLinear(hit.placement)*mat2x3f(bitcast<vec3f>(vec3u(v0.w,v1.x,v1.y))-a,bitcast<vec3f>(vec3u(v1.z,v1.w,v2.x))-a);
+`
+/** The same where the placement's pose puts them, as the trace met it (`stTrianglePoints`). */
+const POSED_EDGES = ` let first=stTable[hit.record*ST_RECORD_WORDS+ST_RECORD_FIRST_TRIANGLE];
+ let corners=stTrianglePoints(hit.triangle,first,stDeformOf(hit.placement,hit.record));
+ let edges=worldsLinear(hit.placement)*mat2x3f(corners.b-corners.a,corners.c-corners.a);
+`
+
 /** What a material needs of a hit, in the world: see `stHitSurface`. */
-const HIT_SURFACE = `struct StHitSurface{uv:vec2f,uvEdge1:vec2f,uvEdge2:vec2f,edge1:vec3f,edge2:vec3f,normal:vec3f,colour:vec4f,attributed:bool,}
+const hitSurfaceWgsl = (
+  posed: boolean | undefined,
+) => `struct StHitSurface{uv:vec2f,uvEdge1:vec2f,uvEdge2:vec2f,edge1:vec3f,edge2:vec3f,normal:vec3f,colour:vec4f,attributed:bool,}
 /** The surface of the hit hit (ST_BARYCENTRIC must have been asked).
  *  attributed says the triangle's record carries corner attributes; without them the surface is the geometry's: no coordinate, the face normal, a white colour.
  *  The normal is turned into the world as the face normal is and on the side the face normal faces. The texture is read at its finest, as a path that has a
@@ -59,11 +75,7 @@ fn stHitSurface(hit:StHit)->StHitSurface{
  out.colour=vec4f(1.0);
  let flags=stTable[hit.record*ST_RECORD_WORDS+ST_RECORD_FLAGS];
  out.attributed=(flags&${RAY_TRACING_FLAG_ATTRIBUTES}u)!=0u;
- // The triangle where the placement's pose puts it, as the trace met it (stTrianglePoints).
- let first=stTable[hit.record*ST_RECORD_WORDS+ST_RECORD_FIRST_TRIANGLE];
- let corners=stTrianglePoints(hit.triangle,first,stDeformOf(hit.placement,hit.record));
- let edges=worldsLinear(hit.placement)*mat2x3f(corners.b-corners.a,corners.c-corners.a);
- out.edge1=edges[0];
+${posed ? POSED_EDGES : FILE_EDGES} out.edge1=edges[0];
  out.edge2=edges[1];
  if(!out.attributed){return out;}
  let local=stCornerSurface(hit.triangle,hit.bary,(flags&${RAY_TRACING_FLAG_NORMALS}u)!=0u);
@@ -82,9 +94,17 @@ fn stHitSurface(hit:StHit)->StHitSurface{
  * THE SURFACE A RAY'S HIT HAS between its triangle's corners (`stHitSurface`): the texture coordinate, the shading normal and the
  * vertex colour, from the attributes the ray tracing file carries for each corner (`RAY_TRACING_CORNER_BYTES`, in the scene trace's table from `stParams.cornerWord`), at the barycentrics the trace gives a ray that sets `ST_BARYCENTRIC`. It lists the scene trace (`sceneTraceWgsl`).
  */
-export const sceneHitCornersWgsl = (scene: { group: number; first: number }) =>
+export const sceneHitCornersWgsl = (
+  scene: { group: number; first: number },
+  variant: SceneTraceVariant,
+) =>
   wgslBlock(
-    `SCENE_HIT_CORNERS_WGSL(${scene.group},${scene.first})`,
-    [sceneTraceWgsl(scene.group, scene.first), CORNER_SURFACE, unitOrZero, inverseTranspose3],
-    HIT_SURFACE,
+    `SCENE_HIT_CORNERS_WGSL(${scene.group},${scene.first}${variant.posed ? ',posed' : ''})`,
+    [
+      sceneTraceWgsl(scene.group, scene.first, variant),
+      CORNER_SURFACE,
+      unitOrZero,
+      inverseTranspose3,
+    ],
+    hitSurfaceWgsl(variant.posed),
   )

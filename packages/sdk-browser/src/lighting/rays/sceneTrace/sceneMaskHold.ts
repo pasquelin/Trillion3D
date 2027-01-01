@@ -311,6 +311,10 @@ export function createMaskHold() {
     return last
   }
   return {
+    /** Whether the set held meets the meshes that deform in their poses (`SceneMaskPrograms.posed`): the image's trace holds poses only then. */
+    get posed() {
+      return !!held?.posed
+    },
     /**
      * The set for the image `frame` out of the `wanted` one (the rasters'): `wanted` where nothing is held yet, else the newest of the sets wanted since the last swap for which every pass that
      * ran since the last settling has its kernels settled, else the set held. Asked again in the same image, it answers the same. `report` hears the name of a pass whose kernels failed to compile.
