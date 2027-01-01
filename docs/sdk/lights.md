@@ -40,6 +40,7 @@ set again. A picture background is refused (`UNSUPPORTED_SCENE_UPDATE`).
 - [A see-through surface lit from the translucent light volume](lights/a-see-through-surface-lit-from-the-translucent-light-volume.md)
 - [Translucency global illumination volume](lights/translucency-global-illumination-volume.md)
 - [Thin water](lights/thin-water.md)
+- [A volume read from a file](lights/a-volume-read-from-a-file.md)
 - [Density volumes: voxel grids and the volumetric shadow map](lights/density-volumes-voxel-grids-and-the-volumetric-shadow.md)
 - [The scattering of the light under a surface (subsurface profile)](lights/the-scattering-of-the-light-under-a-surface-subsurface-profi.md)
 - [The pass of the image a see-through surface is drawn in](lights/the-pass-of-the-image-a-see-through-surface-is-drawn-in.md)
