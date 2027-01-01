@@ -5,6 +5,7 @@ import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { packCullingNodes } from './packNodes.ts'
 import type { createRecordTable } from './packRecords.ts'
+import { infoAt } from '../../selection/placements.ts'
 import { cullingOf, NO_SHAPE, nodesOf, placeUnseated, shapeOf, type Packing } from './packRoots.ts'
 import type { WorldChain } from '../worlds/worldLinks.ts'
 
@@ -68,7 +69,7 @@ export const slotsOf = (root: Pick<DagRoot, 'pages'>) =>
 
 /** Whether `root` takes slots, where a packing keeps some: an HLOD actor of `chain` a cell above
  *  holds — not one always loaded. */
-export const slotted = (root: DagRoot, { parent }: Pick<WorldChain, 'parent'>) =>
+export const slotted = (root: Pick<DagRoot, 'hlod'>, { parent }: Pick<WorldChain, 'parent'>) =>
   !!root.hlod && parent[root.hlod.cell] >= 0
 
 /** What a packing's slots are counted for: the cells `wanted` loaded now, the clusters `room` keeps
@@ -230,6 +231,20 @@ export function slotOfShare(slots: DagSlots | undefined, s: number) {
 export function slotInfoBase(slots: DagSlots, at: number) {
   const block = blockOf(slots, at)
   return block.infoBase + (at - block.at) * SLOT_CLUSTERS
+}
+
+/** The first cluster record of share `s` of `packed`: a slot's lies there whoever sits in it. */
+export function shareInfoBase({ slots, shares, cutLinks, infoShift }: PackedDag, s: number) {
+  const at = slotOfShare(slots, s),
+    w = shares[s]
+  return at < 0 ? infoAt(infoShift, w, cutLinks[w].pageBase) : slotInfoBase(slots!, at)
+}
+
+/** The share that holds the records of share `s`: a slot past an actor's first is of the share of
+ *  that one. */
+export function sittingShare(slots: DagSlots | undefined, s: number) {
+  const at = slotOfShare(slots, s)
+  return at < 0 ? s : slotShare(slots!, slots!.heads[at])
 }
 
 /** The nodes, the records and the cluster records of actor `root`'s slots from `at` on. */
