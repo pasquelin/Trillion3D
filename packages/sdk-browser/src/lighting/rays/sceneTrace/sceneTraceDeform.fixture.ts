@@ -120,7 +120,7 @@ function cullPlacement(
 type CastScope = { stRay?: { tMax: number }; maxIterations?: number } & Record<string, unknown>
 
 /** The ray from `origin` along `direction` against the one placement of `g`'s run-time tree, posed by `pose` (at rest where none):
- *  the nearest hit, as the trace's `stEnter` gives it, the triangles the walk tested (`rayTriangleHit`), the nodes and triangles it went through
+ *  the nearest hit, as the trace's `stEnter` gives it, the triangles the walk tested (`stTrianglePoints`), the nodes and triangles it went through
  *  (`stScale`, read once a node) and the calls of the shipped function `counted`. `scope` replaces what the run reads. */
 export function cast(
   t: TestContext,
@@ -198,11 +198,11 @@ export function cast(
   let calls = 0
   const watched = counted && plain[counted]
   const watch = watched ? { [counted!]: (...args: unknown[]) => (calls++, watched(...args)) } : {}
-  // Each triangle a walk tests, posed or not, is met once (`rayTriangleHit`): counted around the shipped function.
-  const shipped = shaderRun<{ rayTriangleHit: Points }>(SCENE_TRACE_PROBE, ['rayTriangleHit'], {
+  // Each triangle the walk tests reads its corners once (`stTrianglePoints`): counted around the shipped function.
+  const shipped = shaderRun<{ stTrianglePoints: Points }>(SCENE_TRACE_PROBE, ['stTrianglePoints'], {
     ...reads,
     ...watch,
-  }).rayTriangleHit
+  }).stTrianglePoints
   let tested = 0,
     spent = 0
   type Walk = {
@@ -218,7 +218,7 @@ fn walkedWhole()->bool{return stComplete;}`,
       ...reads,
       ...watch,
       stScale: (...args: unknown[]) => (spent++, plain.stScale(...args)),
-      rayTriangleHit: (...args: unknown[]) => (tested++, shipped(...args)),
+      stTrianglePoints: (...args: unknown[]) => (tested++, shipped(...args)),
     },
   )
   const far = {
