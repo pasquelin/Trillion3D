@@ -18,6 +18,9 @@ import {
   refusedDrawingOn,
   wantedLater,
 } from '../../frame/slots/slotArrival.fixture.ts'
+import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
+import { unmetered } from '../../geometry/cluster/byteMeter.ts'
+import { sparseVolumesReader } from './file/engine.ts'
 import { IMAGE_POINTS, SMOKE, servedVolumes, volumesSession } from './session.fixture.ts'
 
 /** The name the volumes' code is tracked under on the compile ledger (`run.ts`, `CODE_LABELS`). */
@@ -95,4 +98,36 @@ test('a session that holds no volume runs its frames and never loads their code'
   await drawnNeverLoading(served, session, () =>
     assert.deepEqual([points.length, session.viewHeld(), session.file.reads()], [0, false, 0]),
   )
+})
+
+test('a volume of a cache that joins the open session has its file read from the next image', async (t) => {
+  const fetched = t.mock.method(globalThis, 'fetch', () => new Promise<never>(() => {}))
+  const session = volumesSession()
+  const base = 'https://cache.test/ground/'
+  const { context } = session.rt
+  context.sparseVolumesFile = sparseVolumesReader(
+    { metadata: {} as ClusterManifest, base },
+    undefined,
+    unmetered,
+  )
+  const served = servedVolumes([])
+  const section = { version: 1, file: 'sparseVolumes.bin', bytes: 4, volumes: [] }
+  const files = { 'sparseVolumes.bin': { bytes: 4, sha256: '' } }
+  const metadata = { sparseVolumes: section, files } as unknown as ClusterManifest
+  await servedRun(served, session, async () => {
+    // Not wanted by the ground alone, though a volume is declared: neither its code nor a file asked.
+    await wantedLater(
+      session,
+      served,
+      CODE,
+      () =>
+        session.backend.followMeshFiles!([
+          { metadata, base: 'https://cache.test/smoke/', offset: 0 },
+        ]),
+      () => assert.equal(fetched.mock.callCount(), 0),
+    )
+    await draw(session.backend, 3)
+    const urls = fetched.mock.calls.map(({ arguments: [url] }) => String(url))
+    assert.deepEqual(urls, ['https://cache.test/smoke/sparseVolumes.bin'])
+  })
 })

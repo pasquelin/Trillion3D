@@ -25,6 +25,9 @@ export interface SceneDensityVolume {
   id: string
   /** The node of the compiled scene that cites the volume (`TRILLION3D_sparse_volume`). */
   source: number
+  /** The folder of the cache whose node `source` is, where several the scene draws from cite a volume
+   *  at that node: the first of them that does, by default. */
+  cache?: string
   /** Its place: sixteen numbers, column-major, its own space to the world's, metres. The identity
    *  by default. */
   matrix?: readonly number[]
@@ -68,6 +71,7 @@ export interface SceneDensityVolume {
 export interface ResolvedDensityVolume {
   id: string
   source: number
+  cache: string | undefined
   matrix: readonly number[]
   frame: number
   frameRate: number
@@ -117,6 +121,8 @@ export function resolveDensityVolume(volume: SceneDensityVolume): ResolvedDensit
   if (typeof id !== 'string' || !id) refuse(id, 'id expects a non-empty string')
   if (!Number.isInteger(volume.source) || volume.source < 0)
     refuse(id, 'source expects the index of a node of the scene')
+  if (volume.cache !== undefined && typeof volume.cache !== 'string')
+    refuse(id, 'cache expects the folder of a cache')
   checkMatrix(refuse, id, matrix)
   const startFrame = finite(id, 'startFrame', volume.startFrame, 0, 0)
   const endFrame =
@@ -126,6 +132,7 @@ export function resolveDensityVolume(volume: SceneDensityVolume): ResolvedDensit
   return {
     id,
     source: volume.source,
+    cache: volume.cache,
     matrix: [...matrix],
     frame: finite(id, 'frame', volume.frame, 0, 0),
     frameRate: finite(id, 'frameRate', volume.frameRate, 24, 0),

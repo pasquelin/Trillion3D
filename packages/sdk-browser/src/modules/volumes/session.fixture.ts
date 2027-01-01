@@ -15,6 +15,9 @@ import { createVolumesGate } from './world/gate.ts'
 /** A volume of the scene's node 0, every other field its default. */
 export const SMOKE: SceneDensityVolume = { id: 'smoke', source: 0 }
 
+/** What a reader that follows one cache's file, never another, answers of it. */
+export const FOLLOWS_ONE = { announced: () => true, revision: () => 1, follow() {} }
+
 /** A reader of the sparse volumes file that never answers: the reads asked, and the reads let go
  *  (`SparseVolumesReader.forget`). */
 export function pendingReader() {
@@ -22,6 +25,7 @@ export function pendingReader() {
     forgets = 0
   const reader = Object.assign(() => (reads++, new Promise<never>(() => {})), {
     forget: () => void forgets++,
+    ...FOLLOWS_ONE,
   })
   return { reader, reads: () => reads, forgets: () => forgets }
 }

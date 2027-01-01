@@ -104,9 +104,9 @@ export interface SceneState {
    *  with the graph it was compiled of —, each told by what else decides it (`Program.beerFormat`,
    *  `holdout`, `variant`). */
   programs: WeakMap<CompiledGraph, Program[]>
+  /** The volumes read, and the files their read was asked for last (`SparseVolumesReader.revision`), refused or not. */
   sparse?: SparseVolumes
-  reading?: Promise<void>
-  failed: boolean
+  filesRead?: number
   /** Set once the part is replaced or dropped: a read of the sparse volumes' file still running lands nowhere. */
   closed: boolean
   /** The frame uploaded of each volume slot (`uploadOf`'s `owner`): the one it shows. */
@@ -193,7 +193,6 @@ export const sceneOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
         device,
         holders: new Set(),
         programs: new WeakMap(),
-        failed: false,
         closed: false,
         uploads: new Map(),
         standBeerOut: new Map(),
@@ -357,9 +356,9 @@ export function dropHeld(held: State, drops: (key: string) => boolean) {
 
 /** Lets go of the frames uploaded whose owner (`uploadOf`'s `owner`) `drops` names, each texture retired with the image that may still name it, the
  *  bytes the budget knows of it given back at once. */
-export function dropUploads(scene: SceneState, drops: (owner: string) => boolean) {
+export function dropUploads(scene: SceneState, drops: (owner: string, upload: Upload) => boolean) {
   for (const [owner, upload] of scene.uploads)
-    if (drops(owner)) {
+    if (drops(owner, upload)) {
       retireUpload(scene.device, upload.gpu, false)
       scene.uploads.delete(owner)
     }
@@ -725,7 +724,7 @@ export function placementOf(
   dt: number,
   into: Placement = newPlacement(),
 ) {
-  const entry = sparse.volumeOfNode(volume.source)!
+  const entry = sparse.volumeOfNode(volume.source, volume.cache)!
   const frameCount = entry.frames.length
   const from = volume.playing ? (held.scene.frames.get(volume.id) ?? volume.frame) : volume.frame
   const shown = advanceDensityVolumeFrame(volume, frameCount, dt, from)

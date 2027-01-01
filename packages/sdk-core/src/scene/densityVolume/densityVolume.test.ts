@@ -16,6 +16,7 @@ test('a volume that names only its source takes the component defaults', () => {
     {
       id: 'smoke',
       source: 3,
+      cache: undefined,
       matrix: undefined,
       frame: 0,
       frameRate: 24,

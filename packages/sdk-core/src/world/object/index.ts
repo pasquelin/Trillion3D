@@ -16,9 +16,11 @@ import {
   type SoundReverb,
 } from '../../modules/audio/engine.ts'
 import {
+  DensityVolume,
   FogSphere,
   PlanarReflection,
   CubeCapture,
+  type DensityVolumeSettings,
   type FogSphereSettings,
   type PlanarReflectionSettings,
   type CubeCaptureSettings,
@@ -164,4 +166,12 @@ export const object = {
    * @example const mist = object.fogSphere({ albedo: [0.8, 0.9, 1] }); mist.scale.setScalar(4); world.scene.add(mist);
    */
   fogSphere: (settings: FogSphereSettings = {}) => new FogSphere(settings),
+  /**
+   * Smoke, fire or a cloud read from a `.vdb` file the compiler baked: drawn where the node stands,
+   * as its `graph` says; removed from the scene, it gives back its memory. Without a `graph` it draws nothing.
+   * @param settings - `source`, the index of the file's node that cites the volume, and `graph`, a
+   *  graph of the volume domain (`material.graph('volume')`), then what has a default (`DensityVolumeSettings`).
+   * @example const smoke = object.densityVolume({ source: 1, graph }); smoke.position.y = 2; world.scene.add(smoke);
+   */
+  densityVolume: (settings: DensityVolumeSettings) => new DensityVolume(settings),
 }

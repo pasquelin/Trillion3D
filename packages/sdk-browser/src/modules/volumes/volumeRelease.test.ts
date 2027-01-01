@@ -21,6 +21,7 @@ import {
   states,
   type State,
 } from './liveShadingState.ts'
+import { FOLLOWS_ONE } from './session.fixture.ts'
 
 installGpuGlobals()
 
@@ -72,6 +73,7 @@ function sessionOf() {
   let forgets = 0
   const reader = Object.assign(() => new Promise<never>(() => {}), {
     forget: () => void forgets++,
+    ...FOLLOWS_ONE,
   })
   const main = { gpu: {} }
   const rt = {
