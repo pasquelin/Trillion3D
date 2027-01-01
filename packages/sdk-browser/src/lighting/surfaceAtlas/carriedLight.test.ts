@@ -79,8 +79,6 @@ function storedLight(had: (x: number, y: number) => boolean, tile: Pair, flags: 
     newFactors: [],
     framesSum: [],
     keptFactors: [],
-    nearDirect: [],
-    nearIndirect: [],
     nearest: 0,
     carried: 0,
     *workgroupBarrier() {

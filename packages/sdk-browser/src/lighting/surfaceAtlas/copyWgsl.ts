@@ -347,8 +347,6 @@ const carriedLight = (
   light: LightAtlasFormat,
   words: number,
 ) => `struct Carried{direct:vec3f,indirect:vec3f,covered:bool,}
-var<workgroup> nearDirect:array<vec3f,CARRY_LANES>;
-var<workgroup> nearIndirect:array<vec3f,CARRY_LANES>;
 var<workgroup> nearest:atomic<u32>;
 /** Where the thread \`lane\` of a tile looks, in texels from its centre: eight ways round, twice as far every eight threads. */
 fn carryOffset(lane:u32)->vec2f{
@@ -419,14 +417,13 @@ fn resampleLightingPages(@builtin(workgroup_id) group:vec3u,@builtin(num_workgro
  }
  if((flags&FLAG_DEFORMS)!=0u){
   let centre=mix(w.uv.xy,w.uv.zw,(vec2f(w.local-texel.xy)+vec2f(0.5*f32(CAPTURE_TILE)))/size);
-  let near=carriedAt(imprint,w.info.z,centre+carryOffset(lane)*(w.uv.zw-w.uv.xy)/size);
-  nearDirect[lane]=near.direct;nearIndirect[lane]=near.indirect;
-  if(near.covered){atomicMax(&nearest,CARRY_LANES-lane);}
+  let texelUv=(w.uv.zw-w.uv.xy)/size;
+  if(carriedAt(imprint,w.info.z,centre+carryOffset(lane)*texelUv).covered){atomicMax(&nearest,CARRY_LANES-lane);}
   workgroupBarrier();
   let found=atomicLoad(&nearest);
-  let own=carriedAt(imprint,w.info.z,imprintUv);
-  if(own.covered){direct=own.direct;indirect=own.indirect;}
-  else if(found>0u){direct=nearDirect[CARRY_LANES-found];indirect=nearIndirect[CARRY_LANES-found];}
+  var kept=carriedAt(imprint,w.info.z,imprintUv);
+  if(!kept.covered&&found>0u){kept=carriedAt(imprint,w.info.z,centre+carryOffset(CARRY_LANES-found)*texelUv);}
+  if(kept.covered){direct=kept.direct;indirect=kept.indirect;}
  }`
 
 /** The light-carrying resample from the light read on: the light stored to the capture atlas, then the
