@@ -21,11 +21,13 @@ pub const DISTANCE_FIELD_SCALE_SETTING: &str = ${JSON.stringify(rules.distanceFi
 pub const DISTANCE_FIELD_TWO_SIDED_SETTING: &str = ${JSON.stringify(rules.distanceFieldTwoSided.field)};
 pub const DISTANCE_FIELD_DENSITY_SETTING: &str = ${JSON.stringify(rules.distanceFieldDensity.field)};
 pub const DISTANCE_FIELD_MAX_RESOLUTION_SETTING: &str = ${JSON.stringify(rules.distanceFieldMaxResolution.field)};
+pub const DISTANCE_FIELD_MAX_CELL_RADIUS_SETTING: &str = ${JSON.stringify(rules.distanceFieldMaxCellRadius.field)};
 pub const DEFAULT_DISTANCE_FIELD: bool = ${rules.distanceField.default};
 pub const DEFAULT_DISTANCE_FIELD_SCALE: f64 = ${rules.distanceFieldScale.default.toFixed(1)};
 pub const DEFAULT_DISTANCE_FIELD_TWO_SIDED: bool = ${rules.distanceFieldTwoSided.default};
 pub const DEFAULT_DISTANCE_FIELD_DENSITY: f64 = ${rules.distanceFieldDensity.default};
 pub const DEFAULT_DISTANCE_FIELD_MAX_RESOLUTION: u32 = ${rules.distanceFieldMaxResolution.default};
+pub const DEFAULT_DISTANCE_FIELD_MAX_CELL_RADIUS: f64 = ${rules.distanceFieldMaxCellRadius.default.toFixed(1)};
 /// The range of the density: any finite number.
 pub const DISTANCE_FIELD_DENSITY_RANGE: (f64, f64) = (${end(density[0])}, ${end(density[1])});
 /// The length unit per metre, the brick, the band, the mips and the magic of

@@ -185,8 +185,8 @@ sun over the imprints' cube (`lighting/surfaceAtlas/lighting/meshShadow.ts`); th
 traces through the tile's meshes. Meshes are tracked beside the cut's roots
 (`lighting/distanceField/objectTracker.ts`): placements of compiled meshes with a field, and the
 fields of the world DAG's HLOD cells (`lighting/distanceField/hlodObjects.ts`: a stand-in per cell
-and instance, placed only while the cut draws the cell's actor; the layer's `allowDistanceField` asks
-the compiler for them). No far level is drawn, so a light has none to ask for. Settings: `shadowNearLevels`, `shadowOverlapScale`, `shadowFarField`
+and instance, placed only while the cut draws the cell's actor; the compiler
+builds them unless the layer's `allowDistanceField` is `false`). No far level is drawn, so a light has none to ask for. Settings: `shadowNearLevels`, `shadowOverlapScale`, `shadowFarField`
 (`packages/sdk-core/src/contracts/shadowOptions.ts`, `sunShadowOptions.ts`); growth, overlap's tenth
 and the 512 m are the light's (`packages/sdk-core/src/contracts/lightShadowOptions.ts`).
 

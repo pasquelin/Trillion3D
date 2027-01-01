@@ -1,4 +1,5 @@
 import type { TrackedRoot } from '../distanceField/objectTable.ts'
+import { sharedHead } from '../distanceField/joinedRoots.ts'
 
 /** The rank, in the cut's tables, `root` stands as in a list of roots, -1 where it is none of them. */
 export type RankOfRoot = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => number
@@ -20,13 +21,20 @@ export function createRanker() {
    *  for —, -1 for a root that is none of them. */
   const level = (roots: readonly TrackedRoot[]) => {
     if (ranked === roots && rankedCount === roots.length) return
-    // The same list, grown: its first roots stand where they stood.
-    const grown = ranked === roots && rankedCount < roots.length
-    for (let place = grown ? rankedCount : 0; place < roots.length; place++)
+    // The same list, grown, or one that differs by its stand-ins: its first roots stand where they stood.
+    const grown = ranked === roots && rankedCount < roots.length,
+      head = grown ? rankedCount : sharedHead(ranked, rankedCount, roots),
+      before = ranked
+    for (let place = Math.max(0, head); place < roots.length; place++)
       places.set(roots[place], place)
     ranked = roots
     rankedCount = roots.length
-    if (!grown) places.forEach(sweep)
+    if (head < 0) places.forEach(sweep)
+    else if (!grown)
+      for (let place = head; place < before!.length; place++) {
+        const root = before![place]
+        sweep(places.get(root)!, root)
+      }
   }
   const rankOf = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => {
     level(roots)

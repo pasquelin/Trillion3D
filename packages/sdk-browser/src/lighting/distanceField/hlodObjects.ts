@@ -1,6 +1,7 @@
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import { MARK_BITS } from '../../visibility/shader/castingMark.ts'
 import type { TrackedRoot } from './objectTracker.ts'
+import { joinedTo, type JoinedHead } from './joinedRoots.ts'
 import { instanceOf, isWorldRoot } from '../../geometry/dag/worlds/worldLinks.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
 
@@ -21,6 +22,8 @@ import { appendTo } from '../../../../math/src/sequence/counts.ts'
 export interface HlodDraws {
   /** Whether the actor of HLOD cell `cell` of instance `instance` draws at the last cut. */
   draws(instance: number, cell: number): boolean
+  /** Moves whenever an answer of `draws` does (`WorldCells.drawRevision`); none asks every stand-in's again at each `join`. */
+  readonly drawRevision?: number
 }
 
 /** An HLOD actor's root among the cut's roots. */
@@ -113,7 +116,9 @@ const standInsOf = (worlds: readonly WorldRoot[], { of, count }: ReturnType<type
  * left alone). `join` returns the cut's roots as they are when there is nothing to place, else a
  * list of them with, after them, the stand-ins of the actors the cut draws now. The list is made again only when the cut's roots — the roots
  * their ranks name among them (`index`, the layout's `ranksEpoch`, which a compaction of the ranks
- * moves) —, its world cells or the actors it draws change, and then it is another list.
+ * moves) —, its world cells or the actors it draws change, and then it is another list: where the actors
+ * alone changed, the cut's roots stand in it at their ranks (`joinedRoots.ts`), and what follows the list
+ * reads the stand-ins again, not the roots.
  */
 export function createHlodObjects(fields: readonly MeshField[]) {
   let cells = cellFields(fields)
@@ -121,19 +126,17 @@ export function createHlodObjects(fields: readonly MeshField[]) {
     source: readonly TrackedRoot[] | undefined
   let length = -1,
     rootsAt = -1,
+    drawsAt: number | undefined,
+    head: JoinedHead = { length: 0 },
     cut: HlodDraws | undefined
   /** Every actor root whose cell has a field, its stand-ins, and whether each is drawn as `joined` holds them. */
   let worlds: WorldRoot[] = [],
     standIns: ReturnType<typeof standIn>[] = []
   let placed = new Uint8Array(0)
   /** Whether the stand-ins still stand for `roots`: the same list, as long, naming the same roots
-   *  at its ranks (`index`), its world roots the same, the same world cells. */
+   *  at its ranks (`index`), the same world cells. */
   const standing = (roots: readonly TrackedRoot[], world: HlodDraws, index: number) =>
-    roots === source &&
-    roots.length === length &&
-    index === rootsAt &&
-    world === cut &&
-    worlds.every(({ root, rank }) => roots[rank] === root)
+    roots === source && roots.length === length && index === rootsAt && world === cut
   return {
     movingOf: heldMovingOf(),
     /** How many HLOD cells have a field. */
@@ -155,12 +158,14 @@ export function createHlodObjects(fields: readonly MeshField[]) {
       let changed = !standing(roots, world, index)
       if (changed) {
         ;[source, length, rootsAt, cut] = [roots, roots.length, index, world]
+        head = { length }
         worlds = roots.flatMap((root, rank) =>
           isWorldRoot(root) && cells.of.has(root.hlod.cell) ? { root, rank } : [],
         )
         standIns = standInsOf(worlds, cells)
         placed = new Uint8Array(standIns.length)
-      }
+      } else if (drawsAt !== undefined && world.drawRevision === drawsAt) return joined
+      drawsAt = world.drawRevision
       for (let at = 0; at < standIns.length; at++) {
         const drawn = Number(world.draws(standIns[at].instance, standIns[at].field.mesh))
         if (placed[at] === drawn) continue
@@ -169,7 +174,7 @@ export function createHlodObjects(fields: readonly MeshField[]) {
       }
       if (!changed) return joined
       const drawn = standIns.filter((_, at) => placed[at])
-      return (joined = drawn.length ? [...roots, ...drawn] : roots)
+      return (joined = joinedTo(head, drawn.length ? [...roots, ...drawn] : roots))
     },
   }
 }

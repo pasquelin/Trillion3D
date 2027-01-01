@@ -1,9 +1,9 @@
 # Distance fields and chart examples
 
-A merged chain whose coarse levels shade the far band: a merged shell has no distance field by
-default, and asks for one with `allowDistanceField` (an approximated shell has one by default;
-`false` leaves it out). The density and the most voxels along an axis are those of the scene's
-meshes, the HLOD cells' included:
+A merged chain whose coarse levels shade the far band: every merged or approximated shell has a
+distance field by default (`allowDistanceField`; `false` leaves it out), which stands for its
+objects in the world field while the cut draws it. The density and the most voxels along an axis
+are those of the scene's meshes, the HLOD cells' included:
 
 ```js
 await compile({
@@ -18,14 +18,13 @@ await compile({
         builder: 'merge',
         parent: 'hlod2',
         lodSelection: 'lowest',
-        allowDistanceField: true,
       },
       {
         name: 'hlod2',
         builder: 'merge',
         parent: 'hlod3',
         lodSelection: 'lowest',
-        allowDistanceField: true,
+        allowDistanceField: false, // this level alone stands in no field
       },
       { name: 'hlod3', builder: 'approximate', spatiallyLoaded: false },
     ],
@@ -37,6 +36,22 @@ await compile({
 
 The world report (`worldRoots` in the compile result) gains `actorFields`, the number of HLOD cells
 that got a field; the cook's step timings (`metrics.hlodStepMs`) gain `distanceField`.
+
+What a cell's field costs: 200 bytes of `distanceFields.bin`, and its bricks, which are files of
+their own, loaded one level of detail at a time. A cell too large for the engine to place costs
+nothing: it gets no field ([its radius](../distance-fields.md#distance-fields)).
+
+On a coast of 198 merged cells with a field, for example, the fields add 39.6 kB to
+`distanceFields.bin`. The bricks of these cells weigh 2.8 MB at the coarsest level, 15.8 MB at the
+middle one and 100.5 MB at the finest. The engine loads a finer level only where the image asks for it.
+
+On the GPU the bricks share the atlas of every field. It grows by 4 layers of bricks (33.5 MB at the
+default side) when it is full, up to the bound `meshFieldBrickAtlasDepth` sets. A layer pays none of
+it with `allowDistanceField: false`; its cells are then in no reflection once they are off the screen.
+
+A world compiled before this default opens and draws as before: its merged cells hold no field, so
+they stay out of the reflections. Compile it again to give them one. The new compiler reads no cell
+that another one kept ([Incremental builds](incremental-builds.md#incremental-builds)).
 
 The old chart layout on a `merge` layer, the spectral charts on an `approximate` one:
 

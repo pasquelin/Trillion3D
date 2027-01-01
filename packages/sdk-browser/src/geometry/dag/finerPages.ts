@@ -95,12 +95,14 @@ function placementsByShare(packed: PackedDag) {
     firstOf: (w: number) => (w < linked && packed.cutLinks[w].pageCount ? linkedWith(w).first : -1),
     /** The share that holds cluster record `n`. */
     shareOf: (n: number) => sittingShare(packed.slots, lastAtMost(bases, n)),
-    /** Share `s`, named by `ranks`; none for a slot no actor starts in: what was named there left. */
+    /** Share `s`, named by `ranks`; none for a slot no actor starts in: what was named there left,
+     *  nor for a share of no page. */
     share(s: number, ranks: number[] | null): FinerShare | undefined {
       const w = packed.shares[s]
       if (w < 0) return undefined
       const { first, last, count } = linkedWith(w, s),
         { structure, pageCount } = packed.cutLinks[w]
+      if (first < 0) return undefined
       return {
         ...{ first, structure, pageCount, ranks, placements: count, last },
         before: (w) => before[w],

@@ -7,6 +7,8 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { WORD_LIGHT_FORMAT, type LightAtlasFormat } from '../../gpu/core/lightAtlasFormat.ts'
+import { joinedTo } from '../distanceField/joinedRoots.ts'
+import type { TrackedRoot } from '../distanceField/objectTable.ts'
 import { createHitImprints } from './hitImprints.ts'
 
 installGpuGlobals()
@@ -66,4 +68,48 @@ test('placements that move over the same roots rank none of them again; a list t
   hits.resources(rt, WORD_LIGHT_FORMAT)
   assert.equal(count.walks, 2)
   hits.dispose()
+})
+
+// Mutant: the ranks of the stand-ins that left kept, or those of the ones that joined left out.
+test('stand-ins that join and leave are ranked alone, and the table reads as one made whole', () => {
+  const { rt, placements, count } = session()
+  const cut = rt.layout.selectionRoots as unknown as TrackedRoot[],
+    head = { length: cut.length },
+    standIns = [1, 2, 3].map((standIn) => ({ standIn, standsFor: 2 }) as TrackedRoot),
+    walks = () => count.walks
+  let list: readonly TrackedRoot[] = []
+  /** Each list walks its own `forEach`, as the cut's does. */
+  const drawing = (...drawn: number[]) => {
+    list = joinedTo(head, [...cut, ...drawn.map((at) => standIns[at])])
+    const walk = list.forEach.bind(list)
+    Object.assign(list, { forEach: (each: never) => (count.walks++, walk(each)) })
+    Object.assign(rt, { distanceFields: { scene: { meshes: { roots: list }, field: {} } } })
+    const held = [0, ...drawn.map((at) => at + 5)]
+    rt.surfaceAtlas!.cache.placements.clear()
+    for (const id of held) rt.surfaceAtlas!.cache.placements.set(id, {} as never)
+    placements.version++
+  }
+  placements.rootsOf = (id) => [id < 5 ? cut[id] : standIns[id - 5]]
+  /** A table's words as its device holds them after an image. */
+  const table = () => {
+    const { device } = fakeDevice()
+    let words: number[] = []
+    device.queue.writeBuffer = (_buffer, _at, data, from = 0, length = 0) =>
+      void (words = Array.from((data as Uint32Array).subarray(from, from + length)))
+    const hits = createHitImprints(device)
+    return { image: () => (hits.resources(rt, WORD_LIGHT_FORMAT), words), hits }
+  }
+  const kept = table()
+  drawing(0, 1)
+  kept.image()
+  for (const drawn of [[1, 2], [2], [0, 1, 2], [0]]) {
+    drawing(...drawn)
+    const before = walks()
+    const words = kept.image()
+    assert.equal(walks(), before, 'the roots of the cut keep their ranks')
+    const fresh = table()
+    assert.deepEqual(words, fresh.image(), `stand-ins ${drawn}`)
+    fresh.hits.dispose()
+  }
+  kept.hits.dispose()
 })
