@@ -68,3 +68,19 @@ test('a write among many brings an image that asks of the placement it names alo
   worldMoved(seen.roots[3])
   assert.equal(await next(seen), 16, 'one that names no rank asks of them all')
 })
+
+test('another share of a voxel the surfaces are told off by is in the records of still meshes at the very next image', async (t) => {
+  const seen = await settled(3)
+  t.after(() => disposeDistanceFields(seen.rt))
+  const written = async () => {
+    const from = seen.gpu.writes.length
+    await seen.image()
+    return seen.gpu.writes.slice(from).filter(({ buffer }) => buffer.label?.includes('object data'))
+      .length
+  }
+  assert.equal(await written(), 0, 'still')
+  Object.assign(seen.rt.context, { meshFieldSurfaceBiasExpand: 1 })
+  assert.ok((await written()) > 0)
+  assert.equal(seen.rt.distanceFields!.settings.meshFieldSurfaceBiasExpand, 1)
+  assert.equal(await written(), 0, 'once')
+})
