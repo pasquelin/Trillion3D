@@ -45,6 +45,8 @@ export const MESH_GRID_PARAMS_BYTES = MESH_GRID_PARAMS.words * 4
 export const MESH_GRID_FLAG = {
   /** The grid has more than one depth slice: a mesh is listed in the slices the depth bounds leave it. */
   slices: 1,
+  /** The scatter lists the meshes about the panes too: the columns' pane depths are written (`MESH_GRID_PANE_DEPTHS_WGSL`). */
+  panes: 2,
 } as const
 
 /** The threads of a group of the culling to the view, of the start offsets and of the compaction. */
@@ -74,7 +76,8 @@ export const MESH_GRID_BINDING = {
   /** The meshes culled to the view, and the draw's arguments (index count, meshes listed, zeros). */
   culledObjects: 11,
   objectArgs: 12,
-  /** The entries the scatter lists before they are compacted: their count, then the mesh and cell of each. */
+  /** The entries the scatter lists before they are compacted: their count, then the mesh and cell of each. The panes' depths
+   *  follow the count (`paneDepthsBytes`), in the one buffer the scatter already binds. */
   scatterCount: 13,
   scatterEntries: 14,
   /** A cell's count and start (`CELL_WORDS`), the compacted lists after them in one buffer, the compaction's dispatch, the allocator. */
@@ -82,3 +85,9 @@ export const MESH_GRID_BINDING = {
   compactArgs: 17,
   allocator: 18,
 } as const
+
+/** The words a column of the grid keeps of the panes over it: the device depth of the nearest, then the complement of that of the
+ *  farthest, so that both are a maximum taken from a word cleared to zero. */
+export const PANE_DEPTH_WORDS = 2
+/** Bytes of the entries' count and the panes' depths of a grid of `columns`. */
+export const paneDepthsBytes = (columns: number) => (1 + PANE_DEPTH_WORDS * columns) * 4
