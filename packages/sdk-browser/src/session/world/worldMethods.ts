@@ -84,6 +84,8 @@ export function worldMethods(parts: WorldParts) {
      *  code fetched by the first. Refused (`MODULE_OFF`) while the world grid module is off,
      *  before its code is fetched and as it arrives. @example const partition = await world.partition() */
     partition: () => worldGrid(parts),
+    /** The world's simple lights, handed whole (`simpleLightsWriter`). */
+    setSimpleLights: switches.setSimpleLights,
     /** The world's clock: its time, its pause and its dilation, which every clocked part
      *  of it steps by (`WorldClock`). */
     clock: worldClock(parts),
