@@ -94,18 +94,32 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
   A pane's ray the screen missed meets the meshes' own fields first (`reflectionMeshFieldTrace`,
-  `reflectionFrontMeshesOf`), through the grid cell of the opaque surface behind its pixel, as far as
-  that cell lists every mesh from the pane: `meshFieldTraceDistance` less the way between the two. A
-  hit answers it. One that came near a mesh, by the mesh's own field, and missed it is marched through the
-  field from the end of that reach, since the field holds that mesh a voxel thicker. A ray is near a
-  mesh where it stands within a voxel of it, and no farther from it than the way it went, while it
-  does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the wall the
-  pane stands on is not, at any angle. Where the mesh's field cannot tell (a brush shorter than a
-  voxel, a surface half a voxel to a voxel off, a byte of the field), the ray may be left to the field.
-  A ray whose stretch misses the box of every listed mesh, or leaves it, is told so by the boxes
-  alone (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it.
-  A mesh's surface is marched from where the ray came near it, and no other mesh's. Any other ray, or
-  a surface behind too far, leaves it to the field from where the screen left it.
+  `reflectionFrontMeshesOf`), through the grid cell the pane itself stands in, over
+  `meshFieldTraceDistance`. The view's one grid lists the meshes about its panes too, whatever stands
+  behind them: a pass over the front layer's flags and depth (`MESH_GRID_PANE_DEPTHS_WGSL`) tells each
+  column of the grid its nearest and its farthest pane, and the scatter fills the slices between the two
+  beside those of the opaque surface. An image that traces no pane runs no such pass
+  and pays nothing. A shop window before which thin bars stand costs about 0.8 ms more than panes that
+  skip those meshes, on an Apple GPU, for a display of 4112 x 2294. A
+  hit answers the ray. One that came near a mesh and missed it is marched through the global field
+  from a voxel past where it leaves the mesh's box, itself grown by a voxel: that field holds the mesh
+  a voxel thicker, and its march widens it. A mesh the global field tells as finely
+  (`reflectionPaneFiner`) is left to it, but for a ray that neared another mesh: the field takes that
+  ray up past the mesh it neared, so what stands before is marched too, by its own field, where the ray crosses its box. A ray is near a mesh, by the
+  mesh's own field, where it stands within a voxel of it, and no farther from it than the way it went,
+  while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the
+  wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
+  box the ray starts out of is marched first, and its field read only where that march missed; a bar
+  thinner than a voxel is near by its box alone.
+  A coarser mesh marched so is told at its whole width from its box on, where the ray starts out of
+  that box. Where it starts in it, a wall thinner than the mesh's voxel may be passed through: the
+  field, read half a voxel off, shows no surface there.
+  Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
+  half a voxel to a voxel off, a byte of the field), the ray may be left to the field. A ray whose
+  stretch misses the box of every listed mesh, or leaves it, is told so by the boxes alone
+  (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it. A
+  ray that neared no mesh, or one of a pane past `meshFieldTraceEndDistance`, is the field's from
+  where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
