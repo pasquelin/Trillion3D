@@ -708,15 +708,16 @@ function tracedScene(
     ? posesWriter(device, buffers.table, at, shape.placements, shape.poses)
     : undefined
   return Object.assign(makeSceneTrace(device, file, buffers, shape, maskHold), {
-    /** Writes this image's poses of the roots `ranks` names among `roots` (the cut's, at most `capacity`) from `source`: nothing
+    /** Writes this image's poses of the roots `ranks` names among `roots` (the cut's, at most `capacity`) from `source`, those that moved since the last image of `view` marked: nothing
      *  where the table holds no poses. */
     writePoses(
       roots: readonly PosedRoot[],
       ranks: readonly number[],
       source: PoseSource,
       holdWaves?: boolean,
+      view?: object,
     ) {
-      poses?.write(roots, ranks, source, holdWaves)
+      poses?.write(roots, ranks, source, holdWaves, view)
     },
     /** Another number once a pose the rays meet is another, 0 where the table holds none: what an image that adds its samples up starts over at. */
     poseRevision: () => poses?.revision() ?? 0,
