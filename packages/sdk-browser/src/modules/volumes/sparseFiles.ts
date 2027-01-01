@@ -2,14 +2,18 @@
 // (`SceneState`): each on its own, so that one refused, or slow, takes no other's volumes away.
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import type { FileVolumes, FollowedVolumes, SparseVolumesReader } from './file/engine.ts'
 import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
-import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
+import type {
+  FileVolumes,
+  FollowedVolumes,
+  SparseVolumes,
+  SparseVolumesReader,
+} from './file/sparseVolumeLoad.ts'
 import { dropUploads, type SceneState } from './liveShadingState.ts'
 
 /** The volumes of the files of `followed` that `landed` holds, in their order, each frame read from
  *  its own. */
-export function joinedVolumes(
+function joinedVolumes(
   followed: readonly FollowedVolumes[],
   landed: ReadonlyMap<FollowedVolumes, FileVolumes>,
 ): SparseVolumes {

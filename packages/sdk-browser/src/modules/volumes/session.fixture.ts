@@ -4,7 +4,7 @@
 // word on the module (`SlotGate`); and the volumes' family served by the test (`servedFamily`),
 // the points its code is called at recorded. For the volumes' tests (`volumesArrival.test.ts`,
 // `volumesModule.test.ts`).
-import type { FileVolumes, SparseVolumesReader } from './file/engine.ts'
+import type { FileVolumes, SparseVolumesReader } from './file/sparseVolumeLoad.ts'
 import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import type { SceneDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
