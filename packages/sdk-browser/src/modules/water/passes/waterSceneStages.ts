@@ -1,4 +1,5 @@
-import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { DEPTH_COMPARE_OR_EQUAL } from '../../../camera/depthConvention.ts'
+import { HDR_FORMAT, sceneDepthState } from '../../../scene/targetFormats.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
 import { hasSubgroups } from '../../../gpu/core/subgroups.ts'
 import { moduleStageOver } from '../../../gpu/core/computeStages.ts'
@@ -51,10 +52,11 @@ const maskLayout = (device: GPUDevice) =>
   device.createBindGroupLayout({
     label: 'Trillion3D water refraction mask',
     entries: [
-      entry(M.params, STAGE.fragment, { buffer: { type: 'uniform' } }),
+      entry(M.params, VERTEX_FRAGMENT, { buffer: { type: 'uniform' } }),
       entry(M.waterDepth, STAGE.fragment, { texture: { sampleType: 'depth' } }),
       entry(M.opaqueDepth, STAGE.fragment, { texture: { sampleType: 'depth' } }),
       entry(M.sceneLinear, STAGE.fragment, { texture: { sampleType: 'unfilterable-float' } }),
+      entry(M.tiles, STAGE.vertex, { buffer: { type: 'read-only-storage' } }),
     ],
   })
 
@@ -86,12 +88,14 @@ const storage = (binding: number) => entry(binding, STAGE.compute, { buffer: { t
 function kernelLayouts(device: GPUDevice) {
   const kernelLayout = device.createBindGroupLayout({
     label: 'Trillion3D water tiles',
-    entries: kernelEntries(storage(T.mask), storage(T.list), storage(T.args), storage(T.dispatch)),
+    entries: kernelEntries(...[T.mask, T.list, T.args, T.dispatch, T.grown, T.draws].map(storage)),
   })
   const idsLayout = device.createBindGroupLayout({
     label: 'Trillion3D water identifiers',
     entries: kernelEntries(
       entry(T.ids, STAGE.compute, { storageTexture: { access: 'write-only', format: 'r32uint' } }),
+      storage(T.list),
+      storage(T.args),
     ),
   })
   return { kernelLayout, idsLayout }
@@ -119,7 +123,25 @@ const sceneStage = (
   }),
 })
 
-/** The copies of the scene without the water: its linear depth, and its colour over the target or the tiles. */
+/** A depth laid over the tiles of a list, the nearest kept (`fsWaterDepthLaid`). */
+const depthLaidStage = (
+  device: GPUDevice,
+  module: GPUShaderModule,
+  layout: GPUBindGroupLayout,
+) => ({
+  layout,
+  pipeline: preparedPipeline(device, {
+    label: 'Trillion3D water depth tiles',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    vertex: { module, entryPoint: 'waterTileVertex' },
+    fragment: { module, entryPoint: 'fsWaterDepthLaid', targets: [] },
+    primitive: { topology: 'triangle-list' },
+    depthStencil: sceneDepthState(true, DEPTH_COMPARE_OR_EQUAL),
+  }),
+})
+
+/** The copies of the scene without the water — its linear depth, and its colour over the target or the tiles — and what is laid over the
+ *  tiles in place of a whole copy: a depth, and the water's colour. */
 function copyStages(device: GPUDevice) {
   const layout = copyLayout(device)
   const module = device.createShaderModule({
@@ -154,6 +176,16 @@ function copyStages(device: GPUDevice) {
       HDR_FORMAT,
       'Trillion3D water scene color tiles',
     ),
+    depthLaid: depthLaidStage(device, module, layout),
+    colorLaid: sceneStage(
+      device,
+      module,
+      layout,
+      'waterTileVertex',
+      'fsWaterColorLaid',
+      HDR_FORMAT,
+      'Trillion3D water color tiles',
+    ),
   }
 }
 
@@ -166,7 +198,7 @@ const maskStage = (device: GPUDevice) =>
       code: waterMaskShader(),
     }),
     maskLayout(device),
-    'fullscreen',
+    'waterTileVertex',
     'fsWaterMask',
     WATER_MASK_FORMAT,
     'Trillion3D water refraction mask',
@@ -203,9 +235,9 @@ const kernelStage = (
 /**
  * The water pass's own programs, one set a device (`waterScenePipelines`): the copies of the scene without
  * the water — its linear depth, and its colour over the whole target (`color`) or the tiles of the list
- * (`colorTiled`) — and the mask of the refraction (`mask`), each on a group 0 of its own
- * (`waterPassWgsl.ts`); the draw of the sun's shadow over the listed tiles (`sunShadow`, `waterSunShadow.ts`); and the tiles' kernels (`marks`, `lists`, the identifiers' `ids`) on theirs
- * (`waterTileWgsl.ts`), one module for the three, and the list's subgroup variant, compiled when it is first
+ * (`colorTiled`) —, a depth (`depthLaid`) and the water's colour (`colorLaid`) laid over the tiles, and the mask of the refraction (`mask`), each on a group 0 of its own
+ * (`waterPassWgsl.ts`); the draw of the sun's shadow over the listed tiles (`sunShadow`, `waterSunShadow.ts`); and the tiles' kernels (`marks`, `lists`, the grown list's `grow`, the identifiers' `ids` over the view and `tileIds` over the list) on theirs
+ * (`waterTileWgsl.ts`), one module for all, and the list's subgroup variant, compiled when it is first
  * asked (`waved`). The groups are made once. The water's code asks them for the image that binds them
  * (`waterProgramsLanded`): held at the preparation, as the blend program prepared them before they
  * left it, and started after it, the image drawn without the water until they land.
@@ -220,6 +252,8 @@ export const waterScenePipelines = oncePerDevice((device) => {
     kernelLayout,
     idsLayout,
     ids: kernelStage(device, plain, 'csWaterIds', idsLayout),
+    tileIds: kernelStage(device, plain, 'csWaterTileIds', idsLayout),
+    grow: kernelStage(device, plain, 'csWaterGrow', kernelLayout),
     marks: kernelStage(device, plain, 'csWaterMark', kernelLayout),
     lists: kernelStage(device, plain, 'csWaterList', kernelLayout),
     dispatch: kernelStage(device, plain, 'csWaterDispatch', kernelLayout),
@@ -230,8 +264,12 @@ export const waterScenePipelines = oncePerDevice((device) => {
     stages.depthCopy.pipeline,
     stages.color.pipeline,
     stages.colorTiled.pipeline,
+    stages.depthLaid.pipeline,
+    stages.colorLaid.pipeline,
     stages.mask.pipeline,
     stages.ids,
+    stages.tileIds,
+    stages.grow,
     stages.marks,
     stages.lists,
     stages.dispatch,

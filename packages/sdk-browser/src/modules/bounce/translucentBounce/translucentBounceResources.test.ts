@@ -40,6 +40,8 @@ test('the history is carried by the eye’s travel, taken in double precision', 
     resources: { frame: {} },
     previous: new Float32Array(16),
     previousEye: Float64Array.of(1e6, 2e6, -3e6),
+    window: Uint32Array.of(0, 0, 8, 8),
+    past: Uint32Array.of(0, 0, 8, 8),
   } as unknown as TranslucentBounceState
   const image = {
     width: 64,

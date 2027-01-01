@@ -95,6 +95,10 @@ export const TRANSLUCENT_BOUNCE_SLOT_SIDE = 4
 /** The frame's fields (`TranslucentBounceFrame`), in order. */
 export const TRANSLUCENT_BOUNCE_FRAME = fieldLayout('TranslucentBounceFrame', [
   ['grid', 'vec4u'],
+  // The cells made: the first of them, and the one past the last, `x` and `y` (`CellWindow`).
+  ['window', 'vec4u'],
+  // The part of the image before, as fractions of it, whose cells were made: outside it a cell has no history.
+  ['past', 'vec4f'],
   ['extent', 'vec4f'],
   ['zParams', 'vec4f'],
   ['jitter', 'vec4f'],
@@ -121,6 +125,9 @@ export interface TranslucentBounceGrid {
   readonly logZOffset: number
   readonly zScale: number
 }
+
+/** The cells of a grid an image makes, a rectangle: the first, `x` and `y`, then the one past the last. */
+export type CellWindow = Uint32Array
 
 /** A grid whose fields can be written, the one `translucentBounceGrid` fills in place. */
 export type TranslucentBounceGridInto = { -readonly [K in keyof TranslucentBounceGrid]: number }

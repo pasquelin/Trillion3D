@@ -4,7 +4,7 @@
 import { readThinWaterSetting } from '../../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { samplesSuns } from '../../sampledLights/engine.ts'
-import { waterWanted } from '../waterTargets.ts'
+import { waterWanted } from '../waterAsked.ts'
 import type { planImageCaustics } from './causticsPass.ts'
 
 type Plan = typeof planImageCaustics
