@@ -37,12 +37,10 @@ export type PosesHeld = {
   differs: number
   /** Whether the waves stay those written last (`posesWriter`.`write`). */
   holdWaves: boolean
-  /** The image each placement's pose last moved in by more than its waves, its loss too, and how far it reached there and in the one before. */
-  readonly moves: Map<number, { readonly image: number; readonly reach: number }>
-  /** The last image each view had: a pose that moved since is one it is told of, whichever view's image wrote it. */
-  readonly seen: WeakMap<object, number>
-  /** The last image a pose moved in, and whether one did since the last image of the view this one is. */
-  movedAt: number
+  /** The views whose images it wrote, held weakly, each with the placements whose pose moved by more than its waves, or was lost, since its last
+   *  image, whichever view's image wrote it, and how far each reached at most meanwhile. */
+  readonly views: { readonly view: WeakRef<object>; readonly moved: Map<number, number> }[]
+  /** Whether a pose moved since the last image of the view this one is. */
   told: boolean
   /** The ranks whose word the index holds, as written last. */
   ranks: readonly number[]
@@ -126,9 +124,7 @@ export function newHeld(at: number, placements: number, room: number): PosesHeld
     image: 0,
     differs: POSE_DIFFERS.none,
     holdWaves: false,
-    moves: new Map(),
-    seen: new WeakMap(),
-    movedAt: 0,
+    views: [],
     told: false,
     ranks: [],
   }

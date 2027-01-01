@@ -112,7 +112,7 @@ export function crowd(count: number, marked = false) {
       ;(submitted ? commitSubmitted : dropSubmitted)(encoder)
       return ranks
     },
-    ...{ poses, sent, reads, room },
+    ...{ poses, roots, sent, reads, room },
     words: () => new Uint32Array((table as unknown as { data: Uint8Array }).data.slice().buffer),
     writer,
     /** An image of `view`, the only one by default. */

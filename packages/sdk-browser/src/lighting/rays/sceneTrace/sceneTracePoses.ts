@@ -92,29 +92,39 @@ function placePose(held: PosesHeld, rank: number, laid: LaidPose, source: PoseSo
   return { differs: POSE_DIFFERS.stirred, from, kept }
 }
 
-/** The placement `rank` moved in this image by its pose, its mark reaching `reach` at most in this image and the last: nothing in the first image, which has none
- *  before it. A reach that bounds nothing is told finite: the movers' list makes a box of it, shared with the others of its cluster. */
+/** The placement `rank` moved in this image by its pose, its mark reaching `reach` at most in this image and the last: each view that had an image is to
+ *  be told, how far it reached at most since. A reach that bounds nothing is told finite: the movers' list makes a box of it, shared with the others of its cluster. */
 function noteMoved(held: PosesHeld, rank: number, reach: number) {
-  if (held.image === 1) return
-  held.movedAt = held.image
-  held.moves.set(rank, { image: held.image, reach: Math.min(reach, UNBOUNDED_EXTENT) })
+  const far = Math.min(reach, UNBOUNDED_EXTENT)
+  for (const { moved } of held.views) moved.set(rank, Math.max(moved.get(rank) ?? 0, far))
 }
 
-/** Marks in the index the placements of `named` and the others whose pose moved since the last image of `view`: two views drawn at one step share the
- *  table, and the first one's image alone finds the pose another. Returns the ranks whose word the index holds. */
+/** What the poses held for `view` to be told, none at its first image; the views let go are forgotten. */
+function movedFor({ views }: PosesHeld, view: object) {
+  let found: Map<number, number> | undefined
+  for (let k = views.length - 1; k >= 0; k--) {
+    const known = views[k]!.view.deref()
+    if (!known) views.splice(k, 1)
+    else if (known === view) found = views[k]!.moved
+  }
+  if (!found) views.push({ view: new WeakRef(view), moved: new Map() })
+  return found
+}
+
+/** Marks in the index the placements of `named` and the others whose pose moved since the last image of `view`: the views share the table, and the image
+ *  of one alone finds the pose another. Returns the ranks whose word the index holds. */
 function tellMoved(held: PosesHeld, view: object, named: readonly number[]) {
-  const since = held.seen.get(view) ?? 0
-  held.seen.set(view, held.image)
-  held.told = held.movedAt > since
+  const moved = movedFor(held, view)
+  held.told = !!moved?.size
   // Nothing moved since: a crowd that stands is not walked.
-  if (!held.told) return named
+  if (!moved?.size) return named
   let others: number[] | undefined
-  for (const [rank, { image, reach }] of held.moves) {
-    if (image <= since) continue
+  for (const [rank, reach] of moved) {
     held.index[rank] += POSE_MOVED
     held.reaches[rank] = reach
     if (!held.kept.has(rank)) (others ??= []).push(rank)
   }
+  moved.clear()
   return others ? named.concat(others) : named
 }
 

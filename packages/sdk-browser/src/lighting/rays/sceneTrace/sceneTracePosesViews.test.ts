@@ -40,3 +40,23 @@ test('a pose that moved is told to each view, once, whichever one wrote it first
   assert.equal(new Float32Array(words().buffer)[2 + 1], 10, 'the reach it had')
   assert.deepEqual(told(1, [0]), [false, false, false])
 })
+
+// Review of #1879, 4. Red before: 2, the last move's reach alone.
+test('a view that skipped images is told the farthest a pose reached in them', () => {
+  const { poses, roots, words, image } = crowd(1)
+  const views = [{}, {}]
+  const move = (reach: number) => {
+    poses[0].x++
+    roots[0].reach = reach
+    image(undefined, views[0])
+  }
+  const reached = () => new Float32Array(words().buffer)[1]
+  for (const view of views) image(undefined, view)
+  move(10)
+  move(2)
+  move(2)
+  assert.equal(reached(), 2, 'the view that drew them all')
+  image(undefined, views[1])
+  assert.equal(reached(), 10)
+  assert.ok(words()[0] >= POSE_MOVED)
+})
