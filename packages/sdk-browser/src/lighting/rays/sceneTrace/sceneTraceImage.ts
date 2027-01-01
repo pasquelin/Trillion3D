@@ -6,12 +6,14 @@ import {
   viewDistanceFactor,
 } from '../../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { cacheRootsOf } from '../../surfaceAtlas/placements.ts'
 import { traceViewOf } from '../../surfaceAtlas/lighting/params.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { admittedPoses, posedRanks } from './imagePoses.ts'
+import { askRefusedAgain, fewerDeformed } from './refusedTrees.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
@@ -77,7 +79,8 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
  * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
  * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds —, the poses of its
  * deformed placements written where a run-time tree of the scene deforms (`sceneTracePoses.ts`, as many as the device's budget leaves room for (`admittedPoses`), their waves as last where `holdWaves`, the palettes of those that play a bank's
- * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. What the surface atlas's lighting
+ * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. Where the memory budget refuses
+ * it, it is made without the last meshes that deform (`refusedTrees.ts`). What the surface atlas's lighting
  * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(
@@ -88,7 +91,7 @@ export function imageSceneTrace(
   maskHold: MaskHold,
   eye: SceneTraceEye,
   holdWaves = false,
-) {
+): ReturnType<typeof ensureSceneTrace> {
   const selection = rt.run.gpuSelection
   const roots = rt.layout.selectionRoots
   // Asked whatever the hold, so that the pass that poses the meshes compiles beside the rays' programs; met at rest until those name the poses.
@@ -105,7 +108,11 @@ export function imageSceneTrace(
     poses?.room ?? 0,
   )
   const { sceneTrace } = made
-  if (!sceneTrace) return made
+  if (!sceneTrace) {
+    const fewer = fewerDeformed(rt, maskHold, poses?.room ?? 0)
+    return fewer ? imageSceneTrace(undefined, rt, device, fewer, maskHold, eye, holdWaves) : made
+  }
+  askRefusedAgain(rt, maskHold, sceneTrace.bytes)
   const { textures, mapsSampler } = rt.vis
   const reads = sceneTrace.maskReads
   if (textures && mapsSampler) {
@@ -129,7 +136,13 @@ export function imageSceneTrace(
     rt.layout.ranksEpoch,
   )
   // A trace that held poses an image before holds none once no placement has one: its words taken back.
-  sceneTrace.writePoses(roots, poses?.ranks ?? NO_RANKS, poses?.source ?? NO_POSES, holdWaves)
+  sceneTrace.writePoses(
+    roots,
+    poses?.ranks ?? NO_RANKS,
+    poses?.source ?? NO_POSES,
+    holdWaves,
+    viewKey(rt.gpu),
+  )
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {
       scale: viewDistanceFactor(rt),
