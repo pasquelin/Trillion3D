@@ -4,6 +4,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { imagePoseRoom } from './imagePoses.ts'
 import { sayLeftOut, scenesHeld } from './runtimeRays.ts'
 import { sceneTraceWords } from './sceneTraceResources.ts'
+import { SCENE_TRACE_PARAMS } from './sceneTraceWgsl.ts'
 
 /** What is asked free past the bytes of the deformed meshes left out before they are met again, as a part of those bytes. */
 const SLACK = 17 / 16
@@ -23,12 +24,13 @@ export function rigidAlone(rt: WebgpuPagesRuntime) {
   const wordsOf = (scene: RayTracing, poses: number) => {
     const { length } = layout.selectionRoots
     const words = sceneTraceWords(scene, length, run.gpuSelection, poses, vis.drawsCopies)
-    return words.geometry + words.table
+    return words.geometry + words.table + SCENE_TRACE_PARAMS.words
   }
   const made = withRuntimeTrees(file, kept)!
-  const refused = (wordsOf(before.made, imagePoseRoom(rt)) - wordsOf(made, 0)) * 4 * SLACK
+  const rigid = wordsOf(made, 0) * 4
+  const theirs = (wordsOf(before.made, imagePoseRoom(rt)) * 4 - rigid) * SLACK
   const leftOut = new Set(trees.filter(({ tree }) => tree.deformation).map(({ tree }) => tree))
   sayLeftOut(rt, kept, trees)
-  scenesHeld.set(layout, { ...before, made, leftOut, refused, room: Infinity })
+  scenesHeld.set(layout, { ...before, made, leftOut, refused: { theirs, rigid }, room: Infinity })
   return made
 }

@@ -39,8 +39,9 @@ interface Held {
   /** The trees left out for want of room in the table, and the words their choice left the deformations. */
   readonly leftOut: ReadonlySet<object> | undefined
   readonly room: number
-  /** Where the memory budget left every tree that deforms out (`rigidAlone`), the bytes a trace must find free to hold them. */
-  readonly refused?: number
+  /** Where the memory budget left every tree that deforms out (`rigidAlone`), the bytes a trace must find free to hold them, and those of the
+   *  trace without them. */
+  readonly refused?: { readonly theirs: number; readonly rigid: number }
   /** What reads the trees of the cut's roots, those that may read otherwise alone. */
   readonly treesOf: ReturnType<typeof createPlacedTrees>
   roots: readonly unknown[]
@@ -176,7 +177,12 @@ function deformationRoom({ gpu, layout, run, vis }: SceneOfRays, made: RayTracin
 /** Whether the choice of the trees of `before` still holds: its deformations fit where the table grew, and those left out have no more room than
  *  they were refused, in the table as in the memory budget. A scene that deforms nothing asks nothing. */
 function choiceHolds(rt: SceneOfRays, { made, leftOut, room, refused }: Held) {
-  if (refused) return ledgerRoom(rt.gpu?.device) < refused * Math.max(1, tracesOf(made))
+  if (refused) {
+    const traces = tracesOf(made),
+      free = ledgerRoom(rt.gpu?.device)
+    // Where none stands, the rest was refused too, or let go: the whole is asked.
+    return free < (traces ? traces * refused.theirs : refused.theirs + refused.rigid)
+  }
   const words = made?.deformations?.length ?? 0
   if (!words && !leftOut) return true
   const now = deformationRoom(rt, made)
