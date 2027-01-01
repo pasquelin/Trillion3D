@@ -1,0 +1,42 @@
+// What the writer of the poses tells each of the views that share its table (`sceneTracePoses.ts`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { POSE_MOVED } from './sceneTracePoseLayout.ts'
+import { crowd } from './sceneTracePoses.fixture.ts'
+
+// #1867: the views share the scene trace's table. The first one drawn at a step wrote the pose that moved; the second wrote the same pose, was told that it
+// stands, and kept the last light of the reflections near the body. Red before: false for the second view.
+test('a pose that moved is told to each view, once, whichever one wrote it first', () => {
+  const { poses, words, image, writer } = crowd(2)
+  const views = [{}, {}]
+  /** What an image of the view `v` is told: whether each placement moved, and whether any did. */
+  const told = (v: number, ranks?: number[]) => {
+    image(ranks, views[v])
+    return [words()[0] >= POSE_MOVED, words()[1] >= POSE_MOVED, writer.moving()]
+  }
+  assert.deepEqual(
+    [told(0), told(1)],
+    [
+      [false, false, false],
+      [false, false, false],
+    ],
+  )
+  poses[1].x = 2
+  assert.deepEqual(told(0), [false, true, true])
+  assert.deepEqual(told(1), [false, true, true], 'the second view of the step')
+  assert.deepEqual(
+    [told(0), told(1)],
+    [
+      [false, false, false],
+      [false, false, false],
+    ],
+  )
+  // A view that skips images is told at its next one; a pose lost is told the same way, with the reach it had.
+  poses[0].x = 3
+  told(0)
+  told(0, [0])
+  assert.deepEqual(told(1, [0]), [true, true, true])
+  assert.equal(words()[1], POSE_MOVED, 'no pose there')
+  assert.equal(new Float32Array(words().buffer)[2 + 1], 10, 'the reach it had')
+  assert.deepEqual(told(1, [0]), [false, false, false])
+})
