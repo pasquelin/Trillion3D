@@ -3,7 +3,7 @@ import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracing
 import { packDoubles } from '../../../../../math/src/float/splitDouble.ts'
 import { DEG2RAD, FLOAT32_MAX, NO_INDEX } from '../../../../../math/src/constants.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
-import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
+import { ceilDiv, floorPow2, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { instanceOf, isWorldRoot } from '../../../geometry/dag/worlds/worldLinks.ts'
 import {
   askedKey,
@@ -13,6 +13,7 @@ import {
   type HeldSet,
 } from '../../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
@@ -28,6 +29,8 @@ import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
 import { copiesWriter } from './sceneCopyWords.ts'
+import type { PosedRoot, PoseMeshes, PoseSource } from './poseSource.ts'
+import { posesWriter } from './sceneTracePoses.ts'
 import { TREE_BLOCK } from '../../../geometry/dag/tree/treeWalkWgsl.ts'
 import {
   SCENE_BLOCKS_HEAD,
@@ -100,12 +103,15 @@ export type TracedWorld = Pick<GpuSelection, 'world' | 'cellStates' | 'seats'>
 
 /** How the table is laid out past the file's records: the placements it has room for, then a word for each of `cells`
  *  HLOD cells of each of `instances` instances of the world DAG (`cellWordsWriter`), and the placements it holds copy words
- *  for (`copies`: as many, where the session draws copies of models' instances; none otherwise). */
+ *  for (`copies`: as many, where the session draws copies of models' instances; none otherwise), and the words of the poses of the
+ *  placements a pose moves (`poses`, `sceneTracePoses.ts`: a run-time tree that deforms or that its waves carry; none where no
+ *  placement has one). */
 interface TableShape {
   readonly placements: number
   readonly instances: number
   readonly cells: number
   readonly copies: number
+  readonly poses: number
 }
 
 /** The words of the scene trace's two storage buffers, each of which must fit one binding (`maxStorageBufferBindingSize`, which `tracedRaysFit` checks before the trace is made: a scene whose buffers do not fit leaves its rays to the distance field): the geometry — the file's nodes, then its triangles, each part on a `vec4u`, in one buffer so that a pass binds the trace in few storage buffers (a stage holds eight) — and the table — the file's records, then what the file alone sizes: the attributes of the triangles' corners and the cutout coordinates of the corners of the masked primitives, which a hit
@@ -132,6 +138,7 @@ const blankShape = (): { -readonly [K in keyof TableShape]: TableShape[K] } => (
   cells: 0,
   instances: 0,
   copies: 0,
+  poses: 0,
 })
 
 /** The table's shape for `placements` placements and the cut's `world`, no smaller than the `kept` one where the cells
@@ -145,6 +152,7 @@ function shapeOf(
   world: TracedWorld | undefined,
   kept?: TableShape,
   copies = false,
+  poses = 0,
   out = blankShape(),
 ): TableShape {
   const states = world?.world ? world.cellStates : undefined
@@ -160,6 +168,14 @@ function shapeOf(
   out.cells = cells
   out.instances = kept?.cells === cells ? Math.max(kept.instances, instances) : instances
   out.copies = copies || !!kept?.copies ? room : 0
+  // The poses' room grows by powers of two, as the placements': a pose that grows a little makes nothing again. A table made again for anything
+  // else takes the poses it is asked alone: what the binding leaves them is less.
+  const same =
+    kept?.placements === room &&
+    kept.cells === cells &&
+    kept.instances === out.instances &&
+    kept.copies === out.copies
+  out.poses = Math.max(same ? kept.poses : 0, poses ? nextPow2(poses) : 0)
   return out
 }
 
@@ -172,18 +188,44 @@ export const sceneTraceWords = (
   file: RayTracing,
   placements: number,
   world?: TracedWorld,
-): SceneTraceWords => tableWords(file, shapeOf(file, placements, world))
+  poses = 0,
+  copies = false,
+): SceneTraceWords => tableWords(file, shapeOf(file, placements, world, undefined, copies, poses))
+
+/**
+ * The words the poses may take in the trace `ensureSceneTrace` would make for the same ask, `held` given back: what a binding of `device`
+ * leaves past the rest of the table, and its budget past the rest of the trace, a power of two as their room is; never less than those a trace
+ * that is not made again keeps. 0 where the rest alone does not fit: the refusal is then the scene's, not its poses'.
+ */
+export function poseRoomLeft(
+  held: SceneTrace | undefined,
+  device: GPUDevice,
+  file: RayTracing,
+  placements: number,
+  world: TracedWorld | undefined,
+  copies: boolean,
+) {
+  const kept = held?.key[0] === file ? held.shape : undefined
+  const shape = shapeOf(file, placements, world, kept, copies)
+  // The placements' own words, which come with the first pose, counted.
+  const { geometry, table } = tableWords(file, { ...shape, poses: 1 })
+  const bound = storageBufferCap(device.limits) / 4 - table,
+    budget = (ledgerRoom(device) + (held?.bytes ?? 0)) / 4 - table - geometry
+  const left = Math.min(bound, budget - SCENE_TRACE_PARAMS.words)
+  return Math.max(left < 1 ? 0 : floorPow2(Math.min(left, 2 ** 30)), shape.poses)
+}
 
 const tableWords = (file: RayTracing, shape: TableShape): SceneTraceWords => ({
   geometry: geometryBases(file).vectors * 4,
   table: tableAt(file, shape).end,
 })
 
-/** Where the parts of the table begin, in words, and where it ends: the file's records, the corners' attributes and their cutout coordinates, the HLOD actors' material words (what the file sizes), then the placements' records, the cells' words, the culling words, the placements' materials and their copy words where the shape holds them (what the shape sizes; `stCopyOf` finds where they begin from the parameters). */
+/** Where the parts of the table begin, in words, and where it ends: the file's records, the corners' attributes and their cutout coordinates, the deformation table of the records that deform (`RayTracing.deformations`), the HLOD actors' material words (what the file sizes), then the placements' records, the cells' words, the culling words, the placements' materials and their copy words where the shape holds them (what the shape sizes; `stCopyOf` finds where they begin from the parameters). */
 function tableAt(file: RayTracing, shape: TableShape) {
   const cornerWord = file.records.length,
     maskWord = cornerWord + file.corners.length,
-    actorWord = maskWord + file.maskCorners.length,
+    deformWord = maskWord + file.maskCorners.length,
+    actorWord = deformWord + (file.deformations?.length ?? 0),
     placementWord = actorWord + TRACED_MATERIAL_WORDS * file.actorRanks,
     cellsWord = placementWord + shape.placements,
     cullWord = cellsWord + shape.instances * shape.cells,
@@ -191,10 +233,13 @@ function tableAt(file: RayTracing, shape: TableShape) {
     blockWord = worldWord + shape.instances + SCENE_BLOCKS_HEAD,
     blocks = ceilDiv(shape.placements, TREE_BLOCK),
     materialWord = blockWord + SCENE_BLOCK_WORDS * blocks,
-    copyWord = materialWord + TRACED_MATERIAL_WORDS * shape.placements
+    copyWord = materialWord + TRACED_MATERIAL_WORDS * shape.placements,
+    poseWord = copyWord + SCENE_COPY_WORDS * shape.copies
   return {
     cornerWord,
     maskWord,
+    // None where no record deforms: the trace reads no record's word.
+    deformWord: file.deformations ? deformWord : NO_INDEX,
     actorWord,
     placementWord,
     cellsWord,
@@ -204,7 +249,9 @@ function tableAt(file: RayTracing, shape: TableShape) {
     blocks,
     materialWord,
     copyWord,
-    end: Math.max(copyWord + SCENE_COPY_WORDS * shape.copies, 1),
+    // None where no placement has a pose: the trace reads no placement's word.
+    poseWord: shape.poses ? poseWord : NO_INDEX,
+    end: Math.max(poseWord + (shape.poses ? 2 * shape.placements + shape.poses : 0), 1),
   }
 }
 
@@ -512,6 +559,8 @@ function paramsWriter(device: GPUDevice, params: GPUBuffer, file: RayTracing, wh
     words[P.actorWord] = where.actorWord
     words[P.worldWord] = where.worldWord
     words[P.worlds] = worlds
+    words[P.deformWord] = where.deformWord
+    words[P.poseWord] = where.poseWord
     words[P.blockWord] = where.blockWord
     words[P.blocks] = where.blocks
     if (written?.every((word, at) => word === words[at])) return
@@ -522,7 +571,7 @@ function paramsWriter(device: GPUDevice, params: GPUBuffer, file: RayTracing, wh
 }
 
 /** What the trace reads of `file` alone, uploaded once: its nodes and triangles into the geometry,
- *  its records, its corners' attributes and their cutout coordinates into the table, where `at`
+ *  its records, its corners' attributes, their cutout coordinates and its deformation table into the table, where `at`
  *  says they begin. */
 function uploadFile(
   device: GPUDevice,
@@ -535,6 +584,7 @@ function uploadFile(
   upload(device, table, 0, file.records)
   upload(device, table, at.cornerWord, file.corners)
   upload(device, table, at.maskWord, file.maskCorners)
+  if (file.deformations) upload(device, table, at.deformWord, file.deformations)
 }
 
 /**
@@ -645,15 +695,54 @@ function makeSceneTrace(
   }
 }
 
+/** `makeSceneTrace` with the writer of the deformed placements' poses (`sceneTracePoses.ts`), where `shape` has room for them. */
+function tracedScene(
+  device: GPUDevice,
+  file: RayTracing,
+  buffers: ReturnType<typeof allocate>,
+  shape: TableShape,
+  maskHold: MaskHold,
+) {
+  const at = tableAt(file, shape).poseWord
+  const poses = shape.poses
+    ? posesWriter(device, buffers.table, at, shape.placements, shape.poses)
+    : undefined
+  return Object.assign(makeSceneTrace(device, file, buffers, shape, maskHold), {
+    /** Writes this image's poses of the roots `ranks` names among `roots` (the cut's, at most `capacity`) from `source`: nothing
+     *  where the table holds no poses. */
+    writePoses(
+      roots: readonly PosedRoot[],
+      ranks: readonly number[],
+      source: PoseSource,
+      holdWaves?: boolean,
+    ) {
+      poses?.write(roots, ranks, source, holdWaves)
+    },
+    /** Another number once a pose the rays meet is another, 0 where the table holds none: what an image that adds its samples up starts over at. */
+    poseRevision: () => poses?.revision() ?? 0,
+    /** Another number once a pose is another by more than its waves. */
+    stirRevision: () => poses?.stirred() ?? 0,
+    /** The word of the table the placements' pose words begin at (`POSE_MOVED`, then how far each that moved reached) where the last image written moved one, else none. */
+    movingPoses: () => (poses?.moving() ? at : undefined),
+    /** Copies on `encoder` the palettes of the placements that play a bank's track, which the GPU posed into the float pool `pool`
+     *  this image, into their poses, then writes by `pose` the meshes of the poses that changed: after the bank pass, before any ray is cast. */
+    copyPoses(encoder: GPUCommandEncoder, pool: GPUBuffer | undefined, pose?: PoseMeshes) {
+      if (pool) poses?.copy(encoder, pool)
+      if (pose) poses?.pose(encoder, pose, buffers)
+    },
+  })
+}
+
 /** The scene trace: the buffers, the writers over them, and what the budget needs to hold and give it back. */
-export type SceneTrace = ReturnType<typeof makeSceneTrace> & ReturnType<typeof allocate> & HeldSet
+export type SceneTrace = ReturnType<typeof tracedScene> & ReturnType<typeof allocate> & HeldSet
 
 /**
  * The scene trace of `file` for `placements` placements and the cut's `world`: `held` where it is for that file and has
  * room for as many — a cut that shrinks keeps the room it had —, else made, `held` given back — where the device's budget
  * leaves room (`ledgerAdmitted`); none where it does not, nor where a buffer of it would not bind whole on the device
  * (`storageBufferCap`), with the reason. The trace is made over `maskHold`, which its owner keeps from one trace to the next and drops itself (`MaskHold.dispose`): the trace never makes one;
- * with the placements' copy words once the session draws `copies` of models' instances (`sceneCopies.ts`). Asked at every image: found
+ * with the placements' copy words once the session draws `copies` of models' instances (`sceneCopies.ts`), and room for `poses` words
+ * of the deformed placements' poses (`posesWithin`, `writePoses`). Asked at every image: found
  * held — the shape asked written in place (`askedShape`), then the file and the shape's parts into the key a trace is asked for
  * (`TRACE_KEY`), compared with its key part by part —, it is answered by the record held for it (`heldTrace`) and its making not
  * asked (`makeTraceSet`), which keeps a copy of that key; the file is let go of the asked key once the ask is answered.
@@ -666,15 +755,17 @@ export function ensureSceneTrace(
   world: TracedWorld | undefined,
   maskHold: MaskHold,
   copies = false,
+  poses = 0,
 ): { sceneTrace?: SceneTrace; why?: string } {
   const kept = held?.key[0] === file ? held.shape : undefined,
-    shape = shapeOf(file, placements, world, kept, copies, askedShape)
+    shape = shapeOf(file, placements, world, kept, copies, poses, askedShape)
   const asked = TRACE_KEY
   asked[0] = file
   asked[1] = shape.placements
   asked[2] = shape.instances
   asked[3] = shape.cells
   asked[4] = shape.copies
+  asked[5] = shape.poses
   // The trace's shape is its own, the one asked written in place at each image.
   const answer = heldFor(held, asked)
     ? heldTrace(held)
@@ -685,8 +776,8 @@ export function ensureSceneTrace(
 }
 
 /** The key a scene trace is asked for: its file, then the placements, the instances and the cells it has room for and whether it
- *  holds the copies' words (`TableShape`). */
-const TRACE_KEY = frameRecord(askedKey(5))
+ *  holds the copies' words, and the words of the poses it has room for (`TableShape`). */
+const TRACE_KEY = frameRecord(askedKey(6))
 
 /** What `ensureSceneTrace` answers for a trace it finds held, made once a trace and let go with it: a call that finds its trace
  *  allocates nothing. The trace's own answer, as a set's is `heldAnswer`'s, under the trace's name. */
@@ -729,7 +820,7 @@ function makeTraceSet(
       label: SCENE_TRACE_LABEL,
     },
     (allocator) => allocate(allocator, words),
-    (buffers) => makeSceneTrace(device, file, buffers, shape, maskHold),
+    (buffers) => tracedScene(device, file, buffers, shape, maskHold),
   )
   return { sceneTrace: resources, why }
 }

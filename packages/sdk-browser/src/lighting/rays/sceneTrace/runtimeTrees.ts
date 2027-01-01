@@ -29,7 +29,8 @@ export interface TracedRoot {
   }
 }
 
-/** Whether the root places a run-time primitive with a tree. */
+/** Whether the root places a run-time primitive with a tree, one that deforms among them: the trace meets the mesh its
+ *  placement's pose moved (`sceneTraceDeformWgsl.ts`). */
 export const placesTree = (root: TracedRoot) =>
   !!root.rayTracing && root.mesh !== undefined && root.primitive !== undefined
 

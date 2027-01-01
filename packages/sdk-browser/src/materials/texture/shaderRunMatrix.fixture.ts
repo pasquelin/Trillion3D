@@ -72,9 +72,8 @@ for (let column = 0; column < 3; column++)
     },
   })
 
-/** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
- *  times a vector of as many components as it has columns. */
-export class Mat2Rows {
+/** The columns of a matrix, read by their index and never written. */
+class ReadColumns {
   readonly columns: number[][];
   [column: number]: readonly number[]
   constructor(columns: readonly (readonly number[])[]) {
@@ -82,17 +81,40 @@ export class Mat2Rows {
     this.columns = own
     own.forEach((_, column) => Object.defineProperty(this, column, { get: () => own[column] }))
   }
+}
 
+/** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
+ *  times a vector of as many components as it has columns. */
+export class Mat2Rows extends ReadColumns {
   /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
   static of(values: Parts, count: number) {
     return new Mat2Rows(columnsOf(values, 2, count))
   }
 }
 
+/** A column-major matrix of four rows and fewer than four columns (`mat3x4f`, a joint of a palette), from its columns: read by its
+ *  index, times a vector of as many components as it has columns, or a vector of four times it. */
+export class Mat4Rows extends ReadColumns {
+  /** The matrix of `count` columns of `values`, built as WGSL's constructor builds it (`columnsOf`). */
+  static of(values: Parts, count: number) {
+    return new Mat4Rows(columnsOf(values, 4, count))
+  }
+}
+
 /** `a * b` where one side is a matrix: a matrix times a column vector or a 4×4 matrix, or a row
  *  vector times a matrix (the dot of the vector with each column); undefined when neither side is
  *  one. */
-export function matrixProduct(a: unknown, b: unknown): number[] | Mat | undefined {
+export function matrixProduct(a: unknown, b: unknown): number[] | Mat | Mat3 | undefined {
+  if (a instanceof Mat4Rows) {
+    const v = b as number[]
+    return [0, 1, 2, 3].map((row) =>
+      a.columns.reduce((sum, column, col) => sum + column[row] * v[col], 0),
+    )
+  }
+  if (b instanceof Mat4Rows) {
+    const v = a as number[]
+    return b.columns.map((column) => column.reduce((sum, x, row) => sum + x * v[row], 0))
+  }
   if (a instanceof Mat2Rows) {
     const v = b as number[]
     return [0, 1].map((row) =>
@@ -107,6 +129,12 @@ export function matrixProduct(a: unknown, b: unknown): number[] | Mat | undefine
       }),
     )
   }
+  // A matrix of three rows times one of as many columns: each column of the right one carried by the left one; none of a left one of
+  // fewer columns than the right one's three rows.
+  if (a instanceof Mat3 && b instanceof Mat3)
+    return a.columns.length === 3
+      ? new Mat3(b.columns.map((v) => matrixProduct(a, v) as number[]))
+      : undefined
   if (a instanceof Mat3) {
     const v = b as number[]
     return [0, 1, 2].map((row) =>

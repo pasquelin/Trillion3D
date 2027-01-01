@@ -237,7 +237,7 @@ export const rayTracedProgram = (programs: SceneMaskPrograms = NO_SCENE_MASKS) =
     REFLECTION_CONSTANTS_WGSL,
     reflectionBindingsWgsl(REFLECTION_GROUP),
     reflectionLightViewWgsl(REFLECTION_GROUP),
-    sceneTraceWgsl(RAY_TRACED_SCENE.group, RAY_TRACED_SCENE.first),
+    sceneTraceWgsl(RAY_TRACED_SCENE.group, RAY_TRACED_SCENE.first, programs),
     sceneMaskWgsl(RAY_TRACED_SCENE.group, RAY_TRACED_SCENE.first, programs),
   ])
 

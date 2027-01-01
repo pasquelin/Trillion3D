@@ -5,6 +5,7 @@
  * declares no move and is walked by no frame; drawn again, it reads its state anew at the next
  * play, at the time its track's clock stands at then.
  */
+import type { BankTrack } from '../../../../sdk-core/src/scene/core/animationBanks.ts'
 import type { ClusterRoot, DeformationOutput, PageRec } from '../../geometry/selection/types.ts'
 import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 import type { DeformedMesh, DeformationFrame } from './frame.ts'
@@ -67,11 +68,21 @@ function renumberBanked(
   return gone
 }
 
+/** A track of the session's banks: its record's entry, and its mark, another at each image that poses it otherwise. */
+export type PlayedTrack = BankTrack & { readonly entry: number; readonly poseMark: number }
+
+/** The record the rows of `banked` name now: that of the track of `tracks` it plays, its own, -1 for none; `undefined` for no banked root. */
+function namedOf(banked: BankedRoot | undefined, tracks: readonly { readonly entry: number }[]) {
+  if (!banked) return undefined
+  if (banked.reads >= 0) return tracks[banked.reads].entry
+  return banked.reads === OWN ? banked.entry : -1
+}
+
 /** The banked roots, in the order they joined, and by rank: how one is added, whether it plays
  *  a track, the record its rows name, those a frame plays, and how a class move parks one. */
 export function createBankedRoots(
   frame: DeformationFrame,
-  t: { readonly tracks: readonly { readonly entry: number }[] },
+  t: { readonly tracks: readonly PlayedTrack[] },
 ) {
   const roots: BankedRoot[] = [],
     byRank: (BankedRoot | undefined)[] = []
@@ -116,13 +127,13 @@ export function createBankedRoots(
       listed = false
       return gone
     },
+    /** The track root `rank` plays this frame, `poseMark` another once it is posed otherwise; none while it plays none. */
+    trackOf(rank: number) {
+      const reads = byRank[rank]?.reads ?? OWN
+      return reads >= 0 ? t.tracks[reads] : undefined
+    },
     /** The record the rows of root `rank` name now, -1 for none, while it can play a track;
      *  `undefined` for any other root, whose rows name its own. */
-    named(rank: number) {
-      const banked = byRank[rank]
-      if (!banked) return undefined
-      if (banked.reads >= 0) return t.tracks[banked.reads].entry
-      return banked.reads === OWN ? banked.entry : -1
-    },
+    named: (rank: number) => namedOf(byRank[rank], t.tracks),
   }
 }

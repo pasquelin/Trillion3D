@@ -1,8 +1,9 @@
 import { createWriteRing, type WriteRing } from '../../../../math/src/sequence/writeRing.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEFAULT_LIGHT_GROUPS_MASK } from '../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { createGrownImprints } from './grownImprints.ts'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
-import { meshImprintsFromBounds } from '../../../../sdk-core/src/lighting/surfaceAtlas/boundsImprints.ts'
 import {
   invalidatePlacement,
   removePlacement,
@@ -66,6 +67,10 @@ export interface ImprintRoot extends TrackedRoot {
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`): it has no compiled imprints, and its box, `localBox`, makes them. */
   readonly runtime?: boolean
   readonly localBox?: Float64Array
+  /** How far its deformation moves a vertex this frame (`ClusterRoot.deformReach`): its imprints' box grows by it (`grownImprints.ts`). */
+  readonly deformReach?: number
+  /** Its ray tracing tree, which says whether a skeleton or a morph target may deform it. */
+  readonly rayTracing?: RayTracingTree
 }
 
 /** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
@@ -116,10 +121,9 @@ export interface PlacementState {
   shareCount: number
   surfaces: WeakMap<object, number>
   surfaceCount: number
-  /** The imprints made from the box of each run-time primitive, by that box (shared by all its placements), and whether the setting
-   *  `runtimeMeshImprints` asks for them as the roots were last read. */
-  fromBounds: WeakMap<Float64Array, MeshImprints>
-  runtimeCount: number
+  /** The imprints made from the box of each run-time primitive, and whether the setting `runtimeMeshImprints` asks for them as the
+   *  roots were last read. */
+  fromBounds: ReturnType<typeof createGrownImprints>
   runtimeImprints: boolean
   nextId: number
   /** Moves when the placements the cache holds or the roots they stand for may have changed. */
@@ -154,22 +158,12 @@ function surfaceId(state: PlacementState, surface: object) {
 /** @internal The imprints a root places: those made from the box of a run-time primitive where the
  *  setting asks, else its mesh's, or its cell's. */
 export function imprintsOf(state: PlacementState, root: ImprintRoot) {
-  if (root.runtime) return state.runtimeImprints ? boundsImprintsOf(state, root) : undefined
+  if (root.runtime) return state.runtimeImprints ? state.fromBounds(root) : undefined
   return root.field
     ? state.byCell.get(root.field.mesh)
     : root.mesh === undefined
       ? undefined
       : state.byMesh.get(root.mesh)
-}
-
-/** The imprints of a run-time primitive, made once from its box: its own number, below zero where no compiled mesh's is. */
-function boundsImprintsOf(state: PlacementState, root: ImprintRoot) {
-  const box = root.localBox
-  if (!box) return undefined
-  let imprints = state.fromBounds.get(box)
-  if (!imprints)
-    state.fromBounds.set(box, (imprints = meshImprintsFromBounds(-1 - state.runtimeCount++, box)))
-  return imprints
 }
 
 /** The ones of `roots` a capture draws. */
@@ -250,7 +244,7 @@ function shareOf(
 /** `entry` is told the list that ends at `share` (none: no number), held while a placement held was last told it
  *  (`ShareNode.told`), and lets go of the one it was told before: a node no placement held was last told, and that
  *  none follows, leaves the one before it — or `shares` — and so on back. The lists held are those the placements
- *  held wear, however many came and went, where every run-time primitive's imprints (`boundsImprintsOf`) and every
+ *  held wear, however many came and went, where every run-time primitive's imprints (`grownImprints.ts`) and every
  *  surface a mesh was ever told it wears kept theirs for the session. A number let go is never given again: the
  *  cache's list of the imprints that may copy one another by it goes once their removals are taken in
  *  (`imprintSharing.ts`). Told the list it was told before, nothing is walked. */
@@ -477,6 +471,13 @@ function anyRetired(roots: readonly ImprintRoot[]) {
   return false
 }
 
+/** Whether the deformation of a root of `entry` reaches out of the box its imprints were made of: those of a larger one are due. */
+function anyOutgrown(state: PlacementState, { roots, imprints }: Held) {
+  for (let at = 0; at < roots.length; at++)
+    if (roots[at].deformReach && imprintsOf(state, roots[at]) !== imprints) return true
+  return false
+}
+
 /** @internal Brings the placement `entry` to the state of its roots: moved, shown or hidden, its
  *  object's light groups changed (`channelsOf`, by the placement), its material written — told
  *  again what it wears, which a write in place may change (its emission, its alpha mode), and its
@@ -490,8 +491,8 @@ export function pollEntry(
   channelsOf: (rank: number) => number,
 ) {
   // Retired by a class move: the generation drawn now stands for it at the next read, the imprints
-  // kept meanwhile.
-  if (anyRetired(entry.roots)) {
+  // kept meanwhile. So do they where a pose reaches out of their box.
+  if (anyRetired(entry.roots) || anyOutgrown(state, entry)) {
     state.stale = true
     state.strayed.add(entry)
     return
@@ -644,8 +645,7 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
     shareCount: 0,
     surfaces: new WeakMap<object, number>(),
     surfaceCount: 0,
-    fromBounds: new WeakMap(),
-    runtimeCount: 0,
+    fromBounds: createGrownImprints(),
     runtimeImprints: false,
     nextId: 0,
     version: 0,

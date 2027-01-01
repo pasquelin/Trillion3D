@@ -31,6 +31,8 @@ const inputs = (options = {}, over: Partial<PathTracingInputs> = {}): PathTracin
   settings: resolveSettings(PATH_TRACING_RULES, { pathTracing: true, ...options }),
   size: [640, 480],
   scene: 1,
+  poses: 0,
+  stirs: 0,
   lights: 1,
   camera: [1, 0, 0, 0, 0, 1],
   sky: [],
@@ -50,6 +52,7 @@ test('an image continues the run it is the same view of, and starts over for wha
   assert.equal(restartReason(run, inputs({ pathTracingBounceLimit: 4 })), 'settings')
   assert.equal(restartReason(run, inputs({}, { size: [641, 480] })), 'size')
   assert.equal(restartReason(run, inputs({}, { scene: 2 })), 'scene')
+  assert.equal(restartReason(run, inputs({}, { poses: 1 })), 'poses')
   assert.equal(restartReason(run, inputs({}, { lights: 2 })), 'lights')
   assert.equal(restartReason(run, inputs({}, { sky: [1, 1, 1, 1] })), 'sky')
   assert.equal(restartReason(run, inputs({}, { air: 2 })), 'sky')

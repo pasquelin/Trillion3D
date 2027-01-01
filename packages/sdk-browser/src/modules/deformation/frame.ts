@@ -190,6 +190,7 @@ function updateRecords(r: Records, frame: number | undefined) {
     r.reach[i] = writeRecord(r, i, entry)
     // This frame's flag, which `writeRecord` just set.
     changed ||= r.moving[i] === 1
+    if (r.dirty[i] || !r.marks[i]) r.marks[i] = ++r.marked
   }
   clearKnown(r)
   r.knownFor = -1
@@ -326,6 +327,10 @@ function recordReads(r: Records) {
     },
     get dirty() {
       return r.dirty
+    },
+    /** Each record's mark (`Records.marks`). */
+    get marks() {
+      return r.marks
     },
   }
 }

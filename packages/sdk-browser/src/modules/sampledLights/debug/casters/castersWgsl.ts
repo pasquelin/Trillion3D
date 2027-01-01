@@ -107,7 +107,7 @@ fn ${CASTERS_ENTRY}(@builtin(global_invocation_id) id:vec3u){
       skyLightReadWgsl(CASTERS_SKY),
       SKY_READ_WGSL,
       visualizeTonemapReadWgsl(B.tone),
-      sceneTraceWgsl(CASTERS_SCENE.group, CASTERS_SCENE.first),
+      sceneTraceWgsl(CASTERS_SCENE.group, CASTERS_SCENE.first, programs),
       sceneMaskWgsl(CASTERS_SCENE.group, CASTERS_SCENE.first, programs),
     ],
   )

@@ -32,6 +32,7 @@ import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNo
 import {
   noticeCutFailed,
   noticeMissingVertices,
+  noticeDeformedTreeRefused,
   noticeUnknownJoints,
 } from '../../diagnostic/world/worldNotices.ts'
 
@@ -346,6 +347,8 @@ function resourceOf(state: CutsState, content: Content, fresh: boolean, mesh: Me
       joints = drawn.deformation?.skinJoints
     if (notices && unknownJoints && joints !== undefined)
       noticeUnknownJoints(notices, mesh, joints, unknownJoints)
+    if (notices && runtime.deformedTreeRefused)
+      noticeDeformedTreeRefused(notices, mesh, runtime.deformedTreeRefused)
     return runtime
   }
   const order = widenCutOrder({ view: state.view }, mesh)

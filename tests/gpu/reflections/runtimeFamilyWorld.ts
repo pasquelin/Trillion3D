@@ -4,7 +4,6 @@
 // that its colour sends back (`runtimeFamilyLight.ts`).
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { BufferAttribute } from '../../../packages/sdk-core/src/world/buffer/attribute.ts'
-import { animation } from '../../../packages/sdk-core/src/world/animation/engine.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -13,6 +12,7 @@ import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
+import { boundSkeleton } from '../rays/deformedPost.ts'
 import type { FamilyCase, Rgb, Shape } from './runtimeFamilyCases.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
@@ -93,7 +93,8 @@ function shapeMesh(s: Shape) {
   return mesh
 }
 
-/** The world of case `c` on `canvas`; `moved()` carries the moving shapes to where their moves end. */
+/** The world of case `c` on `canvas`, its shapes' meshes in the case's order; `moved()` carries the moving shapes to where their
+ *  moves end. */
 export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
   const world = createWorld(canvas, { quality: PROOF_QUALITY })
   // The shapes are made at run time: no compiler gave them a distance field, so each is built one.
@@ -113,7 +114,7 @@ export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
     const bones = [object.group(), object.group()]
     for (const bone of bones) bone.position.set(...s.centre)
     for (const bone of bones) world.scene.add(bone)
-    meshes[k].skeleton = animation.skeleton(bones)
+    meshes[k].skeleton = boundSkeleton(meshes[k], bones)
     uppers.set(k, bones[1])
   })
   world.scene.add(floor)
@@ -132,5 +133,5 @@ export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
           s.centre[2] + s.move[2],
         )
     })
-  return { world, moved }
+  return { world, moved, meshes }
 }

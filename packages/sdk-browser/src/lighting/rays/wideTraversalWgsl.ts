@@ -31,6 +31,8 @@ type WideTraversal = {
   name: string
   /** Where the ray starts, an expression: what lies before it is not walked (`rayBoxFrom`). None, from its origin. */
   from?: string
+  /** Whether a ray may have no end (1e30 metres): one more than its limit is then that limit, so the nearest child is sought past twice as far. */
+  endless?: boolean
   /** Parameters after `limit`, with their leading comma. */
   params: string
   returns: string
@@ -103,7 +105,7 @@ fn ${t.name}(origin:vec3f,direction:vec3f,limit:f32${t.params})->${t.returns}{
    depth--;node=stack[depth];continue;
   }${hook(t.open, 2)}
   var nearest=0u;
-  var nearestSpan=best.distance+1.0;
+  var nearestSpan=${t.endless ? '2.0*' : ''}best.distance+1.0;
   for(var slot=0u;slot<${t.children};slot++){${hook(t.stop, 3)}
    let child=${t.child};
    if(!child.present){continue;}

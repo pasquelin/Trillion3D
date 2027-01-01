@@ -115,7 +115,7 @@ fn ${HARDWARE_TRACE_ENTRY}(@builtin(workgroup_id) groupId:vec3u,@builtin(local_i
 }`,
     [
       EYE_RAY_HIT_WGSL,
-      sceneTraceWgsl(HARDWARE_TRACE_SCENE.group, HARDWARE_TRACE_SCENE.first),
+      sceneTraceWgsl(HARDWARE_TRACE_SCENE.group, HARDWARE_TRACE_SCENE.first, programs),
       sceneMaskWgsl(HARDWARE_TRACE_SCENE.group, HARDWARE_TRACE_SCENE.first, programs),
     ],
   )

@@ -28,9 +28,9 @@ export const fogTracedWgsl = (programs: SceneMaskPrograms) =>
     `FOG_TRACED_WGSL(${sceneMaskKey(programs)})`,
     [
       FOG_HIDDEN_WGSL,
-      sceneTraceWgsl(FOG_TRACED_SCENE.group, FOG_TRACED_SCENE.first),
+      sceneTraceWgsl(FOG_TRACED_SCENE.group, FOG_TRACED_SCENE.first, programs),
       sceneMaskWgsl(FOG_TRACED_SCENE.group, FOG_TRACED_SCENE.first, programs),
-      sceneOccludedWgsl(FOG_TRACED_SCENE.group, FOG_TRACED_SCENE.first),
+      sceneOccludedWgsl(FOG_TRACED_SCENE.group, FOG_TRACED_SCENE.first, programs),
     ],
     `
 /** Whether the whole cell, a sphere of radius around point, lies outside the reach of the local light: past its range, or outside its spot's cone. */

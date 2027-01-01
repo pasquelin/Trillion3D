@@ -67,7 +67,7 @@ export const PT_TRACE_BOUNCE_WGSL = (
       ...(clouds ? [PT_CLOUD_MARCH_WGSL] : []),
       pixelToNdc,
       unprojectPoint,
-      sceneHitCornersWgsl(scene),
+      sceneHitCornersWgsl(scene, { posed: programs.posed, endless: true }),
       sceneMaskWgsl(scene.group, scene.first, programs),
     ],
     `@group(${scene.group}) @binding(${scene.first + PT_TRACE_STAGE_BINDINGS.placements}) var<storage,read> ptPlacements:array<u32>;

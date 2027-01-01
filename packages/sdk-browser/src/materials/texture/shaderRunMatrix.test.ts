@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from './shaderRun.fixture.ts'
-import { Mat } from './shaderRunMatrix.fixture.ts'
+import { Mat, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
 
 test('a 4×4 matrix times a 4×4 matrix is their product, the right one applied first', () => {
   const { f } = shaderRun<{ f: (a: Mat, b: Mat, v: number[]) => number[] }>(
@@ -86,4 +86,46 @@ fn f()->array<vec4f,4>{var s:S;return array<vec4f,4>(vec4f(s.a[1],s.b[2]),vec4f(
     [0, 0, 0, 1],
     [0, 0, 0, 0],
   ])
+})
+
+// A joint of a palette is a `mat3x4f`, the three rows of its affine matrix as columns: a point (w 1) times it is the point it carries
+// (`skinBlendWgsl.ts`, #1867). The runner knew no matrix of four rows but the 4×4, and threw on its constructor.
+test('a row vector times a mat3x4f is the vector against each of its three columns, and the matrix times a vector of three is its four rows', () => {
+  const { carry, column } = shaderRun<{
+    carry: (v: number[]) => number[]
+    column: (v: number[]) => number[]
+  }>(
+    `fn joint()->mat3x4f{return mat3x4f(1.0,0.0,0.0,3.0,0.0,1.0,0.0,-2.0,0.0,0.0,1.0,0.5);}
+fn carry(v:vec4f)->vec3f{return v*joint();}
+fn column(v:vec3f)->vec4f{return joint()*v;}`,
+    ['carry', 'column'],
+    {},
+  )
+  assert.deepEqual(carry([1, 2, 3, 1]), [4, 0, 3.5], 'a point moved by the translation')
+  assert.deepEqual(carry([1, 2, 3, 0]), [1, 2, 3], 'a direction not')
+  assert.deepEqual(column([1, 0, 0]), [1, 0, 0, 3])
+})
+
+// A matrix of three rows times one of two or three columns carries each of its columns (`worldsLinear(w)*mat2x3f(…)`, the edges a hit
+// is shaded by, #1867). The runner knew a matrix of three rows times a vector alone, and gave none.
+test('a mat3x3f times a mat2x3f is each column of the right one carried by the left one', () => {
+  const { edges } = shaderRun<{ edges: () => number[][] }>(
+    `fn edges()->array<vec3f,2>{let m=mat3x3f(0.0,1.0,0.0,-1.0,0.0,0.0,0.0,0.0,1.0)*mat2x3f(1.0,0.0,0.0,0.0,0.0,2.0);return array<vec3f,2>(m[0],m[1]);}`,
+    ['edges'],
+    {},
+  )
+  assert.deepEqual(edges(), [
+    [0, 1, 0],
+    [0, 0, 2],
+  ])
+})
+
+// A product of two matrices of three rows asks the left one for three columns, one a row of the right one (#1867). The runner carried
+// each column of the right one by a left one of two columns, the third row read as none, and answered a matrix where WGSL has no
+// product. Mutant, red: the left one's columns not asked.
+test('a matrix of two columns times one of three rows is no product', () => {
+  const twoColumns = Mat3.of([1, 0, 0, 0, 1, 0], 2),
+    square = Mat3.of([1, 0, 0, 0, 1, 0, 0, 0, 1], 3)
+  assert.equal(matrixProduct(twoColumns, square), undefined)
+  assert.deepEqual(matrixProduct(square, twoColumns), twoColumns)
 })

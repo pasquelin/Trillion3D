@@ -66,7 +66,7 @@ export const tracedHitLightWgsl = (
     [
       BOUNCE_CM_WGSL,
       tracedImprintLightWgsl(imprints, light),
-      sceneTraceWgsl(scene.group, scene.first),
+      sceneTraceWgsl(scene.group, scene.first, programs),
       sceneMaskWgsl(scene.group, scene.first, programs),
     ],
     `fn tracedHitLight(hit:StHit,origin:vec3f,d:vec3f,side:f32,depthBias:f32,nearest:f32,coord:vec2u)->vec3f{

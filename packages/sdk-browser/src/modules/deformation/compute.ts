@@ -18,6 +18,7 @@ import { heldGroup } from '../../gpu/bind/bindIdentity.ts'
 import { deformationStages } from './stages.ts'
 import type { SessionDeformation } from './session.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import { createTracedMeshes } from './tracedMeshes.ts'
 
 /** The stage's image records, one per dispatch at its own aligned offset (`slot`): the image
  *  number, then the rows that dispatch deforms — its padding groups leave past them. Slot 0 is the
@@ -262,6 +263,7 @@ export async function createDeformationCompute(device: GPUDevice) {
     await deformationStages(device)
   const banks = animationBankPass(device, bankLayout, bankPipeline)
   const dispatches = deformationDispatches(device, layout, [pipeline, listedPipeline])
+  const traced = createTracedMeshes(device)
   /** The animation banks' tracks posed and the float-pool blocks deformed: once an image, before
    *  the cut. */
   const encode = (
@@ -296,14 +298,17 @@ export async function createDeformationCompute(device: GPUDevice) {
     /** The shadow casters a decode of theirs listed, deformed (`deformationDispatches`). */
     encodeCasters: dispatches.casters,
     encodeEntries,
-    /** The bytes its buffers hold — the image records and the bank pass's —, which its retire
+    /** The pass that poses the meshes the rays meet (`tracedMeshes.ts`). */
+    traced,
+    /** The bytes its buffers hold — the image records, the bank pass's and the traced meshes' jobs —, which its retire
      *  declares (`retireDisposable`, `rest.ts`). */
     get bytes() {
-      return dispatches.image.buffer.size + banks.bytes
+      return dispatches.image.buffer.size + banks.bytes + traced.bytes
     },
     dispose() {
       dispatches.image.buffer.destroy()
       banks.dispose()
+      traced.dispose()
     },
   }
 }

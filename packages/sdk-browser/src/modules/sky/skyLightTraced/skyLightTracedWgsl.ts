@@ -327,7 +327,7 @@ export const skyTraceProgram = (programs: SceneMaskPrograms = NO_SCENE_MASKS, ha
     REFLECTION_CONSTANTS_WGSL,
     reflectionBindingsWgsl(REFLECTION_GROUP),
     reflectionLightViewWgsl(REFLECTION_GROUP),
-    sceneTraceWgsl(SKY_TRACE_SCENE.group, SKY_TRACE_SCENE.first),
+    sceneTraceWgsl(SKY_TRACE_SCENE.group, SKY_TRACE_SCENE.first, programs),
     sceneMaskWgsl(SKY_TRACE_SCENE.group, SKY_TRACE_SCENE.first, programs),
     ...(hairVoxel ? [hairVoxelBlock()] : []),
   ])

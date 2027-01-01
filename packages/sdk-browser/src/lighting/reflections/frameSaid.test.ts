@@ -23,14 +23,19 @@ test('the hits cast a ray to a sun that shines, casts shadows and wears no light
   assert.equal(mirrorSunCasts({ store: createSceneLightStore(), lampsOn: true }), false, 'no sun')
 })
 
-// Mutants, each red: a move no list holds left unsaid — the shadow of what moves stays where it was for two images —; one said of an image that traces nothing, or where nothing moves.
+// Mutants, each red: a move no list holds left unsaid — the shadow of what moves stays where it was for two images —; a body that deforms in place left unsaid; one said of an image that traces nothing, or where nothing moves.
 test('an image where something moves and no list holds it says so: no history is kept, or the list’s kernels compile', () => {
-  const said = (posesMoving: boolean, traced: boolean, temporal: boolean) => {
+  const said = (posesMoving: boolean, traced: boolean, temporal: boolean, posesAt?: number) => {
     const gpuSelection = { posesMoving, cutTables: () => undefined }
     const frame: { moversListed?: boolean; moversUnlisted?: boolean } = {}
     const { device } = fakeDevice()
     listImageMovers(
-      { run: { gpuSelection } } as unknown as WebgpuPagesRuntime,
+      {
+        run: { gpuSelection, frame: 7 },
+        surfaceAtlas: {
+          lighting: { rays: { frame: 7, sceneTrace: { movingPoses: () => posesAt } } },
+        },
+      } as unknown as WebgpuPagesRuntime,
       { device, frame, traced: { inputs: {} } },
       traced,
       temporal,
@@ -41,4 +46,7 @@ test('an image where something moves and no list holds it says so: no history is
   assert.deepEqual(said(true, true, true), [false, true], 'a list not ready')
   assert.deepEqual(said(false, true, true), [false, false], 'nothing moves')
   assert.deepEqual(said(true, false, true), [false, false], 'no trace')
+  assert.deepEqual(said(false, true, false, 40), [false, true], 'a body deforms in place')
+  assert.deepEqual(said(false, true, true, 40), [false, true], 'it does, a list not ready')
+  assert.deepEqual(said(false, false, true, 40), [false, false], 'it does, no trace')
 })
