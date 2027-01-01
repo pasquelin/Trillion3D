@@ -82,3 +82,28 @@ test('after a compaction, a view still to be told is told that every posed place
   image([0, 1], views[1], 1)
   assert.equal(writer.moving(), false, 'once')
 })
+
+// Third review of #1879: the placements with no pose left were dropped from what a view waits for, those lost in the very image too. Red before: told still.
+test('after a compaction, a view that waited for a lost pose is told that every placement moved, and so is a pose lost in that image', () => {
+  const moved = (words: Uint32Array, count: number) =>
+    Array.from({ length: count }, (_, rank) => words[rank] >= POSE_MOVED)
+  const { poses, roots, words, image } = crowd(3)
+  const views = [{}, {}]
+  for (const view of views) image(undefined, view, 0)
+  image([0, 1], views[0], 0)
+  for (const list of [poses, roots] as unknown[][]) list.splice(0, 1)
+  image([0], views[1], 1)
+  assert.deepEqual(moved(words(), 2), [true, true], 'the one at rest, now a rank below')
+  image([0], views[1], 1)
+  assert.deepEqual(moved(words(), 2), [false, false], 'once')
+  const other = crowd(3)
+  for (const view of views) other.image(undefined, view, 0)
+  other.poses[0].x = 5
+  other.image(undefined, views[0], 0)
+  other.image([0, 1], views[1], 1)
+  assert.deepEqual(
+    moved(other.words(), 3),
+    [true, true, true],
+    'lost in the image of the compaction',
+  )
+})

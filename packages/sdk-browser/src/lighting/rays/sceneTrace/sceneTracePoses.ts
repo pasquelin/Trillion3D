@@ -1,4 +1,3 @@
-import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { PALETTE_FLOATS } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { UNBOUNDED_EXTENT } from '../../../geometry/dag/placement/rootReach.ts'
 import { writeRanges, type RangeTarget } from '../../../geometry/dag/runWrites.ts'
@@ -8,6 +7,7 @@ import {
   growPoses,
   listBlocks,
   newHeld,
+  renumberMoved,
   POSE_BLOCK,
   sendIndex,
   type PosesHeld,
@@ -100,23 +100,6 @@ function noteMoved(held: PosesHeld, rank: number, reach: number) {
   for (const { moved } of held.views) moved.set(rank, Math.max(moved.get(rank) ?? 0, far))
 }
 
-/** What views still to be told waited for, by ranks that a compaction gave to other placements, made anew once the image's poses are laid: every posed placement
- *  moved, as far as any had reached. Which one a rank named is no longer known. */
-function renumberMoved({ views, kept }: PosesHeld) {
-  const waiting = views.filter(({ moved }) => moved.size)
-  if (!waiting.length) return undefined
-  let far = 0
-  for (const { reach } of kept.values()) far = Math.max(far, reach)
-  for (const { moved } of waiting) for (const reach of moved.values()) far = Math.max(far, reach)
-  far = Math.min(far, UNBOUNDED_EXTENT)
-  return () => {
-    for (const { moved } of waiting) {
-      moved.clear()
-      for (const [rank, { reach }] of kept) moved.set(rank, clamp(reach, far, UNBOUNDED_EXTENT))
-    }
-  }
-}
-
 /** What the poses held for `view` to be told, none at its first image; the views let go are forgotten. */
 function movedFor({ views }: PosesHeld, view: object) {
   let found: Map<number, number> | undefined
@@ -199,7 +182,7 @@ function layPoses(
     throw new Error(
       `scene trace poses: ${roots.length} placements past the room for ${held.placements}`,
     )
-  const renumber = epoch === held.epoch ? undefined : renumberMoved(held)
+  const renumber = epoch === held.epoch ? undefined : renumberMoved(held, roots.length)
   held.epoch = epoch
   // Only the placements that may have a pose are read: the words of those named last are taken back first.
   for (const rank of held.ranks) held.index[rank] = 0
