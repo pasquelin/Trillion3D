@@ -6,12 +6,14 @@ import {
   viewDistanceFactor,
 } from '../../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
+import { viewKey } from '../../../frame/backend/state/viewKey.ts'
 import { cacheRootsOf } from '../../surfaceAtlas/placements.ts'
 import { traceViewOf } from '../../surfaceAtlas/lighting/params.ts'
 import type { MaskHold } from './sceneMaskHold.ts'
 import { sceneMaskNone } from './sceneMaskNone.ts'
 import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from './sceneMaskWords.ts'
 import { admittedPoses, posedRanks } from './imagePoses.ts'
+import { rigidAlone } from './refusedTrees.ts'
 import { ensureSceneTrace, type SceneTrace } from './sceneTraceResources.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
 import { sceneCopiesOf } from './sceneCopies.ts'
@@ -70,6 +72,23 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
     pass,
   })
 
+/** What the any-hit test of `sceneTrace` reads, named for `rt`'s image: the stand-ins until the atlas and the sampler are named. */
+function nameMaskReads(sceneTrace: SceneTrace, rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { textures, mapsSampler } = rt.vis
+  const reads = sceneTrace.maskReads
+  if (textures && mapsSampler) {
+    const table = rt.vis.materialTable.viewFor(device),
+      frame = rt.vis.graphFrame.bufferOn(device)
+    if (
+      reads.color !== textures.color ||
+      reads.sampler !== mapsSampler ||
+      reads.table !== table ||
+      reads.frame !== frame
+    )
+      sceneTrace.maskReads = { color: textures.color, sampler: mapsSampler, table, frame }
+  } else if (reads !== sceneMaskNone(device)) sceneTrace.maskReads = sceneMaskNone(device)
+}
+
 /**
  * THE SCENE TRACE `held` BROUGHT UP TO AN IMAGE: made once for its size and file (`ensureSceneTrace`; `why` says what the device's
  * budget refused), its any-hit test reading the atlas, the surfaces' records and the graph frame the rasters read and cutting by the
@@ -77,7 +96,8 @@ export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
  * of placements brought level with the cut's roots — their copy words with them once this session draws copies of models' instances
  * (`WebgpuVisState.drawsCopies`, `sceneCopies.ts`): a session that draws none holds none, whatever another holds —, the poses of its
  * deformed placements written where a run-time tree of the scene deforms (`sceneTracePoses.ts`, as many as the device's budget leaves room for (`admittedPoses`), their waves as last where `holdWaves`, the palettes of those that play a bank's
- * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. What the surface atlas's lighting
+ * track copied by `copyPoses` before the rays) — and its parameters written for the image's `eye`. Where the memory budget refuses
+ * it, it is made without the meshes that deform (`refusedTrees.ts`). What the surface atlas's lighting
  * casts its rays through, and the path tracer through one of its own (`../../../modules/pathTracing/ownRays.ts`).
  */
 export function imageSceneTrace(
@@ -88,7 +108,7 @@ export function imageSceneTrace(
   maskHold: MaskHold,
   eye: SceneTraceEye,
   holdWaves = false,
-) {
+): ReturnType<typeof ensureSceneTrace> {
   const selection = rt.run.gpuSelection
   const roots = rt.layout.selectionRoots
   // Asked whatever the hold, so that the pass that poses the meshes compiles beside the rays' programs; met at rest until those name the poses.
@@ -105,20 +125,12 @@ export function imageSceneTrace(
     poses?.room ?? 0,
   )
   const { sceneTrace } = made
-  if (!sceneTrace) return made
+  if (!sceneTrace) {
+    const rigid = made.short && rigidAlone(rt)
+    return rigid ? imageSceneTrace(undefined, rt, device, rigid, maskHold, eye, holdWaves) : made
+  }
+  nameMaskReads(sceneTrace, rt, device)
   const { textures, mapsSampler } = rt.vis
-  const reads = sceneTrace.maskReads
-  if (textures && mapsSampler) {
-    const table = rt.vis.materialTable.viewFor(device),
-      frame = rt.vis.graphFrame.bufferOn(device)
-    if (
-      reads.color !== textures.color ||
-      reads.sampler !== mapsSampler ||
-      reads.table !== table ||
-      reads.frame !== frame
-    )
-      sceneTrace.maskReads = { color: textures.color, sampler: mapsSampler, table, frame }
-  } else if (reads !== sceneMaskNone(device)) sceneTrace.maskReads = sceneMaskNone(device)
   sceneTrace.syncPlacements(
     roots,
     selection,
@@ -129,7 +141,14 @@ export function imageSceneTrace(
     rt.layout.ranksEpoch,
   )
   // A trace that held poses an image before holds none once no placement has one: its words taken back.
-  sceneTrace.writePoses(roots, poses?.ranks ?? NO_RANKS, poses?.source ?? NO_POSES, holdWaves)
+  sceneTrace.writePoses(
+    roots,
+    poses?.ranks ?? NO_RANKS,
+    poses?.source ?? NO_POSES,
+    holdWaves,
+    viewKey(rt.gpu),
+    rt.layout.ranksEpoch,
+  )
   sceneTrace.writeParams(
     traceViewOf(eye.settings, eye.eye, eye.direction, eye.treeRoot, {
       scale: viewDistanceFactor(rt),

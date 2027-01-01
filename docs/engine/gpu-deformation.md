@@ -103,7 +103,8 @@ A pose that moved marks its placement moved for the culling, even where its worl
 surface atlas's probes leave a mesh animated in place out as they do one that travels. The movers' list
 (`lighting/movers/`) holds it too where the rays are cast through the triangles, its box before grown
 by the reach the placement's mark held at the last image, or holds now where that is more, so that
-the reflections start their history over near it. A placement that loses its pose is marked for one image. Waves alone mark nothing. The listing reads the
+the reflections start their history over near it. A placement that loses its pose is marked for one image. Each
+view is told what moved since its own last image, whichever view drew the pose first. Waves alone mark nothing. The listing reads the
 scene trace's table for it, one more buffer it binds; where no pose moved, its own parameters stand in,
 and no word of them is read as a pose.
 
@@ -115,6 +116,8 @@ Its limits, each said by a diagnostic where it leaves something out:
 - the deformations of all the meshes share the table of the rays: those past seven eighths of
   what the rest of the table leaves of a binding, or whose nodes and triangles pass what
   the scene's geometry leaves of its own, are left out of the rays whole (`traced-deformations-room`),
-  as a mesh past its own budget is, until there is more room;
+  as a mesh past its own budget is, until there is more room. Where the memory budget refuses the trace
+  of the rays, every deformed mesh is left out together (`lighting/rays/sceneTrace/refusedTrees.ts`), until it has room for them all:
+  the scene keeps its rays;
 - the path tracer holds the waves' phase while the view stands still, so that its samples converge: the
   water it shows does not move until the view does. Any other setting of the water is taken at once.

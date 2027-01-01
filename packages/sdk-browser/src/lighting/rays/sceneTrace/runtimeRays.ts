@@ -12,8 +12,9 @@ import { CAUSE } from '../../../diagnostic/why/names.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { createPlacedTrees, placesTree, type TracedRoot } from './runtimeTrees.ts'
 import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
+import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
-import { sceneTraceWords } from './sceneTraceResources.ts'
+import { sceneTraceWords, tracesOf } from './sceneTraceResources.ts'
 
 /**
  * THE SCENE THE RAYS ARE CAST THROUGH, with the meshes a world cut at run time in it: the structure the compiler wrote
@@ -21,7 +22,8 @@ import { sceneTraceWords } from './sceneTraceResources.ts'
  * places (`ClusterRoot.rayTracing`, built where the mesh is cut), each flagged as the material of the first root that places it
  * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent — a frosted surface not, `castsFrosted`). The same object while the primitives are the same, so that a scene trace made
  * for it is kept (`ensureSceneTrace`). The trees that deform bring words of their own to the trace's one table (`RayTracing.deformations`):
- * where they, or the triangles they bring, would not bind on the device, those past the room are left out and said (`sceneWithin`), never the rays of the scene.
+ * where they, or the triangles they bring, would not bind on the device, those past the room are left out and said (`sceneWithin`), never the rays of the scene; where the memory
+ * budget refuses a trace of them, they are left out together (`rigidAlone`, `refusedTrees.ts`).
  */
 
 /** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them; and what its
@@ -37,6 +39,9 @@ interface Held {
   /** The trees left out for want of room in the table, and the words their choice left the deformations. */
   readonly leftOut: ReadonlySet<object> | undefined
   readonly room: number
+  /** Where the memory budget left every tree that deforms out (`rigidAlone`), the bytes a trace must find free to hold them, and those of the
+   *  trace without them. */
+  readonly refused?: { readonly theirs: number; readonly rigid: number }
   /** What reads the trees of the cut's roots, those that may read otherwise alone. */
   readonly treesOf: ReturnType<typeof createPlacedTrees>
   roots: readonly unknown[]
@@ -45,7 +50,8 @@ interface Held {
   left: number
   surfaces: number
 }
-const held = new WeakMap<object, Held>()
+/** The scene of the rays of each cut, by its layout: written here and where the memory budget refuses it (`refusedTrees.ts`). */
+export const scenesHeld = new WeakMap<object, Held>()
 
 type Layout = Pick<WebgpuPagesRuntime, 'layout'>['layout']
 
@@ -152,7 +158,7 @@ function sameTrees(held: Held['trees'], trees: readonly RuntimeTree[]) {
 }
 
 /** What the scene of the rays is read from, and the device its table must bind on, where it is known. */
-type SceneOfRays = Pick<WebgpuPagesRuntime, 'context' | 'layout'> &
+export type SceneOfRays = Pick<WebgpuPagesRuntime, 'context' | 'layout'> &
   Partial<Pick<WebgpuPagesRuntime, 'gpu' | 'run' | 'vis' | 'diag'>>
 
 /** The part the deformations take at most of what a binding leaves them past the rest of the table: what is left is the poses' (`imagePoses.ts`). */
@@ -169,8 +175,14 @@ function deformationRoom({ gpu, layout, run, vis }: SceneOfRays, made: RayTracin
 }
 
 /** Whether the choice of the trees of `before` still holds: its deformations fit where the table grew, and those left out have no more room than
- *  they were refused. A scene that deforms nothing asks nothing. */
-function choiceHolds(rt: SceneOfRays, { made, leftOut, room }: Held) {
+ *  they were refused, in the table as in the memory budget. A scene that deforms nothing asks nothing. */
+function choiceHolds(rt: SceneOfRays, { made, leftOut, room, refused }: Held) {
+  if (refused) {
+    const traces = tracesOf(made),
+      free = ledgerRoom(rt.gpu?.device)
+    // Where none stands, the rest was refused too, or let go: the whole is asked.
+    return free < (traces ? traces * refused.theirs : refused.theirs + refused.rigid)
+  }
   const words = made?.deformations?.length ?? 0
   if (!words && !leftOut) return true
   const now = deformationRoom(rt, made)
@@ -190,6 +202,18 @@ function geometryRoom(
   return { room, fits: taken <= room }
 }
 
+/** Says that the rays meet `kept` alone of `trees`. */
+export const sayLeftOut = (
+  { diag }: SceneOfRays,
+  kept: readonly RuntimeTree[],
+  trees: readonly RuntimeTree[],
+) =>
+  diag?.engineDiagnostic(
+    'traced-deformations-room',
+    'The deformed meshes pass the room of the buffers of the rays: the last ones are left out of the rays',
+    { kept: kept.length, asked: trees.length },
+  )
+
 /** `file` with `trees`, those that deform and pass the room of the table or of the geometry left out (`treesWithin`), and said. */
 function sceneWithin(rt: SceneOfRays, file: RayTracing | undefined, trees: readonly RuntimeTree[]) {
   const whole = withRuntimeTrees(file, trees),
@@ -199,11 +223,7 @@ function sceneWithin(rt: SceneOfRays, file: RayTracing | undefined, trees: reado
   if (whole.deformations.length <= room && geometry.fits) return { made: whole, room }
   const records = whole.records.length / RAY_TRACING_RECORD_WORDS,
     kept = treesWithin(trees, room - records, geometry.room)
-  rt.diag?.engineDiagnostic(
-    'traced-deformations-room',
-    'The deformed meshes pass the room of the buffers of the rays: the last ones are left out of the rays',
-    { kept: kept.length, asked: trees.length },
-  )
+  sayLeftOut(rt, kept, trees)
   const made = withRuntimeTrees(file, kept),
     held = new Set(kept)
   const leftOut = new Set<object>(trees.filter((tree) => !held.has(tree)).map(({ tree }) => tree))
@@ -212,8 +232,11 @@ function sceneWithin(rt: SceneOfRays, file: RayTracing | undefined, trees: reado
   return { made, leftOut, room: byTable ? deformationRoom(rt, made) : Infinity }
 }
 
+/** The scene of the rays of the cut of `layout` as last asked: what an image reads past its first ask, so that it casts through one scene. */
+export const sceneHeldOf = (layout: Layout) => scenesHeld.get(layout)?.made
+
 /** The trees of the cut of `layout` the rays leave out, for want of room; none where they hold every one. */
-export const leftOutOf = (layout: Layout) => held.get(layout)?.leftOut
+export const leftOutOf = (layout: Layout) => scenesHeld.get(layout)?.leftOut
 
 /** The structure the rays of `rt` are cast through (see above): none for a scene with neither, and none while its file is not read, the
  *  run-time trees waiting for it, so that no trace is made to be thrown away when it lands. */
@@ -221,7 +244,7 @@ export function rayTracingOf(rt: SceneOfRays): RayTracing | undefined {
   const file = rt.context.rayTracing
   if (rt.context.rayTracingFile && !file) return undefined
   const { layout } = rt
-  const before = held.get(layout)
+  const before = scenesHeld.get(layout)
   const holds = !!before && before.file === file && choiceHolds(rt, before)
   if (holds && readAt(before, layout)) return before.made
   const treesOf = before?.treesOf ?? createPlacedTrees(),
@@ -243,6 +266,6 @@ export function rayTracingOf(rt: SceneOfRays): RayTracing | undefined {
     surfaces: 0,
   }
   noteRead(record, layout)
-  held.set(layout, record)
+  scenesHeld.set(layout, record)
   return made
 }
