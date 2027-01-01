@@ -1,3 +1,4 @@
+import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { PALETTE_FLOATS } from '../../../../../sdk-core/src/world/animation/engine.ts'
 import { UNBOUNDED_EXTENT } from '../../../geometry/dag/placement/rootReach.ts'
 import { writeRanges, type RangeTarget } from '../../../geometry/dag/runWrites.ts'
@@ -99,6 +100,23 @@ function noteMoved(held: PosesHeld, rank: number, reach: number) {
   for (const { moved } of held.views) moved.set(rank, Math.max(moved.get(rank) ?? 0, far))
 }
 
+/** What views still to be told waited for, by ranks that a compaction gave to other placements, made anew once the image's poses are laid: every posed placement
+ *  moved, as far as any had reached. Which one a rank named is no longer known. */
+function renumberMoved({ views, kept }: PosesHeld) {
+  const waiting = views.filter(({ moved }) => moved.size)
+  if (!waiting.length) return undefined
+  let far = 0
+  for (const { reach } of kept.values()) far = Math.max(far, reach)
+  for (const { moved } of waiting) for (const reach of moved.values()) far = Math.max(far, reach)
+  far = Math.min(far, UNBOUNDED_EXTENT)
+  return () => {
+    for (const { moved } of waiting) {
+      moved.clear()
+      for (const [rank, { reach }] of kept) moved.set(rank, clamp(reach, far, UNBOUNDED_EXTENT))
+    }
+  }
+}
+
 /** What the poses held for `view` to be told, none at its first image; the views let go are forgotten. */
 function movedFor({ views }: PosesHeld, view: object) {
   let found: Map<number, number> | undefined
@@ -175,8 +193,10 @@ function layPoses(
   roots: readonly PosedRoot[],
   ranks: readonly number[],
   source: PoseSource,
-  view: object,
+  { view, epoch }: { readonly view: object; readonly epoch: number },
 ) {
+  const renumber = epoch === held.epoch ? undefined : renumberMoved(held)
+  held.epoch = epoch
   // Only the placements that may have a pose are read: the words of those named last are taken back first.
   for (const rank of held.ranks) held.index[rank] = 0
   held.used = held.copied = held.blocked = 0
@@ -188,6 +208,7 @@ function layPoses(
     if (root) poseOf(held, rank, root, source)
   }
   forget(held)
+  renumber?.()
   return tellMoved(held, view, ranks)
 }
 
@@ -231,20 +252,22 @@ export function posesWriter(
     /** Whether a pose moved by more than its waves since the last image of the view written last (`POSE_MOVED` in the index). */
     moving: () => held.told,
     /** Writes the poses (the header); where `holdWaves`, a placement written before keeps the waves it had, at its place of this image,
-     *  until the water's settings change. `view` is the one the image is of: each is told what moved since its own last image. */
+     *  until the water's settings change. `view` is the one the image is of: each is told what moved since its own last image; `epoch` counts the
+     *  compactions of the ranks (the layout's `ranksEpoch`). */
     write(
       roots: readonly PosedRoot[],
       ranks: readonly number[],
       source: PoseSource,
       holdWaves = false,
       view: object = held,
+      epoch = 0,
     ) {
       held.holdWaves = holdWaves
       if (roots.length > placements)
         throw new Error(
           `scene trace poses: ${roots.length} placements past the room for ${placements}`,
         )
-      const named = layPoses(held, roots, ranks, source, view)
+      const named = layPoses(held, roots, ranks, source, { view, epoch })
       const { poses, blocks } = held
       const words = changedWords(held, named, 0),
         { placed } = words

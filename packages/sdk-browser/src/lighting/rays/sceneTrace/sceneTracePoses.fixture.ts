@@ -116,9 +116,9 @@ export function crowd(count: number, marked = false) {
     words: () => new Uint32Array((table as unknown as { data: Uint8Array }).data.slice().buffer),
     writer,
     /** An image of `view`, the only one by default. */
-    image(posed: readonly number[] = ranks, view?: object) {
+    image(posed: readonly number[] = ranks, view?: object, epoch?: number) {
       sent.bytes = reads.poses = 0
-      writer.write(roots, posed, source, false, view)
+      writer.write(roots, posed, source, false, view, epoch)
     },
   }
 }
