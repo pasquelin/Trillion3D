@@ -125,6 +125,8 @@ export function createWorldHeads(world: IndexedWorld) {
     ...landed,
     /** The catalogue name of `cell`'s head. */
     addressOf,
+    /** The cell of bundle `bundle`. */
+    cellOf: (bundle: number) => cellOf[bundle],
     /** The catalogue name of what holds bundle `bundle` in the page cache: its head's, or its own. */
     holderOf(bundle: number) {
       const { head } = entries[cellOf[bundle]],
