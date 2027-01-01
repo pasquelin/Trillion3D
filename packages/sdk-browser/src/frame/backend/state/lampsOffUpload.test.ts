@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { written } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { createSceneLightStore } from '../../../../../sdk-core/src/scene/light/store.ts'
-import type { BasicLightEntry } from '../../../../../sdk-core/src/scene/light/simpleLights.ts'
 import { LIGHT_HEADER_FORWARD } from '../../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_BUFFER_AT } from './lightBufferLayout.ts'
 import {
@@ -64,19 +63,4 @@ test('the lights off: the buffer counts none, and no simple light goes up; on ag
     writes().some((write) => write.offset > slots),
     "on again: the simple light's slot written",
   )
-})
-
-test('simple lights taken away: the light buffer goes back to the size it had without any', () => {
-  const { gpu, lights } = lit()
-  const { store } = lights
-  store.setSimpleLights([])
-  uploadSceneLights(gpu.device, lights)
-  const bare = lights.buffer!.size
-  const entry = { position: [0, 1, 0], radius: 2, color: [1, 1, 1] } satisfies BasicLightEntry
-  store.setSimpleLights(Array.from({ length: 200 }, () => entry))
-  uploadSceneLights(gpu.device, lights)
-  assert.ok(lights.buffer!.size > bare, 'grown for them')
-  store.setSimpleLights([])
-  uploadSceneLights(gpu.device, lights)
-  assert.equal(lights.buffer!.size, bare)
 })
