@@ -63,7 +63,7 @@ function runtime(said: Readonly<Record<string, unknown>>): WebgpuPagesRuntime {
     sceneFogSphere: { count: 1 },
     sceneCubeCapture: { count: 1 },
     sceneDensityVolumes: { count: 1 },
-    sparseVolumesFile: {},
+    sparseVolumesFile: { announced: () => true },
     hairStrandsFile: {},
     bakedLightVolumeFile: async () => undefined,
     ...said,

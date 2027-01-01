@@ -25,8 +25,7 @@ test('the volumes file is read once however often it is asked, and again once it
   const bytes = new Uint8Array([1, 2, 3, 4])
   const fetched = t.mock.method(globalThis, 'fetch', async () => new Response(bytes.slice()))
   const reader = sparseVolumesReader(
-    await manifestOf(bytes),
-    'https://cache.test/scene/',
+    { metadata: await manifestOf(bytes), base: 'https://cache.test/scene/' },
     undefined,
     unmetered,
   )
@@ -56,8 +55,7 @@ test('a read let go while it downloads is aborted, and the read asked after it i
     )
   })
   const reader = sparseVolumesReader(
-    await manifestOf(bytes),
-    'https://cache.test/scene/',
+    { metadata: await manifestOf(bytes), base: 'https://cache.test/scene/' },
     undefined,
     unmetered,
   )!
@@ -72,10 +70,69 @@ test('a read let go while it downloads is aborted, and the read asked after it i
   assert.equal(signals[1].aborted, false)
 })
 
-test('a cache whose manifest announces no volumes has no reader', async () => {
-  const manifest = {} as unknown as ClusterManifest
-  assert.equal(
-    sparseVolumesReader(manifest, 'https://cache.test/scene/', undefined, unmetered),
-    undefined,
-  )
+/** The manifest of a cache whose volumes file, of `bytes`, holds the volume node `node` cites. */
+async function citing(node: number, bytes: Uint8Array<ArrayBuffer>) {
+  const manifest = await manifestOf(bytes)
+  const volume = { node, uri: 'smoke.vdb', resolution: [1, 1, 1], mipLevels: 1, formats: [1, 0] }
+  const frames = [{ offset: 0, bytes: bytes.length, matrix: new Array(16).fill(0) }]
+  Object.assign(manifest, {
+    sparseVolumes: {
+      version: 1,
+      file: FILE,
+      bytes: bytes.length,
+      volumes: [{ ...volume, frames }],
+    },
+  })
+  return manifest
+}
+
+test('a cache that joins after the opening brings its volumes, and one that leaves takes them away', async (t) => {
+  const bytes = new Uint8Array([1, 2, 3, 4])
+  const fetched = t.mock.method(globalThis, 'fetch', async () => new Response(bytes.slice()))
+  const ground = { metadata: {} as ClusterManifest, base: 'https://cache.test/ground/' }
+  const smoke = { metadata: await citing(3, bytes), base: 'https://cache.test/smoke/' }
+  const fire = { metadata: await citing(5, bytes), base: 'https://cache.test/fire/' }
+  const reader = sparseVolumesReader(ground, undefined, unmetered)
+  assert.equal(reader.announced(), false, 'a scene that cites no volume has no file to read')
+  const opened = reader.revision()
+
+  reader.follow([ground, smoke])
+  assert.equal(reader.announced(), true)
+  assert.notEqual(reader.revision(), opened)
+  assert.equal(fetched.mock.callCount(), 0, 'following reads nothing')
+  assert.equal((await reader()).volumeOfNode(3)?.uri, 'smoke.vdb')
+  assert.equal(fetched.mock.callCount(), 1)
+
+  const joined = reader.revision()
+  reader.follow([ground, smoke])
+  assert.equal(reader.revision(), joined, 'the same caches change nothing')
+
+  reader.follow([ground, smoke, fire])
+  const both = await reader()
+  assert.ok(both.volumeOfNode(3) && both.volumeOfNode(5))
+  assert.equal(fetched.mock.callCount(), 2, 'the file held is not read again')
+
+  reader.follow([ground, fire])
+  assert.equal((await reader()).volumeOfNode(3), undefined)
+  reader.follow([ground])
+  assert.equal(reader.announced(), false)
+  assert.equal(fetched.mock.callCount(), 2)
+})
+
+test('two caches that cite a volume at one node: the first answers, or the one named', async (t) => {
+  const bytes = new Uint8Array([1, 2, 3, 4])
+  t.mock.method(globalThis, 'fetch', async () => new Response(bytes.slice()))
+  const smoke = { metadata: await citing(1, bytes), base: 'https://cache.test/smoke/' }
+  const fire = { metadata: await citing(1, bytes), base: 'https://cache.test/fire/' }
+  const reader = sparseVolumesReader(smoke, undefined, unmetered)
+  reader.follow([smoke, fire])
+  const both = await reader()
+  const [first, second] = both.volumes
+  assert.notEqual(first, second)
+  assert.equal(both.volumeOfNode(1), first)
+  assert.equal(both.volumeOfNode(1, smoke.base), first)
+  assert.equal(both.volumeOfNode(1, fire.base), second)
+  assert.equal(both.volumeOfNode(1, 'https://cache.test/gone/'), undefined)
+  reader.follow([fire])
+  assert.equal((await reader()).volumeOfNode(1), second, 'the first gone, the other answers')
 })

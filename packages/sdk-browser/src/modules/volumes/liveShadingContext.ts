@@ -41,6 +41,7 @@ import {
   playbackSeconds,
   bufferOf,
   dropIdleScene,
+  dropUploads,
   releaseViewVolumes,
   sceneOf,
   states,
@@ -118,14 +119,14 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   let found = states.get(viewKey(gpu))
   // Every image of every view ticks the keeping delay of a scene part no view holds any more, whichever way its last holder left.
   dropIdleScene(rt)
-  if (!drawnVolumes(rt)) {
+  const reader = rt.context.sparseVolumesFile
+  if (!drawnVolumes(rt) || !reader?.announced()) {
     // The scene's part is freed with the last view that held it, not by the first that turns the volumes off.
     releaseViewVolumes(gpu)
     return undefined
   }
-  const reader = rt.context.sparseVolumesFile
   const { device } = gpu
-  if (!reader || !device || !gpu.hdrTexture || !gpu.hdrView || !gpu.depthView || !rt.lights.buffer)
+  if (!device || !gpu.hdrTexture || !gpu.hdrView || !gpu.depthView || !rt.lights.buffer)
     return undefined
   // A device made again (lost, recreated) leaves nothing of the old one to reuse: the scene's part is made again, and the view's state, which names the old part, is destroyed at once with the old device and rebuilt on the new part.
   const scene = sceneOf(rt, device)
@@ -146,7 +147,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
   }
   states.set(viewKey(gpu), held)
   scene.holders.add(viewKey(gpu))
-  if (!scene.reading && !scene.failed) readSparse(rt, scene, reader)
+  if (scene.filesRead !== reader.revision()) readSparse(rt, scene, reader)
   return scene.sparse ? held : undefined
 }
 
@@ -158,15 +159,18 @@ function readSparse(
   scene: State['scene'],
   reader: NonNullable<WebgpuPagesRuntime['context']['sparseVolumesFile']>,
 ) {
-  scene.reading = reader()
+  const asked = (scene.filesRead = reader.revision())
+  const late = () => scene.closed || scene.filesRead !== asked
+  reader()
     .then((sparse) => {
-      if (scene.closed) return
+      if (late()) return
       scene.sparse = sparse
+      // A cache gone from the scene leaves no frame of its volumes on the GPU.
+      dropUploads(scene, (_, { entry }) => !sparse.volumes.includes(entry))
       rt.run.gate.resourcesChanged(CAUSE.volumeGrid)
     })
     .catch((error: unknown) => {
-      if (scene.closed) return
-      scene.failed = true
+      if (late()) return
       rt.diag.diagnosticFailure('sparse-volumes-load-failed', error)
     })
 }
@@ -360,7 +364,8 @@ function placedVolumes(c: HeldFrame, values: readonly ResolvedDensityVolume[]) {
   let count = 0
   for (let k = 0; k < values.length; k++) {
     const volume = values[k]
-    if (!volume.visible || !volume.graph || !sparse.volumeOfNode(volume.source)) continue
+    if (!volume.visible || !volume.graph || !sparse.volumeOfNode(volume.source, volume.cache))
+      continue
     if (sorts) distances[count] = distanceOf(volume, cam.eye)
     volumes[count++] = volume
   }

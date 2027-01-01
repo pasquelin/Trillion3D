@@ -21,6 +21,7 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { SparseVolumeEntry } from './file/sparseVolumeFile.ts'
 import type { SparseVolumes } from './file/sparseVolumeLoad.ts'
 import { beginFrame } from './liveShadingContext.ts'
+import { FOLLOWS_ONE } from './session.fixture.ts'
 import { turns } from '../../../../../tests/kit/turns.ts'
 import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
 
@@ -68,7 +69,7 @@ function volumesSession() {
     views: { main, active: main, persistent: [] },
     context: {
       sceneDensityVolumes: store,
-      sparseVolumesFile: Object.assign(async () => sparse, { forget() {} }),
+      sparseVolumesFile: Object.assign(async () => sparse, { forget() {}, ...FOLLOWS_ONE }),
     },
     lights: { store: { unlit: true }, buffer: {} },
     run: {

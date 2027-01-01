@@ -38,7 +38,7 @@ export const volumesUnderTransparents = (rt: WebgpuPagesRuntime) =>
 
 /**
  * Whether an image would draw the volumes with their code (`VOLUMES_SLOT.wanted`): the session
- * draws them (`volumesDrawn`) and holds a sparse volumes file to read them from
+ * draws them (`volumesDrawn`) and a cache of its scene holds a sparse volumes file to read them from
  * (`EngineContext.sparseVolumesFile`). A SUPERSET of what the code draws or
  * writes: at each of its points, the code makes no state, reads no file, encodes no pass and
  * publishes none of the camera's beer map, the shadows' buffer or the clocks a later pass reads,
@@ -46,4 +46,4 @@ export const volumesUnderTransparents = (rt: WebgpuPagesRuntime) =>
  * volume, its graph and the file's arrival are the code's to read.
  */
 export const volumesWanted = (rt: WebgpuPagesRuntime) =>
-  !!rt.context.sparseVolumesFile && volumesDrawn(rt)
+  !!rt.context.sparseVolumesFile?.announced() && volumesDrawn(rt)
