@@ -65,6 +65,7 @@ export function runtimeOf(
     viewport: () => undefined,
     options: () => ({ manifestUrl: '' }),
     drawing: () => true,
+    simpleLights: () => [],
     opened: () => {},
     frame: () => {},
     drawn: () => false,

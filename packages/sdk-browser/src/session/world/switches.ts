@@ -88,7 +88,8 @@ function applyHeld(
   if (held.renderScale !== given.renderScale) opened.setRenderScale(held.renderScale)
   if (held.maxFrameRate !== given.maxFrameRate) opened.setMaxFrameRate(held.maxFrameRate)
   if (held.drawing !== given.drawing) opened.setDrawing(held.drawing)
-  if (held.simpleLights.length) opened.setSimpleLights(held.simpleLights)
+  // An empty list too: the session's store took the one held as it opened (`declareLights`).
+  opened.setSimpleLights(held.simpleLights)
 }
 
 /** `base` with the accessors of `parts`, as written (`joined`): a getter stays a getter, so the

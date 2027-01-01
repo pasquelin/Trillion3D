@@ -7,8 +7,9 @@ volume; no shadow map, bounce or ray traced pass.
 
 `world.setSimpleLights(entries)` replaces the list, from the next image; it lasts until another is
 handed, across every session the world opens, and may be handed before the first. `[]` takes the
-lights away and gives back the store's and the light buffer's room. A world that hands none holds
-no byte for them. An entry out of its range throws `INVALID_SCENE_LIGHT`, and the list held stays.
+lights away; the session keeps the room of its longest list, so an effect that stops and starts
+again loses no lighting history, and gives it back as it closes. A world that hands none reserves
+none. An entry out of its range throws `INVALID_SCENE_LIGHT`, and the list held stays.
 
 ```js
 const world = createWorld('viewer', { controls: 'orbit' })

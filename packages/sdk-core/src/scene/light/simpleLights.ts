@@ -228,13 +228,13 @@ function emptyTable(lanes: Lanes) {
 }
 type SimpleTable = ReturnType<typeof emptyTable>
 
-/** Gives the table the room of `count` lights: none for none, otherwise it only grows (`capacity`). */
+/** Gives the table the room of `count` lights, which only grows (`capacity`). */
 function reserve(table: SimpleTable, count: number) {
   const floats = count * SCENE_LIGHT_FLOATS,
     { length } = table.packed
-  if (floats && floats <= length) return
+  if (floats <= length) return
   table.packed = new Float32Array(
-    floats && grownLength(length, Math.max(floats, MIN_SLOTS * SCENE_LIGHT_FLOATS)),
+    grownLength(length, Math.max(floats, MIN_SLOTS * SCENE_LIGHT_FLOATS)),
   )
   table.words = new Uint32Array(table.packed.buffer)
   const slots = table.packed.length / SCENE_LIGHT_FLOATS
@@ -280,7 +280,8 @@ const tableReaders = (table: SimpleTable) => ({
   /** The identity of light `slot` (`BasicLightEntry.lightId`), none for a light without one: what a view follows it by from one image to the next. */
   identityOf: (slot: number) => table.keys[slot],
   /** The room the buffer keeps for them: 0 until the host hands any, then the most it has handed
-   *  (rounded up) until the list is empty — so a program or a buffer keyed on it changes a few times, not at every image. */
+   *  (rounded up), never less, an empty list included — so a program, a buffer or a history keyed on it
+   *  changes a few times, not at every image nor each time an effect stops and starts again. */
   get capacity() {
     return table.packed.length / SCENE_LIGHT_FLOATS
   },

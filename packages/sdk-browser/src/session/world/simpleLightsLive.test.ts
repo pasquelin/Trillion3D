@@ -5,10 +5,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BasicLightEntry } from '../../../../sdk-core/src/scene/light/simpleLights.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import type { MeasuredWorld } from '../explorer.ts'
 import { sessionOptions } from './options.ts'
 import { worldSwitches } from './switches.ts'
 import { countingRuntime, recording } from './switches.fixture.ts'
+import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { Scene } from './scene.ts'
 
 const spark = (x = 0): BasicLightEntry => ({ position: [x, 1, 0], radius: 2, color: [4, 2, 1] })
 
@@ -53,7 +54,7 @@ test('a session opened later takes the list held, none once the lights are taken
   switches.setSimpleLights([spark()])
   assert.deepEqual(handedAtOpening(switches), [[[spark()]]], 'handed before any session')
   switches.setSimpleLights([])
-  assert.deepEqual(handedAtOpening(switches), [])
+  assert.deepEqual(handedAtOpening(switches), [[[]]], 'emptied while it opened: emptied there too')
 })
 
 test('an entry out of its range is refused at the call, and the list held stays', () => {
@@ -69,7 +70,6 @@ test('an entry out of its range is refused at the call, and the list held stays'
 test('a world that hands no list writes none and reserves nothing', () => {
   const { switches, written, counts } = openWorld()
   const store = createSceneLightStore()
-  assert.deepEqual(handedAtOpening(switches), [])
   switches.setSimpleLights([])
   assert.deepEqual(written, [])
   assert.equal(counts.invalidated, 0)
@@ -77,16 +77,35 @@ test('a world that hands no list writes none and reserves nothing', () => {
   assert.equal(store.simple.packed.byteLength, 0)
 })
 
-test('the lights taken away give back the memory the store held for them', () => {
+test('sparks that stop and start again keep the room the sampled lighting is sized by', () => {
   const store = createSceneLightStore()
-  const session = { setSimpleLights: store.setSimpleLights } as unknown as MeasuredWorld
-  const { runtime } = countingRuntime()
-  runtime.explorer = session
-  const switches = worldSwitches({}, () => runtime, { last: null })
-  switches.setSimpleLights(Array.from({ length: 100 }, (_, i) => spark(i)))
-  assert.ok(store.simple.capacity >= 100)
-  switches.setSimpleLights([])
-  assert.equal(store.simple.count, 0)
-  assert.equal(store.simple.capacity, 0)
-  assert.equal(store.simple.packed.byteLength, 0)
+  const sparks = Array.from({ length: 100 }, (_, i) => spark(i))
+  store.setSimpleLights(sparks)
+  const { capacity } = store.simple
+  assert.ok(capacity >= 100)
+  store.setSimpleLights([])
+  assert.equal(store.simple.count, 0, 'none lights')
+  assert.equal(store.simple.capacity, capacity)
+  store.setSimpleLights(sparks)
+  assert.equal(store.simple.capacity, capacity)
+})
+
+test('a session opens with the list in its store, before its preparation', async () => {
+  const store = createSceneLightStore()
+  let opened = () => {}
+  const opening = new Promise<void>((resolve) => (opened = resolve))
+  const open: Open = async (_canvas, _options, source) => {
+    source!.lights!(store)
+    opened()
+    return sessionStandIn().session as never
+  }
+  const held = [spark()]
+  const runtime = runtimeOf(
+    ...([new Scene(), Promise.resolve(), assert.ifError, open] as const),
+    ...([undefined, undefined, { simpleLights: () => held }] as const),
+  )
+  runtime.ask()
+  await opening
+  assert.equal(store.simple.count, 1)
+  runtime.dispose()
 })

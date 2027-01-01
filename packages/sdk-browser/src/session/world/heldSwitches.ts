@@ -238,7 +238,7 @@ export const simpleLightsWriter = (
 ) => ({
   /** Lights the next images with `entries` (`BasicLightEntry`), lights no object of the scene holds
    *  — sparks, effects —, in place of the list before. The list lasts until another is handed; an
-   *  empty one takes the lights away and gives their memory back. The same list again changes nothing.
+   *  empty one takes the lights away, their room kept for the next list while the session is open. The same list again changes nothing.
    *  @throws EngineError `INVALID_SCENE_LIGHT` naming what an entry gives out of its range.
    *  @example world.setSimpleLights([{ position: [0, 1, 0], radius: 4, color: [4e4, 2e4, 5e3] }]) */
   setSimpleLights(entries: readonly BasicLightEntry[]) {
