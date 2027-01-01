@@ -195,6 +195,10 @@ function layPoses(
   source: PoseSource,
   { view, epoch }: { readonly view: object; readonly epoch: number },
 ) {
+  if (roots.length > held.placements)
+    throw new Error(
+      `scene trace poses: ${roots.length} placements past the room for ${held.placements}`,
+    )
   const renumber = epoch === held.epoch ? undefined : renumberMoved(held)
   held.epoch = epoch
   // Only the placements that may have a pose are read: the words of those named last are taken back first.
@@ -263,10 +267,6 @@ export function posesWriter(
       epoch = 0,
     ) {
       held.holdWaves = holdWaves
-      if (roots.length > placements)
-        throw new Error(
-          `scene trace poses: ${roots.length} placements past the room for ${placements}`,
-        )
       const named = layPoses(held, roots, ranks, source, { view, epoch })
       const { poses, blocks } = held
       const words = changedWords(held, named, 0),
