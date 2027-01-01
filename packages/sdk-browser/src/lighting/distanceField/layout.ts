@@ -49,6 +49,9 @@ export const OBJECT_FLAGS = {
 /** The bytes of a brick's voxels, and the voxels a brick adds to the texture along an axis. */
 export const BRICK_VOXELS = DISTANCE_FIELD_BRICK ** 3
 export const UNIQUE_BRICK = DISTANCE_FIELD_UNIQUE_BRICK
+/** The share of a voxel a mesh's surface is told off by, of the setting `share` (`meshFieldSurfaceBiasExpand`): never none, for the
+ *  record tells the mesh's voxel by it, and in its sign a mesh mostly two-sided. */
+export const surfaceShareOf = (share: number) => Math.max(share, 1e-12)
 export const BRICK = DISTANCE_FIELD_BRICK
 
 /** Three words of an unsigned vector, aligned on four. */
