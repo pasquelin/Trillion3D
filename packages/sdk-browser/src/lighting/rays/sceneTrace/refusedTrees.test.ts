@@ -69,14 +69,14 @@ function sessionOf(roots: ReturnType<typeof root>[], bytes: number, limit = 2 **
   return { rt, budget, said, ledger, tracerOf, meshes }
 }
 
-// #1867: the meshes that deform were left out one by one for a binding's room alone. A memory budget nearly full refused the whole trace: no ray in the scene.
+// #1867: the meshes that deform were left out for a binding's room alone. A memory budget nearly full refused the whole trace: no ray in the scene.
 // Red before: no trace, whatever the image.
-test('a memory budget nearly full leaves the last deformed meshes out, never the rays; they come back with the room', (t) => {
+test('a memory budget nearly full leaves the deformed meshes out together, never the rays; they come back with the room', (t) => {
   const roots = [root(1, deformed()), root(2, deformed()), root(3, tree), root(4, deformed())]
   const { budget, said, meshes, tracerOf } = sessionOf(roots, 110_000)
   const tracer = tracerOf(t)
   assert.equal(tracer.image(), undefined, 'the rays stand at the first image')
-  assert.deepEqual([meshes(), said], [[1, 2, 3], [{ kept: 3, asked: 4 }]], 'the last one left out')
+  assert.deepEqual([meshes(), said], [[3], [{ kept: 1, asked: 4 }]], 'the rigid one alone')
   const first = tracer.held
   assert.equal(tracer.image(), undefined)
   assert.deepEqual([tracer.held === first, said.length], [true, 1], 'kept, said once')
@@ -91,31 +91,31 @@ test('a memory budget nearly full leaves the last deformed meshes out, never the
 })
 
 // Review of #1879, 1. Red before: every mesh left out made a scene of none, which nothing asked again.
-test('a scene of deformed meshes alone, none of which fits, has its rays as soon as the budget holds one', (t) => {
+test('a scene of deformed meshes alone, which do not fit, has its rays as soon as the budget holds them', (t) => {
   const { budget, meshes, tracerOf } = sessionOf([root(1, deformed()), root(2, deformed())], 20_000)
   const tracer = tracerOf(t)
   for (let k = 0; k < 3; k++) assert.match(tracer.image()!, /memory budget/)
-  budget.bytes = 60_000
+  budget.bytes = 110_000
   assert.equal(tracer.image(), undefined)
-  assert.deepEqual(meshes(), [1])
+  assert.deepEqual(meshes(), [1, 2])
 })
 
 // Review of #1879, 2. Red before: the trace made anew at each image, its room read on the scene before the budget's choice.
 test('meshes left out by the table and by the budget both are chosen once', (t) => {
-  const roots = Array.from({ length: 8 }, (_, mesh) => root(mesh, deformed()))
-  const { said, tracerOf } = sessionOf(roots, 110_000, 250_000)
+  const roots = [root(9, tree), ...[1, 2, 3, 4, 5, 6, 7].map((mesh) => root(mesh, deformed()))]
+  const { said, meshes, tracerOf } = sessionOf(roots, 110_000, 250_000)
   const tracer = tracerOf(t)
   tracer.image()
   const { held } = tracer,
     told = said.length
   for (let k = 0; k < 4; k++) tracer.image()
-  assert.deepEqual([tracer.held === held, said.length], [true, told])
+  assert.deepEqual([tracer.held === held, said.length, meshes()], [true, told, [9]])
 })
 
 // Review of #1879, 3 and 6. Red before: the tracer refused alone could ask them back, and two tracers undid each other's choice.
 test('two tracers of one scene settle on one choice; once one stops, the other meets every mesh again', (t) => {
-  const roots = [root(1, deformed()), root(2, deformed()), root(3, deformed())]
-  const { said, meshes, tracerOf } = sessionOf(roots, 240_000)
+  const roots = [root(1, deformed()), root(2, deformed()), root(3, tree)]
+  const { said, meshes, tracerOf } = sessionOf(roots, 150_000)
   const atlas = tracerOf(t),
     tracer = tracerOf(t)
   atlas.image()
@@ -123,7 +123,7 @@ test('two tracers of one scene settle on one choice; once one stops, the other m
   for (let k = 0; k < 3; k++)
     assert.deepEqual([atlas.image(), tracer.image()], [undefined, undefined])
   const settled = [atlas.held, tracer.held, said.length]
-  assert.ok(meshes().length < 3)
+  assert.deepEqual(meshes(), [3])
   for (let k = 0; k < 6; k++)
     assert.deepEqual([atlas.image(), tracer.image()], [undefined, undefined])
   assert.deepEqual([atlas.held, tracer.held, said.length], settled, 'chosen once')
@@ -145,31 +145,32 @@ test('a mesh left out within an image has no pose in it', (t) => {
   const tracer = tracerOf(t)
   assert.equal(tracer.image(), undefined)
   const poses = admittedPoses(rt, tracer.held, rt.gpu.device!, rayTracingOf(rt)!)
-  assert.deepEqual(poses?.ranks, [0, 1])
+  assert.deepEqual(poses?.ranks ?? [], [])
 })
 
-// Review of #1879, 7. Red before: the record, the head and the corners of a mesh uncounted, more of them left out than the budget asks.
-test('no more meshes are left out than the budget asks', (t) => {
-  const roots = Array.from({ length: 64 }, (_, mesh) => root(mesh, deformed(40)))
-  const { rt, budget, meshes, tracerOf } = sessionOf(roots, 2 ** 30)
-  Object.assign(rt.context, {
-    rayTracing: { ...fileOf(), corners: new Uint32Array(3 * RAY_TRACING_CORNER_WORDS) },
-  })
+// Reviews of #1879: the room asked was counted apart from the scene, then with a margin of the whole scene, so that a large one never met its meshes again. Red
+// before: at the first version the record, the head and the corners uncounted; at the second the margin of the rigid meshes.
+test('the deformed meshes are met again once free bytes cover theirs, whatever the scene beside them', (t) => {
+  const corners = new Uint32Array(3 * RAY_TRACING_CORNER_WORDS)
+  const file = { ...fileOf(), corners, nodes: new Uint32Array(400_000) }
+  const roots = Array.from({ length: 32 }, (_, mesh) => root(mesh + 10, deformed(40)))
+  /** What a session of these roots takes of its budget: the trace, and the stand-ins beside it. */
+  const bytesOf = (placed: typeof roots) => {
+    const { rt, ledger, tracerOf } = sessionOf(placed, 2 ** 30)
+    Object.assign(rt.context, { rayTracing: { ...file } })
+    const tracer = tracerOf(t)
+    tracer.image()
+    return 2 ** 30 - ledger.room
+  }
+  const rigid = bytesOf(roots.map((_, k) => ({ ...roots[k], rayTracing: undefined as never }))),
+    theirs = bytesOf(roots) - rigid
+  const { rt, budget, ledger, meshes, tracerOf } = sessionOf(roots, rigid)
+  Object.assign(rt.context, { rayTracing: { ...file } })
   const tracer = tracerOf(t)
-  tracer.image()
-  const whole = tracer.held!.bytes
-  tracer.stop()
-  const atOnce = sessionOf(roots.slice(0, 32), 2 ** 30)
-  Object.assign(atOnce.rt.context, rt.context)
-  const half = atOnce.tracerOf(t)
-  half.image()
-  const mesh = (whole - half.held!.bytes) / 32
-  budget.bytes = Math.round(whole - 10 * mesh)
-  roots.push(root(64, tree))
-  tracer.image()
-  const left = budget.bytes - (tracer.held!.bytes * 17) / 16
-  assert.ok(
-    left >= 0 && left < 2 * mesh,
-    `${left} bytes free, ${mesh} a mesh, ${meshes().length} kept`,
-  )
+  const met = () => (assert.equal(tracer.image(), undefined), meshes().length - 1)
+  assert.deepEqual([met(), ledger.room], [0, 0], 'the scene alone, to the byte')
+  budget.bytes = rigid + theirs - 4
+  assert.equal(met(), 0)
+  budget.bytes = rigid + Math.ceil((theirs * 17) / 16)
+  assert.deepEqual([met(), budget.bytes - ledger.room], [32, rigid + theirs])
 })

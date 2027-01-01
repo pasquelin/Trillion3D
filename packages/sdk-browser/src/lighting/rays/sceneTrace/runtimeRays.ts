@@ -14,7 +14,7 @@ import { createPlacedTrees, placesTree, type TracedRoot } from './runtimeTrees.t
 import { surfacesRevision } from '../../../geometry/pages/surfaceWrites.ts'
 import { ledgerRoom } from '../../../gpu/core/deviceLedger.ts'
 import { storageBufferCap } from '../../../session/memory/pools.ts'
-import { sceneTraceWords } from './sceneTraceResources.ts'
+import { sceneTraceWords, tracesOf } from './sceneTraceResources.ts'
 
 /**
  * THE SCENE THE RAYS ARE CAST THROUGH, with the meshes a world cut at run time in it: the structure the compiler wrote
@@ -22,8 +22,8 @@ import { sceneTraceWords } from './sceneTraceResources.ts'
  * places (`ClusterRoot.rayTracing`, built where the mesh is cut), each flagged as the material of the first root that places it
  * (`RAY_TRACING_FLAG_*`: double-sided, masked, translucent — a frosted surface not, `castsFrosted`). The same object while the primitives are the same, so that a scene trace made
  * for it is kept (`ensureSceneTrace`). The trees that deform bring words of their own to the trace's one table (`RayTracing.deformations`):
- * where they, or the triangles they bring, would not bind on the device, those past the room are left out and said (`sceneWithin`), never the rays of the scene; so are those the memory
- * budget has no room for (`fewerDeformed`, `refusedTrees.ts`).
+ * where they, or the triangles they bring, would not bind on the device, those past the room are left out and said (`sceneWithin`), never the rays of the scene; where the memory
+ * budget refuses a trace of them, they are left out together (`rigidAlone`, `refusedTrees.ts`).
  */
 
 /** What the scene held when it was last asked: the file it was joined to, the trees, and the structure made of them; and what its
@@ -39,8 +39,8 @@ interface Held {
   /** The trees left out for want of room in the table, and the words their choice left the deformations. */
   readonly leftOut: ReadonlySet<object> | undefined
   readonly room: number
-  /** Where the memory budget left trees out (`fewerDeformed`): the bytes the scene asked with them, and those free from which they are asked again. */
-  readonly refused?: { readonly whole: number; readonly free: number }
+  /** Where the memory budget left every tree that deforms out (`rigidAlone`), the bytes a trace must find free to hold them. */
+  readonly refused?: number
   /** What reads the trees of the cut's roots, those that may read otherwise alone. */
   readonly treesOf: ReturnType<typeof createPlacedTrees>
   roots: readonly unknown[]
@@ -164,10 +164,7 @@ export type SceneOfRays = Pick<WebgpuPagesRuntime, 'context' | 'layout'> &
 const TABLE_SHARE = 7 / 8
 
 /** The words the deformations of a scene of rays `made` may take in its table on `rt`'s device. */
-export function deformationRoom(
-  { gpu, layout, run, vis }: SceneOfRays,
-  made: RayTracing | undefined,
-) {
+function deformationRoom({ gpu, layout, run, vis }: SceneOfRays, made: RayTracing | undefined) {
   const { length } = layout.selectionRoots
   const rest = made
     ? sceneTraceWords(made, length, run?.gpuSelection, 0, vis?.drawsCopies).table -
@@ -179,7 +176,7 @@ export function deformationRoom(
 /** Whether the choice of the trees of `before` still holds: its deformations fit where the table grew, and those left out have no more room than
  *  they were refused, in the table as in the memory budget. A scene that deforms nothing asks nothing. */
 function choiceHolds(rt: SceneOfRays, { made, leftOut, room, refused }: Held) {
-  if (refused && ledgerRoom(rt.gpu?.device) >= refused.free) return false
+  if (refused) return ledgerRoom(rt.gpu?.device) < refused * Math.max(1, tracesOf(made))
   const words = made?.deformations?.length ?? 0
   if (!words && !leftOut) return true
   const now = deformationRoom(rt, made)

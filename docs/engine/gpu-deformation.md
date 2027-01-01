@@ -117,6 +117,7 @@ Its limits, each said by a diagnostic where it leaves something out:
   what the rest of the table leaves of a binding, or whose nodes and triangles pass what
   the scene's geometry leaves of its own, are left out of the rays whole (`traced-deformations-room`),
   as a mesh past its own budget is, until there is more room. Where the memory budget refuses the trace
-  of the rays, the last of them are left out the same way (`lighting/rays/sceneTrace/refusedTrees.ts`): the scene keeps its rays;
+  of the rays, every deformed mesh is left out together (`lighting/rays/sceneTrace/refusedTrees.ts`), until it has room for them all:
+  the scene keeps its rays;
 - the path tracer holds the waves' phase while the view stands still, so that its samples converge: the
   water it shows does not move until the view does. Any other setting of the water is taken at once.

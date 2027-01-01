@@ -197,7 +197,7 @@ function imagePoses(rt: WebgpuPagesRuntime) {
   const view = viewKey(rt.gpu),
     leftOut = leftOutOf(rt.layout)
   let held = imagePosesHeld.get(rt)
-  // A tree the budget left out within the image (`fewerDeformed`) has no record in the table: no pose either.
+  // A tree the budget left out within the image (`rigidAlone`) has no record in the table: no pose either.
   if (held?.frame !== rt.run.frame || held.view !== view || held.leftOut !== leftOut) {
     const source = posesOf(rt)!
     const { ranks, room } = roomedPoses(rt, posedRanks(rt, deformation), source)
