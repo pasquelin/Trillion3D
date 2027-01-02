@@ -1,3 +1,4 @@
+import { IMAGE_CAUSES } from './imageCauses.ts'
 import { createFrameRevisions, type FrameRevisions } from '../revisions.ts'
 import { trackViewCamera } from '../view/viewCamera.ts'
 import { createViewHold, type ViewHold } from '../view/viewRevision.ts'
@@ -39,6 +40,8 @@ export type GateState = {
   why: WhyRecord | undefined
   /** The revision of the settings the last frame entry read (`followSettings`), `NaN` before any. */
   settings: number
+  /** The resources' changes that only the image shows (`IMAGE_CAUSES`). */
+  imageResources: number
 }
 
 /** The gate's state before its first frame. */
@@ -57,7 +60,15 @@ export function gateState(holdValues: number, why?: WhyRecord): GateState {
     write: { reshaped: true, flipped: [] },
     why,
     settings: NaN,
+    imageResources: 0,
   }
+}
+
+/** The resources moved, for `cause`: the drawn image reads another, and so do the bounce's probes but for what only the image shows. */
+export function resourcesChanged(core: GateState, cause: number) {
+  core.revisions.resources++
+  if (IMAGE_CAUSES.has(cause)) core.imageResources++
+  stampCause(core.why, cause)
 }
 
 /**

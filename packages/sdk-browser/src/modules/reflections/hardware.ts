@@ -1,6 +1,6 @@
 import {
   isPending,
-  isSwapped,
+  isStarted,
   REFLECTION_HIT_GROUP,
 } from '../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { ReflectionTrace } from '../../lighting/reflections/traceState.ts'
@@ -28,7 +28,7 @@ const answer = frameRecord({ rays: undefined, stage: undefined } as unknown as H
  *  and the compiled scene stage that casts the reflections' rays through it, none where the image's
  *  rays are marched through the field instead: the settings or the view say so, the lighting made no
  *  scene trace for them (the scene has no acceleration structures, its buffers do not fit), or the
- *  program is still compiling — swapped in (`isSwapped`): the session's first image waits for it, a
+ *  program is still compiling — started (`isStarted`, #1677): no image waits for it, the session's first one included, a
  *  page's read too, and its landing draws a view at rest again. One record written in place, read
  *  within the image. */
 export function hardwareReflections(
@@ -43,7 +43,7 @@ export function hardwareReflections(
     'hardware reflections',
     key,
     hardwareReflectionMaker(reflection.device, key),
-    isSwapped,
+    isStarted,
     isPending,
     REFLECTION_HIT_GROUP,
   )?.kernel

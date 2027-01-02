@@ -22,6 +22,7 @@ import {
   TEMPORAL_DEFAULTS,
   type TemporalValues,
 } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
+import { exposureChange } from '../exposure/pre.ts'
 
 const T = TAA_VIEW.at,
   anchored = new Float64Array(16),
@@ -248,8 +249,7 @@ function writeHistory(
     packed.fill(0, T.toResurrection, T.toResurrection + 16)
     return
   }
-  const light = pre / from.preExposure
-  packed[T.resurrection + 1] = light
+  packed[T.resurrection + 1] = exposureChange(pre, from.preExposure)
   writeGrid(packed, T.resurrectGrid, from.render)
   matrixAtRenderOrigin(packed, from.viewProjection, eye, T.toResurrection)
 }

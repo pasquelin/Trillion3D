@@ -7,20 +7,25 @@
  * in place —, a generation a class move brought replaces the one its rows drew
  * (`append/classMoveSettle.ts`), and the new placement rows follow their owner's writes.
  */
+import { markFields } from '../lighting/fieldMarks.ts'
 import { blendedPageCountOf } from '../frame/prepare/layout.ts'
-import { postPackedBases } from '../geometry/selection/placements.ts'
+import { appendPackedBases } from '../geometry/selection/placements.ts'
 import type { GpuSelection } from '../gpu/core/selection.ts'
 import type { ClusterRoot, PageRec } from '../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
-import { forgetRowRoots } from './update.ts'
+import { joinRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
-import { coverHeldRoots, isWorldRoot } from '../frame/prepare/worldRoot.ts'
+import { coverHeldRoots } from '../frame/prepare/heldCover.ts'
+import { followHeldCells } from '../frame/prepare/worldSeats.ts'
+import { settleLateActors } from '../frame/prepare/lateActors.ts'
 import { takeGrownCopies, type GrowthInFlight } from './growth/webgpuGrowth.ts'
 import { heldBy, startGrownCut } from './growth/grownCutStart.ts'
+import { letAdoptedGo } from './growth/leavingRoots.ts'
 import { compactSession } from './ranks/compactSession.ts'
 import type { Renumbering } from './ranks/rankMap.ts'
+import { CAUSE } from '../diagnostic/why/names.ts'
 import { shut } from './growth/growthOf.ts'
 import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/growth.ts'
 import { announceGrowth } from './growth/growthAnnounce.ts'
@@ -43,10 +48,12 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
   if (shut(rt)) return
   // The tables the cut's growth made beside the ones it cuts on go in place first, between two
   // images, before roots join their room and anything is encoded against them: no image waits for
-  // them, and a hand-over finds the room they hold (`commitGrownTables`).
-  rt.run.gpuSelection?.commitGrownTables()
+  // them, and a hand-over finds the room they hold (`commitGrownTables`). A view at rest is drawn
+  // again on them: its image may lack what the list in place had no room for (#1745).
+  if (rt.run.gpuSelection?.commitGrownTables()) rt.run.gate.resourcesChanged(CAUSE.cutAdopted)
   adoptGrownCut(rt)
   if (startGrownCut(rt)) adoptGrownCut(rt)
+  settleLateActors(rt)
 }
 
 /** Whether the cut `growth` holds ready can be adopted now: it holds the session's roots it keeps
@@ -91,13 +98,17 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
     firstRank = selectionRoots.length
   // A class move's generation among them replaces the one its rows draw, read before they join.
   const landed = landedClassMoves(rt, added)
-  joinAdded(rt, added, first, firstRank, ready.cut.worldCapacity)
+  joinAdded(rt, added, first, firstRank, ready.cut)
   // Taken in place, the running cut already holds them; else the cut made over them replaces it,
   // the poses it keeps of the running one each at its new rank.
+  const followed = !!rt.run.gpuSelection?.world
   if (!ready.inPlace) swapCut(rt, ready.cut, ready.map?.roots)
-  // A world DAG among them is the session's (`append/webgpuAppendWorld.ts`): the roots its held cells add
-  // follow the cells, as at the open.
-  if (added.some(isWorldRoot)) coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
+  // A world that joined with them is the session's (`append/webgpuAppendWorld.ts`): the roots its held
+  // cells add follow the cells, as at the open.
+  if (!followed && ready.cut.world) {
+    coverHeldRoots(rt, rt.services.residencySets, rt.services.residency)
+    followHeldCells(rt)
+  }
   // The generations they replace leave in this very step, before any row follows again.
   if (landed) settleClassMoves(rt, landed, added, firstRank)
   // The new rows as their owner wrote them meanwhile: parked or taken, posed, casting or not.
@@ -106,6 +117,7 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
       updateWebgpuPlacements(rt, root.placement.rows, root.placement.index, root.placement.index)
   // And the vertices they draw as the host rewrote them meanwhile: bounded where they lie now.
   replayRewrites(rt, added)
+  letAdoptedGo(rt)
   announceGrowth(rt, added, firstRank)
   // A source a material write reached while it joined moves now where the last write asks it.
   askLanded(rt)
@@ -114,19 +126,22 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
 
 /** `added` join every list the session reads by rank, behind rank `firstRank` and packed page
  *  `first`: the roots, the packed catalogue and its cluster arrays, the deformation's records, the
- *  transparent pass, the placements' records, the worlds — laid out for every placement the cut's
- *  tables hold, `worlds` —, and the shadow mobility. */
+ *  transparent pass, the placements' records, the worlds — laid out for every placement the tables of
+ *  `cut`, which holds them, do —, and the shadow mobility. */
 function joinAdded(
   rt: WebgpuPagesRuntime,
   added: readonly ClusterRoot<PageRec>[],
   first: number,
   firstRank: number,
-  worlds: number,
+  cut: GpuSelection,
 ) {
   const { layout } = rt
   joinRoots(rt, added)
   layout.blendedPageCount += blendedPageCountOf(added)
-  layout.clusters.addPages(first)
+  layout.clusters.addPages(first, added, {
+    seated: (i) => cut.seats?.seated(firstRank + i) ?? true,
+    refused: rt.services.residency.refused,
+  })
   // Their records join the deformation's, before the blended items name them; the pool lays its
   // tail out for them once these exist, and the placements' records are made for them.
   const copies = takeGrownCopies(rt)
@@ -137,24 +152,27 @@ function joinAdded(
   // A row a parent composed for its readers while its root waited is the roots pass's now.
   adoptRootedReaders(rt)
   placeDeformation(rt)
-  layout.clusters.placementInfo.layOut(layout.selectionRoots.length)
+  layout.clusters.placementInfo.joined(layout.selectionRoots.length)
   // The worlds the cut takes, laid out for every placement its tables hold: a growth into its room
   // keeps them, one past it lays them out once more.
-  layOutWorlds(layout, Math.max(1, layout.selectionRoots.length, worlds))
+  layOutWorlds(layout, Math.max(1, layout.selectionRoots.length, cut.worldCapacity))
   followPlacementMobility(rt)
 }
 
-/** `added` join the roots behind the others: the placement tables are rewritten in place for them
+/** `added` join the roots behind the others: the placement tables grow in place for them
  *  — the new clusters read their primitive's own shared records (#1235), and the pool's copies
  *  follow the instances (`clusters.addPages`) —, and the retained ranks read their packed pages. */
 function joinRoots(rt: WebgpuPagesRuntime, added: readonly ClusterRoot<PageRec>[]) {
-  const { layout, setup } = rt
+  const { layout, setup } = rt,
+    from = layout.selectionRoots.length
   for (const root of added) {
     layout.selectionRoots.push(root)
     setup.roots.push(root)
   }
-  forgetRowRoots(layout.selectionRoots)
-  postPackedBases(layout.selectionRoots, layout.placement) // in place: readers hold this object
+  joinRowRoots(layout.selectionRoots, from)
+  appendPackedBases(layout.selectionRoots, from, layout.placement) // in place: readers hold this object
+  // The meshes' fields may have landed or left since their pages were collected.
+  markFields(rt.context, added)
   setup.hostRanks.layOut()
 }
 

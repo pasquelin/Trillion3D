@@ -61,20 +61,22 @@ test('the irradiance of a texel is the cosine-weighted mean of the probe’s rad
   assert.match(code, /octWrapBorder\(vec2u\(dx,dy\),side,FIELD_BORDER\)/)
 })
 
-test('the occlusion of a texel is the distance of the probe’s ray in its direction and its square, a two-sided surface’s four times as far', () => {
+test("the occlusion kernel writes the distance of the probe's ray and its square, and keeps a probe valid only clear of the global field's surface", () => {
   const code = occlusionProgram(16, undefined, false)
-  assert.match(code, /cacheDepthOf\(word\)\*select\(1\.0,4\.0,cacheTwoSidedIs\(word\)\)/)
-  assert.match(code, /vec4f\(distance,distance\*distance,0\.0,0\.0\)/)
-  assert.match(code, /let source=min\(texel\*res\/FIELD_OCCLUSION,vec2u\(res-1u\)\);/)
-})
-
-test('a probe is valid where its centre is farther from the global field’s surface than half the voxel of the clipmap it lies a voxel inside of, times the covered expansion, and valid with no clipmap', () => {
-  const code = occlusionProgram(16, undefined, false)
-  assert.match(code, /if\(gdfView\.clipmaps==0u\)\{return true;\}/)
-  assert.match(code, /let extent=box\.w\*gdfView\.texel;/)
-  assert.match(
-    code,
-    /return gdfDistanceToNearestSurface\(centre\)>voxel\*0\.5\*gdfView\.expandCovered;/,
-  )
-  assert.match(code, /probeValid\[queued\.slot\]=select\(0u,1u,fieldProbeOutside\(queued\)\);/)
+  // the occlusion of a texel is the distance of the probe’s ray in its direction and its square, a two-sided surface’s four times as far
+  {
+    assert.match(code, /cacheDepthOf\(word\)\*select\(1\.0,4\.0,cacheTwoSidedIs\(word\)\)/)
+    assert.match(code, /vec4f\(distance,distance\*distance,0\.0,0\.0\)/)
+    assert.match(code, /let source=min\(texel\*res\/FIELD_OCCLUSION,vec2u\(res-1u\)\);/)
+  }
+  // a probe is valid where its centre is farther from the global field’s surface than half the voxel of the clipmap it lies a voxel inside of, times the covered expansion, and valid with no clipmap
+  {
+    assert.match(code, /if\(gdfView\.clipmaps==0u\)\{return true;\}/)
+    assert.match(code, /let extent=box\.w\*gdfView\.texel;/)
+    assert.match(
+      code,
+      /return gdfDistanceToNearestSurface\(centre\)>voxel\*0\.5\*gdfView\.expandCovered;/,
+    )
+    assert.match(code, /probeValid\[queued\.slot\]=select\(0u,1u,fieldProbeOutside\(queued\)\);/)
+  }
 })

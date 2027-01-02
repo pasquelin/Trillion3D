@@ -18,7 +18,7 @@ import { drawSourceOf } from '../geometry/selection/drawSource.ts'
 import type { PageMesh } from '../geometry/pages/pageMesh.ts'
 import { appendAll } from '../../../math/src/sequence/lists.ts'
 
-/** A transparent item reduced to what the refresh reads: its matrix, box, geometry. The scene
+/** A transparent item reduced to what the refresh reads: its matrix, box, geometry, surface. The scene
  *  carries the parent from the start: that is the shape the engine indexes at prepare. */
 function item(position: Vector3, cullable = true) {
   const geometry = new Geometry()
@@ -35,6 +35,7 @@ function item(position: Vector3, cullable = true) {
     bounds: undefined,
     drawSource: { node: mesh },
     sourceGeometry: geometry,
+    surface: copy.surface,
   } as unknown as BlendGpuItem & { drawSource: { node: PageMesh } }
   refreshBlendBounds(shaped)
   return Object.assign(shaped, { parent, worlds })

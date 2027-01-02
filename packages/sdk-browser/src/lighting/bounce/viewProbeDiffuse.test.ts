@@ -57,7 +57,7 @@ test('the diffuse light of a pixel that samples its BRDF is the mean of eight co
   )
 })
 
-test('the numerical integral of the diffuse light sums the cosine of every texel of the octahedron that lies in the hemisphere over two pi of their count, the texels of the equal-area map at their centres: a sky of radiance one gives 9 pi / 8 for a normal along the map’s axis at sixteen texels a side, and the back counted too, 63 pi / 128', () => {
+test('the numerical integral of the diffuse light sums the cosine of every texel of the octahedron that lies in the hemisphere, each the equal-area map’s four pi over its texels, at their centres: a sky of radiance one gives 63 pi / 64 for a normal along the map’s axis at sixteen texels a side, 15 pi / 16 at eight, never over pi, and a pixel with backface diffuse light half, 63 pi / 128 (#1572)', () => {
   const code = viewProbeSources(
     kernelShapeOf(viewProbeSettings({ viewProbes: 'ultra', viewProbeDiffuseIntegralMethod: 2 })),
     undefined,
@@ -66,12 +66,12 @@ test('the numerical integral of the diffuse light sums the cosine of every texel
     undefined,
     false,
   ).integrateEvery!.code
-  const light = (backface: boolean) =>
+  const light = (backface: boolean, side = 16) =>
     shaderRun<{ spNumericalDiffuse: (picked: object, s: object) => number[] }>(
       code,
       ['spNumericalDiffuse'],
       {
-        sp: { counts: [0, 0, 0, 16] },
+        sp: { counts: [0, 0, 0, side] },
         probeGather: {},
         textureLoad: () => [1, 1, 1, 1],
       },
@@ -88,10 +88,12 @@ test('the numerical integral of the diffuse light sums the cosine of every texel
       },
       { N: [0, 0, 1], backface },
     )[0]
-  // The centres of the texels lie at |e.x|, |e.y| odd sixteenths; one at the pole has cosine 1 - (|e.x| + |e.y|)², the ones on the hemisphere’s edge (|e.x| + |e.y| = 1) none and
-  // counted by none. 28 texels by quadrant lie inside, their cosines summing to 28 - 3136 / 256 = 15.75: 63 over the 112 texels counted, which is 0.5625 of mean cosine and not the
-  // continuous half, the discretisation of the sum itself. Two pi over the count gives 63 * 2 pi / 112 = 9 pi / 8; with the back counted, the 256 texels: 63 * 2 pi / 256.
-  nearRelative(light(false), (9 * Math.PI) / 8, 'the hemisphere’s texels', 1e-6)
+  // The centres of the texels lie at |e.x|, |e.y| odd sixteenths; one at the pole has cosine 1 - (|e.x| + |e.y|)², the ones on the hemisphere’s edge (|e.x| + |e.y| = 1) none.
+  // 28 texels by quadrant lie inside, their cosines summing to 28 - 3136 / 256 = 15.75: 63 in all, each texel 4 pi / 256 of the sphere: 63 pi / 64, the discretisation of
+  // the sum itself, under the furnace's pi. Over the 112 texels counted the sum stood for the whole hemisphere, 9 pi / 8: an eighth over, a quarter at eight texels a side.
+  nearRelative(light(false), (63 * Math.PI) / 64, 'the hemisphere’s texels', 1e-6)
+  // At eight a side, 6 texels by quadrant inside, their cosines 6 - 144 / 64 = 3.75: 15 by 4 pi / 64.
+  nearRelative(light(false, 8), (15 * Math.PI) / 16, 'eight a side', 1e-6)
   nearRelative(light(true), (63 * Math.PI) / 128, 'every texel counted', 1e-6)
 })
 
@@ -186,11 +188,12 @@ test('a pixel with backface diffuse light is told apart by what its material is,
       `${name} reads the gather switch only for the light`,
     )
   }
+  // The adaptive placement, a program of its own (`adaptiveShader`).
   assert.match(
-    high.place!.code,
+    high.adaptive!.code,
     /spInterpolation\(pix,s\.P,s\.N,spDepthOf\(s\.P\),s\.foliage,vec3f\(0\.0\)\)/,
   )
-  assert.match(high.place!.code, /spAdaptiveWeight\(pix,s\.P,s\.N,depth,s\.foliage,other/)
+  assert.match(high.adaptive!.code, /spAdaptiveWeight\(pix,s\.P,s\.N,depth,s\.foliage,other/)
   assert.match(high.integrate!.code, /spInterpolation\(pixel,s\.P,s\.N,depth,s\.foliage,seen\)/)
   assert.match(high.screenData!.code, /spPdfLobe\(s\.N,s\.hair\|\|s\.foliage\)/)
   assert.match(high.screenData!.code, /spReproject\(pixel,s\.P,s\.N,s\.foliage,/)

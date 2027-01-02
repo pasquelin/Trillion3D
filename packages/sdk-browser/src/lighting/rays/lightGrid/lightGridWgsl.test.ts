@@ -32,20 +32,23 @@ test('the lookup reads the grid as a read-only storage texture at its binding', 
   assert.deepEqual([grid!.binding, grid!.format, grid!.access], [69, 'r32uint', 'read-only'])
 })
 
-test('no WGSL text holds a backtick', () => {
-  for (const text of [lightGridBuildProgram(), wgslProgram('', [lightGridLookupWgsl(1)])])
-    assert.ok(!text.includes('`'))
-})
-
-test('a cell that more lights overlap than it keeps says so, and its lookup loops over every light', () => {
-  const build = lightGridBuildProgram()
-  const lookup = wgslProgram('', [lightGridLookupWgsl(1)])
-  assert.ok(build.includes(`select(visible,${LIGHT_GRID_OVERFLOW}u,overflow)`))
-  assert.ok(
-    lookup.includes(
-      `if(n==${LIGHT_GRID_OVERFLOW}u){return LitCell(directLights.count,LIT_CELL_ALL`,
-    ),
-  )
+test('the build and the lookup hold no backtick, and a cell that more lights overlap than it keeps says so and its lookup loops over every light', () => {
+  // no WGSL text holds a backtick
+  {
+    for (const text of [lightGridBuildProgram(), wgslProgram('', [lightGridLookupWgsl(1)])])
+      assert.ok(!text.includes('`'))
+  }
+  // a cell that more lights overlap than it keeps says so, and its lookup loops over every light
+  {
+    const build = lightGridBuildProgram()
+    const lookup = wgslProgram('', [lightGridLookupWgsl(1)])
+    assert.ok(build.includes(`select(visible,${LIGHT_GRID_OVERFLOW}u,overflow)`))
+    assert.ok(
+      lookup.includes(
+        `if(n==${LIGHT_GRID_OVERFLOW}u){return LitCell(directLights.count,LIT_CELL_ALL`,
+      ),
+    )
+  }
 })
 
 test("the builder reuses the engine's plane, slab, sphere and cone helpers", () => {

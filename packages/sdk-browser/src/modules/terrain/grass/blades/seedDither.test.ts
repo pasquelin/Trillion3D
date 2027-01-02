@@ -39,7 +39,8 @@ import {
   type BladeSeedValues,
 } from './seed.ts'
 import { smoothstepBetween } from './seedTwin.ts'
-import { assertNagaValid, meadowAround, SEED, valuesAt, variety, view } from './seed.fixture.ts'
+import { assertNagaValid } from '../../../../../../../tests/kit/assert/naga.ts'
+import { meadowAround, SEED, valuesAt, variety, view } from './seed.fixture.ts'
 
 const EYE: [number, number, number] = [500.3, 1.7, 500.6]
 

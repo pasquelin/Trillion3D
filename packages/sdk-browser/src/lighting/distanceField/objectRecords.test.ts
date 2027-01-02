@@ -122,7 +122,12 @@ function spelled(source: ObjectSource, share: number) {
   const scaled = half.map((h) => h * toVolume)
   const bricks = field.mips[0].indirectionSize
   const size = length3(
-    ...(scaled.map((e, k) => (share * e) / (bricks[k] * UNIQUE_BRICK)) as [number, number, number]),
+    // Never none: its sign marks a mesh mostly two-sided.
+    ...(scaled.map((e, k) => (Math.max(share, 1e-12) * e) / (bricks[k] * UNIQUE_BRICK)) as [
+      number,
+      number,
+      number,
+    ]),
   )
   const draw = source.drawDistance
   return {
@@ -236,4 +241,17 @@ test('a placement’s world box is written into the array asked, in centimetres'
   const out = new Float64Array(6)
   assert.equal(objectWorldBox(out, world, field), out)
   assert.deepEqual([...out], [900, -200, -300, 1100, 200, 300])
+})
+
+test('a mesh mostly two-sided keeps its mark in the sign of its share, of no share too', () => {
+  const world = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const biasOf = (twoSided: boolean, share: number) => {
+    const field = fieldOf([-1, -2, -0.5], [1, 2, 0.5], twoSided)
+    return written({ world, field, asset: 0, instance: 0, flags: 0 }, share).data.f32[19]!
+  }
+  for (const share of [0, 0.25]) {
+    assert.ok(biasOf(true, share) < 0, `two-sided at ${share}: ${biasOf(true, share)}`)
+    assert.ok(biasOf(false, share) > 0, `one-sided at ${share}`)
+  }
+  assert.ok(biasOf(false, 0) < 1e-9, 'the surface stays where it is')
 })

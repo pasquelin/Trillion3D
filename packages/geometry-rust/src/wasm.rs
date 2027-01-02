@@ -31,11 +31,14 @@ use trillion3d_page_codec::wasm::held::hold;
 use trillion3d_page_codec::wasm::math::{view, view_mut};
 
 mod answer;
+mod shared;
 
 /// The cut keeps its source order (`runtime::Drawn::ordered`).
 pub const CUT_ORDERED: u32 = 1;
 /// The cut builds the coarser levels of a static surface (`runtime::Drawn::levels`).
 pub const CUT_LEVELS: u32 = 2;
+/// Those levels are the quick ones (`runtime::Drawn::quick`).
+pub const CUT_QUICK: u32 = 4;
 /// The layout of the answer, raised by every change of it.
 pub const CUT_VERSION: u32 = 5;
 /// Words of the answer's header (`header`).
@@ -132,7 +135,7 @@ pub extern "C" fn cut_version() -> u32 {
     CUT_VERSION
 }
 
-/// Cuts the triangles `request` describes under `flags` (`CUT_ORDERED`, `CUT_LEVELS`). Returns 0,
+/// Cuts the triangles `request` describes under `flags` (`CUT_ORDERED`, `CUT_LEVELS`, `CUT_QUICK`). Returns 0,
 /// the answer held and `meta` holding its length; or 1 with the refusal's code in `meta`.
 ///
 /// # Safety
@@ -155,6 +158,7 @@ pub unsafe extern "C" fn runtime_cut(request: u32, flags: u32, meta: u32) -> u32
         deformation: &deformation,
         ordered: flags & CUT_ORDERED != 0,
         levels: flags & CUT_LEVELS != 0,
+        quick: flags & CUT_QUICK != 0,
     };
     match cut(&drawn) {
         Ok(cut) => held(meta, answer(&cut, &[], unknown.as_ref())),

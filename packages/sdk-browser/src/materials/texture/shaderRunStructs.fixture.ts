@@ -135,22 +135,39 @@ export function structZero(source: string) {
       throw new Error(`${text}: its size ${size.join('')} is ${count}, no count`)
     return count
   }
-  const zero = (type: readonly string[]): unknown => {
+  /** What makes a zero of the tokens `type`, each call one of its own: the type is read once. */
+  const makerOf = (type: readonly string[]): (() => unknown) => {
     const array = arrayOf(type)
-    if (array)
-      return Array.from({ length: countOf(array.size, array.text) }, () => zero(array.element))
+    if (array) {
+      const length = countOf(array.size, array.text),
+        element = makerOf(array.element)
+      return () => Array.from({ length }, element)
+    }
     const own = type.length === 1 ? members.of(type[0]) : undefined
-    if (own) return Object.fromEntries(own.map((member) => [member.key, zero(member.type)]))
+    if (own) {
+      const made = own.map((member) => [member.key, makerOf(member.type)] as const)
+      return () => {
+        const zero: Record<string, unknown> = {}
+        for (const [key, make] of made) zero[key] = make()
+        return zero
+      }
+    }
     const alias = type.length === 1 ? aliases.get(type[0]) : undefined
-    if (alias !== undefined) return zero(tokens(alias))
+    if (alias !== undefined) return makerOf(tokens(alias))
     const plain = plainOf(type)
-    if (Object.hasOwn(MATRICES, plain)) return MATRICES[plain as keyof typeof MATRICES]()
+    if (Object.hasOwn(MATRICES, plain)) return () => MATRICES[plain as keyof typeof MATRICES]()
     const text = PLAIN.get(plain)
     if (text === undefined)
       throw new Error(`${type.join('')}: no structure nor alias of the text, no type with a zero`)
-    return JSON.parse(text) as unknown
+    const plainZero = JSON.parse(text) as unknown
+    return Array.isArray(plainZero) ? () => plainZero.slice() as unknown : () => plainZero
   }
-  return (name: string) => zero([name])
+  const makers = new Map<string, () => unknown>()
+  return (name: string) => {
+    let make = makers.get(name)
+    if (!make) makers.set(name, (make = makerOf([name])))
+    return make()
+  }
 }
 
 /** Each structure's constructor of a WGSL text, by name: its arguments, copied, as its members in

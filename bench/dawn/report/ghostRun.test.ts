@@ -11,7 +11,7 @@ import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { CameraRecord } from '../capture/cameraRecord.ts'
 import { writeDepth } from '../truth/depthView.ts'
 import type { TruthRecord } from '../truth/record.ts'
-import { ghostBlock, ghostFails, type GhostRun } from './ghostRun.ts'
+import { ghostBlock, ghostFails, refuseNothingJudged, type GhostRun } from './ghostRun.ts'
 import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 
 /** The block of a run, its captures judged on two threads, said to no one. */
@@ -170,4 +170,49 @@ test('plays of another world than the references’ are refused by name', async 
   for (const record of references.values()) record.poses = '3:bb'
   const elsewhere = { segments: [{ name: 'walk', captures: moved }] }
   await assert.rejects(judge(elsewhere, ghost, references), { message: /^BENCH_GHOST_POSES/ })
+})
+
+test('a capture that may miss an object is left out, said, and sets nor holds no threshold (#1710)', async (t) => {
+  const { references, segments, ghost } = run(t)
+  const [sound, worse] = segments[0].captures
+  const late = worse.map((c) =>
+    c.frame === 2 ? { ...c, incomplete: 'programs compiling 1 (resolve water)' } : c,
+  )
+  const walk = { name: 'walk', captures: [sound, late] }
+  const block = await judge({ segments: [walk] }, ghost, references)
+  assert.deepEqual(block.voids, ['walk-f00002: void: programs compiling 1 (resolve water)'])
+  assert.deepEqual(
+    block.paths[0].plays.map(({ frames }) => frames.map(({ error }) => error.mean)),
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    'the image that misses an object weighs nowhere',
+  )
+  assert.deepEqual([block.thresholds, existsSync(ghost.thresholds)], [null, false])
+  assert.equal(ghostFails(block), false)
+  assert.doesNotThrow(() => refuseNothingJudged(block, false), 'two captures were judged')
+  // Every capture void: nothing judged is no success, but for a run that asks that state.
+  const none = { name: 'walk', captures: [late.slice(2), late.slice(2)] }
+  const nothing = await judge({ segments: [none] }, ghost, references)
+  assert.deepEqual(nothing.paths, [])
+  assert.throws(
+    () => refuseNothingJudged(nothing, false),
+    /^Error: BENCH_GHOST_VOID: .*\(1\):\nwalk/,
+  )
+  assert.doesNotThrow(() => refuseNothingJudged(nothing, true))
+  assert.doesNotThrow(() => refuseNothingJudged(null, false))
+})
+
+test('two plays held to each other judge something though one capture is void (#1710)', async (t) => {
+  const { segments, ghost } = run(t)
+  const [sound, other] = segments[0].captures
+  const holed = other.map((c) => (c.frame === 2 ? { ...c, incomplete: 'an object joining' } : c))
+  const block = await judge(
+    { segments: [{ name: 'walk', captures: [sound, holed] }] },
+    { ...ghost, mode: 'aa' },
+    null,
+  )
+  assert.deepEqual([block.aa.length, block.paths.length, block.voids?.length], [2, 0, 1])
+  assert.doesNotThrow(() => refuseNothingJudged(block, false))
 })

@@ -69,8 +69,17 @@ var<private> reflectionMover:bool=false;
 /** Whether the light of a ray's answer, \`hit\` whether it met something, is a mover's (\`freshPack\`'s \`moves\`): the lit image it last
  *  took was (\`reflectionMover\`). The sky, the background and a light no lit image gave never are. */
 fn reflectionAnswerMoves(hit:bool)->bool{return hit&&reflectionMover;}
-fn reflectionEdgeNoise(coord:vec2u)->f32{
+/** The draw of the pixel \`coord\`: what shares a transition out between neighbours, so that no seam shows where one ends. It turns with
+ *  \`ReflectionView.temporal.y\`, which stands still where nothing averages the image. */
+fn reflectionPixelNoise(coord:vec2u)->f32{
  return interleavedGradientNoise(vec2f(coord)+vec2f(0.5),f32(reflectionView.temporal.y));
+}
+/** That draw against which a hit is taken or left whole, near the image's border or at the edge of the held thickness: the accumulation
+ *  averages it. The middle of it on a layer whose rays nothing averages, where it would show as grain (\`REFLECTION_TEMPORAL\`: the
+ *  water's, its denoising off). */
+fn reflectionEdgeNoise(coord:vec2u)->f32{
+ if(!reflectionDone(REFLECTION_TEMPORAL)){return 0.5;}
+ return reflectionPixelNoise(coord);
 }
 /** The last lit image at texel, one point of its level 0, in the units of a ray's radiance: a channel that is not finite or is negative reads as black. */
 fn reflectionLitAt(texel:vec2i)->vec3f{
@@ -83,19 +92,30 @@ fn reflectionHeld(at:vec3f,N:vec3f,noise:f32)->vec4f{
  if(!reflectionDone(REFLECTION_SCENE_COLOR)){return vec4f(0.0);}
  return reflectionLitHolds(at,N,noise);
 }
+/** Whether the opaque surfaces of the screen show the point at, its face N, this image (shown), and past the fade of its borders (whole); where it falls there and the depth under it. */
+struct ReflectionOnScreen{S:vec3f,z:f32,shown:bool,whole:bool,}
+fn reflectionOnScreen(at:vec3f,N:vec3f)->ReflectionOnScreen{
+ var on=ReflectionOnScreen(vec3f(0.0),0.0,false,false);
+ let size=view.viewport.xy;
+ if(reflectionView.traced.x==0u){return on;}
+ let clip=reflectionView.viewProj*vec4f(at,1.0);
+ if(clip.w<=0.0){return on;}
+ let S=clipToFramebuffer(clip,size);
+ if(any(S.xy<vec2f(0.0))||any(S.xy>=size)){return on;}
+ let cell=vec2i(S.xy);
+ on.S=S;
+ on.z=hizOpaqueDepth(cell);
+ let depth=surfaceLinearDepth(worldAt(vec2f(cell)+vec2f(0.5),on.z));
+ on.shown=abs(reflectionLinearDepth(clip)-depth)<reflectionView.light.y*max(depth,0.00001)&&dot(viewToEye(at),N)>=reflectionView.light.z;
+ on.whole=on.shown&&screenEdgeVignette(S.xy/size*2.0-1.0)>=1.0;
+ return on;
+}
 fn reflectionLitHolds(at:vec3f,N:vec3f,noise:f32)->vec4f{
  let none=vec4f(0.0);
- let size=view.viewport.xy;
- if(reflectionView.traced.x==0u){return none;}
- let clip=reflectionView.viewProj*vec4f(at,1.0);
- if(clip.w<=0.0){return none;}
- let S=clipToFramebuffer(clip,size);
- if(any(S.xy<vec2f(0.0))||any(S.xy>=size)){return none;}
- let cell=vec2i(S.xy);
- let z=hizOpaqueDepth(cell);
- let depth=surfaceLinearDepth(worldAt(vec2f(cell)+vec2f(0.5),z));
- if(abs(reflectionLinearDepth(clip)-depth)>=reflectionView.light.y*max(depth,0.00001)){return none;}
- if(dot(viewToEye(at),N)<reflectionView.light.z){return none;}
+ let on=reflectionOnScreen(at,N);
+ if(!on.shown){return none;}
+ let S=on.S;
+ let z=on.z;
  // Where the surface the hit lands on stood in the last image, and whether that image showed it there.
  let past=reflectionPast(worldAt(S.xy,z),S.xy,z);
  if(!past.valid){return none;}
@@ -169,7 +189,7 @@ fn reflectionHitSpread(cone:f32)->f32{
  * the view holds, in the units of a ray's radiance (the last image's exposure taken out), where a hit at `at`, its face turned to the ray `N`, agrees with it — the depth the image drew
  * there within `ReflectionView.light.y` of its own, its face looking at the eye within the cosine `light.z` — and, as a
  * weight, the vignette (`screenEdgeVignette`) of the hit in this image and in the last, the smaller of the two (`reflectionHitVignette`): the share of the hit's light it gives; zero
- * elsewhere. `reflectionEdgeNoise`: the interleaved gradient noise of the pixel `coord` at the frame index modulo eight, which dithers the depth a hit is told shown by. `reflectionSkylightLeak`: the sky light's diffuse light at the normal `N` of what a ray reaches — the zero vector for a ray
+ * elsewhere. `reflectionEdgeNoise`: the interleaved gradient noise of the pixel `coord` at the frame index modulo eight, which dithers the depth a hit is told shown by, a half on a layer that does not accumulate its rays. `reflectionSkylightLeak`: the sky light's diffuse light at the normal `N` of what a ray reaches — the zero vector for a ray
  * that reaches the sky, whose zero normal gives the cube's constant term — that leaks onto it whatever hides it (`ReflectionView.leak`, none by default). `reflectionSeenAt` (`reflectionSeenFrom` where the caller holds the lit image already, as the scene stage does to mark the hits to light again): what a surface
  * the march met shows — the light the surface atlas's final lighting gives it at `at`, its face `N`, and the leaking, fogged along the
  * ray from the surface it left (`reflectionOrigin`) — blended with the lit image where it agrees (`reflectionHeld`) by its weight,

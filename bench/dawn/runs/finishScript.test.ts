@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { createClock, runFrames, type FrameRig } from '../capture/frames.ts'
 import { idleGpu } from '../capture/idleGpu.fixture.ts'
 import { startScript, untilStands } from '../page/pageScript.ts'
-import { finishScript } from './finishScript.ts'
+import { finishScript, loadPage } from './finishScript.ts'
 
 type Hook = (frame: { time: number; metrics: Record<string, unknown> }) => void
 
@@ -101,4 +101,23 @@ test('a script not ended within the bound is refused by name with what it waits 
   await assert.rejects(finishScript(broken.rig, createClock(), throws, 'district'), {
     message: 'thrown after its wait',
   })
+})
+
+test('what a script that took frames added is loaded before the play goes on; one that ended at once loads nothing more (#1710)', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  for (const [seconds, order] of [
+    [0.04, ['load', 'script ended', 'load']],
+    [0, ['load']],
+  ] as const) {
+    const { rig, onFrame } = scriptRig()
+    const heard: string[] = []
+    const script = startScript(async () => {
+      if (!seconds) return
+      await after(onFrame, seconds)
+      heard.push('script ended')
+    })
+    await untilStands(script)
+    await loadPage(rig, createClock(), script, 'p', async () => void heard.push('load'))
+    assert.deepEqual(heard, order)
+  }
 })

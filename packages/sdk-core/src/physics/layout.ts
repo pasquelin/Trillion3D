@@ -1,6 +1,6 @@
 /**
  * The word layouts shared by the engine's physics worker and its WebAssembly module
- * (`packages/physics-jolt-wasm/src/binding.h`): the command buffer the page writes, the pose and
+ * (`packages/physics-jolt-wasm/drivers/jolt/world/binding.h`): the command buffer the page writes, the pose and
  * event records the module writes back. Every word is 32 bits, read as `uint32` or `float32` in
  * place. A change to any layout below bumps `PHYSICS_LAYOUT_VERSION` and the module with it.
  */

@@ -2,7 +2,7 @@
 // the world holds and its life turns, read live by the frame and by the code it asks. One list,
 // which the session's options (`./options.ts`, `MeasuredWorldOptions`) and its context
 // (`./engine/types.ts`, `EngineContext`) both take, and one copy from the first into the second
-// (`moduleGatesOf`), which the types hold to every word of the list.
+// (`moduleGatesOf.ts`), which the types hold to every word of the list.
 import type { EffectsGate } from '../modules/effects/world/engine.ts'
 import type { MarkStore } from '../../../sdk-core/src/modules/marks/ring/engine.ts'
 import type { SlotGate } from './world/worldModules.ts'
@@ -130,41 +130,3 @@ export interface WorldModuleGates {
  *  opened the session, which holds no gate (a measurement's). The one reading of a slot module's
  *  word, which each module's own reader names its gate to. Allocation-free. */
 export const slotGateRuns = (gate: SlotGate | undefined) => gate?.drawn !== false
-
-/** Every word of `WorldModuleGates` named, absent or not: a word the list gains is refused by the
- *  types until `moduleGatesOf` copies it. */
-type EveryModuleGate = { [K in keyof Required<WorldModuleGates>]: WorldModuleGates[K] }
-
-/** The words `from` holds — a session's options — as its engine's context takes them
- *  (`optionContext`): each by reference, so the context reads the world's word live; none where no
- *  world opened the session. */
-export const moduleGatesOf = (from: WorldModuleGates): EveryModuleGate => ({
-  effectsGate: from.effectsGate,
-  pathTracingGate: from.pathTracingGate,
-  volumesGate: from.volumesGate,
-  decalsGate: from.decalsGate,
-  marksGate: from.marksGate,
-  subsurfaceGate: from.subsurfaceGate,
-  deformationGate: from.deformationGate,
-  sampledLightsGate: from.sampledLightsGate,
-  waterGate: from.waterGate,
-  ambientOcclusionGate: from.ambientOcclusionGate,
-  hairGate: from.hairGate,
-  fogGate: from.fogGate,
-  translucentLightVolumeGate: from.translucentLightVolumeGate,
-  cubeCapturesGate: from.cubeCapturesGate,
-  planarReflectionsGate: from.planarReflectionsGate,
-  lightProfilesGate: from.lightProfilesGate,
-  lightPatternsGate: from.lightPatternsGate,
-  rectLightPicturesGate: from.rectLightPicturesGate,
-  autoExposureGate: from.autoExposureGate,
-  displacementGate: from.displacementGate,
-  virtualTexturesGate: from.virtualTexturesGate,
-  bakedLightGate: from.bakedLightGate,
-  instrumentsGate: from.instrumentsGate,
-  sortedTranslucencyGate: from.sortedTranslucencyGate,
-  reflectionsGate: from.reflectionsGate,
-  bounceGate: from.bounceGate,
-  shadowsGate: from.shadowsGate,
-  skyGate: from.skyGate,
-})

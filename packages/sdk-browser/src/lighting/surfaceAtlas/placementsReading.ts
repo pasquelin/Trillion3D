@@ -3,6 +3,7 @@ import { rootsRevision } from '../../geometry/selection/rootsRevision.ts'
 import { surfaceJournals } from '../../geometry/pages/surfaceWrites.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
+import { sharedHead } from '../distanceField/joinedRoots.ts'
 
 /** What a sync polls: no placement, or all. */
 export const POLL_NONE = 0,
@@ -38,6 +39,13 @@ export function createReading() {
       shape = epoch
       return true
     },
+    /** Whether `roots` at `epoch` is the list last read, grown: its first roots stand, others follow them. */
+    grown: (roots: readonly TrackedRoot[], epoch: number) =>
+      roots === list && roots.length > count && epoch === shape,
+    /** How many roots `roots` at `epoch` has in common with the list last read, where it differs by its stand-ins
+     *  alone (`sharedHead`); -1 where it is another. */
+    shared: (roots: readonly TrackedRoot[], epoch: number) =>
+      epoch === shape ? sharedHead(list, count, roots) : -1,
     /** What must be polled: all where `reread`, the list was read again, or where the surfaces, the
      *  channels or the rays moved; the placements of the roots written alone where only they moved. */
     due(reread: boolean, channels: number) {

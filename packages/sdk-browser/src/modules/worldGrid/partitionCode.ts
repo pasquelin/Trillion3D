@@ -8,6 +8,7 @@
  */
 import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
+import type { LoadPriority } from '../../../../sdk-core/src/contracts/loadPriority.ts'
 import { GRID_RULES } from '../../../../sdk-core/src/contracts/partitionGridRules.ts'
 import {
   resolveSetting,
@@ -158,11 +159,12 @@ class SourceHandle implements PartitionSource {
   set enabled(on: boolean | null) {
     this.#write('enabled', on)
   }
-  /** Its priority, 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+  /** Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale (`LOAD_PRIORITY`)
+   *  written is read as its mark. @defaultValue 128 */
   get priority(): number {
     return this.#values.priority
   }
-  set priority(priority: number | null) {
+  set priority(priority: LoadPriority | null) {
     this.#write('priority', priority)
   }
   /** What it asks of the cells it reaches. @defaultValue "activated" */

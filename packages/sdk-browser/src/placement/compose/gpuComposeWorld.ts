@@ -3,6 +3,7 @@
  * read (`composeOnRead.ts`) — one product a read, none a move.
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
+import { followTurn } from '../../frame/render/movedRoot.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
@@ -49,6 +50,8 @@ export function installComposedWorld(
     () => worldVersion(rt.layout.selectionRoots[rank] ?? root),
     (out) => composedWorld(state, rank, out),
   )
+  // A sprite's turn, taken at the world composed from here on.
+  followTurn(rt, root, rank)
 }
 
 /** The view root `rank` was composed at is a plain view again: a parent composes it no more. */

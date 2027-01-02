@@ -33,6 +33,9 @@ export interface FogViewLook {
   skyLight?: SkyLightFogUse
   /** Whether the height fog holds its light out in this view (`FOG_VIEW_SLOT.holdout`). */
   holdout?: boolean
+  /** The loading mist of this image (`FOG_VIEW_SLOT.mist`, `mistColour`, eight floats), none where
+   *  none stands (`../../frame/render/loadingMist.ts`). */
+  mist?: Float32Array
 }
 
 /** The filtering of the volume's read, by the number the shader branches on: its place in the list. */
@@ -111,6 +114,7 @@ export function writeFogViewBlock(
   const at = FOG_VOLUME_FRAME_AT
   out.fill(0, 0, FOG_VIEW_FLOATS)
   writeOptions(out, settings, look)
+  if (look.mist) out.set(look.mist, FOG_VIEW_SLOT.mist * 4)
   if (!frame) return out
   copyWords(out, FOG_VIEW_SLOT.projection, frame, at.viewProj, 16)
   copyWords(out, FOG_VIEW_SLOT.eye, frame, at.eye, 3)

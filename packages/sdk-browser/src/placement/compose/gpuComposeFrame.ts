@@ -7,7 +7,6 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
 import { packDoubles, PACKED_MATRIX_WORDS } from '../../../../math/src/float/splitDouble.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
 import { sizedBuffer } from '../../gpu/core/sizedBuffer.ts'
-import { askedWhileLoading } from '../../lighting/deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { COMPOSE_ROOTS_WGSL, COMPOSE_WORLDS_ENTRY, COMPOSE_WORLDS_WGSL } from './gpuComposeWgsl.ts'
 import type { ComposeState } from './gpuComposeState.ts'
@@ -17,7 +16,7 @@ import { writeBufferRuns } from '../../geometry/dag/runWrites.ts'
 /** The worlds' and the roots' kernels, once a device, compiled off the thread: started with what no
  *  frame waits for (`startComposeKernels`), so the first parent that moves finds them made, and a
  *  parent takes its first links only once both landed (`takesLinks`): the frame that composes binds
- *  them compiled, and none is ever held on them after the session's first image. */
+ *  them compiled, and none is ever held on them, the session's first image included. */
 export const composeKernels = {
   roots: autoKernel('Trillion3D compose roots', COMPOSE_ROOTS_WGSL, 'main'),
   worlds: autoKernel('Trillion3D compose worlds', COMPOSE_WORLDS_WGSL, COMPOSE_WORLDS_ENTRY),
@@ -37,20 +36,20 @@ export function startComposeKernels(device: GPUDevice) {
 }
 
 /**
- * Whether a parent may take its first links on `device` now: both kernels compiled — or, before
- * the session drawing on it showed its first image, both asked, that image waiting for them
- * (`askedWhileLoading`). After the first image a kernel not compiled is started, never asked: no
- * frame is held, and the links are refused until both landed — the caller writes the rows as any
- * row, the CPU's product of the same factors, and links them at a later call. A kernel the device
- * refused takes none either, while it is tried again.
+ * Whether a parent may take its first links on `device` now: both kernels compiled. A kernel not
+ * compiled is started, never asked, before the session's first image too (#1677): no frame is held
+ * — the composition is no image's to wait for, the rows' CPU product of the same factors draws the
+ * same image —, and the links are refused until both landed: the caller writes the rows as any row
+ * and links them at a later call. A kernel the device refused takes none either, while it is tried
+ * again.
  */
 export function takesLinks(device: GPUDevice) {
   const roots = composeKernels.roots(device),
     worlds = composeKernels.worlds(device)
   if (roots.ready && worlds.ready) return true
-  const started = askedWhileLoading(device, roots)
-  askedWhileLoading(device, worlds)
-  return !started && !roots.refused && !worlds.refused
+  roots.start()
+  worlds.start()
+  return false
 }
 
 /** Slot `p`'s world packed in doubles. */

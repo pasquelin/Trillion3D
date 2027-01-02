@@ -13,7 +13,7 @@ import {
 } from './groundClipmapWgsl.ts'
 import { ensureUndersideMap, followUnderside } from './underside.ts'
 import { boxShape, eyeAt, IDENTITY, terrainOf, undersideDevice } from './underside.fixture.ts'
-import { assertNagaValid } from './seed.fixture.ts'
+import { assertNagaValid } from '../../../../../../../tests/kit/assert/naga.ts'
 import {
   edgeOf,
   UNDERSIDE_BLOCK_SIDE as R,

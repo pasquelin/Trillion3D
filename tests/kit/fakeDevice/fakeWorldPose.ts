@@ -14,6 +14,8 @@ import { words } from './fakeBuffers.ts'
 import type { FakeTexture } from './fakeRecords.ts'
 import { textureWords } from './fakeResources.ts'
 import { fromF64Words } from '../../../packages/math/src/float/bits.ts'
+import { copyMatrix4 } from '../../../packages/math/src/matrix/matrix4.ts'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 
 /** The double whose words, high then low, are `held[at]`, `held[at + 1]`. */
 const double = (held: Uint32Array, at: number) => fromF64Words(held[at], held[at + 1])
@@ -35,10 +37,46 @@ export const boundData = (resource: unknown) =>
 export const viewTexels = (view: unknown) =>
   texelWords(viewTexture(view).format as RecordLayout['format'], viewTexture(view), viewWords(view))
 
-/** Word `k` of field `field` of record `r` of the table `layout` lays in the texture a bound view
- *  names, as the kernels read it. */
-export const recordWord = (view: unknown, layout: RecordLayout, field: string, r: number, k = 0) =>
-  viewWords(view)[recordWordAt(layout, viewTexture(view), field, r, k)]
+/** Where each record of a table's field lies in a texture's words (`recordWordAt`), by the layout,
+ *  then the field, the word and the texture's side: a place follows from these alone, so it is
+ *  worked out once however many cuts read the table. Never handed out. */
+const placesOf = new WeakMap<RecordLayout, Map<string, Uint32Array>>()
+
+/** The places of the first `count` records or more (`placesOf`). */
+function recordPlaces(
+  layout: RecordLayout,
+  { width, height }: { width: number; height: number },
+  field: string,
+  count: number,
+  k = 0,
+) {
+  let places = placesOf.get(layout)
+  if (!places) placesOf.set(layout, (places = new Map()))
+  const key = `${field} ${k} ${width} ${height}`
+  let held = places.get(key)
+  if (!held || held.length < count) {
+    held = new Uint32Array(count)
+    for (let r = 0; r < count; r++) held[r] = recordWordAt(layout, { width, height }, field, r, k)
+    places.set(key, held)
+  }
+  return held
+}
+
+/** Word `k` of field `field` of each of the first `count` records of the table `layout` lays in the
+ *  texture a bound view names, as the kernels read it: a list of the caller's own. */
+export function recordWords(
+  view: unknown,
+  layout: RecordLayout,
+  field: string,
+  count: number,
+  k = 0,
+) {
+  const held = viewWords(view),
+    places = recordPlaces(layout, viewTexture(view), field, count, k)
+  const out = new Uint32Array(count)
+  for (let r = 0; r < count; r++) out[r] = held[places[r]]
+  return out
+}
 
 /** The first `length / 16` worlds of the bound worlds' table `worlds` at the eye of the view block
  *  `views`: a copy, the table left as written. */
@@ -46,11 +84,17 @@ export function worldsAtEye(worlds: FakeTexture, views: Uint8Array, length: numb
   const view = words(views),
     eye = [0, 1, 2].map((a) => double(view, viewWord('eye') + 2 * a)),
     held = textureWords(worlds)
-  const out = new Float32Array(length)
-  for (let i = 0; i < length / 16; i++) {
-    const matrix = recordWordAt(WORLD_TABLE, worlds, 'Matrix', i),
-      origin = recordWordAt(WORLD_TABLE, worlds, 'Origin', i)
-    out.set(new Float32Array(held.buffer, held.byteOffset + matrix * 4, 16), i * 16)
+  const out = new Float32Array(length),
+    // The matrices copied as words: each float's bits as the table holds them.
+    bits = new Uint32Array(out.buffer),
+    count = ceilDiv(length, 16),
+    matrices = recordPlaces(WORLD_TABLE, worlds, 'Matrix', count),
+    origins = recordPlaces(WORLD_TABLE, worlds, 'Origin', count)
+  for (let i = 0; i < count; i++) {
+    const matrix = matrices[i],
+      origin = origins[i]
+    if (matrix + 16 > held.length) throw new RangeError(`the worlds' table holds no world ${i}`)
+    copyMatrix4(bits, held, i * 16, matrix)
     for (let a = 0; a < 3; a++) out[i * 16 + 12 + a] = double(held, origin + 2 * a) - eye[a]
   }
   return out

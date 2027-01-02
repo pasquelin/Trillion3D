@@ -3,7 +3,7 @@
 // A capture is an instant: a world it moved ends the play by name, its poses said before and after.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { takeTruth } from './shot.ts'
@@ -11,7 +11,7 @@ import { truthRefusals } from './truthText.ts'
 
 /** A world in reference mode, its camera its one node: what a capture's poses are read on. */
 const referenceWorld = () => ({
-  reference: { samples: 16 },
+  reference: { samples: 16, last: { holdFrames: 1, holdSeconds: 1 } },
   diagnostic: { why: { open: async () => undefined } },
   camera: { matrixWorld: { elements: new Float64Array(16) } },
   scene: { traverse() {} },
@@ -23,6 +23,7 @@ function truthOf(
   t: TestContext,
   buffer: (world: ReturnType<typeof referenceWorld>) => Promise<unknown>,
   older: string[] = [],
+  incomplete?: () => string | null,
 ) {
   const said: string[] = []
   t.mock.method(console, 'error', (line: unknown) => void said.push(String(line)))
@@ -37,8 +38,8 @@ function truthOf(
     referenceWorld() as never,
     { width: 2, height: 2 },
     clock as never,
-    { truthDir: dir } as never,
-    { segment: 'still', shot: 'still' },
+    { truthDir: dir, scenario: { name: 's' }, engine: { commit: 'c' } } as never,
+    { segment: 'still', shot: 'still', incomplete },
   )
   return { dir, clock, taken, said }
 }
@@ -112,5 +113,17 @@ test('any other failure of the capture ends the play, named: a capture busy, a c
   for (const code of ['REFERENCE_CAPTURE_BUSY', 'REFERENCE_CANVAS_RESIZED', 'WEBGPU_LOST']) {
     const { taken } = refusedBy(t, { code, message: 'no' })
     await assert.rejects(taken, new RegExp(`^Error: BENCH_TRUTH: ${code} at still: no`))
+  }
+})
+
+test('a truth that may miss an object says why in its record and to its play, read as it ends; a whole one says nothing (#1710)', async (t) => {
+  for (const why of ['objects still joining', null]) {
+    let ended = false
+    const drawn = async () => ((ended = true), { data: new Uint8Array(16) })
+    const { dir, taken } = truthOf(t, drawn, [], () => (ended ? why : 'read too early'))
+    const { incomplete } = (await taken) as { incomplete?: string }
+    assert.equal(incomplete, why ?? undefined)
+    const record = JSON.parse(readFileSync(join(dir, 'still.json'), 'utf8'))
+    assert.equal(record.incomplete, why ?? undefined)
   }
 })

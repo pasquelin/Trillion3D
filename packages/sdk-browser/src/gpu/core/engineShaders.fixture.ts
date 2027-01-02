@@ -8,6 +8,7 @@ import { integrateShader, tileShader } from '../../modules/bounce/kit.fixture.ts
 import { closureFlagsWgsl } from '../../lighting/reflections/closureFlags.ts'
 import { pagedShadowVariants } from './engineShaders.pagedShadow.fixture.ts'
 import { BLEND_SHADERS } from './engineShaders.blend.fixture.ts'
+import { DEBRIS_PLACE_WGSL } from '../../physics/debris/kit.fixture.ts'
 import { HAIR_SHADERS } from './engineShaders.hair.fixture.ts'
 import {
   BLADE_ARGS_WGSL,
@@ -22,6 +23,7 @@ import { DENSITY_VOLUME_SHADERS } from './engineShaders.densityVolumes.fixture.t
 import { BODY_SHADOW_SHADERS } from './engineShaders.bodyShadows.fixture.ts'
 import { PATH_TRACING_SHADERS } from '../../modules/pathTracing/kit.fixture.ts'
 import { copyShaders } from './engineShaders.copies.fixture.ts'
+import { POSED_SHADERS } from './engineShaders.posed.fixture.ts'
 import { RECT_LIGHT_ATLAS_SHADERS } from './engineShaders.rectLightAtlas.fixture.ts'
 import { TOON_SHADERS } from './engineShaders.toon.fixture.ts'
 import { HIT_SHADING_SHADERS } from './engineShaders.hitShading.fixture.ts'
@@ -29,6 +31,7 @@ import { SKY_LIGHT_TRACED_SHADERS } from './engineShaders.skyLightTraced.fixture
 import { SAMPLED_LIGHTS_SHADERS } from './engineShaders.manyLights.fixture.ts'
 import { SCREEN_SPACE_TRACING_SHADERS } from './engineShaders.screenSpaceTracing.fixture.ts'
 import { PLANAR_REFLECTION_SHADERS } from './engineShaders.planarReflection.fixture.ts'
+import { REFLECTION_DEBUG_SHADERS } from './engineShaders.reflectionDebug.fixture.ts'
 import { MARKED_DEPTH_SHADERS } from './engineShaders.markedDepth.fixture.ts'
 import { POST_MATERIAL_SHADERS } from './engineShaders.postMaterial.fixture.ts'
 import { DECAL_SHADERS } from './engineShaders.decal.fixture.ts'
@@ -38,7 +41,14 @@ import { BLEND_SHADER } from './shaderTexts.fixture.ts'
 import {
   SUN_SHADOW_WGSL,
   waterCopyShader,
+  waterFogCopyShader,
   waterMaskShader,
+  causticDrawShader,
+  causticReachShader,
+  rippleImageShader,
+  waterBedMotionWgsl,
+  waterLevelShader,
+  waterMoversWgsl,
   waterTileKernels,
 } from '../../modules/water/kit.fixture.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
@@ -110,10 +120,19 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SHADE_GROUND_COVER: shadeShader({ graph: groundCoverProgram() }),
   BLEND_SHADER,
   WATER_COPY: waterCopyShader(),
+  WATER_FOG_COPY: waterFogCopyShader(true),
+  WATER_FOG_COPY_NO_FOG_SPHERE: waterFogCopyShader(false),
   WATER_MASK: waterMaskShader(),
   WATER_SUN_SHADOW: wgslModule(SUN_SHADOW_WGSL),
   WATER_TILES: waterTileKernels(false),
   WATER_TILES_WAVED: waterTileKernels(true),
+  WATER_BED_MOTION: waterBedMotionWgsl(),
+  WATER_MOVERS: waterMoversWgsl(),
+  WATER_CAUSTIC_DRAW: causticDrawShader(),
+  WATER_CAUSTIC_DRAW_RIPPLES: causticDrawShader(true),
+  WATER_RIPPLE_IMAGE: rippleImageShader(),
+  WATER_CAUSTIC_REACH: causticReachShader(),
+  WATER_LEVEL: waterLevelShader(),
   DISPLAY_FILTER_SHADER,
   ...BLEND_SHADERS,
   ...HAIR_SHADERS,
@@ -121,6 +140,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   ...BODY_SHADOW_SHADERS,
   ...PATH_TRACING_SHADERS,
   ...copyShaders(),
+  ...POSED_SHADERS,
   ...RECT_LIGHT_ATLAS_SHADERS,
   ...TOON_SHADERS,
   ...HIT_SHADING_SHADERS,
@@ -144,6 +164,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   BLADE_SHADOW_PAGES_WGSL,
   BLADE_SHADOW_CELLS_WGSL,
   ...PREVIEW_SHADERS,
+  DEBRIS_PLACE_WGSL,
   BLEND_EXPAND_SHADER,
   BLEND_ORDER_SHADER,
   BLEND_VERDICT_SHADER,
@@ -158,6 +179,7 @@ export const ENGINE_SHADERS: Record<string, string> = {
   SURFACE_REWRITE_CODE: REWRITE_CODE,
   ...SKY_SHADERS,
   ...LIGHTING_SHADERS,
+  ...REFLECTION_DEBUG_SHADERS,
   // The modules the project switch makes (`../clipDistances.ts`): the plane's distance, or the pixel's test.
   VIS_CLIP: visShader({ clipping: 'distance' }),
   VIS_MASKED: visShader({ masks: maskGraphSets().camera }),

@@ -3,15 +3,17 @@ import { cubeCaptureReadOf } from '../cubeCapture/captureRead.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
-import { namedEntries } from '../../gpu/core/computeBindings.ts'
+import { namedEntries, withoutBindings } from '../../gpu/core/computeBindings.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { cloudShadowBindEntries } from '../atmosphere/cloudShadowRead.ts'
 import { cloudShadowStandIn } from '../atmosphere/cloudShadowStandIn.ts'
 import { skyLightReadBindEntries, skyLightStandIn } from '../../modules/sky/read/engine.ts'
 import { lightProfileBindEntries } from '../lightProfile/profileBindings.ts'
+import { causticsStandIn } from '../../modules/water/engine.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import {
   DEFERRED_BINDINGS,
+  DEFERRED_CAUSTIC_BINDINGS,
   DEFERRED_CLOUD_SHADOW_BINDINGS,
   DEFERRED_LIGHT_PROFILE_BINDINGS,
   DEFERRED_CAPTURE_BINDINGS,
@@ -56,6 +58,9 @@ export interface LitSources {
   /** Whether it applies the indirect body shadows (`capsuleIndirect`). */
   capsule: boolean
   label: string
+  /** Told the per-light passes as soon as they are made, before the other passes compile: a frame's entry swaps their pipelines
+   *  in beside the program's compile, never after it (`contractVariants.ts`'s `early`, #1677). */
+  opened?: (early: { perLight: PerLightProgram }) => void
 }
 
 /** The classes a program holds code for: those of the plain surfaces, and, where the key does not
@@ -95,6 +100,66 @@ async function passPipelines(
   return { modules, pipelines }
 }
 
+/** The features a lit program's key and sources ask (`createLitProgram`): the lobes, the
+ *  profiles, the cubes, the captures, the contact shadows, the sampled lights, the volume shadow,
+ *  and the closures of a program that bounces light. */
+function litFeatures({ bounce, key }: LitSources) {
+  return {
+    lobes: !key.lobeless,
+    profiled: !key.profileless,
+    cubed: !key.cubeless,
+    captured: !key.captureless,
+    contact: !key.contactless,
+    sampled: !!key.sampled,
+    volume: !!key.volumeShadow,
+    caustics: !!key.caustics,
+    closures: bounce && !!key.closures,
+  }
+}
+
+/** The state of a lit program (`createLitProgram`): its sources, features, layouts and passes, its
+ *  per-light passes, the toon data's group where it writes it, and the groups of each pass. */
+function litState(
+  device: GPUDevice,
+  { bounce, key, skyShadowing, capsule, label }: LitSources,
+  bindings: DeferredBindings,
+  features: ReturnType<typeof litFeatures>,
+  {
+    layouts,
+    passes,
+    perLight,
+  }: {
+    layouts: LitLayouts
+    passes: Awaited<ReturnType<typeof litPasses>>
+    perLight: PerLightProgram
+  },
+): LitState {
+  const toonDataLayout = key.toonData
+    ? device.createBindGroupLayout({ entries: toonDataLayoutEntries() })
+    : undefined
+  return {
+    device,
+    uniform: bindings.uniform,
+    placeholders: bindings.placeholders,
+    bounce,
+    skyShadowing,
+    capsule,
+    ...features,
+    label,
+    toon: !!key.toonData,
+    toonDataLayout,
+    toonGroup: createPassGroup(device, () => toonDataLayout!),
+    key,
+    layouts,
+    ...passes,
+    perLight,
+    groups: litGroups(device, layouts, perLight),
+    // What the groups name, in a fixed order, so that a frame whose resources did not move allocates
+    // nothing (`createPassGroup`).
+    named: { sun: [], local: [], indirect: [], perLight: [], oneLight: [], hair: [] },
+  }
+}
+
 /**
  * A lit program: the passes that add the direct and the indirect light to the lit image, over the
  * tiles of the surfaces (`tileClass.ts`) — the sun's pass, the local lights', the indirect light's —,
@@ -112,28 +177,10 @@ export async function createLitProgram(
   bindings: DeferredBindings,
 ) {
   const { bounce, key, skyShadowing, capsule, label } = sources
-  const lobes = !key.lobeless,
-    profiled = !key.profileless,
-    cubed = !key.cubeless,
-    captured = !key.captureless,
-    contact = !key.contactless,
-    sampled = !!key.sampled,
-    volume = !!key.volumeShadow,
-    closures = bounce && !!key.closures
-  const layouts = litLayouts(device, {
-    bounce,
-    skyShadowing,
-    capsule,
-    lobes,
-    profiled,
-    cubed,
-    captured,
-    contact,
-    sampled,
-    volume,
-    closures,
-  })
-  const passes = await litPasses(device, sources, layouts)
+  const features = litFeatures(sources)
+  const layouts = litLayouts(device, { bounce, skyShadowing, capsule, ...features })
+  // The per-light passes are made before the others compile, and told (`opened`): their pipelines compile beside the passes'.
+  const { lobes, profiled, contact, volume } = features
   const perLight = createPerLightProgram(device, {
     key,
     classes: classesOf(key),
@@ -144,37 +191,9 @@ export async function createLitProgram(
     label,
     localLayout: layouts.local,
   })
-  const toonDataLayout = key.toonData
-    ? device.createBindGroupLayout({ entries: toonDataLayoutEntries() })
-    : undefined
-  const p: LitState = {
-    device,
-    uniform: bindings.uniform,
-    placeholders: bindings.placeholders,
-    bounce,
-    skyShadowing,
-    capsule,
-    lobes,
-    profiled,
-    cubed,
-    captured,
-    contact,
-    sampled,
-    volume,
-    closures,
-    label,
-    toon: !!key.toonData,
-    toonDataLayout,
-    toonGroup: createPassGroup(device, () => toonDataLayout!),
-    key,
-    layouts,
-    ...passes,
-    perLight,
-    groups: litGroups(device, layouts, perLight),
-    // What the groups name, in a fixed order, so that a frame whose resources did not move allocates
-    // nothing (`createPassGroup`).
-    named: { sun: [], local: [], indirect: [], perLight: [], oneLight: [], hair: [] },
-  }
+  sources.opened?.({ perLight })
+  const passes = await litPasses(device, sources, layouts)
+  const p = litState(device, sources, bindings, features, { layouts, passes, perLight })
   // A program that writes the toon data is lent only once the pipelines of the toon diffuse pass are compiled (`toonReady`): they start now, no frame waiting (a twin or the bounce pair
   // may never be lent); the frames wait for them (`askToon`) only when the variant table is about to lend this program (`litResolver`, `contractVariants.ts`). A refused compile
   // (`toonRefused`), for good or to be tried again by the pipeline's own policy, has the variant table lend the plain programs meanwhile.
@@ -194,10 +213,7 @@ export async function createLitProgram(
       return p.toon && toonPipelines(p).some((pipeline) => pipeline?.refused)
     },
     /** Settles once each pipeline of the toon diffuse pass that is not refused has landed or been refused, no frame waiting for it. A pipeline already refused is not waited for: its retry, when it lands, is heard by the device (`onRetryLanded`), the one path of a retry. */
-    toonLanded: () =>
-      Promise.allSettled(
-        toonPipelines(p).map((pipeline) => (pipeline?.refused ? undefined : pipeline?.prepare())),
-      ),
+    toonLanded: () => (p.toonLanding ??= toonLandingOf(p)),
     /** The frames wait for the pipelines of the toon diffuse pass, not yet compiled nor refused: the program a frame is about to be lent. */
     askToon() {
       if (p.toon) for (const pipeline of toonPipelines(p)) pipeline?.ask()
@@ -220,6 +236,7 @@ function litLayouts(
     contact: boolean
     sampled: boolean
     volume: boolean
+    caustics: boolean
     /** The bounce program reads the view probes' history of every closure a pixel holds. */
     closures: boolean
   },
@@ -235,10 +252,13 @@ function litLayouts(
     contact,
     sampled,
     volume,
+    caustics,
     closures,
   } = f
   return {
-    sun: device.createBindGroupLayout({ entries: sunLayoutEntries(lobes, contact, volume) }),
+    sun: device.createBindGroupLayout({
+      entries: sunLayoutEntries(lobes, contact, volume, caustics),
+    }),
     local: device.createBindGroupLayout({
       entries: localLayoutEntries(lobes, profiled, contact, sampled, volume),
     }),
@@ -435,6 +455,8 @@ interface LitState {
   readonly contact: boolean
   /** Whether the local lights' pass adds the light the sampled lighting left (`ContractKey.sampled`): it binds that light's texture. */
   readonly sampled: boolean
+  /** Whether the sun's pass reads the caustics of the water (`ContractKey.caustics`): it binds their map. */
+  readonly caustics: boolean
   /** Whether the passes of lights read the volumes' shadows (`ContractKey.volumeShadow`): they bind the packed buffer. */
   readonly volume: boolean
   /** Whether the bounce program reads the view probes' history of every closure a pixel holds (`ContractKey.closures`): it binds the two arrays. */
@@ -461,6 +483,8 @@ interface LitState {
   visibility?: PreparedPipeline<GPURenderPipeline>[]
   /** The pipelines of the toon pixels' diffuse, applied once to the sum of the lights from the toon data (`toonMain`), for the tiles of the classes that hold toon pixels. */
   toonApply?: (PreparedPipeline<GPURenderPipeline> | undefined)[]
+  /** The landing of the toon pipelines in flight (`toonLandingOf`). */
+  toonLanding?: Promise<unknown>
   /** The layout of the toon data's group, where the program writes it. */
   readonly toonDataLayout?: GPUBindGroupLayout
   readonly toonGroup: ReturnType<typeof createPassGroup>
@@ -473,6 +497,15 @@ interface LitState {
     readonly tiles: PreparedPipeline<GPURenderPipeline>[]
     readonly sky: PreparedPipeline<GPURenderPipeline>
   }
+}
+
+/** The landing of the toon pipelines of `p` in flight now: one promise until it settles, so who follows
+ *  it knows it. */
+function toonLandingOf(p: LitState) {
+  const landing: Promise<unknown> = Promise.allSettled(
+    toonPipelines(p).map((pipeline) => (pipeline?.refused ? undefined : pipeline?.prepare())),
+  ).finally(() => (p.toonLanding = undefined))
+  return landing
 }
 
 /** The pipelines of the toon diffuse pass (`toonMain`, the program of the shadows' view), in a pass of its own that reads the toon data: for the tiles of every class that holds a model, none for the plain ones. */
@@ -653,6 +686,7 @@ function resolveLightInputs(
     contactBend: direct.contactBend ?? placeholders.contactBend,
     sampledLight: direct.sampledLight ?? placeholders.volumetricLight,
     volumeShadowMaps: direct.volumeShadowMaps ?? placeholders.volumeShadowMaps,
+    waterCaustics: direct.waterCaustics,
     toonTables: direct.toonTables ?? placeholders.toonTables,
   }
 }
@@ -760,6 +794,8 @@ function nameSunResources(p: LitState, r: Resolved) {
     named[n++] = r.contactBend.ranks
   }
   if (p.volume) named[n++] = r.volumeShadowMaps
+  // One object a view, its buffers and its map kept as long as it is.
+  if (p.caustics) named[n++] = r.waterCaustics
   cutNamed(named, n)
 }
 
@@ -889,7 +925,7 @@ function bindLitGroups(
 }
 
 /** The group of the pass that lights the strands' samples: the local lights' resources with the strands' masks at the ranks
- *  of the surfaces' (the sun's mask and the local lights' mask the shadows are read at), and the clouds' shade. */
+ *  of the surfaces' (the sun's mask and the local lights' mask the shadows are read at), and the clouds' shade, without the toon buffer (`hairLayoutEntries`). */
 function hairGroup(
   p: LitState,
   shared: SharedBindings,
@@ -914,11 +950,14 @@ function hairGroup(
   named[n++] = cloudShadow.sampler
   if (named.length !== n) named.length = n
   return p.groups.hair.get(named, () => [
-    ...localEntries(
-      p,
-      { ...shared, shadows: { ...shared.shadows, pagedShadowSunMask: suns } },
-      { ...r, mask: locals },
-      fallback,
+    ...withoutBindings(
+      localEntries(
+        p,
+        { ...shared, shadows: { ...shared.shadows, pagedShadowSunMask: suns } },
+        { ...r, mask: locals },
+        fallback,
+      ),
+      [DEFERRED_BINDINGS.toonTables],
     ),
     ...cloudShadowBindEntries(DEFERRED_CLOUD_SHADOW_BINDINGS, cloudShadow),
   ])
@@ -1008,6 +1047,7 @@ function sunEntries(p: LitState, { pixel, shadows }: SharedBindings, r: Resolved
     ...cloudShadowBindEntries(DEFERRED_CLOUD_SHADOW_BINDINGS, r.cloudShadow),
     ...contactBendEntries(p, r),
     ...volumeShadowEntries(p, r),
+    ...causticEntries(p, r),
   ]
 }
 
@@ -1025,6 +1065,19 @@ const volumeShadowEntries = (p: LitState, r: Resolved) =>
   p.volume
     ? [{ binding: DEFERRED_BINDINGS.volumeShadow, resource: { buffer: r.volumeShadowMaps } }]
     : []
+
+/** The caustics of the water of a program that reads them. */
+function causticEntries(p: LitState, r: Resolved) {
+  if (!p.caustics) return []
+  const { map, view, texture, sampler, reach } = r.waterCaustics ?? causticsStandIn(p.device)
+  return namedEntries(DEFERRED_CAUSTIC_BINDINGS, {
+    map: { buffer: map },
+    view: { buffer: view },
+    texture,
+    sampler,
+    reach: { buffer: reach },
+  })
+}
 
 /** The light profiles' atlas and sampler of a program that reads them. */
 const profileEntries = (p: LitState, r: Resolved) =>

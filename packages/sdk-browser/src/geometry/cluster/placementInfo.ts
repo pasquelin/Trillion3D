@@ -8,6 +8,7 @@ import {
   PLACEMENT_EVALUATE,
   PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
+  PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
@@ -16,7 +17,7 @@ import {
   PLACEMENT_OBJECT_BITS,
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
-import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { grownLength, resized } from '../../../../math/src/sequence/resized.ts'
 import { rowFadeGroup, rowRandom, type PlacementOf } from '../../placement/rows/rows.ts'
 import {
   compactRuns,
@@ -33,6 +34,8 @@ export type PlacementInfoSource = {
   offsets(rank: number): RootOffsetRow | undefined
   /** The HLOD index placement `rank` draws as (`drawnAsHlod`). */
   hlod(rank: number): number
+  /** Whether placement `rank` draws by a world's switch (`PLACEMENT_WORLD_SWITCHED`). */
+  switched(rank: number): boolean
   /** What a page's index adds to reach its cluster record, and the placement's first page. */
   infoShift(rank: number): number
   pageBase(rank: number): number
@@ -71,6 +74,10 @@ interface InfoTables {
   outputs: Uint32Array<ArrayBuffer>
   outputsBase: Int32Array
   outputsUsed: number
+  /** The first placements whose results are laid out: a compaction leaves none. */
+  laid: number
+  /** Where the placements that deform no more held their results: one that deforms again takes them back. */
+  readonly spare: Map<number, number>
   dirty: ReturnType<typeof createChangedRuns>
   outputsDirty: boolean
   grown: boolean
@@ -84,8 +91,7 @@ const at = PLACEMENT_INFO.at
 const fit = (s: InfoTables, placements: number) => {
   if (placements <= s.count) return
   const held = s.words.length / PLACEMENT_INFO_WORDS
-  if (placements <= held) for (let rank = s.count; rank < placements; rank++) s.dirty.mark(rank)
-  else {
+  if (placements > held) {
     const capacity = grownLength(held, placements)
     const next = new Uint32Array(capacity * PLACEMENT_INFO_WORDS)
     next.set(s.words)
@@ -96,6 +102,7 @@ const fit = (s: InfoTables, placements: number) => {
     s.outputsBase = bases
     s.grown = true
   }
+  for (let rank = s.count; rank < placements; rank++) s.dirty.mark(rank)
   s.count = placements
 }
 
@@ -120,6 +127,7 @@ const make = (s: InfoTables, rank: number) => {
     (velocity ? PLACEMENT_VELOCITY : 0) |
     ((object?.bits ?? 0) & PLACEMENT_OBJECT_BITS) |
     ((source.layer(rank) & PLACEMENT_LAYER_MASK) << PLACEMENT_LAYER_SHIFT) |
+    (source.switched(rank) ? PLACEMENT_WORLD_SWITCHED : 0) |
     (source.hlod(rank) << PLACEMENT_HLOD_SHIFT)
   floats[base + at.wpoDisableSq] = (object?.disable ?? 0) ** 2
   floats[base + at.wpoMost] = object?.most ?? 0
@@ -142,51 +150,70 @@ const make = (s: InfoTables, rank: number) => {
 /** Scratch: a copy's centre. */
 const centre = new Float64Array(3)
 
-/** The deformed results of every placement laid out again, two words a page, the placements that
- *  deform none holding none. */
-const layOutputs = (s: InfoTables, placements: number) => {
-  const { source, outputsBase } = s
-  let used = 0
-  for (let rank = 0; rank < placements; rank++) {
-    const list = source.outputs(rank)
-    outputsBase[rank] = list?.some(Boolean) ? used : -1
-    if (outputsBase[rank] >= 0) used += 2 * source.pageCount(rank)
+/** The deformed results of placement `rank` as its source says them, two words a page: laid out behind the others' where it
+ *  held none, where it last held them if it did once (`spare`); one that deforms none holds none. */
+const layResults = (s: InfoTables, rank: number) => {
+  const { source, outputsBase, spare } = s,
+    list = source.outputs(rank),
+    held = outputsBase[rank]
+  if (!list?.some(Boolean)) {
+    if (held >= 0) spare.set(rank, held)
+    outputsBase[rank] = -1
+    return
   }
-  if (s.outputs.length < used) s.outputs = new Uint32Array(Math.max(used, 2 * s.outputs.length))
-  const { outputs } = s
-  for (let rank = 0; rank < placements; rank++) {
-    const list = source.outputs(rank),
-      base = outputsBase[rank]
-    if (base < 0) continue
-    for (let page = 0; page < source.pageCount(rank); page++) {
-      outputs[base + 2 * page] = deformCountWord(list?.[page])
-      outputs[base + 2 * page + 1] = deformOutputWord(list?.[page])
-    }
+  const pages = source.pageCount(rank)
+  let base = held >= 0 ? held : (spare.get(rank) ?? -1)
+  if (base < 0) {
+    base = s.outputsUsed
+    s.outputsUsed += 2 * pages
+    s.outputs = resized(s.outputs, s.outputsUsed)
+    s.outputsDirty = true
   }
-  s.outputsUsed = used
-  s.outputsDirty = true
+  if (spare.size) spare.delete(rank)
+  outputsBase[rank] = base
+  for (let page = 0; page < pages; page++) {
+    const at = base + 2 * page,
+      count = deformCountWord(list[page]),
+      output = deformOutputWord(list[page])
+    if (s.outputs[at] === count && s.outputs[at + 1] === output) continue
+    s.outputs[at] = count
+    s.outputs[at + 1] = output
+    s.outputsDirty = true
+  }
 }
 
-/** Every placement's record marked to be made again. */
-const markRange = (s: InfoTables, placements: number) => {
-  for (let rank = 0; rank < placements; rank++) s.dirty.mark(rank)
+/** The deformed results of the placements from `from` on laid out behind the others' (`layResults`): from 0, those of every
+ *  placement again. */
+const layOutputs = (s: InfoTables, placements: number, from = 0) => {
+  if (!from) {
+    s.outputsUsed = 0
+    s.outputsDirty = true
+    s.spare.clear()
+  }
+  s.outputsBase.fill(-1, from, placements)
+  for (let rank = from; rank < placements; rank++) layResults(s, rank)
+  s.laid = placements
+}
+/** The records of the placements from `from` on marked to be made again. */
+const markRange = (s: InfoTables, placements: number, from = 0) => {
+  for (let rank = from; rank < placements; rank++) s.dirty.mark(rank)
 }
 
-/** The records sent to `buffer`, whole when `whole` or the table grew, else the runs marked; the
- *  results to `outputBuffer` likewise. */
+/** The records marked made again — every one where `whole` — and sent to `buffer`: their runs alone, or the whole table where it
+ *  grew or the buffer is new (`fresh`); the results to `outputBuffer` likewise. */
 const flushInfo = (
   s: InfoTables,
   device: GPUDevice,
   buffer: GPUBuffer,
   outputBuffer: GPUBuffer,
   whole: boolean,
+  fresh: boolean,
 ) => {
-  if (whole || s.grown) {
-    markRange(s, s.count)
-    s.outputsDirty = true
-  }
+  if (whole) markRange(s, s.count)
+  const all = whole || fresh || s.grown
+  s.outputsDirty ||= all
   s.grown = false
-  flushRecords(s, device, buffer)
+  flushRecords(s, device, buffer, all)
   if (s.outputsDirty && s.outputsUsed * 4 <= outputBuffer.size) {
     if (s.outputsUsed)
       device.queue.writeBuffer(outputBuffer, 0, s.outputs.subarray(0, s.outputsUsed))
@@ -201,6 +228,13 @@ const remakeAll = (s: InfoTables, placements: number) => {
   markRange(s, placements)
 }
 
+/** The tables fitted to `placements`, the results and the records of those that joined alone made: the others' stand. */
+const joinedTo = (s: InfoTables, placements: number) => {
+  const from = Math.min(s.laid, placements)
+  fit(s, placements)
+  layOutputs(s, placements, from)
+  markRange(s, placements, from)
+}
 /** The tables at the placements `r` keeps (`../../placement/ranks/rankMap.ts`), between two images:
  *  each record moved down to its new rank in place, its words as last made — what the record made
  *  again is compared with, the point a copy is culled at among them (`make`) —, the marks at their
@@ -211,28 +245,38 @@ const renumberInfo = (s: InfoTables, r: Renumbering) => {
   compactRuns(s.words, r, PLACEMENT_INFO_WORDS)
   renumberMarks(s.dirty, r)
   s.count = keptBefore(r, s.count)
+  s.laid = 0
 }
 
-/** The records marked made and written to `buffer`, run by run. */
-const flushRecords = (s: InfoTables, device: GPUDevice, buffer: GPUBuffer) => {
+/** The `count` records from `first` on sent to `buffer`. */
+const sendRecords = (
+  s: InfoTables,
+  device: GPUDevice,
+  buffer: GPUBuffer,
+  first: number,
+  count: number,
+) => {
+  const at = first * PLACEMENT_INFO_BYTES,
+    end = at + count * PLACEMENT_INFO_BYTES
+  // The caller sized the buffer to the table (`placementTables.ts`): a run past its end is a
+  // broken invariant, and stays marked.
+  if (end > buffer.size)
+    throw new RangeError(
+      `Placement records ${first}..${first + count - 1} lie past the info buffer (${buffer.size} bytes).`,
+    )
+  const from = first * PLACEMENT_INFO_WORDS
+  device.queue.writeBuffer(buffer, at, s.words.subarray(from, from + count * PLACEMENT_INFO_WORDS))
+}
+/** The records marked made and written to `buffer`, run by run, or with every other at once (`all`). */
+const flushRecords = (s: InfoTables, device: GPUDevice, buffer: GPUBuffer, all: boolean) => {
   const { count: runs, pairs } = s.dirty.runs()
   for (let r = 0; r < runs; r++) {
     const first = pairs[r * 2],
       last = pairs[r * 2 + 1]
     for (let rank = first; rank <= last; rank++) make(s, rank)
-    const bytes = (last - first + 1) * PLACEMENT_INFO_BYTES
-    // The caller sized the buffer to the table (`placementTables.ts`): a run past its end is a
-    // broken invariant, and stays marked.
-    if (first * PLACEMENT_INFO_BYTES + bytes > buffer.size)
-      throw new RangeError(
-        `Placement records ${first}..${last} lie past the info buffer (${buffer.size} bytes).`,
-      )
-    device.queue.writeBuffer(
-      buffer,
-      first * PLACEMENT_INFO_BYTES,
-      s.words.subarray(first * PLACEMENT_INFO_WORDS, (last + 1) * PLACEMENT_INFO_WORDS),
-    )
+    if (!all) sendRecords(s, device, buffer, first, last - first + 1)
   }
+  if (all && s.count) sendRecords(s, device, buffer, 0, s.count)
   s.dirty.clear()
 }
 
@@ -253,6 +297,8 @@ export function createPlacementInfo() {
     outputs: new Uint32Array(2),
     outputsBase: new Int32Array(1).fill(-1),
     outputsUsed: 0,
+    laid: 0,
+    spare: new Map(),
     dirty: createChangedRuns(),
     outputsDirty: true,
     grown: true,
@@ -267,6 +313,7 @@ export function createPlacementInfo() {
     /** Placement `rank` made or changed: its record is made again and sent at the next flush. */
     mark(rank: number) {
       fit(s, rank + 1)
+      if (rank < s.laid) layResults(s, rank)
       s.dirty.mark(rank)
     },
     /** The placements `[0, placements)` all made again, their results laid out again. */
@@ -274,13 +321,19 @@ export function createPlacementInfo() {
     /** The results of the placements laid out again: a root's deformation started or stopped, the
      *  float pool's tail moved. Every placement's record is made again, those that hold a base. */
     layOut: (placements: number) => remakeAll(s, placements),
+    /** Placements joined behind the others, up to `placements`: what a join costs, not the session's. */
+    joined: (placements: number) => joinedTo(s, placements),
     /** The tables at the placements a compaction keeps (`renumberInfo`). */
     renumber: (r: Renumbering) => renumberInfo(s, r),
-    /** The records sent to `buffer`, whole when `buffer` is another than the last (or the table
-     *  grew), else the runs marked; the results to `outputBuffer` likewise. Returns whether a
-     *  buffer is to be made larger: the capacity in placements, or in result words, it wants. */
-    flush: (device: GPUDevice, buffer: GPUBuffer, outputBuffer: GPUBuffer, whole: boolean) =>
-      flushInfo(s, device, buffer, outputBuffer, whole),
+    /** The records marked sent to `buffer`, every one made again where `whole`, those that stand sent with them where
+     *  `buffer` is another than the last (`fresh`) or the table grew (`flushInfo`). */
+    flush: (
+      device: GPUDevice,
+      buffer: GPUBuffer,
+      outputBuffer: GPUBuffer,
+      whole: boolean,
+      fresh = false,
+    ) => flushInfo(s, device, buffer, outputBuffer, whole, fresh),
     /** Placements the table holds room for, and the words the results take. */
     get capacity() {
       return s.words.length / PLACEMENT_INFO_WORDS

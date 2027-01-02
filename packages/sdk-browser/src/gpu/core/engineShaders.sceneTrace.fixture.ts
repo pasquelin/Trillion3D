@@ -11,8 +11,10 @@ import {
 } from '../../modules/bounce/kit.fixture.ts'
 import { viewProbeSettings } from '../../../../sdk-core/src/bounce/viewProbeOptions.fixture.ts'
 import { MOVER_LIST_WGSL } from '../../lighting/movers/moverListWgsl.ts'
+import { MESH_GRID_ORDER_WGSL } from '../../lighting/rays/meshTrace/gridOrder.ts'
 import {
   MESH_GRID_COMPACT_WGSL,
+  MESH_GRID_PANE_DEPTHS_WGSL,
   MESH_GRID_CULL_WGSL,
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
@@ -92,6 +94,8 @@ export const SCENE_TRACE_SHADERS: Record<string, string> = {
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
   MESH_GRID_COMPACT_WGSL,
+  MESH_GRID_PANE_DEPTHS_WGSL,
+  MESH_GRID_ORDER_WGSL,
   // The view probes' near occlusion through the scene's triangles (with the overflow of its
   // list, and without), the compaction of the probes' mesh rays in both forms, and the translucent light volume's trace through the triangles, at the settings' defaults.
   VIEW_PROBE_OCCLUSION_TRIANGLES: occlusionTriangles(false),

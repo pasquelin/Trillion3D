@@ -120,6 +120,7 @@ test('a reference capture holds a still view that streams a texture within a few
       const nothing = () => {}
       return {
         ...{ settleExposure: nothing, sample: nothing, sampleDrawn: nothing },
+        landed: async () => {},
         beginSamples: async () => {},
         release() {
           hold.asks = asks
@@ -130,8 +131,8 @@ test('a reference capture holds a still view that streams a texture within a few
     now: () => 0,
   })
   await capture()
-  // Drawn for the setting, confirmed, its final image, then held: a forced draw of the still view.
-  assert.equal(reference.mode.last?.holdFrames, 4)
+  // Drawn for the setting, confirmed, its final image, then held at two forced draws of the still view running.
+  assert.equal(reference.mode.last?.holdFrames, 5)
 })
 
 test('a barrier converges again a pose that moved since its convergence, though the view holds it', async () => {
@@ -229,4 +230,24 @@ test('a barrier whose device is lost while it settles asks no image more and is 
   }
   await assert.rejects(view.settleBy(redraw), /WEBGPU_LOST/)
   assert.equal(asked, 1, 'no image asked of the lost device')
+})
+
+test('a barrier draws the one image that composites the copies of a refined field the images before left waiting', async () => {
+  const view = streamedView()
+  await convergedHeld(view)
+  const scene = { refining: true }
+  Object.assign(view.rt, { distanceFields: { scene } })
+  let images = 0
+  const draw = () => {
+    if (!view.rt.run.textureConverging) return
+    images++
+    scene.refining = false
+  }
+  await view.settleBy(draw)
+  await view.settleBy(draw)
+  assert.equal(images, 1)
+  scene.refining = true
+  view.rt.views.active = { ...view.rt.views.active }
+  await view.settleBy(draw)
+  assert.equal(images, 1, 'a view aside, which the field does not follow, draws none')
 })

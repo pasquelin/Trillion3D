@@ -1,5 +1,5 @@
 import type { ViewProbeSettings } from '../../../../../sdk-core/src/bounce/viewProbeOptions.ts'
-import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isStarted } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
@@ -22,6 +22,7 @@ import { kernelShapeOf } from './kernels.ts'
 import {
   OCCLUSION_TRIANGLES_BINDINGS,
   OCCLUSION_TRIANGLES_ENTRY,
+  OCCLUSION_TRIANGLES_LISTED_BINDING,
   OCCLUSION_TRIANGLES_OVERFLOW_BINDING,
   OCCLUSION_TRIANGLES_SCENE,
   occlusionTrianglesEntries,
@@ -116,9 +117,13 @@ export function occlusionTrianglesBinder(g: GroupParts) {
             occlusion: r.occlusion,
             blue: inputs.blue,
           }),
-          ...(g.overflow
-            ? [{ binding: OCCLUSION_TRIANGLES_OVERFLOW_BINDING, resource: g.overflow }]
-            : []),
+          // A closure past the first over its overflow tiles, the first over the tiles of the occlusion the placement listed.
+          g.overflow
+            ? { binding: OCCLUSION_TRIANGLES_OVERFLOW_BINDING, resource: g.overflow }
+            : {
+                binding: OCCLUSION_TRIANGLES_LISTED_BINDING,
+                resource: { buffer: r.occlusionList },
+              },
           ...dagReadGroupEntries(views),
         ],
       })
@@ -190,7 +195,7 @@ export function occlusionTrianglesStageOf(
     'screen occlusion',
     key,
     occlusionTrianglesMaker(device, key),
-    isSwapped,
+    isStarted,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
@@ -219,7 +224,7 @@ function overflowStageOf(
     'screen occlusion overflow',
     key,
     occlusionTrianglesMaker(device, key),
-    isSwapped,
+    isStarted,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined

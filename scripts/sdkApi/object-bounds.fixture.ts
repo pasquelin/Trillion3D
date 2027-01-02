@@ -42,13 +42,21 @@ export function probes(schema: ObjectFieldSchema): Probe[] {
   return out
 }
 
-/** The bounded fields `type` publishes, by name. */
+/** The number `schema` publishes: itself, or the number of the kinds it takes beside its words
+ *  (`anyOf`, a load priority's). */
+export const numberOf = (schema: ObjectFieldSchema): ObjectFieldSchema =>
+  (schema.anyOf?.find((one) => one.type === 'integer' || one.type === 'number') as
+    ObjectFieldSchema | undefined) ?? schema
+
+/** The bounded fields `type` publishes, by name, each its number (`numberOf`). */
 export const bounded = (type: Bounded) =>
-  Object.entries(OBJECT_DEFAULTS_SCHEMA.fields[type]).filter(([, schema]) =>
-    [schema.minimum, schema.exclusiveMinimum, schema.maximum, schema.exclusiveMaximum].some(
-      (bound) => bound !== undefined,
-    ),
-  ) as [string, ObjectFieldSchema][]
+  Object.entries(OBJECT_DEFAULTS_SCHEMA.fields[type])
+    .map(([field, schema]) => [field, numberOf(schema)] as const)
+    .filter(([, schema]) =>
+      [schema.minimum, schema.exclusiveMinimum, schema.maximum, schema.exclusiveMaximum].some(
+        (bound) => bound !== undefined,
+      ),
+    ) as [string, ObjectFieldSchema][]
 
 /** Whether `run` passes, not throwing. */
 export function passes(run: () => void) {

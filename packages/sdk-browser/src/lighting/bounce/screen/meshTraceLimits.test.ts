@@ -24,9 +24,11 @@ import {
   SCREEN_MESH_TRACE_STORAGE_BUFFERS,
 } from './meshStage.ts'
 import {
+  TRACE_MESH_GROUP,
   TRACE_MESH_LIST,
   traceMeshEntries,
   traceMeshListEntries,
+  traceMeshParamsEntries,
 } from '../../rays/meshTrace/stageLayout.ts'
 import {
   meshStageKernel,
@@ -57,7 +59,7 @@ for (const heightFog of [false, true])
     })
     meshStageKernel(
       device,
-      { side: 8, samples: [4, 2], heightFog, light },
+      { side: 8, samples: [4, 2], heightFog, light, amortized: false },
       { traceScene: { layout } as never },
     )
     assert.equal(layouts.length, 2, 'the compaction and the trace')
@@ -89,6 +91,16 @@ test("the reflections' trace of the meshes fits a device's storage buffers and h
   groups[TRACE_MESH_LIST] = traceMeshListEntries(false)
   const text = reflectionTraceShader(false, false, 'none', WORD_LIGHT_FORMAT, 'native')
   assert.deepEqual(layoutProblems(text, groups, 'traceReflectionMeshes'), [])
+  // The panes' compaction reads the boxes of the meshes: it binds the trace's group 2, and writes the list.
+  const compaction = [
+    layoutEntriesOf(made.meshCompact),
+    layoutEntriesOf(reflectionLayout(device)),
+    traceMeshEntries(),
+  ]
+  compaction[TRACE_MESH_LIST] = traceMeshListEntries(true)
+  assert.deepEqual(layoutProblems(text, compaction, 'compactPaneMeshes'), [])
+  compaction[TRACE_MESH_GROUP] = traceMeshParamsEntries()
+  assert.deepEqual(layoutProblems(text, compaction, 'compactReflectionMeshes'), [])
 })
 
 test('a device that grants less than a stage leaves its rays to the global field: no stage, no refusal, and it says so once', () => {
@@ -143,6 +155,7 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
     context: { freezeTemporalSequences: true },
     diag: { engineDiagnostic: (_: string, message: string) => told.push(message) },
     distanceFields: {
+      settings: { meshFieldSurfaceBiasExpand: 0.25 },
       scene: {
         meshes: {
           count: 1,
@@ -162,8 +175,8 @@ test('a grid whose cells fill a binding leaves the rays to the global field and 
     gpu: { targetSize: [4096, 4096], allocatedSize: [4096, 4096] },
   } as never
   const state = newMeshStageState()
-  // Compiled: swapped in as it stands, nothing followed.
-  const kernel = { swapped: () => true } as never
+  // Compiled: read as it stands, nothing followed.
+  const kernel = { started: () => true } as never
   const settings = meshTraceSettingsOf({ context: {}, diag: {} } as never, device)
   for (let turn = 0; turn < 40 && !told.length; turn++) {
     const stage = meshStageOf(

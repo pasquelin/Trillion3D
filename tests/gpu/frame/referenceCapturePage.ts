@@ -72,7 +72,8 @@ const samples = (open: typeof openWorld) =>
     const reference = await image(soft)
     const lent = soft.frames.slice(before).filter((f) => f.lent)
     const drawn = lent.filter((f) => ['drawn', 'noiseFinal', 'swapped'].includes(f.verdict!))
-    const still = soft.frames[before - 1]!
+    // The view held when the samples begin: the hold cut it as it began.
+    const still = soft.frames[soft.frames.indexOf(lent[0]!) - 1]!
     // The penumbra: pixels of the reference neither lit nor shadowed, away from the image's border.
     const band = box(1, 1, W - 1, H - 1).filter(
       (p) => luma(reference, p) > 40 && luma(reference, p) < 150,
@@ -188,6 +189,11 @@ const lastDrawn = ({ frames }: ProofWorld) => {
  *  whatever the mode —, so they are weighed within a world, before and after, never across worlds. */
 const isRing = (label: string) => /readback/i.test(label)
 
+/** The geometry page cache: a world's meshes join it as their cuts land, in the order the page
+ *  workers finish them, and it grows by doubling at a join (`resize.ts`, `bufferBytes`), so its
+ *  bytes follow that order, whatever the mode: weighed within a world, never across worlds. */
+const isJoinOrdered = (label: string) => label === 'Trillion3D geometry page cache'
+
 /** The labels whose bytes differ between two ledgers, with both counts. */
 const changed = (before: [string, number][], after: [string, number][]) => {
   const was = new Map(before),
@@ -237,7 +243,7 @@ const off = (open: typeof openWorld) =>
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
       const { owned, ...counts } = lastDrawn(made)
-      const kept = owned.filter(([label]) => !isRing(label))
+      const kept = owned.filter(([label]) => !isRing(label) && !isJoinOrdered(label))
       out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(kept) }
       out[`${name}Left`] = changed(before, owned)
     }

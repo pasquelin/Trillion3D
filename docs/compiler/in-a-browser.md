@@ -59,10 +59,11 @@ const model = await world.scene.load(compiled) // read from those bytes: no serv
   (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` or
   `credentialless`), as threaded physics already asks.
 - **GPU.** Every step the native compiler runs on its GPU — the HLOD's atlases and shells, a mesh's
-  distance field — runs on a WebGPU device of the page's GPU, opened by the host worker: an HLOD
+  distance field where it [takes the GPU](distance-fields.md#distance-fields) — runs on a WebGPU device of the page's GPU, opened by the host worker: an HLOD
   builds in the browser as on a machine. A material graph the job names is translated before the
   run as `prepare` translates it, and baked by the same program ([Graph
-  materials](hlod/graph-materials.md#graph-materials)). A distance field is the CPU's byte for byte either way; a
+  materials](hlod/graph-materials.md#graph-materials)). A distance field is the CPU's byte for byte either way, and a
+  page does not learn that the processor emulates its GPU, which then measures the field all the same; a
   baked texel follows the GPU, as natively.
 - **Errors.** A refusal or a failure rejects with an `EngineError` carrying the compiler's code
   and, for a code the compiler printed, its public id, cause and action in `details`, the id

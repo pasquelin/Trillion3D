@@ -9,29 +9,37 @@
 //! step `distanceField`'s.
 use super::*;
 use super::{Builder, Spent, DISTANCE_FIELD};
-use crate::distance_field::{actors_field, field_bytes, scene_bytes, ActorTriangles, Placed};
+use crate::distance_field::{
+    actors_field, field_bytes, scene_bytes, ActorTriangles, DistanceFieldSettings, Placed,
+};
 use crate::hlod::flatten::merge::Section;
 use crate::hlod::flatten::timed;
 use crate::imprint_representation::{actors_imprints, PlacedImprints};
 use crate::plugins::scene::cancel;
-use crate::HlodLayer;
+use crate::{HlodBuilder, HlodLayer};
 
 /// A cell's field and imprints.
 pub(super) type Representations = (Option<Placed>, Option<PlacedImprints>);
 
-/// The field — when `field_allowed`, the layer's — and the imprints of the actors `parts` of cell
-/// `cell`, as the scene's settings say, their milliseconds added to `spent`. The imprints are fitted in
-/// the box of the field, where there is one.
+/// The field — when layer `hlod` allows one — and the imprints of the actors `parts` of cell `cell`,
+/// as the scene's settings say, their milliseconds added to `spent`. The field of a merged or
+/// simplified layer takes one voxel on every axis (`DistanceFieldSettings::even`), that of an
+/// approximated one the density asked on each. The imprints are fitted in the box of the field,
+/// where there is one.
 fn built(
     cell: usize,
     parts: &[ActorTriangles<'_>],
-    field_allowed: bool,
+    hlod: &HlodLayer,
     (builder, spent): (&Builder, &mut Spent),
 ) -> Result<Representations> {
     let mesh_build = builder.o.mesh_build()?;
     let (settings, imprints) = (mesh_build.hlod_distance_field(), mesh_build.hlod_imprints());
+    let settings = DistanceFieldSettings {
+        even: hlod.builder != HlodBuilder::Approximate,
+        ..settings
+    };
     let made = timed(&mut spent.ms[DISTANCE_FIELD], || {
-        let field = if field_allowed {
+        let field = if hlod.allow_distance_field {
             actors_field(cell, parts, &settings)
         } else {
             None
@@ -62,7 +70,7 @@ pub(super) fn mesh_fields(
         two_sided,
         blended: false,
     };
-    built(cell, &[part], hlod.allow_distance_field, context)
+    built(cell, &[part], hlod, context)
 }
 
 /// The field and the imprints of the `sections` that cell `cell` of layer `hlod` makes, each wearing
@@ -83,7 +91,7 @@ pub(super) fn sections_fields(
             blended: library.surface(*material).blend,
         })
         .collect();
-    built(cell, &parts, hlod.allow_distance_field, context)
+    built(cell, &parts, hlod, context)
 }
 
 /// The bytes the field and the imprints of the actors of the cell whose original objects are `members`

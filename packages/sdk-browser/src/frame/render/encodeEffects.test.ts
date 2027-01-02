@@ -123,7 +123,7 @@ test('the view’s bloom settings and the effect’s dirt mask reach the passes,
   assert.deepEqual(drawnBy(rt, device), [0, 0], 'off draws no bloom')
   Object.assign(rt.context, { bloomQuality: undefined })
   bloom.dirtMask = { image: { width: 8, height: 8 }, intensity: 1 }
-  drawnBy(rt, device) // asks the programs the mask's levels need
+  askEffectPrograms(rt, device) // a frame's entry: the program the mask's levels need
   await pipelinesSettled(device)
   await rt.gpu.effects!.settled()
   assert.equal(drawnBy(rt, device)[0], all + 3, 'the three mip levels, no pass of its own')

@@ -10,6 +10,8 @@ import {
 import { screenTraceable, type HeldImage } from './litImage.ts'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { usedAxis } from './grids.ts'
+import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
+import type { SceneRays } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { HIT_LIGHT, hitLightWord } from '../rays/hit/constants.ts'
 import type { ReflectionSettings } from '../../../../sdk-core/src/contracts/reflectionOptions.ts'
 import { defaultReflections } from '../../../../sdk-core/src/contracts/reflectionResolve.ts'
@@ -43,6 +45,9 @@ export type ReflectionFrame = {
   image?: number
   /** The engine's index of the frame, which the noise of the view turns with (`ReflectionView.temporal`: `y` modulo eight, `z` as it is): zero when absent. */
   frameIndex?: number
+  /** Whether the temporal anti-aliasing averages the image: where it does not, nor either layer accumulates its rays, the noise of
+   *  `ReflectionView.temporal.y` stands still, as it would glitter. It does when absent. */
+  imageAveraged?: boolean
   /** Whether the image is still — its camera where it stood, nothing in it moved — as the velocity stage measured it (`imageStill`,
    *  `ReflectionView.temporal.w`'s lowest bit): not when absent. */
   still?: boolean
@@ -61,11 +66,19 @@ export type ReflectionFrame = {
    *  bit, `reflectionMoversListed`, by which the meshes' fields stage tells a mover's light and the accumulation whether the mover a marked
    *  history reflected moved, `temporalMoverMoved`): none when absent, and nothing of it is read. */
   moversListed?: boolean
+  /** Whether something moved this image that no list holds — the list's kernels compile, or the image keeps no history —, the sixth bit: what was read before may be late (`reflectionMoversMissed`).
+   *  Not when absent. */
+  moversUnlisted?: boolean
   /** The jitter the view-projection carries, in device units (`ReflectionView.jitter`): none when absent. */
   jitter?: readonly [number, number]
+  /** The intensity the probes hold a ray to, in a view that reflects its environment without a ray (`ViewOverrides.environment`;
+   *  `ReflectionView.taps.w`): zero when absent. */
+  maxRay?: number
   /** The centimetres a texel of an imprint may lie from the point a ray through the scene's triangles hit (`ReflectionView.hardware.w`, the surface atlas's
    *  sampling depth bias of the scene trace the image hands out, `SceneRays`): zero when absent. */
   imprintDepthBias?: number
+  /** The least size an object holds an imprint at (`SceneRays.imprintLeast`), centimetres. */
+  imprintLeast?: SceneRays['imprintLeast']
   /** Whether the view of the stages is drawn (`'reflection-stages'`, `REFLECTION_STAGE_VIEW` in both layers' flags, `stageViewWgsl.ts`): each
    *  stage writes its colour in place of its ray's light. Not when absent. */
   stageView?: boolean
@@ -275,14 +288,22 @@ function createTraceWriter(staged: Float32Array) {
 
 /** The velocity stage's words of the image, a bit each (`ReflectionView.temporal.w`): it is still (1);
  *  nothing in it moves by itself (2, a still image's too); no see-through surface does (4); the layers'
- *  motion the last image drew is their own at this image's pixels (8); and the movers' list holds this image's movers (16). A word
+ *  motion the last image drew is their own at this image's pixels (8); the movers' list holds this image's movers (16); and something moved that it does not hold (32). A word
  *  unsaid sets none. */
-const stillnessOf = ({ still, movers, layerMovers, layersOwn, moversListed }: ReflectionFrame) =>
+const stillnessOf = ({
+  still,
+  movers,
+  layerMovers,
+  layersOwn,
+  moversListed,
+  moversUnlisted,
+}: ReflectionFrame) =>
   (still ? 1 : 0) |
   (still || movers === false ? 2 : 0) |
   (layerMovers === false ? 4 : 0) |
   (layersOwn ? 8 : 0) |
-  (moversListed ? 16 : 0)
+  (moversListed ? 16 : 0) |
+  (moversUnlisted ? 32 : 0)
 
 /**
  * The writer of a view uniform `buffer`: it stages this image's view — the view-projection, the
@@ -316,11 +337,18 @@ export function createReflectionViewWriter(device: GPUDevice, buffer: GPUBuffer)
     traced[1] = frame.depthKept ? 1 : 0
     front[0] = frame.front ? 1 : 0
     temporal[0] = frame.turn ?? 0
-    temporal[1] = (frame.frameIndex ?? 0) % NOISE_FRAMES
     temporal[2] = frame.frameIndex ?? 0
     temporal[3] = stillnessOf(frame)
     stageJitters(staged, frame, held)
+    staged[REFLECTION_VIEW_AT.taps + 3] = frame.maxRay ?? 0
+    // None staged yet: 0.
+    words[REFLECTION_VIEW_AT.image] = Number(frame.image)
+    staged[REFLECTION_VIEW_AT.imprintLeast] = frame.imprintLeast?.perDistance ?? 0
+    staged[REFLECTION_VIEW_AT.imprintLeastSide] =
+      (frame.imprintLeast?.side ?? 0) / CENTIMETRES_PER_METRE
     const trace = frame.settings ?? defaultReflections()
+    const averaged = frame.imageAveraged !== false || trace.temporal || trace.frontTemporal
+    temporal[1] = averaged ? (frame.frameIndex ?? 0) % NOISE_FRAMES : 0
     writeTrace(
       trace,
       frame.size,

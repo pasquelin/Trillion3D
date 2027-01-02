@@ -38,7 +38,14 @@ import '../../wasm/sdkWasm.fixture.ts'
  *  `createPageRecords` packs it; and the cuts the world made. */
 async function cutOnce(shape: Geometry, paint: Material = material.meshStandard()) {
   const cuts = createWorldCuts()
-  const cut = (await cuts.of(object.mesh(shape, paint)))!
+  const mesh = object.mesh(shape, paint)
+  const landed = new Promise<void>((resolve) => shape._listeners.subscribe(() => resolve()))
+  let cut = (await cuts.of(mesh))!
+  if (cut.standIn !== undefined) {
+    // A dense shape wears its quick cut first: its own is the one read here (#1606).
+    await landed
+    cut = (await cuts.of(mesh))!
+  }
   const records = cut.runtime.primitive.pages.map(
     (page) =>
       ({
@@ -94,6 +101,24 @@ test('a dense static mesh made by code keeps its roots and its coarsest groups, 
     records.every((page) => !!page.rootUnit === kept.has(page)),
     'the streamed ones packed in none',
   )
+  // The finer pages are read by streaming pages, as a compiled mesh's: one each, a mesh a page
+  // reads up close took thousands of installs (#1606).
+  const finer = records.filter((page) => !kept.has(page))
+  const total = finer.reduce((sum, page) => sum + paddedPageBytes(page), 0)
+  const names = [...new Set(finer.map((page) => page.streamUnit!.unit))]
+  assert.ok(names.length <= (2 * total) / ROOT_PAGE_BYTES + 1, `${names.length} streaming pages`)
+  // No streaming page waits on one that waits on it: no page's parent lies in a later one.
+  const rank = new Map<string, number>()
+  const level = (group: number | null | undefined) =>
+    maxOf(records.filter((page) => page.group === group).map((page) => page.level ?? 0))
+  for (const page of [...finer].sort(
+    (a, b) => level(b.group) - level(a.group) || a.group! - b.group!,
+  ))
+    if (!rank.has(page.streamUnit!.unit)) rank.set(page.streamUnit!.unit, rank.size)
+  for (const page of finer)
+    for (const parent of finer)
+      if (parent.source === page.group)
+        assert.ok(rank.get(parent.streamUnit!.unit)! <= rank.get(page.streamUnit!.unit)!)
   // Every group held refines clusters held: what it makes in place of the clusters it replaces is
   // held — the cut reaches every page held with nothing to load.
   for (const page of held) {
@@ -181,14 +206,22 @@ test('the root region holds each content made by code in the root pages its cove
 
 // The streaming slots are as wide as the widest streaming page (`describePageSlots`, `pageBytes`,
 // `../../session/memory/pools.ts`): a root page of a run-time cut takes a root grain, never a slot,
-// so it widens them by its own page alone — what that page did as a root of its own. A world made by
-// code alone keeps slots of its widest page, and its budget as many of them; a compiled scene's are
+// so it widens them by its own page alone — what that page did as a root of its own. The finer pages
+// of a world made by code are packed in streaming pages no wider (`PageRec.streamUnit`), which its
+// budget holds as many pages in as in slots of the widest page, but one; a compiled scene's are
 // read as they were, its root pages among them. Mutant: a packed root page widens the slots to its
 // whole width — some 23 times a page in a world made by code.
 test('a root page packed of a run-time cover widens no streaming slot past its own pages', async () => {
   const { records } = await cutOnce(geometry.sphere(1, 192, 96))
-  const widest = maxOf(records.map(paddedPageBytes))
-  assert.equal(describePageSlots(records).pageBytes, widest, 'slots of its widest page')
+  const cover = records.filter((page) => page.rootUnit)
+  const widest = maxOf(cover.map(paddedPageBytes))
+  assert.equal(describePageSlots(cover).pageBytes, widest, 'slots of its widest page')
+  const finer = records.filter((page) => page.streamUnit)
+  const { pageBytes } = describePageSlots(records)
+  assert.ok(pageBytes <= ROOT_PAGE_BYTES, 'a streaming page a slot')
+  const slots = new Set(finer.map((page) => page.streamUnit!.unit)).size
+  const alone = finer.length * maxOf(finer.map(paddedPageBytes))
+  assert.ok((slots - 1) * pageBytes <= alone, 'no more bytes than a slot a page')
   const compiled = compiledRootPages(2)
   assert.equal(
     describePageSlots([...compiled, ...records]).pageBytes,

@@ -17,6 +17,7 @@ import {
   closureRegionWords,
   closureTilesWgsl,
 } from './closureTilesWgsl.ts'
+import { programEnded, type LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import { labelledProgramParts, preparedComputeStage } from '../../gpu/core/computeStages.ts'
 
 /** The closure tiles of a view: the entries, and the indirect dispatch over those of each closure. */
@@ -58,6 +59,14 @@ const programsOf = oncePerDevice((device: GPUDevice) => {
     preparedComputeStage(device, pipelineLayout, module, entryPoint)
   return { layout, tiles: kernel(CLOSURE_TILES_ENTRY), args: kernel(CLOSURE_ARGS_ENTRY) }
 })
+
+/** Whether both kernels ended compiling, each started where it was not, no frame held
+ *  (`programEnded`): what a view's first surface of several closures waits for. */
+export function closureTilesLanded(device: GPUDevice, gate: LandingGate) {
+  const { tiles, args } = programsOf(device),
+    listed = programEnded(device, tiles, gate)
+  return programEnded(device, args, gate) && listed
+}
 
 /** Gives back what a view held of its closure tiles. */
 function release(device: GPUDevice, key: object) {

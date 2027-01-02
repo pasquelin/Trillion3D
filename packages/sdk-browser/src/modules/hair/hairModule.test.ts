@@ -39,22 +39,19 @@ const STRANDS = parseHairStrands(
   hairStrandsFixture([{ id: 0, curves: [[0, 0, 0, 0, 0.1, 0, 0, 0.2, 0]] }]),
 )
 
-/** What a device of a desktop adapter grants a stage beyond WebGPU's defaults, which the strands'
- *  programs bind past: the light of their samples reads 13 storage buffers in its fragment stage,
- *  the lit passes' and their own. The engine asks the adapter's own (`requestExplorerDevice`). */
-const ROOM = { maxStorageBuffersPerShaderStage: 16 }
+/** What the browser of a common laptop grants a stage, past WebGPU's default of eight: the strands' programs bind ten storage
+ *  buffers a stage at most (`hairStageLimits.test.ts`). The engine asks the adapter's own (`requestExplorerDevice`). */
+const ROOM = { maxStorageBuffersPerShaderStage: 10 }
 
 type Groom = ReturnType<typeof groomSession>
 
 /** Whether a buffer or texture the device made is one the strands' code holds for the session, by
  *  its label (`Trillion3D hair strands …`, the curve raster's `hair strands raster`): the scene's
  *  groups, every view's targets, samples, nodes, sets and passes' blocks; not what stays made once
- *  on the device — the coverage table and the stand-in of the draws, made once as the programs
- *  are —, nor the debug lines pass every instrument draws its text with. */
+ *  on the device — the coverage table, made once as the programs are —, nor the debug lines pass
+ *  every instrument draws its text with. */
 const heldLabel = (label: string | undefined) =>
-  !!label &&
-  label.includes('hair strands') &&
-  !/coverage table|no sampled draws|debug lines/.test(label)
+  !!label && label.includes('hair strands') && !/coverage table|debug lines/.test(label)
 
 /** The strands' buffers and textures `groom`'s device made and has not destroyed. */
 const alive = ({ session: { gpu } }: Groom) => madeAlive(gpu, heldLabel).length

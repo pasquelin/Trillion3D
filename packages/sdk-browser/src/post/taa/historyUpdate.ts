@@ -2,6 +2,7 @@ import { TAA_UPDATE_HISTORY_PASS } from '../../diagnostic/time/stage/passLabels.
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
 import type { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
+import type { LandingGate } from '../../lighting/deferred/compileLedger.ts'
 import type { AccumulatedImage } from '../../lighting/deferred/program.ts'
 import type { createTaaAnalysis } from './analysis.ts'
 import { TAA_BINDINGS } from './bindingsWgsl.ts'
@@ -31,7 +32,8 @@ export interface HistoryUpdateParts {
 /** The update program an image runs, and what it writes: whether the history is larger than the
  *  display (`upscaled`) and whether the update writes the half-size image (`wrote`). Where a
  *  diagnostic view is shown (`viewed`), the update that stores it to the view's own target once it
- *  is compiled and the device binds it (`Update.viewed`); the beauty's else. */
+ *  is compiled and the device binds it (`Update.viewed`); the beauty's else. Where the water told where it sampled its colour
+ *  (`inputs.place`), the update that takes it there. */
 function chooseUpdate(
   { resolves, history, filterHistory }: HistoryUpdateParts,
   inputs: TaaInputs,
@@ -50,15 +52,18 @@ function chooseUpdate(
     : undefined
   if (!layered) inputs.filter = undefined
   const wrote = writing && resolves.fits(!!layered, true)
-  const update = layered ?? resolves.of(false, wrote, execution, viewed)!
+  const plain = layered ?? resolves.of(false, wrote, execution, viewed)!
+  const placed = inputs.place && !viewed && resolves.placedOf(!!layered, wrote, execution)
+  const update = placed || plain
   filterHistory.follow(inputs.filter, history.width, history.height)
   return { update, upscaled, wrote }
 }
 
+const UPDATE_PASS: GPUComputePassDescriptor = { label: TAA_UPDATE_HISTORY_PASS }
+
 /** The update's dispatch over the history. */
 function dispatchUpdate(
   steps: ComputeRun,
-  pass: GPUComputePassDescriptor,
   update: Update,
   group: GPUBindGroup,
   history: { width: number; height: number },
@@ -66,7 +71,7 @@ function dispatchUpdate(
   const pipeline = update.stage.get()
   if (pipeline)
     steps.tiled(
-      pass,
+      UPDATE_PASS,
       pipeline,
       group,
       history.width,
@@ -121,28 +126,60 @@ function updateGroup(
   return group
 }
 
-/**
- * The history update of the temporal pass: a compute dispatch over the history, composing the image
- * from the last image's frame and, where a pixel is resurrected, the frame it is resurrected from,
- * and storing it to the frame the image is kept in, with its validity and the display layers
- * (`resolveWgsl.ts`, one program for every render scale and history size); where the history is the
- * display's size, the half-size image beside it; where the history is larger than the display, then
- * the resolve that brings it down (`historyResolve.ts`), which writes the half-size image. The bind
- * groups are made once for each identity the inputs were seen with and each frames read and
- * written, never per frame.
- */
-export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts) {
-  const { resolves, history, filterHistory, resolve } = parts
-  const pass = { label: TAA_UPDATE_HISTORY_PASS }
-  /** The update's groups, for each identity the inputs were seen with — the lit image is one of two
-   *  HDR targets that take turns, references traded (`lighting/reflections/litImage.ts`) —, by the frames read
-   *  and written and, where the image resolves layers, the layers' history read. */
+/** The update's groups over `parts`, and which of the layers' two histories the next image reads. */
+function createUpdateGroups(device: GPUDevice, parts: HistoryUpdateParts) {
+  const { filterHistory } = parts
+  /** The groups, for each identity the inputs were seen with — the lit image is one of two HDR targets that take turns, references
+   *  traded (`lighting/reflections/litImage.ts`) —, by the frames read and written and, where the image resolves layers, the layers'
+   *  history read. */
   const held: Map<number, GPUBindGroup>[] = []
-  /** What the groups name: the layout, then each of `INPUTS` (`bindIdentity.ts`); two held, the HDR
-   *  targets' turns. */
+  /** What the groups name: the layout, then each of `INPUTS` (`bindIdentity.ts`); two held, the HDR targets' turns. */
   const identity = createWebgpuBindIdentity(2)
   /** The layers' history read on the next frame: the other is written. */
   let layersRead = 0
+  return {
+    /** The group of `update` over `inputs` and the frames of `slices` (`updateGroup`). */
+    of(inputs: TaaInputs, slices: FrameSlices, update: Update, wrote: boolean) {
+      const groups = heldGroups(identity, held, update.layout, inputs)
+      return updateGroup(device, parts, groups, inputs, slices, update, wrote, layersRead)
+    },
+    /** The layers' history the image just encoded wrote where it resolves them (`layers`), read by the next one. */
+    turned(layers: TaaInputs['filter']) {
+      layersRead = 1 - layersRead
+      const filter = layers && filterHistory.target(layersRead)
+      filterHistory.written = !!filter
+      return filter
+    },
+    /** Forgets the groups, which name the targets that are gone. */
+    drop: () => void (held.length = 0),
+  }
+}
+
+/** What the last image encoded ran — its layers, its half-size image, its execution, and whether it showed a view —, and whether the
+ *  update of the same that takes samples where they were read is compiled (`places`). */
+function lastRun(resolves: HistoryUpdateParts['resolves']) {
+  let [filtered, half, shown] = [false, false, false]
+  let run: TaaExecution | undefined
+  return {
+    note(layers: boolean, wrote: boolean, execution: TaaExecution, viewed: boolean) {
+      filtered = layers
+      half = wrote
+      run = execution
+      shown = viewed
+    },
+    places: (gate: LandingGate) => run && !shown && resolves.placedOf(filtered, half, run, gate),
+  }
+}
+
+/** The history update of the temporal pass: a compute dispatch over the history, composing the image from the last image's frame
+ *  and, where a pixel is resurrected, the frame it is resurrected from, and storing it to the frame the image is kept in, with
+ *  its validity and the display layers (`resolveWgsl.ts`, one program for every render scale and history size); where the history
+ *  is the display's size, the half-size image beside it; where the history is larger than the display, then the resolve that
+ *  brings it down (`historyResolve.ts`), which writes the half-size image. The bind groups are made once for each identity the
+ *  inputs were seen with and each frames read and written, never per frame. */
+export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts) {
+  const { resolves, history, resolve } = parts
+  const groups = createUpdateGroups(device, parts)
   /** The image the composition reads where the history needs no resolve: rewritten at each image. */
   const image = {} as AccumulatedImage
   /** The frame the resolve brings down where a view is stored apart: the view's target in place of
@@ -150,7 +187,10 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
   const shown = {} as HistoryFrame
   /** The update's chain then its resolve's (`stages`), held: rewritten in place at each ask, nothing allocated. */
   const chain: UpdateChain = [undefined, undefined, undefined]
+  const last = lastRun(resolves)
   return {
+    /** Whether an image as the last one takes the water's samples where they were read: asked by the water, before it samples. */
+    places: last.places,
     /** The programs the update of `inputs` runs, then its resolve where the history is larger than
      *  the display (`half`, `execution`, `viewed` as `encode`): the chain, run whole or not at all.
      *  As `encode`, drops the layers `inputs` carries while their program is not compiled. One list
@@ -160,9 +200,9 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
     /** Asks the programs a history of the display's size (`half`) or a larger one runs. */
     ask: (half: boolean) => resolves.ask(half),
     /** Makes the groups again: they name the analysis's targets. */
-    regroup: () => void (held.length = 0),
+    regroup: groups.drop,
     /** Forgets the groups, which name the targets that are gone. */
-    drop: () => void (held.length = 0),
+    drop: groups.drop,
     /**
      * Encodes the update of `inputs` into the frame `slices.current`, reading the frames
      * `slices.previous` and `slices.resurrection`, as `execution` runs it, then, where the history is
@@ -181,14 +221,10 @@ export function createHistoryUpdate(device: GPUDevice, parts: HistoryUpdateParts
       viewed = false,
     ): AccumulatedImage {
       const { update, upscaled, wrote } = chooseUpdate(parts, inputs, half, execution, viewed)
-      const groups = heldGroups(identity, held, update.layout, inputs)
-      const group = updateGroup(device, parts, groups, inputs, slices, update, wrote, layersRead)
+      last.note(!!inputs.filter, wrote, execution, viewed)
       const frame = writtenFrame(history, slices.current, update.viewed, shown)
-      const write = 1 - layersRead,
-        filter = inputs.filter && filterHistory.target(write)
-      dispatchUpdate(steps, pass, update, group, history)
-      layersRead = write
-      filterHistory.written = !!filter
+      dispatchUpdate(steps, update, groups.of(inputs, slices, update, wrote), history)
+      const filter = groups.turned(inputs.filter)
       if (upscaled) return resolve.encode(steps, frame, filter, history.half!, half)
       return composedImage(image, frame, filter, wrote ? history.half : undefined)
     },

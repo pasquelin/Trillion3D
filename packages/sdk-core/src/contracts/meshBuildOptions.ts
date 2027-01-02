@@ -186,6 +186,9 @@ export type MeshBuildSettings = {
   /** The most voxels along one axis a field holds, at least 1; a mesh of scale 1 or less holds
    *  half. @defaultValue 256 */
   distanceFieldMaxResolution?: number
+  /** The largest bounding radius of an HLOD cell that gets a field, centimetres, at least 0: raised
+   *  as much as the runtime's `meshFieldMaxObjectRadius`. @defaultValue 100000 */
+  distanceFieldMaxCellRadius?: number
   /** The most imprints the compiler keeps for the mesh, a whole number from 0 to `MAX_MESH_IMPRINTS`: an
    *  imprint is a box looking at the mesh along one of the six axis directions, and more imprints cover
    *  the surface better. 0 builds none. @defaultValue 12 */

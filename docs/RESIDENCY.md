@@ -102,7 +102,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 | Update: pages, victims, installs     | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts`                                                                                |
 | Pool-pressure quality                | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts`                                                                                     |
 | Nine settings                        | `packages/sdk-core/src/contracts/streamingOptions.ts`                                                                                              |
-| Pacing installs                      | `geometry/integration/frameBudget.ts` (`createFrameGate`)                                                                                          |
+| Pacing installs                      | `geometry/integration/frameGate.ts` (`createFrameGate`)                                                                                            |
 | Cluster records; visible list        | `geometry/cluster/clusterResidency.ts`, `geometry/cluster/infoWrite.ts`, `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
 | Root cover pins                      | `geometry/residency/pinUpdater.ts`, `geometry/pages/pool/eviction.ts`                                                                              |
 | What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts`                                                 |
@@ -235,6 +235,7 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
 | Bundles HLOD cells hold         | `partition/cellHolds.ts`                                          |
 | HLOD cell wished, held, told    | `hlod/hlodCells.ts`, `dag/worlds/worldFollow.ts`                  |
 | Instanced HLOD actor placements | `hlod/hlodRows.ts`, `partition/placements.ts:placeActor`          |
+| HLOD actor records, by cell     | `hlod/worldHeadReads.ts`, `frame/prepare/lateActors.ts`           |
 
 - Error target never shortens reach: a cell left unread would be missing, not coarser.
 - A cell's HLOD actor stays drawn until its replacement is ready (`dag/worlds/worldFollow.ts`).
@@ -248,6 +249,17 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
   way when the rest had loaded is waited for, not what the scene asks after: a scene that changes at
   every frame shows its first image all the same. A model loading over the network is not waited
   for. Once shown, none is withheld again.
+- Loaded, that view waits still while it would be drawn with a part missing
+  (`frame/loop/firstImageWaits.ts`): its roots' cut not read back, the list of visible clusters it
+  asks not in place, the code of a pass that says this view shows it (`PassSlot.shows`) on its way —
+  thin water in the view's cone or under the eye, never water beside or behind it; a pass that says
+  nothing joins a later image — or, water in that view, a program compiling.
+  Bounds: five seconds past the load in all (`FIRST_IMAGE_WAITS_MS`), never set back before the
+  first image, a network cut off included, a gap between two frames counted for a second at most, a
+  hidden page's included; for each readback, three images drawn, so that a scene that changes at
+  every frame is shown at once. Past them the image is shown as it is, and the rest joins it as it
+  lands. With `loadingVeil` off, none of these waits is made.
+- Tables grown beside the cut and put in place draw a view at rest again (`joinLandedRoots`).
 - Placements are sized by reach, cell size, stretch; outgrown, they grow in place (`growsInPlace`):
   appended into room the cut's tables kept (`dag/pack/pack.ts`, `appendDagRoots`); past it, cut
   remade over every root at twice the capacity, first main cut whole (`growth/webgpuGrowth.ts`;
@@ -333,9 +345,11 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
   heard after a tile served or left pending, those pixels name what is missing (a pass hears every
   copy of the feedback that came back since the last, in order, and one that heard none while one is
   on its way back is no quiet one); a barrier asks every pixel, and so does
-  a still view (scene and view unchanged) on the two images after a pass that landed tiles with none
-  left on their way, or after the pool grew (`hearsEveryPixel`): a pixel names one missing pick at a
-  time, and its next one is named at once, not a round of the rows (512 images) later. A tile left
+  a still view (its camera unchanged) on the two images after a pass that landed tiles, tiles left
+  on their way or not, or after the pool grew (`hearsEveryPixel`): a pixel names one missing pick at
+  a time, and its next one is named at once, not a round of the rows (512 images) later. A tile that
+  stays on its way lands nothing: the images after hear their speaking pixels alone until the next
+  landing (`sinceLanded`). A tile left
   waiting for its bytes is asked again each pass until it lands (`pump.ts`), a pass that stopped on
   its budget before the ask keeping it for the next, never left for the feedback to name again.
 - A barrier at a pose its view converged already draws no image of its own: the image after that

@@ -227,7 +227,8 @@ const FIELD_WORDS: IndirectSource = frameRecord({
   openTexture: false,
   openReduction: 0,
   openBent: false,
-  exposure: 1,
+  // The gather takes the probe cache's own pre-exposure out (`bounce.reach.w`): the scene's light.
+  preExposure: 1,
   appliesOcclusion: false,
 })
 

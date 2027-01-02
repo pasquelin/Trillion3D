@@ -3,6 +3,7 @@ import { bloomBytes } from './bloom/bloomFilter.ts'
 import { motionBlurBytes } from './motionBlur/motionBlurLayout.ts'
 import { outlineBytes } from './outline/outlineTarget.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { askSelectionMask } from '../../visibility/passes/selectionPrograms.ts'
 import { askBloomPrograms } from './bloom/bloomAsk.ts'
 import { KIND_SWITCHES, type EffectPassOf, type KindSwitch } from './world/kindSwitches.ts'
 
@@ -28,6 +29,10 @@ interface KindRules<K extends EffectKind> extends KindSwitch<K> {
   ) => void
   /** Whether a pass of the kind reads the motion the velocity stage measures. */
   readonly motion?: boolean
+  /** Whether no image waits for the kind, the first one included: prepare starts it once every
+   *  program the first image binds landed, the image drawn without its passes until it arrives, then
+   *  drawn again with them (`MadeKinds.ask`, #1677). */
+  readonly ahead?: boolean
 }
 
 /**
@@ -50,6 +55,9 @@ export const KIND_RULES: { readonly [K in EffectKind]: KindRules<K> } = {
     stage: 'after-resolve',
     bytes: motionBlurBytes,
     motion: true,
+    // The first image is drawn sharp, the blur joining once its programs landed: a still view shows no
+    // blur, and a load held on its programs showed nothing at all.
+    ahead: true,
   },
   bloom: {
     ...KIND_SWITCHES.bloom,
@@ -57,7 +65,12 @@ export const KIND_RULES: { readonly [K in EffectKind]: KindRules<K> } = {
     bytes: bloomBytes,
     ask: askBloomPrograms,
   },
-  outline: { ...KIND_SWITCHES.outline, stage: 'after-tone-mapping', bytes: outlineBytes },
+  outline: {
+    ...KIND_SWITCHES.outline,
+    stage: 'after-tone-mapping',
+    bytes: outlineBytes,
+    ask: (_, device, rt) => askSelectionMask(rt, device),
+  },
 }
 
 /** Every kind, read off the one table typed by all of them. */

@@ -24,8 +24,9 @@ export function createGraphFrame() {
       return buffer
     },
     /** The image's clocks and camera taken, whether the blue noise is bound (`noise`) and a temporal pass averages it
-     *  (`averaged`), and the view's image number (`frame`, which the dither of a cutout walks the noise by), sent where the
-     *  buffer is made. The eye's fourth word says the noise: 0 none, 1 bound, 2 bound and averaged. */
+     *  (`averaged`), the view's image number (`frame`, which the dither of a cutout walks the noise by), and whether
+     *  the image dithers the rows that arrive (`arrive`, `../../visibility/arrival.ts`), sent where the buffer is made.
+     *  The eye's fourth word says the noise: 0 none, 1 bound, 2 bound and averaged. */
     write(
       device: GPUDevice | undefined,
       clocks: GraphClocks,
@@ -33,8 +34,9 @@ export function createGraphFrame() {
       noise: boolean,
       frame: number,
       averaged = false,
+      arrive = false,
     ) {
-      const { clock, eye: now, before } = GRAPH_FRAME_AT
+      const { clock, eye: now, before, arrive: arriving } = GRAPH_FRAME_AT
       for (let a = 0; a < 3; a++) words[before + a] = seen ? words[now + a]! : eye[a]!
       words[clock + 2] = seen ? words[clock]! : clocks.time
       words[clock + 3] = seen ? words[clock + 1]! : clocks.realTime
@@ -43,6 +45,7 @@ export function createGraphFrame() {
       for (let a = 0; a < 3; a++) words[now + a] = eye[a]!
       words[now + 3] = noise ? (averaged ? 2 : 1) : 0
       ints[before + 3] = frame >>> 0
+      words[arriving] = arrive ? 1 : 0
       seen = true
       if (buffer && device) device.queue.writeBuffer(buffer, 0, words)
     },

@@ -33,9 +33,21 @@ function followLoading(
   // Its words read as it writes: the world's own, else the page's (`setLoadingWords`).
   const words = (key: keyof LoadingWords) => loadingWord(own, key)
   let shown: LoadingIndicator | null = null,
-    asked = false
+    asked = false,
+    owed = false
+  // The changes of one task written once, at its end, as the loading then stands: a world that
+  // counts a hundred thousand instances in one task laid the indicator out at each, every write
+  // reading the canvas' box after the last one's (`place`), a layout each.
+  const write = () => {
+    owed = false
+    shown?.show(loading.read())
+  }
   const seen = (state: WorldLoading) => {
-    if (shown) return shown.show(state)
+    if (shown) {
+      if (!owed) queueMicrotask(write)
+      owed = true
+      return
+    }
     if (asked || (!state.waiting && !state.fault)) return
     asked = true
     families.loadingIndicator.load().then(
@@ -55,7 +67,7 @@ function followLoading(
 /** A world's loading (`state.ts`), on what draws it: its `device` granted heard — a grant
  *  refused said as a failed opening —, whether it draws its frames now (`drawing`,
  *  `world.drawing`), its `frames` until its first image, the run-time `fields`
- *  that image waits for as its engine reads them (`Engine.firstImageFields`), and the engine's
+ *  its view's traces reached, which it does not wait for, as its engine reads them (`Engine.firstImageFields`), and the engine's
  *  indicator over its `canvas`, unless the page said no (`WorldOptions.loadingIndicator`). A
  *  headless world draws nothing, and waits for nothing but its loads. */
 export function worldLoadingOf(

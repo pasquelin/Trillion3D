@@ -1,3 +1,4 @@
+import { programEnded, type LandingGate } from '../../../lighting/deferred/compileLedger.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { listWgsl } from '../../../gpu/dispatch/list.ts'
@@ -127,6 +128,19 @@ interface ClosureClassifyKernels {
   readonly list: GPUComputePipeline
   readonly classify: GPUComputePipeline
   readonly layouts: ReturnType<typeof closureClassifyLayouts>
+}
+
+/** Whether the three kernels ended compiling, each started where it was not, no frame held
+ *  (`programEnded`). */
+export function closureClassifyLanded(
+  device: GPUDevice,
+  group: GPUBindGroupLayout,
+  gate: LandingGate,
+) {
+  const { mark, list, classify } = programOf(device, group)
+  let landed = programEnded(device, mark, gate)
+  landed = programEnded(device, list, gate) && landed
+  return programEnded(device, classify, gate) && landed
 }
 
 /** The kernels of a device once all three are compiled (asked until then): their pipelines and layouts, one record made once. */

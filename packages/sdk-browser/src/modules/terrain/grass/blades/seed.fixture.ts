@@ -1,11 +1,5 @@
 // What the seeding's tests sow with (`seed.test.ts` and its siblings): a variety of blades, a view, the
 // hills' ground read as the twin reads it, the seeding's values, every leaf of every ring.
-import type { TestContext } from 'node:test'
-import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { checkedGrass, type CheckedBlades } from '../grassOptions.ts'
 import type { TerrainLayer } from '../../layers.ts'
 import { ensureGroundClipmap, followEye } from './groundClipmap.ts'
@@ -178,22 +172,5 @@ export function meadowAround(x: number, z: number, tall = 255): GroundRead {
       (_, i) => Math.floor((i & 1 ? z : x) / 2 ** (i >> 1)) - SIDE / 2,
     ),
     grid: { quad: 1, samplesX: 100_001, samplesZ: 100_001 },
-  }
-}
-
-/** Asserts each program, by its name, is valid WGSL to naga; the test skipped where naga is not
- *  installed. */
-export function assertNagaValid(t: TestContext, programs: Record<string, string>) {
-  if (spawnSync('naga', ['--version']).error) return t.skip('naga is not installed')
-  const dir = mkdtempSync(join(tmpdir(), 'blades-naga-'))
-  try {
-    for (const [name, text] of Object.entries(programs)) {
-      const file = join(dir, `${name}.wgsl`)
-      writeFileSync(file, text)
-      const run = spawnSync('naga', [file], { encoding: 'utf8' })
-      assert.equal(run.status, 0, `${name}: ${run.stderr}`)
-    }
-  } finally {
-    rmSync(dir, { recursive: true })
   }
 }

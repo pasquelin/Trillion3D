@@ -16,13 +16,25 @@ import { families } from '../../session/host/families.ts'
 import { programsResponsive } from './responsiveTarget.ts'
 import { blendContext } from './contractLight.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
+import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { stageVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 
 type Shaders = Awaited<ReturnType<typeof createWebgpuVisibilityShaders>>
 type Variant = WebgpuPagesRuntime['context']['diagnosticGpuVariant']
 
+/** The blend programs `built` over `items`, once the mark of the shadow pages those layers read is compiled for them (`layerMarksReady`): put
+ *  in place, their first image asks the pages the programs they replace asked. None waited for without a layer or a set of maps. */
+export async function withLayerMarks(
+  rt: WebgpuPagesRuntime,
+  items: readonly BlendedSurface[],
+  built: Awaited<ReturnType<typeof createWebgpuBlendPipelines>>,
+) {
+  if (items.length) await shadowsCode()?.layerMarksReady(rt, built.blendPipelines.layerMarks)
+  return built
+}
+
 /** The blend pipelines of `items`, the transmissive stages among them, on `layout` when the
- *  session has one; a refusal is said and builds none. */
+ *  session has one, their layers' mark compiled (`withLayerMarks`); a refusal is said and builds none. */
 export async function buildBlendPipelines(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
@@ -33,7 +45,7 @@ export async function buildBlendPipelines(
 ) {
   const { vis, diag } = rt
   try {
-    return await createWebgpuBlendPipelines(
+    const built = await createWebgpuBlendPipelines(
       gpuDevice,
       items,
       stageVariant(rt.context.diagnosticGpuVariant),
@@ -46,6 +58,7 @@ export async function buildBlendPipelines(
         ...(world === undefined ? undefined : { world }),
       },
     )
+    return await withLayerMarks(rt, items, built)
   } catch (error) {
     diag.diagnosticFailure('forward-material-pipeline-failed', error)
     return undefined
@@ -54,10 +67,27 @@ export async function buildBlendPipelines(
 
 /** The blend pipelines; a refusal leaves the blends without a pipeline and says why. */
 export async function prepareBlendPipelines(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
-  const { vis, blendState } = rt
-  const built = await buildBlendPipelines(rt, gpuDevice, blendState.blendGpu)
+  const { vis } = rt
+  const built = await buildBlendPipelines(rt, gpuDevice, blendItemsAtPrepare(rt))
   vis.blendBindGroupLayout = built?.blendBindGroupLayout
   vis.blendPipelines = built?.blendPipelines
+}
+
+/** What the transparent pass's programs are built over at prepare: its items, and the surfaces the
+ *  scene declares that blend and whose pages have not joined yet (`ShadeCensus.blendedSurfaces`,
+ *  #1677) — a pane, a glass, whose blend programs, front stage and transmission are compiled with
+ *  the others, as for a session opened on their pages: the image they join builds none.
+ *  @internal Read by visibilitySteps.test.ts. */
+export function blendItemsAtPrepare(
+  rt: Pick<WebgpuPagesRuntime, 'blendState' | 'vis'>,
+): readonly BlendedSurface[] {
+  const items = rt.blendState.blendGpu,
+    declared = rt.vis.shadeCensus?.blendedSurfaces
+  if (!declared?.length) return items
+  return [
+    ...items,
+    ...declared.map((surface) => ({ surface, transmissive: surface.transmission > 0 })),
+  ]
 }
 
 /** The visibility raster's pipelines, refused by name; `depthMoves`, whether a surface of the masks

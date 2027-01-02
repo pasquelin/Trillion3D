@@ -77,6 +77,7 @@ import { createGpuDrivenUpdate, type GpuDrivenUpdate } from './gpuDriven.ts'
 import {
   askLightingKernels,
   disposeSurfaceLighting,
+  restartLighting,
   type SurfaceLightingState,
 } from './lighting/surfaceLighting.ts'
 import { placementChannelsOf } from '../../geometry/dag/info/placementInfoLayout.ts'
@@ -136,7 +137,7 @@ export interface SurfaceAtlasFrameState {
   /** The GPU's update of the scene, made when `surfaceAtlasGpuDrivenUpdate` first asks for it (`gpuDriven.ts`). */
   gpuDriven?: GpuDrivenUpdate
   /** Whether the imprints follow the texture tiles this image. */
-  readonly landings: ReturnType<typeof createLandingFollow>
+  landings: ReturnType<typeof createLandingFollow>
   /** What each page read at its capture: the pages what landed owes a capture to (`pageReads.ts`). Made again with the cache. */
   reads: ReturnType<typeof createPageReads>
   /** The gate's view revision at the last image, which tells whether it moved (`imprintsChanged`). */
@@ -208,13 +209,14 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceAtlasFra
     ),
     cache,
     placements: createImprintPlacements(rt.context.meshImprints ?? []),
-    source: { meshImprints: rt.context.meshImprints },
+    source: rt.context,
     settings,
     tables: createSurfaceTables(device),
-    landings: createLandingFollow(),
+    // A reference's first capture begins as each one after it does (`restartSurfaceAtlas`).
+    landings: createLandingFollow(rt.context.reference ? landedSoFar(rt) : 0),
     reads: createPageReads(cache),
     viewAt: -1,
-    feedback: createSurfaceFeedback(device),
+    feedback: createSurfaceFeedback(device, !!rt.context.reference),
     hit: createHitImprints(device),
     demanded: false,
     busy: false,
@@ -339,15 +341,19 @@ export const surfaceHitOf = (
 const awaited = (state: SurfaceAtlasFrameState) =>
   state.demanded && !state.atlases && !state.refused && state.why === null
 
-/** Whether the cache has work left, is awaited (`awaited`), or an atlas view is shown: a frame that is
- *  still is not held. The view follows the cache's own clocks — the age of a page —, which an image advances. */
+/** The atlas view that reads the cache's clock (`ATLAS_VIEWS`): the age of a page, which an image advances. */
+const CLOCKED_ATLAS_VIEW = ATLAS_VIEWS['surface-atlas-age']
+
+/** Whether the cache has work left, is awaited (`awaited`), or the atlas view shown reads its clock: a frame that
+ *  is still is not held. The age of a page follows the cache's own clock, which an image advances; the other atlas
+ *  views show what the atlas holds, which only the cache's work changes, and an idle cache shown in one is held. */
 export const surfaceAtlasBusy = (
   rt: Pick<WebgpuPagesRuntime, 'surfaceAtlas' | 'run' | 'context'>,
 ) => {
   const state = rt.surfaceAtlas
   return (
     (!!state && (state.busy || awaited(state) || surfaceAtlasViewsAsked(rt, state.settings))) ||
-    atlasViewOf(rt.run.diagnostic) !== undefined
+    atlasViewOf(rt.run.diagnostic) === CLOCKED_ATLAS_VIEW
   )
 }
 
@@ -574,6 +580,31 @@ function capture(
   }
 }
 
+/** The cache made again with nothing in it, and what follows it on the GPU: its tables, its rays' feedback. */
+function forgetCache(state: SurfaceAtlasFrameState) {
+  state.tables.dispose()
+  state.feedback.reset()
+  state.cache = createSurfaceAtlas(state.settings)
+  state.reads = createPageReads(state.cache)
+  state.placements.dispose()
+  state.placements = createImprintPlacements(state.source.meshImprints ?? [])
+  state.busy = false
+  state.imprintsOwedAt = -1
+}
+
+/** The surface atlas of `rt` begun again as its first image finds it, its atlases and its kernels kept: no page captured, no light
+ *  begun, every clock at its start (`restartLight`). */
+export function restartSurfaceAtlas(rt: WebgpuPagesRuntime) {
+  const state = rt.surfaceAtlas
+  if (!state) return
+  state.landings = createLandingFollow(landedSoFar(rt))
+  if (!state.atlases) return
+  state.gpuDriven?.reset()
+  state.atlases.cleared = false
+  forgetCache(state)
+  if (state.lighting) restartLighting(state.lighting)
+}
+
 /** Gives back what the cache holds on the GPU, and its place in the scene: the next image that asks
  *  makes them again. */
 function release(state: SurfaceAtlasFrameState) {
@@ -583,17 +614,10 @@ function release(state: SurfaceAtlasFrameState) {
   state.shading?.dispose()
   state.raster.dispose()
   state.atlases?.dispose()
-  state.tables.dispose()
-  state.feedback.reset()
   state.gpuDriven?.dispose()
   state.gpuDriven = undefined
   state.viewer = state.kernels = state.shading = state.atlases = undefined
-  state.cache = createSurfaceAtlas(state.settings)
-  state.reads = createPageReads(state.cache)
-  state.placements.dispose()
-  state.placements = createImprintPlacements(state.source.meshImprints ?? [])
-  state.busy = false
-  state.imprintsOwedAt = -1
+  forgetCache(state)
   state.refused = false
   state.metrics = null
   state.why = null
@@ -824,6 +848,7 @@ function syncPlacements(rt: WebgpuPagesRuntime, state: SurfaceAtlasFrameState) {
     (rank) => placementChannelsOf(offsets.rowOf(rank)?.bits ?? 0),
     state.settings.runtimeMeshImprints,
     offsets.channelsRevision(),
+    rt.vis.materialTable.holds,
   )
 }
 
@@ -853,9 +878,9 @@ function updateImage(
   const eyes = eyesOf(rt, cam, state)
   // The clocks wait for the capture's shading and kernels to compile: the cache's evolution counts the images it could
   // work in, never how long a compile took, so two runs of one scene meet the same cache at the same image. The kernels
-  // are swapped in, asked whatever the shading answers: their landing draws a view at rest again, a page's read waits for them.
+  // are started, whatever the shading answers, no image held on them (#1677): their landing draws a view at rest again, a page's read waits for them.
   // They wait for the scene's lights too, which the light a page starts with reads (made with the session, before its first image).
-  const kernelsLanded = !!state.kernels?.swapped(rt.run.gate)
+  const kernelsLanded = !!state.kernels?.started(rt.run.gate)
   const lights = rt.lights.buffer
   if (!state.shading?.ready || !kernelsLanded || !lights) {
     state.metrics = metricsOf(state, NO_WORK)
@@ -892,8 +917,24 @@ function updateImage(
     imprintLimits(state.settings, orthographic, reach),
     rt.run.gate,
   )
+  const account = captureImage(rt, encoder, state, work, lights, preExposure, colorBoost)
+  closeImage(state, account, gate.heldBack())
+}
+
+/** The pages `work` planned captured (`updateImage`): the atlases cleared where it reset, the
+ *  pages resampled, then captured, the image's tables raised around them; the work it did. */
+function captureImage(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  state: SurfaceAtlasFrameState,
+  work: ReturnType<typeof updateSurfaceAtlas>,
+  lights: GPUBuffer,
+  preExposure: number,
+  colorBoost: number,
+) {
+  const { cache } = state
   const settings = captureSettingsOf(state, preExposure)
-  if (work.reset || !atlases.cleared) clearAtlases(encoder, state)
+  if (work.reset || !state.atlases!.cleared) clearAtlases(encoder, state)
   // The pages' copied texels and carried light read the imprints as they were, before the image's tables go up.
   resample(encoder, state, work.pages, state.tables.buffer!, settings)
   state.tables.update(cache, preExposure, colorBoost, encoder)
@@ -903,7 +944,7 @@ function updateImage(
   if (work.pages.length) readsCaptured(rt, state)
   // The pages the image confirmed read from now on (`confirmPages`).
   state.tables.update(cache, preExposure, colorBoost, encoder)
-  closeImage(state, account, gate.heldBack())
+  return account
 }
 
 /** Whether a placement is captured: ready to draw and wearing whole textures (`texturesPending`); counts the objects held back for their textures, each once however many pages ask. The classes the capture shades with (`imprints`) are

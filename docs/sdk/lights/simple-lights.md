@@ -1,11 +1,31 @@
 # Simple lights
 
-A simple light is host-supplied per image, not held by the scene (particles, effects): a point light
+A simple light is host-supplied, not held by the scene (particles, effects): a point light
 with no shadow, light pattern, profile or source size, in all channels. It lights opaque and
 see-through surfaces, the volumetric fog and, with `affectsTranslucency`, the translucent light
 volume; no shadow map, bounce or ray traced pass.
 
-`world.setSimpleLights(entries)` replaces the list; entry:
+`world.setSimpleLights(entries)` replaces the list, from the next image; it lasts until another is
+handed, across every session the world opens, and may be handed before the first. `[]` takes the
+lights away; the session keeps the room of its longest list, so an effect that stops and starts
+again loses no lighting history, and gives it back as it closes. A world that hands none reserves
+none. An entry out of its range throws `INVALID_SCENE_LIGHT`, and the list held stays.
+
+```js
+const world = createWorld('viewer', { controls: 'orbit' })
+await world.scene.load('/cache/city/manifest.json')
+const sparks = [0, 1, 2, 3].map((i) => ({
+  position: [i * 2 - 3, 1, 0],
+  radius: 4,
+  color: [4e5, 2e5, 5e4], // 40 candelas of red under the inverse square
+}))
+world.setSimpleLights(sparks)
+sparks[0].position[1] = 2 // the world holds a copy: hand the list again to move a light
+world.setSimpleLights(sparks)
+world.setSimpleLights([]) // none left
+```
+
+Entry:
 
 - `position`, `radius`: metres.
 - `color`: linear RGB times strength; at inverse square 1 = 1e-4 candela.
@@ -35,7 +55,7 @@ world.setSimpleLights(
   sparks.map((p, i) => ({
     position: p.position,
     radius: 2,
-    color: [4, 2, 0.5],
+    color: [4e5, 2e5, 5e4],
     exponent: 0,
     affectsTranslucency: true,
     allowSampledLighting: true, // the sampled lighting takes it (with the default sampledSimpleLights 1)

@@ -36,9 +36,11 @@ const asking: EffectPass[] = frameRecord([])
 /**
  * At prepare and each frame's entry, where the image shows the chain (`effectsShown`): the chain made
  * on the GPU and the kinds of its passes that draw loaded. At prepare (`held`) the first image waits
- * for them, drawn whole, never without its bloom and then again; at a frame's entry — a pass the
- * world added since — they are started, the image drawn without the chain until they arrive, as
- * before (`WebgpuEffects.loading`).
+ * for them, drawn whole, never without its bloom and then again — but for a kind no image waits for
+ * (`KindRules.ahead`: the motion blur), which prepare's last ask, unheld, starts once the programs
+ * the first image binds landed (`finishPreparation`), the image drawn without its passes until it
+ * arrives; at a frame's entry — a pass the world added since — they are started, the image drawn
+ * without the chain until they arrive, as before (`WebgpuEffects.loading`).
  */
 export function askEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice, held: boolean) {
   const chain = rt.context.effects
@@ -154,9 +156,10 @@ export function fuseMotionBlur(rt: WebgpuPagesRuntime, cam: EngineCamera, veloci
 }
 
 /** The plan of the motion blur the chain draws on the resolved image — the passes of its stage —,
- *  none where it holds none or the image shows the chain's passes no more. */
+ *  none where it holds none, the image shows the chain's passes no more, or the blur's programs have
+ *  not landed (`WebgpuEffects.drawsKind`): the temporal pass writes its half-size image until then. */
 const motionBlurPlan = (rt: WebgpuPagesRuntime) => {
-  if (!rt.gpu.effects || !effectsShown(rt)) return undefined
+  if (!rt.gpu.effects?.drawsKind('motionBlur') || !effectsShown(rt)) return undefined
   const plan = stagePlan(rt, 'after-resolve')
   return plan?.motion ? plan : undefined
 }

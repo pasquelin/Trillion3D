@@ -2,6 +2,7 @@ import { ASLEEP_BIT, EVENT_WORDS, POSE_WORDS } from '../../../sdk-core/src/physi
 import { MAX_CATCH_UP_STEPS, type PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
 import type { EngineErrorCode } from '../../../sdk-core/src/contracts/errorCodes.ts'
+import type { StaticTree } from '../../../physics-jolt-wasm/drivers/debris-gpu/worker.ts'
 import type { JoltThreadStart } from './joltThreads.ts'
 import type { CharacterReport } from './character/characterDriver.ts'
 import type { CharacterCarry } from './character/driverCarry.ts'
@@ -58,6 +59,23 @@ export type ToPhysics =
   | { type: 'ignore'; set: number; ids: Uint32Array }
   /** An overlap query (`OVERLAP_WORDS`), answered against the last step by an `overlap` reply. */
   | { type: 'overlap'; id: number; query: Uint32Array }
+  /** The tree of the compiled tile in slot `index`, for the GPU debris alone (`debris/tileTrees.ts`): the
+   *  restored shape `handle` at `scale`, placed by `position` and `rotation`. Told by a `tileTree` reply
+   *  under the number `ask` once the commands sent before have run: its restore is one. A later
+   *  question of the same slot takes its place. */
+  | {
+      type: 'tileTree'
+      index: number
+      ask: number
+      handle: number
+      position: number[]
+      rotation: number[]
+      scale: number[]
+      friction: number
+      restitution: number
+    }
+  /** The triangles of the shape `handle`, kept for the trees of its other placements, may go. */
+  | { type: 'tileForget'; handle: number }
   /** The world's character: its settings (`null` removes it), the downward pull the world's
    *  gravity gives it in m/s² (`characterGravity`), and its feet when it is put there. */
   | {
@@ -160,6 +178,9 @@ export type FromPhysics =
   | { type: 'cast'; id: number; hits: Uint32Array }
   /** The bodies an `overlap` request meets (`OVERLAP_HIT_WORDS` each). */
   | { type: 'overlap'; id: number; hits: Uint32Array }
+  /** The tree question `ask` of slot `index` wanted, its buffers transferred, and the triangles the
+   *  module reads of its shape: 0 where it reads none. No tree where none of them has an area. */
+  | { type: 'tileTree'; index: number; ask: number; triangles: number; tree?: StaticTree }
   /** The state a `carryOut` asked for, in words only a module reads, and the character's drive. */
   | { type: 'carried'; words: Uint32Array; character: CharacterCarry | null }
   /** The joints a step broke, by id (`JOINT_WORDS`): the module took them out. */

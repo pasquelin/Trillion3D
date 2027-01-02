@@ -9,6 +9,8 @@ import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import { dagPageUrls } from '../../geometry/dag/pack/pack.fixture.ts'
 import type { DagRoot } from '../../geometry/dag/types.ts'
 import { layoutOver } from './layout.fixture.ts'
+import { blendedPageCountOf } from './layout.ts'
+import { countedProperty } from '../../../../../tests/kit/assert/counted.ts'
 
 const dag = ruleDag(8)
 
@@ -39,7 +41,7 @@ test('the packed tables hold one entry per primitive page, whatever the placemen
   assert.equal(many.recordOf(last), many.selectionRoots[0].pages[3])
   assert.equal(many.clusters.pageIndexOf(many.recordOf(last)!), 3)
   const ranks: number[] = []
-  many.clusters.instances.each(many.recordOf(3)!.url, (packed) => ranks.push(packed))
+  many.clusters.instances.placed(last, (packed) => void ranks.push(packed))
   assert.deepEqual(
     ranks,
     Array.from({ length: 40 }, (_, r) => r * pages + 3),
@@ -55,4 +57,11 @@ test("the DAG's page urls are read from the shared records, none stored per page
     Array.from({ length: 40 }, () => dag.pages.map((p) => `r0/${p.url}`)).flat(),
   )
   assert.equal(packed.pageUrlOf(packed.pageCount), undefined)
+})
+
+test('the blended pages of a join are counted once a primitive, whatever its placements (#1606)', () => {
+  const pages = Array.from({ length: 50 }, (_, i) => ({ transparent: i % 5 === 0 })),
+    reads = countedProperty(pages, 'transparent')
+  assert.equal(blendedPageCountOf(Array(200).fill({ pages })), 200 * 10)
+  assert.equal(reads.count, 50)
 })

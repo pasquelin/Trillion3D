@@ -3,7 +3,10 @@
 Part of [Create a world](../create-a-world.md).
 
 Every model file read over HTTP (manifest, tables, binary, images, lights, pages, cooked physics,
-WebAssembly modules) goes through one loader and one policy. A failure that may pass — the network,
+WebAssembly modules) goes through one loader and one policy. A request for a range of a file goes
+past the browser's HTTP cache (`cache: 'no-store'`): a browser locks its cache entry for an address,
+so the ranges of one file asked together would go out one at a time; past it they go together, and
+the cache keeps the whole files. A failure that may pass — the network,
 a request that brings nothing for 30 s (no answer, then no byte of its body: `TimeoutError`), 408,
 425, 429, 5xx, a body cut on its way or short of its range — is asked again, six requests in all,
 each after a random wait under a bound that doubles from 250 ms to 4 s, above the server's

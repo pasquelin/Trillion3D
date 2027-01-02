@@ -19,6 +19,7 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { sentFloats, sentWords } from './materialTable.fixture.ts'
 
 const ROWS = 10_000,
   SURFACES = 100
@@ -55,7 +56,7 @@ test('a colour edit among 10⁴ rows writes one record of 160 bytes, and no row'
   const write = textureWrites.at(-1)!
   assert.deepEqual(write.size, [MATERIAL_RECORD_TEXELS, 1, 1], 'one record: 10 texels, 160 B')
   assert.deepEqual(write.destination.origin, [37 * MATERIAL_RECORD_TEXELS, 0, 0])
-  const floats = new Float32Array(write.data.buffer as ArrayBuffer),
+  const floats = sentFloats(textureWrites),
     at = 37 * MATERIAL_RECORD_WORDS + MATERIAL_RECORD.at.baseColor
   assert.deepEqual([...floats.subarray(at, at + 3)], [0.25, 0.5, 0.75])
   // Every row still names the record it named.
@@ -97,7 +98,7 @@ test('an atlas census rewrites every record a slot moved in, and moves the rows 
   table.forget()
   assert.equal(table.follow(layers), false, 'a slot that moved flags nothing new')
   table.viewFor(device)
-  const floats = new Uint32Array(textureWrites.at(-1)!.data.buffer as ArrayBuffer)
+  const floats = sentWords(textureWrites)
   assert.equal(floats[8 * MATERIAL_RECORD_WORDS + MATERIAL_RECORD.at.mapIndex], 6)
   // Released: slot 0, no map any more — the rows' base map flag goes.
   layers.mapLayer.delete(map)
@@ -136,7 +137,7 @@ test("a material's variants name its one record: an edit written to each writes 
   assert.equal(table.follow(layers), false)
   table.viewFor(device)
   assert.deepEqual(textureWrites.at(-1)!.size, [MATERIAL_RECORD_TEXELS, 1, 1])
-  const floats = new Float32Array(textureWrites.at(-1)!.data.buffer as ArrayBuffer)
+  const floats = sentFloats(textureWrites)
   assert.deepEqual(
     [...floats.subarray(0, 3)],
     [0.5, 0.25, 0],
@@ -170,7 +171,7 @@ test('a surface that wears a graph is the graph: its record holds factors that c
   const plain = table.surface(own, layers),
     worn = table.surface({ ...own, graph }, layers)
   table.viewFor(device)
-  const words = new Uint32Array(textureWrites.at(-1)!.data.buffer as ArrayBuffer)
+  const words = sentWords(textureWrites)
   const floats = new Float32Array(words.buffer)
   const at = (rank: number, field: number, n = 1) => [
     ...floats.subarray(
@@ -230,7 +231,7 @@ test('a surface whose graph wires an opacityMask has its clip value as the recor
     layers,
   )
   table.viewFor(device)
-  const words = new Uint32Array(textureWrites.at(-1)!.data.buffer as ArrayBuffer)
+  const words = sentWords(textureWrites)
   const floats = new Float32Array(words.buffer)
   const cut = (rank: number) => floats[rank * MATERIAL_RECORD_WORDS + F.cut]
   assert.deepEqual(
@@ -255,7 +256,7 @@ test('a surface whose graph wires an opacityMask has its clip value as the recor
   still.output('baseColor', still.constant(1, 0, 0))
   const calm = table.surface({ ...base, graph: still }, layers)
   table.viewFor(device)
-  const again = new Uint32Array(textureWrites.at(-1)!.data.buffer as ArrayBuffer)
+  const again = sentWords(textureWrites)
   const first = again[calm.rank * MATERIAL_RECORD_WORDS + F.graph]! - 1
   assert.equal(again[first * 4 + 1], 0)
 })

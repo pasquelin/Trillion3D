@@ -9,16 +9,10 @@ import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { DEFERRED_BINDINGS } from '../deferred/bindings.ts'
 import { startedFullscreenPipeline } from '../deferred/fullscreen.ts'
 import { loadedColourTarget } from '../../gpu/core/passTargets.ts'
-import { fogBehindWaterLayoutEntries, heightFogLayoutEntries } from '../deferred/layoutEntries.ts'
+import { heightFogLayoutEntries } from '../deferred/layoutEntries.ts'
 import { createPassGroup } from '../deferred/passGroup.ts'
 import { fogReadBindEntries, type FogRead } from './read.ts'
-import {
-  FOG_BEHIND_WATER_ENTRY,
-  FOG_PASS_BINDINGS,
-  HEIGHT_FOG_ENTRY,
-  fogBehindWaterWgsl,
-  heightFogWgsl,
-} from './fogPassWgsl.ts'
+import { FOG_PASS_BINDINGS, HEIGHT_FOG_ENTRY, heightFogWgsl } from './fogPassWgsl.ts'
 
 /** The fog laid over the image, premultiplied: its inscattering added, what was there kept by what
  *  the fog's coverage (the pass's alpha, one minus the transmittance) lets through, the image's alpha,
@@ -45,28 +39,36 @@ export interface FogPassResources {
   haze: GPUTextureView
 }
 
-/** The pipeline of the fog pass for a blend, asked now, off the frame. */
+/** What the loading mist's programs and module are named: their own word, so a trace of the
+ *  compiles tells them from the fog's. The pass that draws them is the fog's (`HEIGHT_FOG_PASS`).
+ *  @internal */
+export const LOADING_MIST_PROGRAM = 'Trillion3D height fog loading mist'
+
+/** The pipeline of the fog pass for a blend, compiled now, off the frame: asked — the frames wait
+ *  for it — where `asked` says so, else started, no frame held. */
 function fogPipelineOf(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   fogSphere: boolean,
   failed: (error: unknown) => void,
-  behindWater = false,
+  mist = false,
+  asked = true,
 ) {
+  const label = mist ? LOADING_MIST_PROGRAM : HEIGHT_FOG_PASS
   const module = device.createShaderModule({
-    label: HEIGHT_FOG_PASS,
-    code: wgslModule(behindWater ? fogBehindWaterWgsl(fogSphere) : heightFogWgsl(fogSphere)),
+    label,
+    code: wgslModule(heightFogWgsl(fogSphere, mist)),
   })
   return (blend: GPUBlendState) =>
     startedFullscreenPipeline(
       device,
       module,
       layout,
-      behindWater ? FOG_BEHIND_WATER_ENTRY : HEIGHT_FOG_ENTRY,
+      HEIGHT_FOG_ENTRY,
       [{ format: HDR_FORMAT, blend }],
-      HEIGHT_FOG_PASS,
+      label,
       failed,
-      true,
+      asked,
     )
 }
 
@@ -88,37 +90,9 @@ function fogEntries(
   ]
 }
 
-/** The fog behind the water: its own layout, pipeline and group. */
-function behindWaterPass(d: GPUDevice, local: boolean, failedWith: (error: unknown) => void) {
-  const behindLayout = d.createBindGroupLayout({ entries: fogBehindWaterLayoutEntries(local) })
-  const pipeline = fogPipelineOf(d, behindLayout, local, failedWith, true)(FOG_OVER)
-  const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
-  return { pipeline, group: createPassGroup(d, behindLayout), attachment, descriptor }
-}
-
-/** Lays the fog over `target` at the water's linear depths, once the program is compiled. */
-function drawBehindWater(
-  encoder: GPUCommandEncoder,
-  behind: ReturnType<typeof behindWaterPass>,
-  entries: () => GPUBindGroupEntry[],
-  r: FogPassResources,
-  target: GPUTextureView,
-  waterDepth: GPUTextureView,
-  width: number,
-  height: number,
-) {
-  if (!behind.pipeline.ready) return
-  const bound = behind.group.get(fogDependencies(r, waterDepth), () => [
-    ...entries(),
-    { binding: DEFERRED_BINDINGS.waterLinearDepth, resource: waterDepth },
-  ])
-  behind.attachment.view = target
-  drawFullscreenTriangle(encoder, behind.descriptor, behind.pipeline.get(), bound, width, height)
-}
-
-/** The resources the fog's group 0 names, and the water's depths when it is the group behind the water. */
-function fogDependencies(r: FogPassResources, waterDepth?: GPUTextureView) {
-  const named: object[] = [
+/** The resources the fog's group 0 names. */
+function fogDependencies(r: FogPassResources) {
+  return [
     r.surface,
     r.depth,
     r.lights,
@@ -129,8 +103,6 @@ function fogDependencies(r: FogPassResources, waterDepth?: GPUTextureView) {
     r.lightShaft,
     r.haze,
   ]
-  if (waterDepth) named.push(waterDepth)
-  return named
 }
 
 /** The pass's group 0 over `r`, made again when a resource it names is replaced. */
@@ -143,37 +115,22 @@ function fogGroup(
   return group.get(fogDependencies(r), () => fogEntries(bindings, view, r))
 }
 
-/** The fog behind the water of a pass over `bindings` and `view`: its own layout, program and group, made at the first image that asks. */
-function behindWaterDrawing(
+/** The loading mist's pipeline of a blend, the holdout's or not (`createHeightFogPass`): its module
+ *  made at the first image the mist stands in, and its programs, one a blend: started, never asked
+ *  — no image waits for them —, bound only while the mist stands. A scene whose world loads with no
+ *  mist makes none. */
+function mistPipelines(
   device: GPUDevice,
+  layout: GPUBindGroupLayout,
   fogSphere: boolean,
   failed: (error: unknown) => void,
-  bindings: ReturnType<typeof FOG_PASS_BINDINGS>,
-  view: GPUBuffer,
 ) {
-  let behind: ReturnType<typeof behindWaterPass> | undefined
-  return {
-    draw(
-      encoder: GPUCommandEncoder,
-      target: GPUTextureView,
-      r: FogPassResources,
-      waterDepth: GPUTextureView,
-      width: number,
-      height: number,
-    ) {
-      behind ??= behindWaterPass(device, fogSphere, failed)
-      drawBehindWater(
-        encoder,
-        behind,
-        () => fogEntries(bindings, view, r),
-        r,
-        target,
-        waterDepth,
-        width,
-        height,
-      )
-    },
-    release: () => behind?.group.release(),
+  let mistOf: ReturnType<typeof fogPipelineOf> | undefined
+  let mistOver: ReturnType<ReturnType<typeof fogPipelineOf>> | undefined
+  let mistHoldout: ReturnType<ReturnType<typeof fogPipelineOf>> | undefined
+  return (holdout: boolean) => {
+    mistOf ??= fogPipelineOf(device, layout, fogSphere, failed, true, false)
+    return holdout ? (mistHoldout ??= mistOf(FOG_HOLDOUT)) : (mistOver ??= mistOf(FOG_OVER))
   }
 }
 
@@ -195,8 +152,8 @@ export function createHeightFogPass(
   const pipeline = pipelineOf(FOG_OVER)
   // The holdout's blend, made at the first image that holds the fog out.
   let holdoutPipeline: ReturnType<typeof pipelineOf> | undefined
+  const mistPipeline = mistPipelines(device, layout, fogSphere, failed)
   const group = createPassGroup(device, layout)
-  const behind = behindWaterDrawing(device, fogSphere, failed, bindings, view)
   const { target: attachment, descriptor } = loadedColourTarget(HEIGHT_FOG_PASS)
   const groupOf = (r: FogPassResources) => fogGroup(group, bindings, view, r)
   return joined({
@@ -209,7 +166,9 @@ export function createHeightFogPass(
     get ready() {
       return pipeline.ready
     },
-    /** Lays the fog over the `width` × `height` pixels of `hdr`, holding its light out (`holdout`). */
+    /** Lays the fog over the `width` × `height` pixels of `hdr`, holding its light out (`holdout`),
+     *  the loading mist over it while one stands (`mist`, `../../frame/render/loadingMist.ts`): by the
+     *  mist's program of the same blend once compiled, never waited for — till then, the fog's alone. */
     draw(
       encoder: GPUCommandEncoder,
       hdr: GPUTextureView,
@@ -217,21 +176,17 @@ export function createHeightFogPass(
       width: number,
       height: number,
       holdout = false,
+      mist = false,
     ) {
-      if (holdout) holdoutPipeline ??= pipelineOf(FOG_HOLDOUT)
-      const drawn = holdout ? holdoutPipeline! : pipeline
+      const fog = holdout ? (holdoutPipeline ??= pipelineOf(FOG_HOLDOUT)) : pipeline
+      const misted = mist ? mistPipeline(holdout) : undefined
+      const drawn = misted?.ready ? misted : fog
       if (!drawn.ready) return
       const bound = groupOf(r)
       attachment.view = hdr
       drawFullscreenTriangle(encoder, descriptor, drawn.get(), bound, width, height)
     },
-    /** Lays the fog over the scene without the water (`target`, the water pass's colour copy) at the surface depths its linear depth
-     *  (`waterDepth`) holds, `width` × `height` texels; nothing while the program is not compiled. */
-    drawBehindWater: behind.draw,
-    release: () => {
-      group.release()
-      behind.release()
-    },
+    release: group.release,
   })
 }
 

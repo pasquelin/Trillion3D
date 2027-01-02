@@ -1,4 +1,5 @@
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { gpuOf } from '../../api/capability/capabilities.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { Outline } from '../../../../sdk-core/src/world/effect/outline.ts'
@@ -22,6 +23,7 @@ import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { OpeningHeard } from '../openWatch.ts'
+import type { WorldLoading } from './loading/state.ts'
 
 /** What a world shows of itself and its page sets: its camera, curve, exposure, sharpening and
  *  vignette, and whether it is gone. */
@@ -65,6 +67,8 @@ type RuntimeNeeds = {
   partition: PartitionFeed
   /** Hears each step its sessions' openings note: its loading (`world.loading`). */
   noted: OpeningHeard
+  /** Where its loading stands now (`world.loading`). */
+  loadingNow: () => WorldLoading
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
@@ -165,6 +169,47 @@ function frameDrawn(parts: RuntimeNeeds, metrics: FrameMetrics) {
   if (parts.state.animating) parts.invalidate()
 }
 
+/** The options a session of the world opens with, read at each opening: the world's device and
+ *  switches of the moment, its pools, and the hooks that run the world's frame in the session's,
+ *  which read the runtime once it exists. */
+function worldSessionOptions(
+  parts: RuntimeNeeds,
+  runtime: () => ReturnType<typeof createWorldRuntime>,
+) {
+  const { options, device, frames, switches, pools, views, modules } = parts
+  return sessionOptions(options, {
+    gpuDevice: device.gpuDevice, // the world's device: a session never asks another
+    ...switches.held,
+    // Every family by rule, the page's settings included: a session reads some once, as it opens.
+    ...switches.ruled(),
+    ...switches.raster,
+    ...switches.streaming,
+    ...switches.worldStreaming,
+    ...switches.cut,
+    ...switches.animation,
+    ...switches.shading,
+    ...sessionPools(pools),
+    avatars: waitingOf(parts.avatars),
+    // What its animation module lets its frames wait for, read live.
+    animation: modules.animation,
+    // The blades its terrains' growing grass holds, read live.
+    grassBlades: modules.terrains.blades,
+    // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
+    beforeFrame: () => runtime().beforeFrame(parts.step),
+    worldClock: frames.clock,
+    realClock: frames.real,
+    // Why each image was drawn or held: every session the world opens records into it.
+    why: parts.diagnostic.why,
+    // The frame's time: every session the world opens files into it while it is read.
+    time: parts.diagnostic.time,
+    drawViews: views.draw,
+    partition: parts.partition,
+    // What a person waits for as the session opens: the world's loading says it.
+    onOpeningStep: parts.noted,
+    onFrame: (metrics) => runtime().afterDraw(metrics),
+  })
+}
+
 /** The session runtime of a world (`runtime.ts`), opened with its options of the moment. */
 export function worldRuntimeOf(parts: RuntimeNeeds) {
   const { canvas, options, device, scene, state, frames, switches, pools, diagnostic } = parts
@@ -172,6 +217,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
   const runtime = createWorldRuntime({
     canvas,
     ready: () => worldReady(parts),
+    offered: () => device.gpuDevice !== undefined || gpuOf({}) !== undefined,
     loading: parts.loading,
     flying: parts.flying,
     scene,
@@ -179,39 +225,11 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     viewport: views.mainRect,
     placeMain: views.follow,
     drawing: () => switches.held.drawing,
+    simpleLights: () => switches.held.simpleLights,
     cachedPages: () => pools.pageCache.pageCount,
-    options: () =>
-      sessionOptions(options, {
-        gpuDevice: device.gpuDevice, // the world's device: a session never asks another
-        ...switches.held,
-        // Every family by rule, the page's settings included: a session reads some once, as it opens.
-        ...switches.ruled(),
-        ...switches.raster,
-        ...switches.streaming,
-        ...switches.worldStreaming,
-        ...switches.cut,
-        ...switches.animation,
-        ...switches.shading,
-        ...sessionPools(pools),
-        avatars: waitingOf(parts.avatars),
-        // What its animation module lets its frames wait for, read live.
-        animation: modules.animation,
-        // The blades its terrains' growing grass holds, read live.
-        grassBlades: modules.terrains.blades,
-        // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
-        beforeFrame: () => runtime.beforeFrame(parts.step),
-        worldClock: frames.clock,
-        realClock: frames.real,
-        // Why each image was drawn or held: every session the world opens records into it.
-        why: parts.diagnostic.why,
-        // The frame's time: every session the world opens files into it while it is read.
-        time: parts.diagnostic.time,
-        drawViews: views.draw,
-        partition: parts.partition,
-        // What a person waits for as the session opens: the world's loading says it.
-        onOpeningStep: parts.noted,
-        onFrame: (metrics) => runtime.afterDraw(metrics),
-      }),
+    // A bench page's factory (`MeasuredWorldOptions.engine`), passed through `sessionOptions`.
+    ownEngine: 'engine' in options,
+    options: () => worldSessionOptions(parts, () => runtime),
     opened: (explorer, given) => openedIn(parts, explorer, given),
     frame: (metrics) => frameDrawn(parts, metrics),
     drawn: () => frames.last !== null,
@@ -221,6 +239,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     modules,
     diagnostic,
     noted: parts.noted,
+    loadingNow: parts.loadingNow,
     headless: parts.headless,
   })
   return runtime

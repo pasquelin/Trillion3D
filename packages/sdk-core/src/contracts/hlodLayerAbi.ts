@@ -182,8 +182,8 @@ export interface HlodLayer {
    *  compiler builds it from the actor's own triangles in the world's space, at the settings of the
    *  scene's meshes (`meshBuild`'s `distanceField…`), into `distanceFields.bin`, and the suns'
    *  mesh lists of the surface atlas hold it where the actor is drawn — the shadow of the merged levels
-   *  on the imprints. `true` by default for an `approximate` layer, `false` for a `merge`
-   *  or `simplify` layer. An `instanced` layer's objects
+   *  on the imprints. `true` by default: an actor drawn in place of its objects stands
+   *  for them in the world field, whose rays would otherwise miss them. An `instanced` layer's objects
    *  draw their own meshes, which have their own fields; a `voxel` layer builds no triangles. */
   allowDistanceField?: boolean
   /** Whether an `instanced` layer draws the objects it takes without their cluster DAG: `false`,

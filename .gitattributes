@@ -21,6 +21,3 @@ tests/fixtures/scenes/mountain-terrain/** linguist-generated
 *.toml text eol=lf
 **/Cargo.lock text eol=lf
 packages/sdk-node/src/messages/messages.json text eol=lf
-packages/physics-jolt-wasm/CMakeLists.txt text eol=lf
-packages/physics-jolt-wasm/cook/*.cpp text eol=lf
-packages/physics-jolt-wasm/src/*.h text eol=lf

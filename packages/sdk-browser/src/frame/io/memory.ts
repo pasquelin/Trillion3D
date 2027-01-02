@@ -285,12 +285,31 @@ async function setGeometryBudget(
  * refuses the pool, which keeps the one in place.
  */
 export function growWebgpuPagePool(rt: WebgpuPagesRuntime, grown: GrownPages) {
-  return behind(rt.run.funding, () =>
-    setGeometryBudget(rt, rt.gpu.device, rt.setup.geometryPool.budgetBytes, grown).then(
+  const queued = waitingGrowth.get(rt)
+  if (queued) {
+    const { pages } = queued
+    pages.pageBytes = Math.max(pages.pageBytes, grown.pageBytes)
+    for (const [unit, width] of grown.widths) pages.widths.set(unit, width)
+    return queued.done
+  }
+  const joined = { pageBytes: grown.pageBytes, widths: new Map(grown.widths) }
+  const done = behind(rt.run.funding, () => {
+    waitingGrowth.delete(rt)
+    return setGeometryBudget(rt, rt.gpu.device, rt.setup.geometryPool.budgetBytes, joined).then(
       (report) => report.applied,
-    ),
-  )
+    )
+  })
+  waitingGrowth.set(rt, { pages: joined, done })
+  return done
 }
+
+/** The growth of each session waiting for its turn (`growWebgpuPagePool`): the joins that ask one
+ *  meanwhile add their pages to it. A layout waits for the pool's loads in flight
+ *  (`resizeBehind`): one a join would hold each join behind the cover reads of the one before. */
+const waitingGrowth = new WeakMap<
+  WebgpuPagesRuntime,
+  { pages: { pageBytes: number; widths: Map<string, number> }; done: Promise<boolean> }
+>()
 
 /**
  * The ROOT REGION grown for `short` root pages more than its grains hold

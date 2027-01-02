@@ -511,17 +511,18 @@ const cullViewTestText = (
    if((cand.flags&PAGED_SHADOW_RENDER_CAND_MOVING)!=0u){rasterScale=pagedShadowRenderEdgeScale(center,cand.c.w,shiftedToClip,viewToClip,lens);}
    scaled=true;
   }
-  // The second cull keeps the level of detail the first chose; the verdict is asked of it only to
-  // tell a level behind.
+  // The second cull keeps the level of detail the first chose: a cluster it draws is behind where its own error shows.
   var lod=PAGED_SHADOW_RENDER_LOD_OWN;
-  if(!second||pagedShadow.lodDeltaInvalidates!=0u){
+  if(second){
+   if(pagedShadowRenderErrorShows(ownScale,cand.errors.x,focal)){lod=PAGED_SHADOW_RENDER_LOD_BEHIND;}
+  }else{
    if(!parentScaled){
     if(cand.errors.y>=0.0){parentScale=pagedShadowRenderEdgeScale(center+cand.parent.xyz,cand.parent.w,shiftedToClip,viewToClip,lens);}
     parentScaled=true;
    }
    lod=pagedShadowRenderLodAt(cand,ownScale,parentScale,focal);
   }
-  if(!second&&lod==PAGED_SHADOW_RENDER_LOD_NOT_DRAWN){continue;}
+  if(lod==PAGED_SHADOW_RENDER_LOD_NOT_DRAWN){continue;}
   // @cut lod keep: if(ownScale+rasterScale+parentScale+f32(lod)<-1e30){records[0]=vec4u(k);}
   // A cluster drawn behind marks the pages it is drawn into, to be invalidated when the finer level is resident.
   let lodBehind=pagedShadow.lodDeltaInvalidates!=0u&&lod==PAGED_SHADOW_RENDER_LOD_BEHIND;

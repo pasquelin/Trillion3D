@@ -413,9 +413,9 @@ const DIRECT_LIGHT_RULES = /* @__PURE__ */ (() =>
       0.001,
     ),
     /** The triangles a ray through the scene's triangles may test before it stops (8192 by default,
-     *  at least 1); a shadow ray that stopped counts as blocked, a radiosity ray that stopped is a
-     *  black hit where it had met nothing, and a hit that brings no light where it had met a
-     *  surface. Takes a whole number of at least 1. @defaultValue 8192 */
+     *  at least 1; deformed meshes: boxes too); a shadow ray that stopped counts as blocked, a
+     *  radiosity ray that stopped is a black hit where it had met nothing, and a hit that brings no
+     *  light where it had met a surface. Takes a whole number of at least 1. @defaultValue 8192 */
     surfaceAtlasHardwareRayTracingMaxIterations: count(
       'surfaceAtlasHardwareRayTracingMaxIterations',
       8192,

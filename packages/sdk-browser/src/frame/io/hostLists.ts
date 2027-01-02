@@ -1,6 +1,6 @@
 import { collectPendingUrls } from '../../geometry/selection/requests.ts'
 import { awaitedPages } from '../../geometry/rows/page/pageSlots.ts'
-import type { PackedList } from '../../geometry/streaming/hostRanks.ts'
+import type { PackedList } from '../../geometry/streaming/rankPages.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The cut the host keeps, as packed pages in its order: the requested one, or past the page budget

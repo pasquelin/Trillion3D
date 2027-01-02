@@ -47,7 +47,9 @@ world.cut = { cutViewCaptureDelay: 1 } // one image, no temporal antialiasing in
 ```
 
 A world created with `reference` (`createWorld(canvas, { reference: { factor: 4 } })`) is in the
-engine's reference mode: render scale 1, no temporal antialiasing, and its capture is the reference
+engine's reference mode: render scale 1, no temporal antialiasing, a mesh that arrives drawn whole at
+once, no loading mist and light shapes with no fade (`loadingDither`, `loadingMist`,
+`lightShapeViewFadeTime`, `lightShapeViewMaxWait` and `lightShapeViewMaxWaitDistance` are not read), and its capture is the reference
 image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). A reference world opens at
 scale 1; a scale the page writes after it opens (`world.renderScale = …`) that asks 1 whatever the
 canvas — a number from 1 up, or `{ min, max }` both named from 1 up — keeps its hold through a
@@ -83,8 +85,22 @@ samples' start or at a sample),
 temporal antialiasing on or a render scale other than 1, while the samples draw or from their start on), `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
-not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
-(`INVALID_REFERENCE`). A reference repeats as well as the held
-view it starts from, no better: two worlds that took different frames to hold one view may differ by
-a display step on some pixels, and so may their references; the bench's `--truth-from` prints the
-spread between its plays, the A/A spread a difference must pass.
+not a power of two, a `holdFrames` below 2, seconds not above 0 — is refused when the world opens
+(`INVALID_REFERENCE`).
+
+A reference drawn twice on one machine is the same image, to the bit. Each of its frames, of the
+hold or a sample, waits for every readback its world has in flight — the exposure meter's, the
+texture feedback's, the surface atlas's requests, the probes', the cut's and the distance
+field's — before the next is drawn, so their answers reach the same frames however loaded the
+machine is; another world on the same device is never waited for, and a play never waits.
+Readbacks still in flight at the hold's `holdSeconds` refuse the capture as `REFERENCE_NOT_HELD`,
+at the samples' `samplesSeconds` as `REFERENCE_SAMPLE_NOT_DRAWN`. The hold begins the view's light
+again — its histories, the surface atlas, the probes and the distance fields —, so a reference does
+not keep what the images before it left, and ends once two frames running hold the view. The meshes'
+fields of a file read by parts alone stay in the places the play gave them, so that a capture asks
+the network for nothing it had: two drawings of such a world may differ by a display step. A world opened in reference mode seats its meshes in the
+order they were added and gives the pages of its light in one order, never in the order the device
+runs its threads: this costs a reference some time, and a play nothing. The bench's `--truth-from`
+prints the spread between its plays, the A/A spread a difference must pass, and
+`bench/dawn/truth/repeat.ts` draws one truth again at an idle and a busy machine and holds each
+drawing to the first, to the bit.

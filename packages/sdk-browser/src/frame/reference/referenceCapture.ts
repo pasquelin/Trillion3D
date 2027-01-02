@@ -4,11 +4,13 @@ import { CLOCK_ONLY, type DrawnBecause } from '../../diagnostic/why/names.ts'
 import type { ExactModeKeep, ExactMode } from './referenceMode.ts'
 import { sampleOffsets } from './referenceSamples.ts'
 import type { ReferenceStand } from './referenceStand.ts'
+import { landedWithin, type Bound } from './landedWithin.ts'
 
 /** What a reference capture reads of a frame. */
 export type ReferenceMetrics = Pick<
   FrameMetrics,
   | 'frameHeld'
+  | 'besideAwaited'
   | 'frameVerdict'
   | 'drawnBecause'
   | 'shadowResolutionBias'
@@ -24,7 +26,7 @@ export interface ReferenceInputs {
   metrics(): ReferenceMetrics
   /** The image shown, bottom row first, at the canvas's size. */
   read(): Promise<Uint8Array>
-  /** Lets the work a frame left in flight land: pages, shadows, compiles, readbacks. */
+  /** Lets the work a frame left in flight land: pages, shadows, compiles, the cut's readback. */
   settle(): Promise<void>
   /** Stands the main view for the capture, until its release (`Engine.standReference`). */
   stand(): ReferenceStand
@@ -50,10 +52,12 @@ const sizeOf = (metrics: ReferenceMetrics) => [metrics.renderWidth ?? 0, metrics
 const owedToClock = (reason: string | null | undefined) =>
   !!reason && Object.hasOwn(CLOCK_ONLY, reason) && CLOCK_ONLY[reason as DrawnBecause]
 
-/** The view holds its image: the frame held it still, or drew it only for a clock that stands. */
+/** The view holds its image: no view beside is awaited for a light that may change it, and the frame held it still, or drew it only for a clock
+ *  that stands. */
 const held = (metrics: ReferenceMetrics) =>
-  (metrics.frameHeld === true && metrics.frameVerdict === 'still') ||
-  owedToClock(metrics.drawnBecause)
+  !metrics.besideAwaited &&
+  ((metrics.frameHeld === true && metrics.frameVerdict === 'still') ||
+    owedToClock(metrics.drawnBecause))
 
 /** Shadows that draw coarser than they ask because of their page pool (`shadowResolutionBias` above
  *  0, `pagedShadowStats.ts`): a pool the GPU budget shrank, or a full one whose fill raised the maps'
@@ -65,29 +69,54 @@ const shadowsReduced = (bias: number) =>
     { shadowResolutionBias: bias },
   )
 
-/** The hold's bounds, frames and seconds, from `started`; whether either is passed at `frames`. */
-const bounded = (mode: ExactMode, inputs: ReferenceInputs, started: number, frames: number) =>
-  frames >= mode.holdFrames || inputs.now() - started >= mode.holdSeconds * 1000
+/** The hold's readbacks still in flight at its bound, `holdSeconds`, after `frames` frames and the
+ *  seconds gone since `started`, with the verdict of the last frame drawn. */
+function holdLate(mode: ExactMode, inputs: ReferenceInputs, started: number, frames: number) {
+  const seconds = (inputs.now() - started) / 1000
+  return new EngineError(
+    'REFERENCE_NOT_HELD',
+    `The readbacks the view's frames sent did not land within the hold's ${mode.holdSeconds} s: no reference is drawn`,
+    { frames, seconds, reason: 'readbacksPending', verdict: inputs.metrics().frameVerdict ?? null },
+  )
+}
+
+/** The hold's bounds, frames and seconds, from `started` on the clock `now`; whether either is
+ *  passed at `frames`. */
+const bounded = (mode: ExactMode, now: () => number, started: number, frames: number) =>
+  frames >= mode.holdFrames || now() - started >= mode.holdSeconds * 1000
 
 /**
  * Draws the main view until it holds its image, as a view the page leaves alone does: its lighting
  * histories converged, nothing loading, its shadows at the detail they ask, its exposure brought to
- * its target by the meter's own jump at each image drawn (`settleExposure`). Returns the frames and
+ * its target by the meter's own jump at each image drawn (`settleExposure`). Held at two frames running: the answers of
+ * the first, landed after it, may ask the view drawn again, which the second says (#1573). Returns the frames and
  * seconds it took. Past `holdFrames` or `holdSeconds`, refused by name with the reason the view was
  * still drawn for (`drawnBecause`): coarse shadows as `REFERENCE_SHADOWS_REDUCED`, any other as
  * `REFERENCE_NOT_HELD`.
  */
 async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: ReferenceStand) {
   const started = inputs.now()
-  for (let frames = 1; ; frames++) {
+  // The clock as last read: the waits for the readbacks read none of their own.
+  let frames = 1,
+    now = started,
+    stood = false
+  const clock = () => (now = inputs.now())
+  const bound = {
+    endsAt: started + mode.holdSeconds * 1000,
+    late: () => holdLate(mode, inputs, started, frames),
+  }
+  for (; ; frames++) {
     stand.settleExposure()
     inputs.render()
+    await landedWithin(stand, bound, now)
     const metrics = inputs.metrics()
-    const done = held(metrics)
-    if (done || bounded(mode, inputs, started, frames)) {
+    const stands = held(metrics)
+    const done = stands && stood
+    stood = stands
+    if (done || bounded(mode, clock, started, frames)) {
       const bias = metrics.shadowResolutionBias ?? 0
       if (bias) throw shadowsReduced(bias)
-      const seconds = (inputs.now() - started) / 1000
+      const seconds = (clock() - started) / 1000
       if (done) return { frames, seconds }
       const reason = metrics.drawnBecause ?? metrics.frameVerdict ?? null
       throw new EngineError(
@@ -97,6 +126,7 @@ async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: Referen
       )
     }
     await inputs.settle()
+    await landedWithin(stand, bound, now)
   }
 }
 
@@ -108,20 +138,30 @@ async function holdView(mode: ExactMode, inputs: ReferenceInputs, stand: Referen
  * no longer holds, refused by name (`REFERENCE_NOT_HELD`), never drawn again at the same offset.
  * Returns that frame's metrics.
  */
-async function drawSample(mode: ExactMode, inputs: ReferenceInputs, sample: number) {
+async function drawSample(
+  mode: ExactMode,
+  inputs: ReferenceInputs,
+  stand: ReferenceStand,
+  sample: number,
+  bound: Bound,
+) {
   const started = inputs.now()
+  let now = started
+  const clock = () => (now = inputs.now())
   for (let frames = 1; ; frames++) {
     inputs.render()
+    await landedWithin(stand, bound, now)
     const metrics = inputs.metrics()
     if (NEW_IMAGE.has(metrics.frameVerdict)) return metrics
     if (metrics.frameVerdict === 'withheld') throw withheld(sample)
-    if (bounded(mode, inputs, started, frames))
+    if (bounded(mode, clock, started, frames))
       throw new EngineError(
         'REFERENCE_SAMPLE_NOT_DRAWN',
         `Sample ${sample} drew no image within ${frames} frames: no reference is drawn`,
         { sample, frames, verdict: metrics.frameVerdict ?? null },
       )
     await inputs.settle()
+    await landedWithin(stand, bound, now)
   }
 }
 
@@ -160,12 +200,16 @@ async function drawSamples(
   [width, height]: number[],
 ) {
   await stand.beginSamples()
-  const started = inputs.now()
+  const started = inputs.now(),
+    endsAt = started + mode.samplesSeconds * 1000
   for (const [sample, offset] of sampleOffsets(mode.factor).entries()) {
     const seconds = (inputs.now() - started) / 1000
     if (seconds >= mode.samplesSeconds) throw samplesSlow(sample, seconds, mode.samplesSeconds)
     stand.sample(offset)
-    const metrics = await drawSample(mode, inputs, sample)
+    const metrics = await drawSample(mode, inputs, stand, sample, {
+      endsAt,
+      late: () => samplesSlow(sample, (inputs.now() - started) / 1000, mode.samplesSeconds),
+    })
     stand.sampleDrawn()
     if (metrics.shadowResolutionBias) throw shadowsReduced(metrics.shadowResolutionBias)
     const [sampleWidth, sampleHeight] = sizeOf(metrics)

@@ -119,6 +119,22 @@ test('a copy landed in a buffer made for more ranks reads its own words alone, i
   requests.release(owner)
 })
 
+test('a readout that grows a few ranks is copied into the buffers the ring holds, none made again', async () => {
+  const { device: fake, destroyed } = fakeDevice()
+  const device = fake as unknown as GPUDevice
+  const requests = descentRequests('test descent grain'),
+    owner = {}
+  for (let frame = 0; frame < 3; frame++)
+    copy(requests, owner, device, [readout(device, 8, 1, 0), 8, frame])
+  await tick()
+  // The view streams a few finer pages: the readout holds a few ranks more.
+  for (let frame = 3; frame < 6; frame++)
+    copy(requests, owner, device, [readout(device, 12, 1, 0), 12, frame])
+  await tick()
+  assert.equal(destroyed.length, 0, 'no staging buffer made again for a few ranks')
+  requests.release(owner)
+})
+
 test('at a compaction of the ranks the landed cut and the copies on their way are let go, the next copy read', async () => {
   const device = fakeDevice().device as unknown as GPUDevice
   const requests = descentRequests('test descent compaction'),

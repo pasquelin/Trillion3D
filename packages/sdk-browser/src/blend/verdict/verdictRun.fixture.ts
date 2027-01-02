@@ -8,6 +8,7 @@ import { BLEND_VERDICT_SHADER, VERDICT_GROUP } from './verdictWgsl.ts'
 import { VERDICT, VERDICT_WORDS } from './verdictLayout.ts'
 import { FRAME_HEAD } from '../frame/frameHead.ts'
 import { writeKeyRecords } from '../keyRecords.ts'
+import type { texelWords } from '../../gpu/core/recordTexture.fixture.ts'
 import type { WebgpuBlendState } from '../state.ts'
 
 type Kernel = {
@@ -29,8 +30,9 @@ const NAMES = [
   'keyedDouble',
 ]
 
-/** The words of the verdict's buffers (`VERDICT_BINDING`), read and written where they sit: a frame
- *  that names no cell states (`FRAME_CELL_STATES` zero) reads no cell. */
+/** The words of the verdict's buffers (`VERDICT_BINDING`), read and written where they sit, and the
+ *  texels of its cells' table: a frame that names no cell states (`FRAME_CELL_STATES` zero) reads
+ *  no cell, and needs none. */
 type VerdictWords = {
   keyed: ArrayLike<number>
   draws: Uint32Array
@@ -38,6 +40,7 @@ type VerdictWords = {
   frame: ArrayLike<number>
   keep: number[] | Uint32Array
   verdict: number[] | Uint32Array
+  cells?: ReturnType<typeof texelWords>
 }
 
 /** The verdict kernel over `words`, the items the frame names, its steps before and after the
@@ -50,6 +53,7 @@ export function runVerdict(words: VerdictWords) {
     frame: words.frame,
     keep: words.keep,
     verdict: words.verdict,
+    ...(words.cells && { cells: words.cells }),
     bits: new Array<number>(VERDICT_GROUP).fill(0),
     tally: [0, 0],
     workgroupBarrier: () => {},

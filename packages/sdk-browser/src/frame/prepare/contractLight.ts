@@ -16,12 +16,15 @@ import {
   ambientCubemapOn,
   ambientCubemapResources,
 } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { someRowSurface } from '../../geometry/pages/rowSurfaces.ts'
+import { isToonSurface } from '../../materials/surface/pixelModel.ts'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import type { DirectLightResources } from '../../lighting/deferred/program.ts'
 import type { LitPrograms } from '../../lighting/deferred/contractVariants.ts'
 import {
   FULL_CONTRACT,
   cutsIn,
+  widen,
   type ContractKey,
   type LitPass,
 } from '../../lighting/deferred/contractCuts.ts'
@@ -56,12 +59,19 @@ import { bounceRigOwed, litProbes, litView, wantsContractLighting } from './lit.
 import { tracesFrontLayer } from '../../lighting/reflections/settings.ts'
 import { readThinWaterSetting } from '../../../../sdk-core/src/contracts/thinWaterOptions.ts'
 import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
-import { waterExclusionVolumes, waterSeparates, waterTraces } from '../../modules/water/engine.ts'
+import {
+  waterExclusionVolumes,
+  waterRipplesOn,
+  ripplesFit,
+  waterKeepsSun,
+  waterTraces,
+} from '../../modules/water/engine.ts'
+import { waterCausticsOn } from '../../modules/water/caustics/engine.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
 import { oitProgramsAsked } from '../../blend/oit/oitDevice.ts'
 import { settingsRevision } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { readOrderIndependentTranslucencySetting as readOitSetting } from '../../../../sdk-core/src/contracts/orderIndependentTranslucencyOptions.ts'
-import { track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
+import { firstImageShown, track, trackSwapped } from '../../lighting/deferred/compileLedger.ts'
 import { drawsLit, lightViewCode } from '../../visibility/shader/shadeMode.ts'
 import { unlitLights } from '../render/captureLights.ts'
 import { fogReadOf } from '../render/fogSphereGpu.ts'
@@ -102,11 +112,11 @@ const channelledFor = (pass: LitPass, rt: WebgpuPagesRuntime) =>
 const keyFor = (pass: LitPass, rt: WebgpuPagesRuntime) => contractKey(rt, pass, shadowsOn(rt))
 
 /** The lit programs prepare compiles beside the others when the image wants the contract (#1362),
- *  with bounce too when the session wants it; a failed one is said, then or later. The one it
- *  starts is the one the first frame asks for (`keyFor`), read off the declared lights. */
+ *  without bounce — the bounce's are no first image's (`startBounceLitPrograms`, #1677) —; a failed
+ *  one is said, then or later. The one it starts is the one the first frame asks for (`keyFor`),
+ *  read off the declared lights. */
 export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
   precompile: wantsContractLighting(rt),
-  bounce: rt.bounce.wanted,
   key: keyFor('opaque', rt),
   toon: toonUnifiedOf(rt, litView(rt)),
   onFailure: (error) => rt.diag.diagnosticFailure('direct-lighting-program-failed', error),
@@ -117,27 +127,41 @@ export const litPrograms = (rt: WebgpuPagesRuntime): LitPrograms => ({
  *  exclusion volume, the device. */
 const asked = new WeakMap<
   WebgpuPagesRuntime,
-  { variant: BlendVariant; settings: number; exclusion: boolean; device: GPUDevice | undefined }
+  {
+    variant: BlendVariant
+    settings: number
+    exclusion: boolean
+    ripples: boolean
+    device: GPUDevice | undefined
+  }
 >()
 
 /**
  * What the world asks of the blend programs now (`BlendVariant`): the project switch `sortedTranslucentPixels` while the sorted translucency module runs (`sortedTranslucencyRuns`), so a write of it, or a turn of the module, after the open is
  * followed as the object shadow's is (`followBlendWorld`); on a device that cannot bind the sorted buffers it asks nothing, and says so once
  * (`oitProgramsAsked`). Read at every frame's entry, it is kept while nothing it reads moved — the settings' revision (`settingsRevision`),
- * the water's exclusion volumes, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
+ * the water's exclusion volumes, whether its ripples are drawn, the device —: an entry at rest makes no variant. A context nothing tracks (a kit's) has no revision and is
  * read each time.
  */
 export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
   const settings = settingsRevision(rt.context),
     exclusion = waterExclusionVolumes(rt).volumes.size > 0,
+    ripples = waterRipplesOn(rt),
     device = rt.gpu.device,
     held = asked.get(rt)
-  if (held && held.settings === settings && held.exclusion === exclusion && held.device === device)
+  if (
+    held &&
+    held.settings === settings &&
+    held.exclusion === exclusion &&
+    held.ripples === ripples &&
+    held.device === device
+  )
     return held.variant
   // Only a volumetric caster's surfaces read their object's shadow back: a scene of panes alone keeps the programs as they were.
   const objectShadow = volumetricShadowsOn(rt)
   const variant: BlendVariant = {
     exclusion,
+    ripples: ripples && ripplesFit(device, exclusion),
     objectShadow,
     // The read folds the sorting's depth into its table where the device's textures are short (`grantsOit`).
     // The sorted translucency module off asks no stage, as the switch off does (`sortedTranslucencyRuns`).
@@ -147,11 +171,12 @@ export function worldVariant(rt: WebgpuPagesRuntime): BlendVariant {
       objectShadow,
     ),
   }
-  if (!held) asked.set(rt, { variant, settings, exclusion, device })
+  if (!held) asked.set(rt, { variant, settings, exclusion, ripples, device })
   else {
     held.variant = variant
     held.settings = settings
     held.exclusion = exclusion
+    held.ripples = ripples
     held.device = device
   }
   return variant
@@ -204,7 +229,7 @@ export const blendContext = (rt: WebgpuPagesRuntime) => {
     radianceMark:
       readViewProbeSetting(rt, 'viewProbeTranslucencyReflectionsProbeCache') ||
       marksVolumeVoxels(rt),
-    waterSeparate: waterSeparates(rt),
+    waterSeparate: () => waterKeepsSun(rt),
     waterSunTrace: readThinWaterSetting(rt, 'thinWaterShadersSupportPagedShadowFiltering'),
   }
 }
@@ -250,6 +275,8 @@ function contractKey(
   key.captureless = !(pass === 'opaque' && cubeCapturesMade(rt))
   // The opaque passes read the shadows the density volumes cast while the scene has volumes that cast them.
   key.volumeShadow = pass === 'opaque' && volumeShadowsOn(rt)
+  // The opaque passes multiply their sun by the caustics of the water where the image may draw them.
+  key.caustics = pass === 'opaque' && waterCausticsOn(rt)
   // The opaque passes loop over a pixel's closures while the view's pixels hold several (`supportsMultipleClosures`).
   key.closures = pass === 'opaque' && supportsMultipleClosures(rt)
   // The sampled lighting lights the local lights (and the suns, if it is asked to) of the opaque passes once it is lighting them (`sampledLightsKey`).
@@ -285,47 +312,134 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
   const asked = askedOf(key)
   if (deferred.litProgram?.toon === !!key.toonUnified && askedKeys.get(rt) === asked) return
   askedKeys.set(rt, asked)
-  return deferred.awaited(key)
+  const pending = deferred.awaited(key)
+  if (pending)
+    heldAsks.set(rt, {
+      program: deferred.awaitedLabel() ?? null,
+      toon: !!key.toonUnified,
+      bounce: !!key.bounceGrid,
+      narrow: !!key.narrow,
+      sampled: !!key.sampled,
+      sampledSun: !!key.sampledSun,
+    })
+  return pending
+}
+
+/** What the frame was last held on the lit program for (`litProgramPending`), by runtime, written
+ *  only as a frame is held on it, once an ask (`askedKeys`): the name of the program it waits for
+ *  as its table compiles it, read of the one resolution that held it (`awaitedLabel`) — the one
+ *  without the bounce where the frame asked the bounce (#1677) —, the toon program wanted, the
+ *  bounce asked, the lists' width and the sampled cuts. */
+const heldAsks = new WeakMap<
+  WebgpuPagesRuntime,
+  {
+    program: string | null
+    toon: boolean
+    bounce: boolean
+    narrow: boolean
+    sampled: boolean
+    sampledSun: boolean
+  }
+>()
+
+/** The lit program a frame waits for, said for a trace (`traceHeldOnAnswer`): what it was held for
+ *  (`heldAsks`), whether the toon decision holds the frame (a toon program wanted or bound), and
+ *  the program the frame is lit with. None before a frame was held on it. */
+export function litProgramAwaitedWhy(rt: WebgpuPagesRuntime) {
+  const held = heldAsks.get(rt)
+  if (!held) return null
+  const deferred = rt.gpu.deferred,
+    bound = deferred?.litProgram
+  return {
+    ...held,
+    toonHold: toonDataOn(rt) || !!bound?.toon,
+    boundToon: bound ? !!bound.toon : null,
+    lit: !!deferred?.usesContract,
+  }
 }
 
 /**
  * At prepare and a frame's entry, the lobe code its lit passes need — the opaque lit passes' where a row wears a
  * lobed surface, the translucent layers' where their items carry a lobe —, asked off the frame, the frame held while none can light it (`track`):
- * never an image of a lobed surface drawn without its lobes (#1483). A pass waits for its program
- * with every code path, which lights any lobed frame (`servingOf`); its own, asked by the frame, then
- * takes over. Where the scene holds a lobed surface that no resident row wears yet, that program is
- * started ahead (`startLobedProgram`). O(1) once each landed, nothing asked by a scene without a lobe.
+ * never an image of a lobed surface drawn without its lobes (#1483). After the first image that is the last
+ * resort: an object or a value that brings a lobe joins once its program landed (`surfacePrograms.ts`). A pass waits for its program
+ * with every code path (`lobedKeyOf`), which lights any lobed frame (`servingOf`); its own, asked by the frame, then
+ * takes over. Where the scene holds a lobed surface that no resident row wears yet (`ShadeCensus.lobed`),
+ * prepare (`preparing`) asks that program too, held as the first image's programs are: the rows that
+ * stream in with the first images wear it, and the image they join binds it (#1677). After prepare it
+ * is started ahead (`startLobedProgram`). O(1) once each landed, nothing asked by a scene without a lobe.
  */
-export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice, preparing = false) {
   if (!wantsContractLighting(rt)) return
   askLightPatternPrograms(rt, device)
   const { deferred } = rt.gpu
-  // A bounce the host wants and a world it lights (`bounceRigOwed`): its lit program compiles now, beside the probes' rigging, not after it (the key follows what the bounce wants, not the grid it has).
-  if (bounceRigOwed(rt)) {
-    // The programs the image binds once the probes are there (`askBounce`): the one the bounced light's view reads, and the toon one where the decision says toon.
-    deferred?.askBounce(pickKeyOf(rt))
-  }
   // The fog pass is asked now, the frames waiting for its compile, not at the first image it lays fog on.
   deferred?.askFog()
-  if (deferred && rowsWearLobes(rt))
-    track(device, deferred.awaited(FULL_CONTRACT), true, 'lobed lit program')
+  if (deferred && (rowsWearLobes(rt) || (preparing && rt.vis.shadeCensus?.lobed)))
+    track(device, deferred.awaited(lobedKeyOf(rt)), true, 'lobed lit program')
 }
 
 /** By each frame entry, and by prepare once the programs the first image binds landed
- *  (`startProgramsAhead`): the lobed lit program, started where the scene holds a lobed surface
- *  (`ShadeCensus.lobed`), whichever rows are resident, no frame held — the row a move streams in
- *  finds it made, and `askLobedPrograms` holds none. */
-export function startLobedProgram(rt: WebgpuPagesRuntime) {
-  const { deferred } = rt.gpu
-  if (!deferred || lobedSettled.has(deferred)) return
-  if (!rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
-  // Its key is the whole contract, the same at every entry: once nothing is left to wait for
-  // (landed, lent by a ready one or refused), the entries ask it no more.
-  if (!deferred.awaited(FULL_CONTRACT)) lobedSettled.add(deferred)
+ *  (`startProgramsAhead`): the lit programs a bounce the host wants and a world it lights
+ *  (`bounceRigOwed`) binds once its probes are there (`askBounce`): the one the bounced light's view
+ *  reads, and the toon one where the decision says toon, started beside the probes' rigging, not
+ *  after it (the key follows what the bounce wants, not the grid it has). No image waits for them,
+ *  the first one included (#1677): a frame is lent the program without bounce meanwhile. */
+export function startBounceLitPrograms(rt: WebgpuPagesRuntime) {
+  if (wantsContractLighting(rt) && bounceRigOwed(rt)) rt.gpu.deferred?.askBounce(pickKeyOf(rt))
 }
 
-/** The lightings whose lobed lit program a frame entry found settled (`startLobedProgram`). */
-const lobedSettled = new WeakSet<object>()
+/** What a surface, or a light, asks of the lit program, a bit each: the lobes' code, the contact
+ *  shadows' rays, the toon data, the loop over a pixel's closures. */
+export const NEEDS = { lobes: 1, contact: 2, toon: 4, closures: 8 } as const
+
+const wide: DirectLightResources = frameRecord({})
+
+/** The key of the program that lights the image as it is and with what `needs` ask besides, whatever
+ *  lights and objects join it (`widen`): one program lights the whole image, so the needs are
+ *  written over the key of the one in place, the toon data and the several closures a pixel holds
+ *  with it. One object, rewritten at each call. */
+export function wideKeyOf(rt: WebgpuPagesRuntime, needs: number) {
+  Object.assign(wide, pickKeyOf(rt))
+  imageSampledCuts(rt, wide)
+  if (needs & NEEDS.lobes) wide.lobeless = false
+  if (needs & NEEDS.contact) wide.contactless = false
+  if (needs & NEEDS.closures) wide.closures = true
+  // After the sampled cuts, which decide the toon choice anew.
+  if (needs & NEEDS.toon) wide.toonUnified = toonUnifiedOf(rt, litView(rt))
+  widen(wide)
+  return wide
+}
+
+/** The key of the lobed lit program the frames wait for: every code path before the first image,
+ *  whose own key is not known whole; after it, the one the image binds, which any ready program that
+ *  lights it lends itself for — never the wide one, which no image asks (`startLobedProgram`). */
+function lobedKeyOf(rt: WebgpuPagesRuntime) {
+  if (!rt.gpu.device || !firstImageShown(rt.gpu.device)) return FULL_CONTRACT
+  const key = pickKeyOf(rt)
+  imageSampledCuts(rt, key)
+  key.lobeless = false
+  return key
+}
+
+/** By each frame entry (`startProgramsAhead`): the lit program with lobes whatever lights and objects
+ *  join (`wideKeyOf`), started where the scene holds a lobed surface (`ShadeCensus.lobed`), whichever
+ *  rows are resident, no frame held — the row a move streams in finds it made, and
+ *  `askLobedPrograms` holds none. Asked again where its key moved, never once it landed or was
+ *  refused. */
+export function startLobedProgram(rt: WebgpuPagesRuntime) {
+  const { deferred } = rt.gpu
+  if (!deferred || !rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
+  const { device } = rt.gpu
+  const key = device && firstImageShown(device) ? wideKeyOf(rt, NEEDS.lobes) : FULL_CONTRACT,
+    asked = askedOf(key)
+  if (lobedSettled.get(deferred) === asked) return
+  if (!deferred.landing(key)) lobedSettled.set(deferred, asked)
+}
+
+/** The key, as one number (`askedOf`), whose lobed lit program each lighting's entries found settled
+ *  (`startLobedProgram`). */
+const lobedSettled = new WeakMap<object, number>()
 
 const contractResources: DirectLightResources = frameRecord({})
 
@@ -355,7 +469,23 @@ export const bounceViewOf = (rt: WebgpuPagesRuntime, direct: DirectLightResource
 export function toonUnifiedOf(rt: WebgpuPagesRuntime, lit: boolean, direct?: DirectLightResources) {
   if (!lit || !toonDataOn(rt) || (direct && bounceViewOf(rt, direct))) return false
   const view = lightViewCode(rt.run.diagnostic)
-  return view === 0 || view === 3
+  return (view === 0 || view === 3) && !(direct && toonSwapping(rt, direct))
+}
+
+const rowsWearToon = someRowSurface(isToonSurface)
+
+/** Whether the toon program of the key `direct` still compiles, started now where it was not, over an image lit without it that shows
+ *  no toon surface: the program in place draws that image exactly, and goes on until the toon one landed. Once a row wears a toon
+ *  surface no other program lights it: the frame waits (`litProgramPending`). */
+function toonSwapping(rt: WebgpuPagesRuntime, direct: DirectLightResources) {
+  const { deferred } = rt.gpu
+  if (!deferred?.usesContract || deferred.litProgram?.toon || rowsWearToon(rt.layout.clusters))
+    return false
+  const held = direct.toonUnified
+  direct.toonUnified = true
+  const swapping = !!deferred.landing(direct)
+  direct.toonUnified = held
+  return swapping
 }
 
 const pickResources: DirectLightResources = frameRecord({})

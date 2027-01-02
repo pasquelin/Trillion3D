@@ -10,6 +10,7 @@
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { deviceLost } from '../../gpu/core/deviceOwners.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
+import type { Waited } from '../../session/openWatch.ts'
 
 /** What waits for a compile in flight, raised as it is tracked again, never lowered: nothing — a
  *  program started ahead (`track` unheld) —, a page's read — a program swapped in, the image drawn
@@ -32,6 +33,9 @@ type Ledger = {
   refusals: string[]
   /** The compiles ever tracked, each once (`programsAsked`), and the label of the last. */
   asked: number
+  /** The compiles that ended, landed or refused, its sessions' too on a device: what tells a long
+   *  compiling that goes on from one that stands still (`compilingNow`). */
+  ended: number
   lastAsked: string | null
   /** Whether the session drawing on the device showed its first image (`noteFirstImage`). */
   shown: boolean
@@ -52,6 +56,7 @@ const ledgerOf = (device: GPUDevice) => {
         landings: new Set(),
         refusals: [],
         asked: 0,
+        ended: 0,
         lastAsked: null,
         shown: false,
         landed: false,
@@ -105,8 +110,8 @@ type Compiling = { readonly pending: boolean; readonly label?: string; prepare()
  * was followed. Its callers: `followLanding`, and the passes told of their programs as a group (`askedPipelines`' `settled`).
  * THE ONE RULE OF A REFUSAL: nothing wakes for it. A refused compile changes nothing a view shows — the pass draws on as it drew while it
  * compiled, without it (the sorted layers blended, no mirror, no capture, the clouds' last) or with what it drew with —, and the next
- * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) would wake its view itself:
- * none does today.
+ * image that wants it follows its retry. A caller whose path a refusal changes (a fallback program chosen) wakes its view itself, as the
+ * update that takes the water's samples where they were read does (`createPlacedOf`, `../../post/taa/resolve.ts`).
  */
 export function followCompile(pipeline: Compiling, ended: (landed: boolean) => void) {
   if (!pipeline.pending) return false
@@ -170,6 +175,38 @@ export function compiledOrSwapped(
   return false
 }
 
+/** `compiledOrSwapped` for a program no image waits for, the first one included (#1677): one not
+ *  compiled is started whether or not the session showed its first image, never held, and swapped in
+ *  (`followLanding`). The caller draws without it meanwhile, as `compiledOrSwapped`'s after the first
+ *  image. A compiled one is only read. */
+export function compiledOrStarted(
+  device: GPUDevice,
+  pipeline: Compiling & { readonly ready: boolean; start(): unknown },
+  gate: LandingGate,
+  cause: number,
+) {
+  if (pipeline.ready) return true
+  pipeline.start()
+  followLanding(device, pipeline, gate, cause)
+  return false
+}
+
+/** `compiledOrStarted` for a program no image waits for, its landing told `gate` as such
+ *  (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
+export const programStarted = (
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrStarted>[1],
+  gate: LandingGate,
+) => compiledOrStarted(device, pipeline, gate, CAUSE.programLanded)
+
+/** Whether `pipeline`'s compile ended, landed or refused; one that did not is started and swapped in
+ *  (`programStarted`): what a hold no frame waits on reads of each program it waits for. */
+export const programEnded = (
+  device: GPUDevice,
+  pipeline: Parameters<typeof compiledOrStarted>[1],
+  gate: LandingGate,
+) => programStarted(device, pipeline, gate) || !pipeline.pending
+
 /** `compiledOrSwapped` for a program an image is drawn without while it compiles, its landing told
  *  `gate` as such (`CAUSE.programLanded`): one function, no closure made at each image's ask. */
 export const programSwapped = (
@@ -226,15 +263,18 @@ export function takeRefusals(device: GPUDevice) {
 /** The name of a compile tracked under none. */
 const UNNAMED = 'unnamed'
 
-/** The name a pipeline is tracked under: its descriptor's own label, else the label of the module it compiles (fragment, vertex or compute stage), else `UNNAMED`. */
+/** The name a pipeline is tracked under: its descriptor's own label, else the label of the module it compiles (fragment, vertex or
+ *  compute stage), else that stage's entry point, else `UNNAMED`. */
 export function pipelineLabel(descriptor: object) {
+  type Stage = { module: { label?: string }; entryPoint?: string }
   const { label, fragment, vertex, compute } = descriptor as {
     label?: string
-    fragment?: { module: { label?: string } }
-    vertex?: { module: { label?: string } }
-    compute?: { module: { label?: string } }
+    fragment?: Stage
+    vertex?: Stage
+    compute?: Stage
   }
-  return label || fragment?.module.label || vertex?.module.label || compute?.module.label || UNNAMED
+  const module = fragment?.module.label || vertex?.module.label || compute?.module.label
+  return label || module || (fragment ?? compute ?? vertex)?.entryPoint || UNNAMED
 }
 
 /** `compile`, in flight on `device` until it settles; its frames wait for it once `held` — a program
@@ -352,7 +392,10 @@ function untrack(device: GPUDevice, compile: Promise<unknown>, landed: boolean) 
     known = ledger?.compiles.get(compile)
   if (!ledger || !known) return
   ledger.compiles.delete(compile)
-  beneath.get(sharedGpuDevice(device))?.delete(compile)
+  ledger.ended++
+  const shared = sharedGpuDevice(device)
+  beneath.get(shared)?.delete(compile)
+  if (shared !== device) ledgerOf(shared).ended++
   if (landed && known.waits >= SWAPPED) ledger.landed = true
   if (known.waits < HELD) return
   ledger.held--
@@ -389,6 +432,26 @@ export function heldCompiles(device: GPUDevice | undefined) {
   for (const [compile, { waits, label }] of beneath.get(device) ?? [])
     if (waits === HELD && own?.get(compile)?.waits !== HELD) labels.push(label)
   return labels
+}
+
+/** The names a line of the console says at most of the programs compiling (`compilingNow`). */
+const NAMED = 8
+
+/** The programs in flight on `device` — a session's handle its own, the device itself its sessions'
+ *  too (`beneath`) —, as a load's report says them (`../../session/openWatch.ts`), whatever waits for
+ *  each: an object's classes, which no frame waits for, hold its joining the session
+ *  (`../../placement/append/classGate.ts`). Those the frames wait for first, a name once, `done` the
+ *  compiles ended; none in an empty list. Never read by a frame. */
+export function compilingNow(device: GPUDevice | undefined): Waited[] {
+  if (!device) return []
+  const own = ledgers.get(device),
+    names = new Set(heldCompiles(device))
+  for (const compiles of [own?.compiles, beneath.get(device)])
+    for (const { label } of compiles?.values() ?? []) names.add(label)
+  if (!names.size) return []
+  const more = names.size > NAMED ? ` and ${names.size - NAMED} more` : '',
+    what = `programs compiling: ${[...names].slice(0, NAMED).join(', ')}${more}`
+  return [{ what, done: own?.ended ?? 0 }]
 }
 
 /** Whether a compile the frames drawn on `device` wait for is in flight: the frame gate reads it at

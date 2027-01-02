@@ -243,10 +243,10 @@ function settleFrameSelection(timing: WebgpuPagesCore['timing'], submitted: bool
 
 /** What the image copied for the CPU maps only once the image that copied it is submitted: the
  *  counts of a sampled image, the transparents' verdict counts (`verdictRead.ts`), the texture
- *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucent light volume's own cache's too), the sky's
+ *  feedback where it was published, the light tiles, the cells its bounce pass marked (the translucent light volume's own cache's and the diffuse grid's too), the sky's
  *  harmonics, the exposure it left (`../../post/exposure/meter.ts`), the particles' live counts
  *  (`../../modules/particles/gpu/poolCount.ts`), the reflections' counters
- *  (`../../lighting/reflections/census.ts`), the shadow pages and what the pass slots' code copied
+ *  (`../../lighting/reflections/census.ts`), the entries the meshes' grids were asked (`gridCount.ts`), the shadow pages and what the pass slots' code copied
  *  (`slotsSubmitted`), the sampled lighting's debug counts and the debug views' readbacks among
  *  it. */
 function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
@@ -256,7 +256,10 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
   rt.lights.tiles?.submitted()
   rt.bounce.probes?.submitted()
   rt.bounce.translucency?.probes?.submitted()
+  rt.bounce.diffuseGrid?.probes?.submitted()
   rt.gpu.reflection?.census.submitted()
+  rt.bounce.screen?.meshes.grid.view?.counts?.submitted()
+  rt.gpu.reflection?.traced.meshes.grid.view?.counts?.submitted()
   rt.gpu.exposure?.submitted()
   rt.gpu.particles?.submitted()
   imprintCaptureSubmitted(rt.run)
@@ -275,8 +278,9 @@ function submittedReadbacks(rt: WebgpuPagesCore, published: boolean) {
  *  for the timestamps' jitter. A shown image that goes with its frame — an explicit render between
  *  two ticks, an unpaced loop — is the newest on the canvas: the one still waiting for its slot is
  *  dropped, never put on after it. The step of the frame's world goes with the image
- *  (`../loop/imageDelay.ts` `stepShown`). */
-export function waitsForSlot(rt: WebgpuPagesCore) {
+ *  (`../loop/imageDelay.ts` `stepShown`). A debug view drawn onto the canvas in the image's place
+ *  waits for none (`mayWait` false): shown, it goes with its frame. */
+export function waitsForSlot(rt: WebgpuPagesCore, mayWait = true) {
   const { run, views, capture, context } = rt
   if (views.active !== views.main) return false
   const from = run.presentFrom,
@@ -284,7 +288,7 @@ export function waitsForSlot(rt: WebgpuPagesCore) {
   run.presentFrom = NaN
   const shown =
       !capture.capturing && !run.imageWithheld && !composesOffscreen(context.diagnosticGpuVariant),
-    paced = shown && Number.isFinite(from) && after > 0 && period !== null
+    paced = shown && mayWait && Number.isFinite(from) && after > 0 && period !== null
   stepShown(run.delay, shown, paced)
   if (!shown) return false
   // One still due at its slot is dropped, never put on after this one (`owedDropped`).

@@ -3,9 +3,9 @@ import { MESH_FIELD_BOUNDS } from '../../distanceField/sceneBindings.ts'
 import { stageStorageGranted } from '../../../gpu/core/stageStorage.ts'
 import {
   MESH_FIELD_TRACE_RULES,
-  resolveMeshFieldTrace,
   type MeshFieldTraceSettings,
 } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { resolveMeshFieldTrace } from '../../../../../sdk-core/src/contracts/meshFieldTraceResolve.ts'
 import {
   resolveSettings,
   resolveSettingsStamped,
@@ -21,6 +21,7 @@ import {
 } from '../../rays/meshTrace/gridPasses.ts'
 import { MESH_TRACE_BINDING } from '../../rays/meshTrace/traceWgsl.ts'
 import { frameRecord } from '../../../frame/frameRecord.ts'
+import { frontStamp } from '../../reflections/frontLayer.ts'
 
 /** @internal The storage buffers the widest stage of the view probes that traces the meshes binds in all (`meshStageKernel`). */
 export const SCREEN_MESH_TRACE_STORAGE_BUFFERS = 9
@@ -40,9 +41,11 @@ const MESH_TRACE_STAGES = [
 /** What each session's channel was told of the meshes' fields trace: each reason once. */
 const said = new WeakMap<object, Set<string>>()
 
-/** Tells the session once why the meshes' fields are not traced where they were asked (`why`): the rays then march the global field alone. */
-function sayMeshTraceRefused(
+/** Tells the session once, by its diagnostic `code`, what the meshes' fields trace lacks: they are not traced where they were asked and
+ *  the rays march the global field alone (`mesh-trace-refused`), or some are missing from their cells (`mesh-trace-short`). */
+function sayMeshTrace(
   rt: Pick<WebgpuPagesRuntime, 'diag'>,
+  code: string,
   why: string,
   details: Record<string, unknown> = {},
 ) {
@@ -50,7 +53,7 @@ function sayMeshTraceRefused(
   if (!known) said.set(rt.diag, (known = new Set()))
   if (known.has(why)) return
   known.add(why)
-  rt.diag.engineDiagnostic('mesh-trace-refused', why, { kind: 'warning', ...details })
+  rt.diag.engineDiagnostic(code, why, { kind: 'warning', ...details })
 }
 
 /** The settings of the meshes' fields trace of the view (`meshFieldTrace*`, on by default). */
@@ -66,8 +69,9 @@ export function meshTraceSettingsOf(
     if (!settings[stage] || granted >= wanted) continue
     settings[stage] = false
     if (settings.enabled)
-      sayMeshTraceRefused(
+      sayMeshTrace(
         rt,
+        'mesh-trace-refused',
         `The meshes' fields trace of the ${name} binds ${wanted} storage buffers in a compute stage and the device grants ${granted}: their rays march the global field alone`,
         { stage, wanted, granted },
       )
@@ -77,15 +81,16 @@ export function meshTraceSettingsOf(
 
 /** What the stage of either caller is drawn with (`meshStageOf`): the view probes' kernels
  *  (`meshStageKernel`, the bounce's code) or the reflections' (`reflectionMeshKernel`) — the layouts
- *  of the group 2 and of the grid, and the two stages, each read once `swapped`. */
+ *  of the group 2 and of the grid, and the two stages, each read once `started`. Both callers are rows
+ *  no image waits for, the first one included (`PassSlot.ahead`, #1677). */
 export interface MeshStageKernel {
   group: GPUBindGroupLayout
   paramsGroup: GPUBindGroupLayout
   compact: MeshStageHalf
   trace: MeshStageHalf
-  /** Whether both stages are compiled, each swapped in while it is not (`ComputeStages.swapped`): their landing tells
-   *  `gate`, a page's read waits for them. */
-  swapped(gate: LandingGate): boolean
+  /** Whether both stages are compiled, each started while it is not, no image held, the first one included
+   *  (`ComputeStages.started`): their landing tells `gate`, a page's read waits for them. */
+  started(gate: LandingGate): boolean
 }
 
 /** The compaction's and the trace's list groups over the rays buffer `rays`: what a ray list is
@@ -96,11 +101,18 @@ export const rayListGroups = (device: GPUDevice, kernel: MeshStageKernel, rays: 
   ) as [GPUBindGroup, GPUBindGroup]
 
 /** One stage of the meshes' kernels: the layout of its list of the rays traced and its pipeline,
- *  compiled off the frame and read once `swapped`. */
+ *  compiled off the frame and read once `started`. */
 interface MeshStageHalf {
   list: GPUBindGroupLayout
-  swapped(gate: LandingGate): boolean
+  started(gate: LandingGate): boolean
   pipeline(): GPUComputePipeline
+}
+
+/** Whether both halves of a meshes' stage are compiled, each started while it is not (`MeshStageKernel.started`): both asked,
+ *  whatever the first answers — they compile together —; nothing allocated. */
+export function bothStarted(compact: MeshStageHalf, trace: MeshStageHalf, gate: LandingGate) {
+  const compacted = compact.started(gate)
+  return trace.started(gate) && compacted
 }
 
 /** What the stage dispatches with: the pipelines of its first compaction and its trace, each with its group 2 (`TRACE_MESH_GROUP`) and the group of the list of the rays traced
@@ -165,6 +177,8 @@ const INPUTS: MeshGridInputs = frameRecord({
   traceDistance: 0,
   // The view's scene detail (the radius threshold is divided by it): the full detail.
   sceneDetail: 1,
+  biasShare: 0,
+  panes: undefined,
 })
 
 /** What the grid is told of this image, in the one record written over (`INPUTS`): nothing made. */
@@ -192,6 +206,11 @@ function gridInputsOf(
   inputs.settings = settings
   inputs.endDistance = settings.endDistance
   inputs.traceDistance = settings.traceDistance
+  inputs.biasShare = rt.distanceFields!.settings.meshFieldSurfaceBiasExpand
+  // The panes whose rays trace the meshes: this very image's front pass wrote them and holds the list of their rays.
+  const front = rt.gpu.reflection?.front
+  inputs.panes =
+    front?.grids.meshRays && front.reflected === frontStamp(rt.run.frame) ? front.views : undefined
   return inputs
 }
 
@@ -211,15 +230,20 @@ export function meshStageOf(
 ): MeshStageRun | undefined {
   const scene = rt.distanceFields?.scene
   const depth = rt.vis.gpuHiz?.depth()
-  if (!scene || !depth || !kernel.swapped(rt.run.gate)) return undefined
+  if (!scene || !depth || !kernel.started(rt.run.gate)) return undefined
   const objects = scene.meshes
   const inputs = gridInputsOf(rt, viewProjection, depth, objects, settings)
   const lists = encodeMeshGrid(device, encoder, state.grid, inputs)
   if (!lists) {
     if (state.grid.why)
-      sayMeshTraceRefused(rt, `${state.grid.why}: the rays march the global field alone`)
+      sayMeshTrace(
+        rt,
+        'mesh-trace-refused',
+        `${state.grid.why}: the rays march the global field alone`,
+      )
     return undefined
   }
+  if (state.grid.short) sayMeshTrace(rt, 'mesh-trace-short', state.grid.short)
   const { next } = state.identity
   next[0] = objects.generation
   next[1] = lists.params

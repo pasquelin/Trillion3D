@@ -18,6 +18,7 @@
 //   packages/sdk-browser/src/camera/controls/look.ts
 //   packages/sdk-browser/src/camera/controls/characterArm.ts
 //   packages/sdk-core/src/collision/armCameraSettings.ts
+//   packages/sdk-core/src/world/object/placedObjects.ts
 //   packages/sdk-core/src/world/effect/bloom.ts
 //   packages/sdk-core/src/world/effect/depthOfField.ts
 //   packages/sdk-core/src/world/effect/motionBlur.ts
@@ -108,6 +109,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     HeadSettings: { plain: null, kinds: [] },
     CharacterArmSettings: { plain: null, kinds: [] },
     ArmCameraSettings: { plain: null, kinds: [] },
+    PlanarReflectionSettings: { plain: null, kinds: [] },
+    CubeCaptureSettings: { plain: null, kinds: [] },
     Bloom: { plain: null, kinds: [] },
     DepthOfField: { plain: null, kinds: [] },
     MotionBlur: { plain: null, kinds: [] },
@@ -331,6 +334,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'visibleInRayTracing', default: true },
     { type: 'Light', field: 'affectIndirectLighting', default: true },
     { type: 'Light', field: 'grassUnder', default: 'auto' },
+    { type: 'Light', field: 'loadPriority', default: 128 },
     { type: 'Light', field: 'editorHelper', default: false },
     { type: 'Light', field: 'name', default: '' },
     { type: 'Light', kind: 'ambient', field: 'intensity', default: 1 },
@@ -388,6 +392,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', field: 'affectIndirectLighting', default: true },
     { type: 'Camera', field: 'maxDrawDistance', default: 0 },
     { type: 'Camera', field: 'grassUnder', default: 'auto' },
+    { type: 'Camera', field: 'loadPriority', default: 128 },
     { type: 'Camera', field: 'editorHelper', default: false },
     { type: 'Camera', field: 'name', default: '' },
     { type: 'Camera', kind: 'orthographic', field: 'type', default: 'OrthographicCamera' },
@@ -426,6 +431,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Mesh', field: 'affectIndirectLighting', default: true },
     { type: 'Mesh', field: 'maxDrawDistance', default: 0 },
     { type: 'Mesh', field: 'grassUnder', default: 'auto' },
+    { type: 'Mesh', field: 'loadPriority', default: 128 },
     { type: 'Mesh', field: 'editorHelper', default: false },
     { type: 'Mesh', field: 'name', default: '' },
     { type: 'SplineMesh', field: 'type', default: 'SplineMesh' },
@@ -468,6 +474,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SplineMesh', field: 'affectIndirectLighting', default: true },
     { type: 'SplineMesh', field: 'maxDrawDistance', default: 0 },
     { type: 'SplineMesh', field: 'grassUnder', default: 'auto' },
+    { type: 'SplineMesh', field: 'loadPriority', default: 128 },
     { type: 'SplineMesh', field: 'editorHelper', default: false },
     { type: 'SplineMesh', field: 'name', default: '' },
     { type: 'PhysicsBodyOptions', field: 'type', default: 'dynamic' },
@@ -503,6 +510,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
     { type: 'WorldPhysicsOptions', field: 'penetrationSlop', default: 0.005 },
+    { type: 'WorldPhysicsOptions', field: 'gpuDebris', default: false },
     { type: 'PhysicsFields', field: 'enabled', default: false },
     { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
     { type: 'PhysicsFields', field: 'penetrationSlop', default: 0.005 },
@@ -577,6 +585,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'affectIndirectLighting', default: true },
     { type: 'Sound', field: 'maxDrawDistance', default: 0 },
     { type: 'Sound', field: 'grassUnder', default: 'auto' },
+    { type: 'Sound', field: 'loadPriority', default: 128 },
     { type: 'Sound', field: 'editorHelper', default: false },
     { type: 'Sound', field: 'name', default: '' },
     { type: 'SoundAttenuation', field: 'attenuate', default: true },
@@ -681,6 +690,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'AudioVolume', field: 'affectIndirectLighting', default: true },
     { type: 'AudioVolume', field: 'maxDrawDistance', default: 0 },
     { type: 'AudioVolume', field: 'grassUnder', default: 'auto' },
+    { type: 'AudioVolume', field: 'loadPriority', default: 128 },
     { type: 'AudioVolume', field: 'editorHelper', default: false },
     { type: 'AudioVolume', field: 'name', default: '' },
     { type: 'WorldListener', field: 'volume', default: 1 },
@@ -783,6 +793,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'ArmCameraSettings', field: 'armLagSubstepping', default: true },
     { type: 'ArmCameraSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
     { type: 'ArmCameraSettings', field: 'armDrawLagMarkers', default: false },
+    { type: 'PlanarReflectionSettings', field: 'normalDistortionStrength', default: 5 },
+    { type: 'PlanarReflectionSettings', field: 'prefilterRoughness', default: 0.01 },
+    { type: 'PlanarReflectionSettings', field: 'prefilterRoughnessDistance', default: 100 },
+    { type: 'PlanarReflectionSettings', field: 'screenPercentage', default: 50 },
+    { type: 'PlanarReflectionSettings', field: 'extraFov', default: 0 },
+    { type: 'PlanarReflectionSettings', field: 'distanceFromPlaneFadeoutStart', default: 0.6 },
+    { type: 'PlanarReflectionSettings', field: 'distanceFromPlaneFadeoutEnd', default: 1 },
+    { type: 'PlanarReflectionSettings', field: 'angleFromPlaneFadeStart', default: 20 },
+    { type: 'PlanarReflectionSettings', field: 'angleFromPlaneFadeEnd', default: 30 },
+    { type: 'CubeCaptureSettings', field: 'shape', default: 'sphere' },
+    { type: 'CubeCaptureSettings', field: 'influenceRadius', default: 30 },
+    { type: 'CubeCaptureSettings', field: 'boxTransitionDistance', default: 1 },
+    { type: 'CubeCaptureSettings', field: 'brightness', default: 1 },
+    { type: 'CubeCaptureSettings', field: 'captureOffset', default: [0, 0, 0] },
     { type: 'Bloom', field: 'method', default: 'gaussian' },
     { type: 'Bloom', field: 'intensity', default: 0.675 },
     { type: 'Bloom', field: 'gaussianIntensity', default: 1 },
@@ -2000,6 +2024,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
+      loadPriority: {
+        description:
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number. With no value written — never written, or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written holds as the node's own, whatever its parent's.",
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
+      },
       editorHelper: {
         type: 'boolean',
         description:
@@ -2224,6 +2257,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
       },
+      loadPriority: {
+        description:
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number. With no value written — never written, or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written holds as the node's own, whatever its parent's.",
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
+      },
       editorHelper: {
         type: 'boolean',
         description:
@@ -2400,6 +2442,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         enum: ['auto', 'clear', 'keep'],
         description:
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
+      loadPriority: {
+        description:
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number. With no value written — never written, or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written holds as the node's own, whatever its parent's.",
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -2598,6 +2649,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         enum: ['auto', 'clear', 'keep'],
         description:
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
+      loadPriority: {
+        description:
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number. With no value written — never written, or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written holds as the node's own, whatever its parent's.",
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -2805,6 +2865,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         unit: 'metres',
         nullable: true,
       },
+      gpuDebris: {
+        type: 'boolean',
+        description:
+          'Whether decorative bodies (`PhysicsBodyOptions.decorative`) are simulated and drawn on the GPU where they can behave the same: a box, a sphere or a capsule that the page leaves alone. The others stay in the worker. Read once, as the world is made.',
+        nullable: true,
+      },
     },
     PhysicsFields: {
       enabled: {
@@ -2926,24 +2992,28 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
     },
     PartitionSourceFields: {
-      enabled: { type: 'boolean', description: 'Whether it streams.' },
+      enabled: { type: 'boolean', description: 'Whether it streams.', nullable: true },
       priority: {
-        type: 'integer',
         description:
-          'Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the highest of theirs, before its level and its distance.',
-        minimum: 0,
-        maximum: 255,
+          'Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written — `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a cell several sources wish ranks by the highest of theirs, `critical` before every view band (ahead, beside, behind within the reach, then past it) and held by the first image wherever it stands, `deferred` after them all and held by nothing, any other within its band, before its level and its distance.',
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
       },
       targetState: {
         type: 'string',
         enum: ['activated', 'loaded'],
         description: 'What it asks of the cells it reaches.',
+        nullable: true,
       },
       targetBehavior: {
         type: 'string',
         enum: ['include', 'exclude'],
         description:
           'How `targetGrids` reads: `include` streams the grids it names, every grid where it names none; `exclude`, every grid but those.',
+        nullable: true,
       },
     },
     Sound: {
@@ -3175,6 +3245,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         enum: ['auto', 'clear', 'keep'],
         description:
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
+      loadPriority: {
+        description:
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number. With no value written — never written, or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written holds as the node's own, whatever its parent's.",
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -3745,6 +3824,15 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         enum: ['auto', 'clear', 'keep'],
         description:
           "What the object does to a terrain's blades of grass under it: `auto` clears them where it is fixed — no `movable` mobility, no dynamic nor kinematic body on it or above it — and opaque — no see-through nor cut-out surface —, and the grass clears under objects (`clearUnderObjects`, on by default); `clear` always clears them, `keep` never does, the grass shown under it even in auto. A blade is cleared only where the object comes lower than its tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled model clears by its collision surface (`model.surface()`).",
+      },
+      loadPriority: {
+        description:
+          "Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 — is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the meshes of an imported model — unless they hold one of their own: `critical` loads before every view band and holds the session's first image wherever it stands (the player, a vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a word or a number (`LoadPriority`), read its number. With no value written — never written, or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128 written holds as the node's own, whatever its parent's.",
+        anyOf: [
+          { type: 'integer', minimum: 0, maximum: 255 },
+          { type: 'string', enum: ['critical', 'high', 'normal', 'low', 'deferred'] },
+        ],
+        nullable: true,
       },
       editorHelper: {
         type: 'boolean',
@@ -4335,6 +4423,123 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'boolean',
         description:
           "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it; false by default.",
+      },
+    },
+    PlanarReflectionSettings: {
+      normalDistortionStrength: {
+        type: 'number',
+        description:
+          "How far along the mirrored reflection direction the image is read, metres, 0 or more (held to it); 5 by default: the larger, the more the surface's normal distorts the image.",
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      prefilterRoughness: {
+        type: 'number',
+        description:
+          'The roughness the image is blurred with to hide its low resolution, from 0 to 0.04 (held to it); 0.01 by default. Larger values cost more.',
+        minimum: 0,
+        maximum: 0.04,
+        nullable: true,
+      },
+      prefilterRoughnessDistance: {
+        type: 'number',
+        description:
+          'The distance of the reflected surface, metres, at which the blur reaches the prefilter roughness; 100 by default.',
+        unit: 'metres',
+        nullable: true,
+      },
+      screenPercentage: {
+        type: 'number',
+        description:
+          "The size of the image as a percentage of the main view's, from 25 to 100 (held to it); 50 by default.",
+        minimum: 25,
+        maximum: 100,
+        unit: 'percent',
+        nullable: true,
+      },
+      extraFov: {
+        type: 'number',
+        description:
+          "The field the image is drawn with beyond the main view's, degrees, 0 or more (held to it); 0 by default. It keeps the normal distortion from reading outside the image.",
+        minimum: 0,
+        unit: 'degrees',
+        nullable: true,
+      },
+      distanceFromPlaneFadeoutStart: {
+        type: 'number',
+        description:
+          'The distance from the plane, metres, at which a surface starts to fade out its reflection, 0 or more (held to it); 0.6 by default.',
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      distanceFromPlaneFadeoutEnd: {
+        type: 'number',
+        description:
+          "The distance from the plane, metres, at which a surface's reflection has faded out, 0 or more (held to it); 1 by default.",
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      angleFromPlaneFadeStart: {
+        type: 'number',
+        description:
+          "The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection starts to fade out; 20 by default.",
+        minimum: 0.1,
+        maximum: 89.9,
+        unit: 'degrees',
+        nullable: true,
+      },
+      angleFromPlaneFadeEnd: {
+        type: 'number',
+        description:
+          "The angle between a surface's normal and the plane's, degrees, from 0.1 to 89.9 (held to it), at which its reflection has faded out; 30 by default.",
+        minimum: 0.1,
+        maximum: 89.9,
+        unit: 'degrees',
+        nullable: true,
+      },
+    },
+    CubeCaptureSettings: {
+      shape: {
+        type: 'string',
+        enum: ['sphere', 'box'],
+        description: "What it reaches over: a `'sphere'` (the default) or a `'box'`.",
+        nullable: true,
+      },
+      influenceRadius: {
+        type: 'number',
+        description:
+          "A sphere's radius, metres, at least 0.08 (held to it); 30 by default. A box has none: its extents are its matrix's scale.",
+        minimum: 0.08,
+        unit: 'metres',
+        nullable: true,
+      },
+      boxTransitionDistance: {
+        type: 'number',
+        description:
+          "A box's transition, metres, 0 or more (held to it): the distance inside its faces over which its cube fades out; 1 by default. A sphere has none.",
+        minimum: 0,
+        unit: 'metres',
+        nullable: true,
+      },
+      brightness: {
+        type: 'number',
+        description:
+          "The factor the capture's light is multiplied by, 0 or more (held to it); 1 by default.",
+        minimum: 0,
+        nullable: true,
+      },
+      captureOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "Where the scene is captured from, relative to the capture's centre, in the world's axes, metres; the centre itself by default. The cube is read as seen from this point too.",
+        unit: 'metres',
+        nullable: true,
       },
     },
     Bloom: {

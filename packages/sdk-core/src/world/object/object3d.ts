@@ -13,10 +13,12 @@ import type { Box3 } from '../math/box3.ts'
 import type { SceneLink } from './sceneLink.ts'
 import {
   defineOffsetSwitches,
+  loadPriorityAccessor,
   noteRowField,
   type ShadowCacheInvalidation,
 } from './offsetSwitches.ts'
 import type { GrassUnder, ObjectMobility } from '../../contracts/objectAbi.ts'
+import type { LoadPriority } from '../../contracts/loadPriority.ts'
 import { defineRenamedFields } from '../../contracts/renamedNames.ts'
 import type { LightGroups } from '../../contracts/lightGroupsAbi.ts'
 import type { MarkedDepthStencilWriteMask } from '../../contracts/markedDepthAbi.ts'
@@ -45,6 +47,10 @@ const aim = new Vector3(),
   along = new Vector3(),
   applied = new Matrix4(),
   at = new Float64Array(4)
+
+/** The object an `attach` is adding: its pose is told once it is the one kept, never the one between
+ *  — a body told another scale is made again, its speed lost. */
+let attaching: Object3D | null = null
 
 /** A node of the scene, as a page writes it: `position`, `rotation`, `quaternion` and `scale` are
  *  live values whose writes land in the engine's transform tree, and reach the world it is in. */
@@ -279,6 +285,22 @@ export class Object3D extends TransformNode {
    *  tip: a high table keeps the grass under it, a rock, a floor or a slab clears it. A compiled
    *  model clears by its collision surface (`model.surface()`). @defaultValue "auto" */
   declare grassUnder: GrassUnder
+  /** Its load priority on the one scale (`LOAD_PRIORITY`), 0 (the highest) to 255 (the
+   *  lowest); a word written — `critical` 0, `high` 64, `normal` 128, `low` 192, `deferred` 255 —
+   *  is read as its mark. Read by what loads it and what lies under it — a mesh made by code, the
+   *  meshes of an imported model — unless they hold one of their own: `critical` loads before
+   *  every view band and holds the session's first image wherever it stands (the player, a
+   *  vehicle, the world's interface); `deferred` loads after them all and holds nothing; any other
+   *  ranks within its band (ahead, beside, behind, past the reach), the lower first. Written a
+   *  word or a number (`LoadPriority`), read its number. With no value written — never written,
+   *  or unset by `undefined` or `null` — the node follows its parent, read 128 at the root; a 128
+   *  written holds as the node's own, whatever its parent's. @defaultValue 128 */
+  get loadPriority(): number {
+    return LOAD_PRIORITY_ACCESSOR.get.call(this) as number
+  }
+  set loadPriority(priority: LoadPriority | null | undefined) {
+    LOAD_PRIORITY_ACCESSOR.set.call(this, priority)
+  }
   override get parent(): Object3D | null {
     return super.parent as Object3D | null
   }
@@ -296,19 +318,23 @@ export class Object3D extends TransformNode {
     try {
       for (const object of objects) {
         if (object === this) continue
-        const former = object.parent
+        const former = object.parent,
+          given = former && former !== this
         // Every refusal — a ring, a stale node, another root — comes before anything moves.
         super.add(object)
-        if (former && former !== this) {
+        if (given) {
           const left = former._link
-          // The world it left hears it go; one in this same world hears its former parent changed.
+          // The world it left hears it go; one in this same world hears its former parent changed,
+          // and that it moved: it stands under another, its bodies with it.
           if (left !== link) object.traverse((node) => (node._link = null))
+          else if (object !== attaching) link?.pose(object)
           left?.structure(former)
         }
-        // A node entering the world is read whole again: what it gained while out of it included.
+        // A node entering the world is read whole again: what it gained while out of it included. One
+        // given to another parent of the same world is placed again as it is.
         object.traverse((node) => {
-          if (node._link === link) return
-          node._link = link
+          if (node._link !== link) node._link = link
+          else if (!given) return
           link?.entered?.(node)
         })
       }
@@ -320,20 +346,30 @@ export class Object3D extends TransformNode {
   /** Takes children off this node; its world hears it, a refusal on the way or not. */
   override remove(...objects: Object3D[]) {
     try {
-      for (const object of objects) {
-        if (object.parent !== this) continue
-        super.remove(object)
-        object.traverse((node) => (node._link = null))
-      }
+      if (objects.length > 1) Object3D.leaveTogether(this, () => this.takeOff(objects))
+      else this.takeOff(objects)
     } finally {
       this._link?.structure(this)
     }
     return this
   }
+  private takeOff(objects: readonly Object3D[]) {
+    for (const object of objects) {
+      if (object.parent !== this) continue
+      super.remove(object)
+      object.traverse((node) => (node._link = null))
+    }
+  }
   /** Adds `child` where it stands (`SceneNode.attach`). */
   override attach(child: Object3D) {
     if (child === this) return this
-    super.attach(child)
+    const outer = attaching
+    attaching = child
+    try {
+      super.attach(child)
+    } finally {
+      attaching = outer
+    }
     readPose(child, this.state.tree)
     return this
   }
@@ -493,6 +529,8 @@ export class Object3D extends TransformNode {
   }
 }
 
+/** The switch behind `Object3D.loadPriority`'s typed accessors (`loadPriorityAccessor`). */
+const LOAD_PRIORITY_ACCESSOR = loadPriorityAccessor()
 defineOffsetSwitches(Object3D.prototype)
 // A node's field written under the name it had before it was renamed (`mesh.renderMarkedDepth`) is
 // its field under the new one, said once.
@@ -523,6 +561,7 @@ export function noteBodySet(
   after: ObjectPhysics | null | undefined,
 ) {
   if (before && before === after) before._host?.rebuild(before)
+  else before?._host?.left?.(before)
   if (bodyMoves(after) === bodyMoves(before)) return
   bodiesTurned++
   noteRowField(node)

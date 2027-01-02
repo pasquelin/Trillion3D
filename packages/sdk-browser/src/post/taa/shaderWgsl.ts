@@ -1,5 +1,5 @@
 import * as layer from './layers.ts'
-import { bindingsWgsl, type UpdateShape } from './bindingsWgsl.ts'
+import { bindingsWgsl, formOf, type UpdateShape } from './bindingsWgsl.ts'
 import { HISTORY_WEIGHTS_WGSL, historyReadWgsl, historyWeightsWgsl } from './historyWgsl.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { RANGE_BOUND } from '../../../../math/src/wgsl/constants.ts'
@@ -16,6 +16,7 @@ import {
   type Precision,
 } from './colorSpaceWgsl.ts'
 import { REPROJECTION_VECTOR_WGSL } from './velocityWgsl.ts'
+import { TOLD_PLACE_WGSL } from './samplePlaceWgsl.ts'
 import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
 
 /** What the history update opens with: bindings, uniform, the colour spaces, the scene colour's
@@ -23,20 +24,21 @@ import { ANTI_ALIAS_OFFSET_WGSL } from './spatialAntiAliasingWgsl.ts'
  *  (`sceneColorAt`), with the reprojection's word beside them (`sceneWordAt`, `SCENE_TEXEL_WORDS`),
  *  the history's read and weight laws (`historyWgsl.ts`), the reprojection vector's decoding and the
  *  anti-aliaser's offset (`spatialAntiAliasingWgsl.ts`), and the layers' bindings (`layers.ts`). */
-export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION) =>
+export const taaPrelude = (shape: UpdateShape, p: Precision = FULL_PRECISION, oneTap = false) =>
   wgslBlock(
-    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${shape.viewed ? ', viewed' : ''})`,
+    `taaPrelude(${shape.filtered}, ${shape.color}, ${shape.validity}, ${shape.half}, ${p.F}${formOf(shape)}${oneTap ? ', one tap' : ''})`,
     [
       bindingsWgsl(shape),
       COLOR_SPACES_WGSL,
       colorSpacesWgsl(p),
       DITHER_INTO_FLOAT_WGSL,
       sceneColorWgsl(shape.color),
-      historyReadWgsl(p),
+      historyReadWgsl(p, oneTap),
       HISTORY_WEIGHTS_WGSL,
       historyWeightsWgsl(p),
       REPROJECTION_VECTOR_WGSL,
       ANTI_ALIAS_OFFSET_WGSL,
+      ...(shape.placed ? [TOLD_PLACE_WGSL] : []),
       RANGE_BOUND,
       clampToExtent,
       ndcToUv,

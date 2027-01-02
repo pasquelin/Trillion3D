@@ -1,7 +1,8 @@
 import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import { commitGrownTables, dropGrownTables, holdListCaps } from '../queueGrowth.ts'
-import { recutMain } from './runtimeState.ts'
+import { recutMain, recutView } from './runtimeState.ts'
+import { MAIN_VIEW } from '../owner/cutOwner.ts'
 import { createAsideCut } from '../aside.ts'
 import { WORLD_ROOT_MARK } from '../worlds/worldLinks.ts'
 import { DRAW_MARKS, ROOT_PARENT_MARK } from '../frameTable.ts'
@@ -39,9 +40,13 @@ type TablesFace = JoinedObject &
     | 'hostBytes'
     | 'visible'
     | 'visibleCap'
+    | 'unread'
+    | 'visibleAsked'
     | 'info'
     | 'edges'
+    | 'infoWritten'
     | 'infoShift'
+    | 'seats'
     | 'maskBuffer'
     | 'maskOffset'
     | 'postMaskOffset'
@@ -54,7 +59,7 @@ type TablesFace = JoinedObject &
 
 /** The cut's tables the passes beside it bind, and their sizes. */
 export function selectionTables(run: DagRun): TablesFace {
-  const { resources, uploadResidency, links } = run
+  const { resources, state, uploadResidency, links } = run
   const { packed, pageCount, frames } = resources
   return joined({
     // The tables its growth made beside it and not in place yet among them, from their making.
@@ -73,9 +78,22 @@ export function selectionTables(run: DagRun): TablesFace {
     get visibleCap() {
       return resources.visibleCap
     },
-    info: resources.info,
-    edges: resources.edges,
+    get unread() {
+      return !state.last
+    },
+    get visibleAsked() {
+      return Math.max(state.growVisible, state.makingVisible)
+    },
+    // Made wider as the packing takes more slots (`../slotGrowth.ts`), as each table read here.
+    get info() {
+      return resources.info
+    },
+    get edges() {
+      return resources.edges
+    },
+    infoWritten: (first, count) => resources.infoWritten?.(first, count),
     infoShift: packed.infoShift,
+    seats: run.seats,
     maskBuffer: resources.work,
     maskOffset: resources.workLayout.drawMask,
     postMaskOffset: resources.workLayout.postMask,
@@ -179,7 +197,10 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
   return joined({
     world: links,
     cellStates: packed.world && {
-      view: resources.group.cold,
+      // Another table once the packing took more slots (`../slotGrowth.ts`).
+      get view() {
+        return resources.group.cold
+      },
       get base() {
         return packed.world!.stateBase
       },
@@ -187,7 +208,7 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
         return packed.world!.cells
       },
       get instances() {
-        return packed.world!.roots.length
+        return packed.world!.instances
       },
       get files() {
         return packed.world!.fileBase
@@ -266,7 +287,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     fitsRoots: (roots) => fitsDagRoots(resources.packed, roots),
     parkWorld: (w, parked) => live() && parkRoot(run, w, parked),
     askWorld: (w, asking, held) => (live() ? askRoot(run, w, asking, held) : undefined),
-    // A placement of the world DAG keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
+    // An HLOD actor keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
     // distance its bits (`DRAW_MARKS`, `drawDistanceWorld`) and an instance of an assembly its own
     // (`ROOT_PARENT_MARK`, `rootParentWorld`), whatever the root's bits.
     markWorld: (w, mark) =>
@@ -309,9 +330,11 @@ export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {
 type CutFace = Pick<
   GpuSelection,
   | 'updateResidency'
+  | 'finer'
   | 'isReady'
   | 'isChildReady'
   | 'recut'
+  | 'measured'
   | 'dispatch'
   | 'encodePost'
   | 'bindPyramid'
@@ -328,8 +351,11 @@ export function selectionCut(run: DagRun, live: () => boolean, syncTables: () =>
   const { resources, state, uploadResidency } = run
   return {
     updateResidency: (next, changes) => updateRuntimeResidency(run, next, changes),
+    finer: uploadResidency.finer,
     isReady: (page) => uploadResidency.isReady(page),
     isChildReady: (page) => uploadResidency.isChildReady(page),
+    // The cluster cull reads the edges: the main view's cut in hand stands no more (`../cutStands.ts`).
+    measured: () => recutView(resources.owner, MAIN_VIEW),
     recut() {
       if (live()) recutMain(resources.owner, state)
     },

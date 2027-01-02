@@ -4,8 +4,9 @@
  * actor, a root drawn at other distances. The diff of the instances' boxes (`castDiff.ts`) sees a placement move, appear or leave; it cannot see a cluster's shadow
  * change where it stands, so the cluster's sphere is boxed here (`growClusterBox`) and entered into
  * the world's changes (`WebgpuLightState.changes`), which the invalidation reads beside the diff's
- * list. Streaming — a cluster entering or leaving residency, a colour tile arriving — declares
- * nothing here: it is the cull's own channel, behind `shadowInvalidateOnLodDelta`.
+ * list. Streaming declares one thing, apart (`shadowsFollowFiner`, `finerBoxes.ts`): a cluster whose
+ * finer group came in, for the pages that lack that group. A cluster that leaves, or a colour tile
+ * that arrives, declares nothing.
  */
 import { boxEmpty, boxesOverlap, boxUnion } from '../../../../../math/src/geometry/box.ts'
 import type { PageRec } from '../../../geometry/selection/types.ts'
@@ -45,15 +46,17 @@ function declareResident(rt: FollowRuntime, wants: (rec: PageRec) => boolean) {
     const page = pages[i],
       rec = layout.recordOf(page)
     if (!rec || !castsIntoMaps(rec) || !wants(rec)) continue
-    const rank = rootOfPacked(layout.placement, page)
-    if (rank < 0) continue
-    let box = perRoot.get(rank)
-    if (!box) {
-      box = new Float64Array(6)
-      boxEmpty(box, 0)
-      perRoot.set(rank, box)
-    }
-    growClusterBox(rec, layout.selectionRoots, box, rank)
+    layout.clusters.instances.placed(page, (packed) => {
+      const rank = rootOfPacked(layout.placement, packed)
+      if (rank < 0) return
+      let box = perRoot.get(rank)
+      if (!box) {
+        box = new Float64Array(6)
+        boxEmpty(box, 0)
+        perRoot.set(rank, box)
+      }
+      growClusterBox(rec, layout.selectionRoots, box, rank)
+    })
   }
   for (const [rank, box] of perRoot) changeBox(lights, box, lights.mobility.cachedDynamic(rank))
   perRoot.clear()
@@ -78,7 +81,7 @@ const run = new Float64Array(6),
  * The world's cells that switched between their placements and their HLOD actors since the last
  * image (`GpuSelection.switchedPages`): the clusters of the representation a cell draws now cast
  * where they stand, those of the one it left no more — the casters obey the cut's switch
- * (`../../../geometry/dag/shader/worldGateWgsl.ts`, `worldDraws`) —, so the box of each is entered
+ * (`../../../geometry/dag/shader/worldGateWgsl.ts`, `worldCovers`) —, so the box of each is entered
  * into the world's changes, the boxes of a cell's clusters merged while they overlap: the pages it
  * covers are drawn again in the same image, as a primitive added or removed stales its bounds.
  */

@@ -2,7 +2,7 @@ import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
 import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import {
   isPending,
-  isSwapped,
+  isStarted,
   type MaskHold,
 } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
@@ -17,8 +17,7 @@ import { DEG2RAD } from '../../../../../math/src/constants.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
 import { blueNoiseNow } from '../../../gpu/noise/blueNoiseTextures.ts'
-import { preExposureOf } from '../../../post/exposure/pre.ts'
-import { storedLightExposureOf } from '../../../post/exposure/frame.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
 import { vectorsReach } from '../../../lighting/reflections/litImage.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceAtlasLightOf } from '../../../lighting/surfaceAtlas/light.ts'
@@ -257,13 +256,46 @@ export const heldOf = (rt: Pick<WebgpuPagesRuntime, 'gpu'>): Held => {
         openTexture: false,
         openReduction: 0,
         openBent: false,
-        exposure: 1,
+        preExposure: 1,
         appliesOcclusion: false,
       },
     }
     held.set(rt.gpu, state)
   }
   return state
+}
+
+/** Writes the limits of the reuse over space, of the upsampling, of the accumulation and of the blurs in the first rays' slot (`writeCommon`),
+ *  `rw` the reduced image's width. */
+function writeFilters(floats: Float32Array, values: ReservoirValues, rw: number) {
+  const slot = PARAM_SLOT.rays
+  let at = wordOf(slot, 'spatial')
+  floats[at] = values.resampledGatherSpatialResamplingKernelRadius * rw
+  floats[at + 1] = values.resampledGatherSpatialResamplingOcclusionScreenTraceDistance
+  floats[at + 2] = values.resampledGatherSpatialResamplingNumSamples
+  floats[at + 3] = 0
+  at = wordOf(slot, 'upsample')
+  floats[at] = UPSAMPLE_METHODS.indexOf(values.resampledGatherUpsampleMethod)
+  floats[at + 1] = values.resampledGatherUpsampleKernelSize
+  floats[at + 2] = values.resampledGatherUpsampleNumSamples
+  // The passthrough computes no variance of its own: only the disocclusions the accumulation finds are blurred.
+  floats[at + 3] = values.resampledGatherBilateralFilter ? 1 : 0
+  const speed = 1 / Math.sqrt(clamp(values.viewProbeUpdateSpeed, 0.5, 8))
+  at = wordOf(slot, 'accumulate')
+  floats[at] = Math.max(1, Math.round(values.resampledGatherTemporalMaxFramesAccumulated * speed))
+  floats[at + 1] = values.resampledGatherTemporalDistanceThreshold
+  floats[at + 2] = 0
+  floats[at + 3] = 0
+  at = wordOf(slot, 'bilateral')
+  floats[at] = values.resampledGatherBilateralFilterSpatialKernelRadius
+  floats[at + 1] = values.resampledGatherBilateralFilterNumSamples
+  floats[at + 2] = values.resampledGatherBilateralFilterDepthWeightScale
+  floats[at + 3] = values.resampledGatherBilateralFilterNormalAngleThresholdScale
+  at = wordOf(slot, 'strong')
+  floats[at] = values.resampledGatherBilateralFilterStrongBlurVarianceThreshold
+  floats[at + 1] = 0
+  floats[at + 2] = 0
+  floats[at + 3] = 0
 }
 
 /**
@@ -301,7 +333,7 @@ function writeCommon(
   words.fill(0, at, at + 4)
   at = wordOf(slot, 'exposure')
   floats[at] = pre
-  floats[at + 1] = pre / previous
+  floats[at + 1] = exposureChange(pre, previous)
   floats[at + 2] = values.resampledGatherMaxRayIntensity
   floats[at + 3] = maxTrace
   at = wordOf(slot, 'threshold')
@@ -309,33 +341,7 @@ function writeCommon(
   floats[at + 1] = Math.cos(values.resampledGatherResamplingAngleThreshold * DEG2RAD)
   floats[at + 2] = 0
   floats[at + 3] = 0
-  at = wordOf(slot, 'spatial')
-  floats[at] = values.resampledGatherSpatialResamplingKernelRadius * rw
-  floats[at + 1] = values.resampledGatherSpatialResamplingOcclusionScreenTraceDistance
-  floats[at + 2] = values.resampledGatherSpatialResamplingNumSamples
-  floats[at + 3] = 0
-  at = wordOf(slot, 'upsample')
-  floats[at] = UPSAMPLE_METHODS.indexOf(values.resampledGatherUpsampleMethod)
-  floats[at + 1] = values.resampledGatherUpsampleKernelSize
-  floats[at + 2] = values.resampledGatherUpsampleNumSamples
-  // The passthrough computes no variance of its own: only the disocclusions the accumulation finds are blurred.
-  floats[at + 3] = values.resampledGatherBilateralFilter ? 1 : 0
-  const speed = 1 / Math.sqrt(clamp(values.viewProbeUpdateSpeed, 0.5, 8))
-  at = wordOf(slot, 'accumulate')
-  floats[at] = Math.max(1, Math.round(values.resampledGatherTemporalMaxFramesAccumulated * speed))
-  floats[at + 1] = values.resampledGatherTemporalDistanceThreshold
-  floats[at + 2] = 0
-  floats[at + 3] = 0
-  at = wordOf(slot, 'bilateral')
-  floats[at] = values.resampledGatherBilateralFilterSpatialKernelRadius
-  floats[at + 1] = values.resampledGatherBilateralFilterNumSamples
-  floats[at + 2] = values.resampledGatherBilateralFilterDepthWeightScale
-  floats[at + 3] = values.resampledGatherBilateralFilterNormalAngleThresholdScale
-  at = wordOf(slot, 'strong')
-  floats[at] = values.resampledGatherBilateralFilterStrongBlurVarianceThreshold
-  floats[at + 1] = 0
-  floats[at + 2] = 0
-  floats[at + 3] = 0
+  writeFilters(floats, values, rw)
   at = wordOf(slot, 'trace')
   floats[at] = rays.depthBias
   floats[at + 1] = rays.minHitDistance
@@ -386,7 +392,7 @@ function dispatch(
 /** The kernel the reservoirs' rays are cast with, over the graph programs `hold` holds (`MaskHold.use`) for a surface atlas
  *  stored in `light`: the gather's, and the one asked ahead of it (`askResampledGather`). */
 const traceOf = (hold: MaskHold, device: GPUDevice, light: LightAtlasFormat) =>
-  hold.use('resampled gather', light, traceMaker(device, light), isSwapped, isPending)?.kernel
+  hold.use('resampled gather', light, traceMaker(device, light), isStarted, isPending)?.kernel
 
 /** Whether a kernel compiled off the frame has answered: compiled, or refused (no compile of its own in flight). */
 const answered = (kernel: { readonly ready: boolean; readonly pending: boolean }) =>
@@ -536,9 +542,10 @@ function gatherReady(rt: WebgpuPagesRuntime, device: GPUDevice, state: Held) {
   const pixels = imageKernel(device)
   if (!surfaces || !reflection || !reflectionGroup || !rays || !noise) return false
   const trace = traceOf(rays.sceneTrace.maskHold, device, light)
-  // Swapped in, each asked whatever the others answer: their landing draws the view again, a page's read waits for them.
-  const resampled = resample.swapped(rt.run.gate),
-    lit = pixels.swapped(rt.run.gate)
+  // Started, no image held, the first one included (#1677), each whatever the others answer: their landing draws the view again,
+  // a page's read waits for them.
+  const resampled = resample.started(rt.run.gate),
+    lit = pixels.started(rt.run.gate)
   if (!trace?.ready || !resampled || !lit) return false
   const resources = reservoirResourcesOf(rt, device, state, values.resampledGatherDownsampleFactor)
   if (!resources) return false
@@ -801,8 +808,8 @@ function finish(
   words.openTexture = !!occlusion
   words.openReduction = occlusion?.reduction ?? 0
   words.openBent = occlusion?.bent ?? false
-  // The light is written under the image's pre-exposure: the words are under the cached lighting's.
-  words.exposure = storedLightExposureOf(rt) / r.pre
+  // The light is traced under the image's pre-exposure (`rs.exposure.x`).
+  words.preExposure = r.pre
   words.appliesOcclusion = !!occlusion
   writeIndirectWords(rt, device, encoder, words)
 }

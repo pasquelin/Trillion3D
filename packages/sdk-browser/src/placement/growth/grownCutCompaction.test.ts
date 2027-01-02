@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { session } from '../append/appendSession.fixture.ts'
 import { releaseWebgpuPlacements } from '../append/webgpuRelease.ts'
 import { askNodeRoom } from './growthOf.ts'
-import { compactionDue, startGrownCut } from './grownCutStart.ts'
+import { compactionDue, compactionRule, startGrownCut } from './grownCutStart.ts'
 import { adoptGrownCut } from '../webgpuGrownCut.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { ranksHeldBy, type Renumbering } from '../ranks/rankMap.ts'
@@ -84,6 +84,58 @@ test('no list of the layout names an opened root a compaction let go', async () 
   }
 })
 
+test('a cut a large session makes beside keeps the ranks of the few roots let go, and one of the device’s refusal lets them go', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world,
+      { layout } = rt
+    await world.join(200)
+    await world.join(1)
+    releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    const roots = [...layout.selectionRoots]
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.equal(rt.growth!.ready!.map, undefined, 'no rank moves')
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.deepEqual(
+      [layout.selectionRoots.length, layout.rootsLeft, layout.ranksEpoch],
+      [202, 1, 0],
+    )
+    assert.deepEqual(layout.selectionRoots, roots)
+    rt.growth!.refusedRoom = { pages: 1 << 20, bytes: 0 }
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    assert.deepEqual(
+      [layout.selectionRoots.length, layout.rootsLeft, layout.ranksEpoch],
+      [201, 0, 1],
+    )
+  } finally {
+    await world.dispose()
+  }
+})
+
+test('one root let go whose pages weigh among those that stay leaves its rank at the next cut', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world,
+      { layout } = rt
+    await world.join(200)
+    await world.join(1)
+    releaseWebgpuPlacements(rt, rt.context.draws.at(-1)!)
+    const gone = layout.selectionRoots.find(({ left }) => left)!
+    Object.assign(gone, { pages: Array.from({ length: 50 }, () => gone.pages[0]) })
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    await rt.growth?.making
+    assert.ok(rt.growth!.ready!.map, 'the ranks move')
+  } finally {
+    await world.dispose()
+  }
+})
+
 test('the roots let go outnumbering those that stay, and 64 at least, ask a cut beside, no root joining', async () => {
   const world = await session(1)
   try {
@@ -135,6 +187,50 @@ test('a cut the device made lifts the wait a refused one left', async () => {
   }
 })
 
+// The double of a world of 48 000 copies was past the tables' share, and its own size never asked:
+// the roots that joined after waited for good, their objects gone from the image (#1606).
+test('a cut the device refuses at twice its roots is made at their own size, and that room not asked again', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    assert.equal((await world.join(64)).refused, undefined)
+    const device = rt.gpu.device!,
+      make = device.createBuffer.bind(device),
+      asks: number[] = []
+    // The device holds the roots' own size alone: every room before it is refused.
+    let refusals = 3
+    device.createBuffer = (asked) => {
+      if (asked.label?.startsWith('Trillion3D DAG work')) {
+        asks.push(asked.size)
+        if (refusals-- > 0) throw new Error('GPU_CUT_TABLES_PAST_SHARE')
+      }
+      return make(asked)
+    }
+    const cut = async () => {
+      asks.length = 0
+      askNodeRoom(rt)
+      assert.equal(startGrownCut(rt), false, 'made beside')
+      await rt.growth!.making
+      return rt.growth!.ready
+    }
+    assert.equal((await cut())?.roots, 65, 'every root in the cut')
+    assert.equal(asks.length, 4, 'each room asked, the roots’ own last')
+    assert.ok(asks[3] < asks[1], 'smaller than the double')
+    const double = asks[1]
+    assert.ok(adoptGrownCut(rt), 'adopted: they draw')
+    assert.equal((await cut())?.roots, 65)
+    assert.equal(asks.length, 1, 'the refused rooms not asked again')
+    assert.ok(adoptGrownCut(rt), 'adopted')
+    // Another content let go since: a cut made at its own size for good had no room for a join.
+    rt.growth!.refusedRoom!.bytes = Infinity
+    assert.equal((await cut())?.roots, 65)
+    assert.equal(asks.length, 1, 'the double asked again, and given')
+    assert.ok(asks[0] >= double, 'at twice the roots')
+  } finally {
+    await world.dispose()
+  }
+})
+
 // After a refusal, roots let go one at a time ask no whole cut each: one is asked again once 64
 // more are let go than the refused one was asked at.
 test('a refused cut is asked again 64 roots let go later, not at each one', () => {
@@ -144,6 +240,24 @@ test('a refused cut is asked again 64 roots let go later, not at each one', () =
   assert.equal(due(99), false, 'one more let go since the refusal')
   assert.equal(due(37), false, '63 more')
   assert.equal(due(36), true, '64 more')
+})
+
+// The rule the content churn proof measures (`compactionRule`): its default is 64 and one per root
+// that stays; another asks a cut at its own count, and the default put back asks as before.
+test('the compaction asks a cut at the rule’s count, 64 and one per root kept by default', () => {
+  const layout = { rootsLeft: 20, selectionRoots: { length: 30 } }
+  const due = () => compactionDue({ layout, growth: {} } as never)
+  assert.deepEqual(compactionRule, { leftMin: 64, perKept: 1 })
+  assert.equal(due(), false, '20 let go, 10 kept: under 64')
+  compactionRule.leftMin = 16
+  try {
+    assert.equal(due(), true, 'at least 16 and the 10 kept')
+    compactionRule.perKept = 3
+    assert.equal(due(), false, 'under three per root kept')
+  } finally {
+    Object.assign(compactionRule, { leftMin: 64, perKept: 1 })
+  }
+  assert.equal(due(), false, 'the default put back')
 })
 
 test('the roots’ offset rows, the streaming’s readbacks and the descents’ requests follow every compaction', async () => {

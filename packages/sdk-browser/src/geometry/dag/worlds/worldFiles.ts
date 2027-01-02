@@ -218,6 +218,8 @@ export function createWorldFiles(
     get shown() {
       return f.unshown.none
     },
+    /** Whether `holds` holds for the slot of a file wished and not shown. */
+    unshownWhere: (holds: (g: number) => boolean) => f.unshown.some(holds),
     /** The words that moved, taken. */
     moved: f.moved,
     /** Bytes of its host tables. */

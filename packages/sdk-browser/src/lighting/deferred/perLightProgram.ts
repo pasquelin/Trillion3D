@@ -6,7 +6,8 @@
  * `perLightLayoutEntries`), or, where the lights are projected in the one pass (`PerLightLights.mask` absent), the local lights' pass
  * for one light (the loop `one`, its shadow its lane of the packed mask, over the local pass's layout and the light's record,
  * `oneLightLayoutEntries`). The frame's entry swaps them in (`swappedIn`): asked before the session's first image, started after it,
- * no frame held, the lit image lighting every local light by the batched loop until they land (`drawLights`).
+ * no frame held, the lit image lighting every local light by the batched loop until they land (`drawLights`); a bounce program's are
+ * started whenever asked, no image waiting for them, the first one included (#1677).
  */
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
@@ -17,7 +18,7 @@ import {
 import type { PerLightLights } from '../../modules/shadows/engine.ts'
 import type { ContractKey } from './contractCuts.ts'
 import { preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
-import { compiledOrSwapped, type LandingGate } from './compileLedger.ts'
+import { compiledOrStarted, compiledOrSwapped, type LandingGate } from './compileLedger.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { oneLightLayoutEntries, perLightLayoutEntries } from './layoutEntries.ts'
 import { localPassWgsl } from './lightPassWgsl.ts'
@@ -78,12 +79,14 @@ function allCompiled(set: ClassPipelines) {
   return true
 }
 
-/** Whether every pipeline of `set` is compiled, each that is not swapped in (`compiledOrSwapped`), the lit program's landing told once it
- *  lands: every one is walked, none left unasked behind a missing one. */
-function swappedSet(device: GPUDevice, set: ClassPipelines, landing: LandingGate) {
+/** Whether every pipeline of `set` is compiled, each that is not swapped in (`compiledOrSwapped`) — or, `ahead`, started whether or not
+ *  the session showed its first image (`compiledOrStarted`) —, the lit program's landing told once it lands: every one is walked, none
+ *  left unasked behind a missing one. */
+function swappedSet(device: GPUDevice, set: ClassPipelines, landing: LandingGate, ahead: boolean) {
+  const swap = ahead ? compiledOrStarted : compiledOrSwapped
   let compiled = true
   for (let k = 0; k < set.length; k++)
-    if (!compiledOrSwapped(device, set[k], landing, CAUSE.litProgram)) compiled = false
+    if (!swap(device, set[k], landing, CAUSE.litProgram)) compiled = false
   return compiled
 }
 
@@ -195,11 +198,12 @@ export function createPerLightProgram(device: GPUDevice, sources: PerLightSource
      *  loop (`drawLights`). */
     ready: sets.compiled,
     /** Whether the passes' pipelines are compiled; each that is not is swapped in (`compiledOrSwapped`): asked before the session's first
-     *  image, which waits for it, started after it, no frame held, `landing` told once it lands. Asked by the frame's entry for the
+     *  image, which waits for it, started after it, no frame held, `landing` told once it lands. `ahead`, a program no image waits for
+     *  (the bounce's, #1677): started before the first image too (`compiledOrStarted`). Asked by the frame's entry for the
      *  program the frame binds (`askPerLight`). */
-    swappedIn(packed: boolean, landing: LandingGate) {
-      const batch = swappedSet(device, sets.unbatched(), landing)
-      return swappedSet(device, sets.draws(packed), landing) && batch
+    swappedIn(packed: boolean, landing: LandingGate, ahead = false) {
+      const batch = swappedSet(device, sets.unbatched(), landing, ahead)
+      return swappedSet(device, sets.draws(packed), landing, ahead) && batch
     },
     /** The compiled pipelines of the batched local pass without the per-light lights, by class. */
     unbatchedLocal: () => compiledOf(sets.unbatched(), compiledBatched),

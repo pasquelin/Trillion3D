@@ -1,12 +1,16 @@
+import type { VisMaterial } from '../../visibility/materialType.ts'
+import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
+import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { NO_DISTANCE_FIELD_ROOT, NO_INDIRECT_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
+import { STAND_IN_OBJECT } from './layout.ts'
 import { minimumAxisScale, objectWorldBox, type ObjectSource } from './objectRecords.ts'
 import { holdBox, MAX_PARTIAL_REGIONS } from './regionBounds.ts'
 import type { PlacementOf } from '../../placement/rows/rows.ts'
@@ -18,16 +22,26 @@ import type { PlacementOf } from '../../placement/rows/rows.ts'
  * (`AtlasState.reference`), a mesh freed when its last placement is gone.
  */
 
+/** What the placements read of a surface a root wears. */
+interface WornSurface {
+  readonly version: number
+  readonly transparent: boolean
+  readonly emissive: readonly number[]
+  readonly graph?: VisMaterial['graph']
+}
+
 /** What the tracker reads of a cut's root. */
 export interface TrackedRoot {
   readonly mesh?: number
-  /** Set on the world DAG's root, which places no mesh itself (`hlodObjects.ts`). */
-  readonly hlod?: unknown
-  /** A stand-in for it (`hlodObjects.ts`): the field of an HLOD cell's actors it places, the instance
-   *  of the world DAG it lies in and the rank of the cut's root it stands for. */
+  /** An HLOD actor's cell (`DagRoot.hlod`): it places no mesh itself (`hlodObjects.ts`). */
+  readonly hlod?: { readonly cell: number; readonly layer: number }
+  /** A stand-in for it (`hlodObjects.ts`): the field of its HLOD cell it places, the instance
+   *  of the world's chain it lies in and the rank of its cell's actor's root, which it stands for. */
   readonly field?: MeshField
   readonly instance?: number
   readonly standsFor?: number
+  /** Its own id among the HLOD actors' stand-ins: the instance of the chain and the cell's field, numbered once (`hlodObjects.ts`). */
+  readonly standIn?: number
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`), and the tree its triangles are walked by: a field is built over them
    *  where none was compiled (`runtime/runtimeFields.ts`). */
   readonly runtime?: boolean
@@ -41,8 +55,12 @@ export interface TrackedRoot {
   /** Set on a generation a class move replaced (`ClusterRoot.retired`): parked for good beside the
    *  live one, which places the same mesh at the same world — it places nothing. */
   readonly retired?: boolean
-  /** The root's mark (`MARK_BITS`): how it casts, whether it is the world DAG's. */
+  /** Whether it is let go for good (`ClusterRoot.left`): retired, and drawn never again. */
+  readonly left?: boolean
+  /** The root's mark (`MARK_BITS`): how it casts, whether it is an HLOD actor. */
   readonly mark?: number
+  /** The surface its placement wears (`ClusterRoot.worn`): whether it gives light (`surfaceEmitsLight`) flags its records. */
+  readonly worn?: { readonly surface: WornSurface }
   /** The distances it is drawn at, as its records take them (`ObjectSource.drawDistance`). */
   readonly drawDistance?: ObjectSource['drawDistance']
   /** The row it reads: a copy of a model's instances carries its fade group and its whole copy's
@@ -54,7 +72,10 @@ export interface TrackedRoot {
 export interface TrackedObject {
   root: TrackedRoot
   rank: number
-  /** The instance its records name (`ObjectSource.instance`, `instanceOf`), as they last took it: the
+  /** The ranks of the other roots that place the same field at the same world, none where its root is alone: one of them
+   *  places it where its root is retired (`rootsJoined.ts`). */
+  others: readonly number[] | undefined
+  /** The instance its records name (`ObjectSource.instance`, `gridInstance`), as they last took it: the
    *  object grid of the global field names the placement by it. */
   instance: number
   readonly field: MeshField
@@ -67,6 +88,8 @@ export interface TrackedObject {
   /** The root's mark, and the distances it is drawn at, as the record last took them. */
   mark: number
   drawDistance: TrackedRoot['drawDistance']
+  /** Whether a root that places it wore a surface that gives light (`emitsOf`), as the record last took it. */
+  emits: boolean
   /** The world box, centimetres, and the world matrix, as the records last took them: the entry's
    *  own, written over in place, so read and never kept past a call. A whole read of the roots
    *  finds the placement it stands for at that world (`placedIndex.ts`). */
@@ -87,11 +110,19 @@ export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
  *  of a forest names a bounded list, whatever the runs its copies were written in. */
 const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 
+/** The copies of the refined meshes a frame looks at, at most (`takeRefined`). */
+const MOST_LOOKED = 8192
+
+/** The copies of a mesh whose first field lands that name their region at once: the light waits for none of a mesh of few copies. */
+const MOST_AT_ONCE = 16
+
 const shown = (root: TrackedRoot) => !(root.parked || root.hidden)
 
 /** The instance the records of `root`'s placement at rank `rank` of the roots name: its rank, or for
- *  the stand-in of an HLOD cell's actors the rank of the world DAG's root it stands for. */
-const instanceOf = (root: TrackedRoot, rank: number) => root.standsFor ?? rank
+ *  the stand-in of an HLOD actor its own id (`STAND_IN_OBJECT`): one the streaming of the rows
+ *  before it never moves, and that no other stand-in shares. */
+const gridInstance = (root: TrackedRoot, rank: number) =>
+  root.standIn === undefined ? rank : STAND_IN_OBJECT | root.standIn
 
 const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark: number) =>
   !(parked || hidden) && !(mark & NO_DISTANCE_FIELD_ROOT)
@@ -100,16 +131,38 @@ const inScene = (parked: boolean | undefined, hidden: boolean | undefined, mark:
  *  (`NO_DISTANCE_FIELD_ROOT`). */
 export const rootVisible = (root: TrackedRoot) => inScene(root.parked, root.hidden, root.mark ?? 0)
 
-/** Whether `root`'s flags, mark and draw distances are those `entry` took: each read once, as a
+/** Whether one of the roots that place `entry` — its root and those of `roots` that share it, the primitives of one mesh —
+ *  wears a surface that gives light, as the image shows it: one it still shows as it was (`ObjectTable.held`) gives what the
+ *  record last took (`entry.emits`), whatever it is written to. */
+export function emitsOf(
+  { held }: Pick<ObjectTable, 'held'>,
+  { root, others, emits }: Pick<TrackedObject, 'root' | 'others' | 'emits'>,
+  roots: readonly TrackedRoot[],
+) {
+  for (let k = others ? others.length : 0; k >= 0; k--) {
+    const surface = (k ? roots[others![k - 1]] : root)?.worn?.surface
+    if (surface && (held(surface) ? emits : surfaceEmitsLight(surface))) return true
+  }
+  return false
+}
+
+/** Whether the flags, mark and draw distances of `root`, and the light it and the others of `roots` that place `entry` give, are
+ *  those `entry` took: each read once, as a
  *  frame's poll of a scene's roots of many shapes pays for each read. A root drawn at other
  *  distances holds another record of them (`followDrawDistance`): it is told apart by identity. */
-export function flagsLevel(root: TrackedRoot, entry: TrackedObject) {
+export function flagsLevel(
+  table: ObjectTable,
+  root: TrackedRoot,
+  entry: TrackedObject,
+  roots: readonly TrackedRoot[],
+) {
   const { parked } = root
   const mark = root.mark ?? 0
   return (
     !!parked === entry.parked &&
     mark === entry.mark &&
     root.drawDistance === entry.drawDistance &&
+    emitsOf(table, entry, roots) === entry.emits &&
     inScene(parked, root.hidden, mark) === entry.visible
   )
 }
@@ -131,7 +184,34 @@ export interface ObjectTable {
   readonly modified: [number[], number[]]
   /** The objects of each asset, whatever their index: a mesh's placements are found without a walk of the table. */
   readonly ofAsset: Map<number, Set<TrackedObject>>
+  /** The asset of each field some object places. */
+  readonly assetOf: Map<MeshField, number>
+  /** The meshes that took a mip, each with its copies not looked at since (`takeRefined`). */
+  readonly refining: Map<number, Iterator<TrackedObject, undefined>>
+  /** The objects by the ranks whose writes can change them (`ownersOf`), kept as they come and go: a frame polls those its
+   *  writes name. */
+  readonly written: ReturnType<typeof createWrittenItems>
+  /** The ranks of the roots that place nothing for now and may again — retired, or left out by their size —: a write of
+   *  one, or a list that grows, reads it again (`rootsJoined.ts`). None let go for good. */
+  readonly idle: Set<number>
+  /** The ranks of the roots that shared a placement and stand elsewhere since: placed alone in the sync that finds them. */
+  readonly strayed: Set<number>
+  /** The placements of the roots that came to the list, till no root whose field landed waits: one of those may stand where one of
+   *  these does (`claimCame`). */
+  readonly came: TrackedObject[]
+  /** The copies of a mesh that land a part a frame, not looked at since: `refining` walks them as they come, none before them again. */
+  readonly landing: Map<number, TrackedObject[]>
+  /** Whether the image still shows a surface as it was before its last write (`litSurfaces.ts`). */
+  readonly held: (surface: object) => boolean
 }
+/** The rank whose writes can change `entry`: its root's, a stand-in's that of the world root it stands for. */
+export const ownerOf = ({ root, rank }: TrackedObject) => root.standsFor ?? rank
+
+/** The ranks whose writes can change `entry`: its root's (`ownerOf`), then those of the others that place it, of `roots`. */
+export const ownersOf = (entry: TrackedObject, roots: readonly TrackedRoot[]) =>
+  entry.others
+    ? [ownerOf(entry), ...entry.others.map((rank) => roots[rank]?.standsFor ?? rank)]
+    : [ownerOf(entry)]
 
 /** An empty list of regions already of doubles, as a list that was left emptied is: a new `[]` would
  *  turn at its first box, sending every frame's pushes out to the builtin, each number boxed. */
@@ -141,12 +221,23 @@ function noBoxes() {
   return boxes
 }
 
-export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
+export const createObjectTable = (
+  atlas: AtlasState,
+  held: ObjectTable['held'] = () => false,
+): ObjectTable => ({
   objects: [],
   atlas,
   upload: createMarkedList(),
   modified: [noBoxes(), noBoxes()],
   ofAsset: new Map(),
+  assetOf: new Map(),
+  refining: new Map(),
+  written: createWrittenItems(),
+  idle: new Set(),
+  strayed: new Set(),
+  came: [],
+  landing: new Map(),
+  held,
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
@@ -173,23 +264,31 @@ export function measure(root: TrackedRoot, field: MeshField, maxRadius: number) 
 /** Object `at` taken out of the table, its asset let go, its region named; the last takes its place.
  *  A record listed past the end stays listed: `takeUpload` leaves it out, and the table reaches that
  *  index again only by an `addObject`, which lists it anyway. */
-export function removeObject(table: ObjectTable, at: number) {
+export function removeObject(table: ObjectTable, at: number, roots: readonly TrackedRoot[]) {
   const { objects, upload } = table
   const gone = objects[at]
   note(table, cacheOf(gone.moving), gone.box)
   table.atlas.release(gone.asset)
   const placed = table.ofAsset.get(gone.asset)!
   placed.delete(gone)
-  if (!placed.size) table.ofAsset.delete(gone.asset)
+  if (!placed.size) {
+    table.ofAsset.delete(gone.asset)
+    table.assetOf.delete(gone.field)
+    // Those that come back stand in another set, that a walk of this one would not meet.
+    table.refining.delete(gone.asset)
+    table.landing.delete(gone.asset)
+  }
   const last = objects.pop()!
+  table.written.lost(at, ownersOf(gone, roots), objects.length, ownersOf(last, roots))
   if (last !== gone) {
     objects[at] = last
     upload.add(at)
   }
 }
 
-/** `root`'s placement of `field`, at rank `rank` of the roots and in `box`, which it keeps and writes
- *  over, added to the table. */
+/** `root`'s placement of `field`, at rank `rank` of `roots`, those at `others` with it, and in `box`, which it keeps and writes
+ *  over, added to the table: its region named, or, where its mesh's first field `landed` over more than a few copies, looked at
+ *  with those of the meshes that took a mip. */
 export function addObject(
   table: ObjectTable,
   rank: number,
@@ -197,11 +296,15 @@ export function addObject(
   field: MeshField,
   box: Float64Array,
   moving: boolean,
+  landed = false,
+  others?: readonly number[],
+  roots: readonly TrackedRoot[] = [],
 ) {
   const entry: TrackedObject = {
     root,
     rank,
-    instance: instanceOf(root, rank),
+    others,
+    instance: gridInstance(root, rank),
     field,
     box,
     moving,
@@ -211,14 +314,26 @@ export function addObject(
     parked: !!root.parked,
     mark: root.mark ?? 0,
     drawDistance: root.drawDistance,
-    world: Float64Array.from({ length: 16 }, (_, k) => root.world.elements[k]),
+    emits: emitsOf(table, { root, others, emits: false }, roots),
+    // Copied whole: a call for each number is five times as long, over the copies of a mesh that lands.
+    world: new Float64Array(root.world.elements),
   }
   table.upload.add(table.objects.length)
+  table.written.own(table.objects.length, ownerOf(entry))
   table.objects.push(entry)
-  note(table, cacheOf(moving), box)
-  const placed = table.ofAsset.get(entry.asset)
-  if (placed) placed.add(entry)
-  else table.ofAsset.set(entry.asset, new Set([entry]))
+  const { ofAsset, refining, landing } = table
+  const placed = ofAsset.get(entry.asset)?.add(entry) ?? new Set([entry])
+  ofAsset.set(entry.asset, placed)
+  if (placed.size === 1) table.assetOf.set(field, entry.asset)
+  if (!landed || placed.size <= MOST_AT_ONCE) note(table, cacheOf(moving), box)
+  // The others, where they are being looked at, have this one after them.
+  else if (refining.has(entry.asset)) landing.get(entry.asset)?.push(entry)
+  else {
+    // The first past those named at once brings them: they are looked at with it.
+    const landed = placed.size === MOST_AT_ONCE + 1 ? [...placed] : [entry]
+    landing.set(entry.asset, landed)
+    refining.set(entry.asset, landed.values())
+  }
 }
 
 // The box that holds both a moved placement's places, filled and read within one `updateObject`.
@@ -230,10 +345,11 @@ function noteCaches(table: ObjectTable, flipped: boolean, moving: boolean, box: 
   note(table, cacheOf(moving), box)
 }
 
-/** The regions a change of `entry` to `box`, `visible`, `parked`, `moving` and `instance` names: the box
+/** The regions a change of `entry` to `box`, `visible`, `parked`, `moving`, `instance` and `emits` names: the box
  *  that holds both its places if they are near, else both; in both kinds of cache where it began or
  *  stopped moving. One that stands where it stood names its box where anything the field holds of it
- *  changed: its kind of cache, whether it is in the scene, the instance the object grid names it by. */
+ *  changed: its kind of cache, whether it is in the scene, the instance the object grid names it by,
+ *  whether it gives light — a lamp under the size the clipmaps keep is in their field for its light alone. */
 function noteChange(
   table: ObjectTable,
   entry: TrackedObject,
@@ -242,6 +358,7 @@ function noteChange(
   parked: boolean,
   moving: boolean,
   instance: number,
+  emits: boolean,
 ) {
   const flipped = entry.moving !== moving
   // Any change of world names its regions, none rounded away: a slow turn's steps, each under a
@@ -252,7 +369,8 @@ function noteChange(
       flipped ||
       entry.visible !== visible ||
       entry.parked !== parked ||
-      entry.instance !== instance
+      entry.instance !== instance ||
+      entry.emits !== emits
     )
       noteCaches(table, flipped, moving, box)
   } else if (holding(both, entry.box, box)) noteCaches(table, flipped, moving, both)
@@ -262,7 +380,7 @@ function noteChange(
   }
 }
 
-/** `entry`, object `at`, taken to the state of its root, at rank `rank` and as `moving` says; false
+/** `entry`, object `at`, taken to the state of its root, at rank `rank` of `roots` and as `moving` says; false
  *  where the scene no longer keeps it, which leaves it as it was. */
 export function updateObject(
   table: ObjectTable,
@@ -271,13 +389,15 @@ export function updateObject(
   rank: number,
   moving: boolean,
   maxRadius: number,
+  roots: readonly TrackedRoot[],
 ) {
   const { root } = entry
   if (!measureInto(measured, root, entry.field, maxRadius)) return false
   const visible = rootVisible(root)
   const parked = !!root.parked
-  const instance = instanceOf(root, rank)
-  noteChange(table, entry, measured, visible, parked, moving, instance)
+  const instance = gridInstance(root, rank)
+  const emits = emitsOf(table, entry, roots)
+  noteChange(table, entry, measured, visible, parked, moving, instance, emits)
   entry.world.set(root.world.elements)
   entry.box.set(measured)
   entry.rank = rank
@@ -288,6 +408,7 @@ export function updateObject(
   entry.moving = moving
   entry.mark = root.mark ?? 0
   entry.drawDistance = root.drawDistance
+  entry.emits = emits
   table.upload.add(at)
   return true
 }
@@ -302,12 +423,39 @@ function ascending(indices: number[]) {
   return at >= length ? indices.reverse() : indices.sort((a, b) => a - b)
 }
 
-/** The regions of the placements of the meshes `refined` names (`AtlasStep.refined`): the field is composited from every mip
- *  a mesh holds, so each shown placement of a mesh that took one names its box, as a change of its shape. */
-export function noteRefined(table: ObjectTable, refined: ReadonlySet<number>) {
-  for (const asset of refined)
-    for (const entry of table.ofAsset.get(asset) ?? [])
-      if (entry.visible) note(table, cacheOf(entry.moving), entry.box)
+/** The meshes `refined` names took a mip (`AtlasStep.refined`): their copies are looked at from the first, those a mip before
+ *  left to look at with them, each once. */
+export function noteRefined(
+  { ofAsset, refining, landing }: ObjectTable,
+  refined: ReadonlySet<number>,
+) {
+  for (const asset of refined) {
+    const placed = ofAsset.get(asset)
+    if (!placed) continue
+    refining.set(asset, placed.values())
+    landing.delete(asset)
+  }
+}
+
+/** Hands `mark` the next shown copies of the meshes that took a mip: the field is composited from every mip a mesh holds. A frame
+ *  looks at `most`, the rest left to the next ones. */
+export function takeRefined(
+  { refining, landing }: ObjectTable,
+  mark: (copy: TrackedObject) => void,
+  most = MOST_LOOKED,
+) {
+  let looked = 0
+  for (const [asset, copies] of refining)
+    for (;;) {
+      if (looked++ === most) return
+      const copy = copies.next().value
+      if (!copy) {
+        refining.delete(asset)
+        landing.delete(asset)
+        break
+      }
+      if (copy.visible) mark(copy)
+    }
 }
 
 /** The record indices to write, ascending; the list is emptied. A still frame takes none and makes nothing. */

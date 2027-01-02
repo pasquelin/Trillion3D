@@ -140,9 +140,12 @@ async function landOneByOne(rt: WebgpuPagesRuntime, late: Held[], held: number) 
 async function firstMove(surface: PageSurface, options: Partial<EngineContext> = {}) {
   const source = rowSource(surface)
   // A view whose depth pyramid folds the transparents in: the front pass runs once one is drawn.
+  // No traced reflections: their front layer starts the same front stage, swapped in, no image
+  // waiting (#1677), and a page's read — the flush between these images — waits for it; held back
+  // until images are drawn, it would never land. The move's join alone compiles it here.
   const { rt, gpu } = await movingSession(
     [source],
-    { hizFoldTransparents: true, ...options },
+    { hizFoldTransparents: true, reflectionQuality: 'off', ...options },
     { ...BACKEND, asyncPipelines: true },
   )
   // From now on those compile when the test lets them (`heldName`); every other pipeline as asked.

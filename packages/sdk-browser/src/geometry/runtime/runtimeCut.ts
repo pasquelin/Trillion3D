@@ -17,12 +17,15 @@ import type {
 } from '../../../../sdk-core/src/page/taskContracts.ts'
 import { FLAG_COLOR, FLAG_NORMAL, FLAG_UV } from '../../../../sdk-core/src/page/format.ts'
 import type { DrawnTriangles } from '../../../../sdk-core/src/world/geometry/drawn.ts'
-import { alignUp } from '../../../../math/src/scalar/integers.ts'
+import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { sha256Hex } from '../streaming/sha256Hex.ts'
 import { withPageRequest } from '../codec/pageRequest.ts'
 import { refused } from '../codec/geometryPage.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
 import { takeHeld, withArena } from '../../wasm/wasmArena.ts'
+import { META_WORDS } from '../../wasm/encodeAbi.ts'
+import type { SdkWasm } from '../../wasm/sdkWasm.ts'
+import type { ShareClimb } from '../work/sharedCut.ts'
 import {
   CUT_GROUP_FLOATS,
   CUT_COVER_FLOATS,
@@ -35,6 +38,7 @@ import {
   CUT_ORDERED,
   CUT_PAGE_FLOATS,
   CUT_PAGE_WORDS,
+  CUT_QUICK,
   CUT_VERSION,
   GROUP,
   GROUP_FLOATS,
@@ -269,7 +273,8 @@ async function requireCutWasm() {
  * `geometry-rust/src/runtime.rs`): its clusters by the compiler's clusterer — opaque `faces`
  * compact patches whatever the index order; a `blended` surface, and lines and sprites (no
  * `faces`), in runs of their source order, their paint order —; with `levels`, a static surface's
- * coarser levels, its frames kept as made; the grid its finest clusters call for; each cluster's
+ * coarser levels, its frames kept as made — the `quick` ones where its stand-in is cut
+ * (`geometry-rust/src/runtime/quick.rs`) —; the grid its finest clusters call for; each cluster's
  * page; and the culling hierarchy over them, each page a part of its own at its rank. A page keeps
  * its first corner in the order it draws in (`start`): for a blended surface its paint rank.
  */
@@ -278,9 +283,11 @@ export async function cutDrawnTriangles(
   faces: boolean,
   blended: boolean,
   levels: boolean,
+  quick = false,
 ): Promise<PageCutPayload> {
   const module = await requireCutWasm()
-  const flags = (blended || !faces ? CUT_ORDERED : 0) | (levels ? CUT_LEVELS : 0)
+  const flags =
+    (blended || !faces ? CUT_ORDERED : 0) | (levels ? CUT_LEVELS : 0) | (quick ? CUT_QUICK : 0)
   const answer = withPageRequest(
     module,
     drawn.indices,
@@ -294,6 +301,117 @@ export async function cutDrawnTriangles(
     drawn.deformation?.skinJoints,
   )
   return readCut(answer)
+}
+
+/** Whether drawn triangles, cut under these terms, are a static surface — the one cut several
+ *  workers can share (`cutShareOf`): faces, neither blended nor deformed, with their levels or in
+ *  one level. */
+export const sharesCut = (drawn: DrawnTriangles, faces: boolean, blended: boolean) =>
+  faces && !blended && !drawn.deformation
+
+/** The module's shared cut entries, all of them, or none where it was built before them. */
+function shareEntries(module: SdkWasm) {
+  const { cut_share_begin, cut_share_plan, cut_share_reduce, cut_share_take } = module
+  const { cut_share_finish, cut_share_drop } = module
+  if (!cut_share_begin || !cut_share_plan || !cut_share_reduce || !cut_share_take) return undefined
+  if (!cut_share_finish || !cut_share_drop) return undefined
+  const entries = { cut_share_begin, cut_share_plan, cut_share_reduce, cut_share_take }
+  return { ...entries, cut_share_finish, cut_share_drop }
+}
+
+/** `call` over an answer block of `META_WORDS` words and `words` words before it, which `fill`
+ *  writes: what `read` makes of the answer once `call` returned 0, its refusal raised otherwise. */
+function withAnswer<T>(
+  module: SdkWasm,
+  words: number,
+  fill: (view: Uint32Array) => void,
+  call: (block: number, answer: number) => number,
+  read: (answer: Uint32Array) => T,
+) {
+  return withArena(
+    module,
+    [
+      { type: 'u32', length: Math.max(1, words) },
+      { type: 'u32', length: META_WORDS },
+    ],
+    'RUNTIME_CUT_MEMORY',
+    (arena) => {
+      const [block, answer] = arena.blocks()
+      fill(block.view as Uint32Array)
+      const status = call(block.offset, answer.offset)
+      const meta = arena.blocks()[1].view as Uint32Array
+      if (status !== 0) refused(meta)
+      return read(meta)
+    },
+  )
+}
+
+/**
+ * This worker's climb of a static surface's cut that several workers share (`ShareClimb`,
+ * `../work/sharedCut.ts`), with its `levels` or in one level: its own over the module's entries
+ * (`cut_share_*`, `geometry-rust/src/wasm/shared.rs`), its source read here and its level 0 cut —
+ * or, in one level, its triangles split in the spatial parts the workers cluster. Its finished cut
+ * is the one `cutDrawnTriangles` cuts, to the bit; none where the module has no such entries.
+ */
+export async function cutShareOf(
+  drawn: DrawnTriangles,
+  levels: boolean,
+): Promise<ShareClimb<Promise<PageCutPayload>> | undefined> {
+  const module = await requireCutWasm()
+  const entries = shareEntries(module)
+  if (!entries) return undefined
+  const handle = withPageRequest(
+    module,
+    drawn.indices,
+    drawnAttributes(drawn),
+    0,
+    [],
+    (request, meta, read) => {
+      const flags = levels ? CUT_LEVELS : 0
+      if (entries.cut_share_begin(request, flags, meta) !== 0) refused(read())
+      return read()[0]
+    },
+  )
+  let open = true
+  const none = () => {}
+  return {
+    plan: () => entries.cut_share_plan(handle),
+    reduce: (group) =>
+      withAnswer(
+        module,
+        1,
+        (view) => (view[0] = group),
+        (groups, answer) => entries.cut_share_reduce(handle, groups, 1, answer),
+        (meta) => new Uint8Array(takeHeld(module, [meta[0]])[0]),
+      ),
+    take: (written) =>
+      withAnswer(
+        module,
+        ceilDiv(written.length, 4),
+        (view) => new Uint8Array(view.buffer, view.byteOffset, written.length).set(written),
+        (block, answer) => entries.cut_share_take(handle, block, written.length, answer),
+        none,
+      ),
+    async finish() {
+      // The handle is the module's from its finish on, not before: a reservation refused before
+      // it leaves it to `drop`.
+      const answer = withAnswer(
+        module,
+        0,
+        none,
+        (_, meta) => {
+          open = false
+          return entries.cut_share_finish(handle, meta)
+        },
+        (meta) => takeHeld(module, [meta[0]])[0],
+      )
+      return readCut(answer)
+    },
+    drop() {
+      if (open) entries.cut_share_drop(handle)
+      open = false
+    },
+  }
 }
 
 /**

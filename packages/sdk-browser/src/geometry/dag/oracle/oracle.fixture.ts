@@ -1,7 +1,7 @@
 import { dagRecords, worldOf, trianglesOf, flagsOf, ownerOf } from '../records.fixture.ts'
-import { dagViewFrames } from './math.fixture.ts'
+import { dagFrameRoom, dagViewFrames } from './math.fixture.ts'
 import { dagOracleDescent } from './descent.fixture.ts'
-import { oracleWorldCovers, oracleWorldHides } from './worldGate.fixture.ts'
+import { oracleWorldCovers } from './worldGate.fixture.ts'
 import { createDagOraclePredicates } from './predicates.fixture.ts'
 import { dagLeafPriority } from './nodeVerdict.fixture.ts'
 import { CLUSTER_LEVEL_SHIFT, CLUSTER_TRANSPARENT } from '../clusterFlags.ts'
@@ -13,6 +13,9 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { dagWorkLayout } from '../shader/floorWgsl.ts'
 import { viewWord } from '../viewLayout.ts'
+
+/** The frames of the cut being evaluated, rewritten whole by the next: none leaves the oracle. */
+let room = dagFrameRoom(0)
 
 /**
  * Node oracle for the kernel, in the same shape the shader uses. Not called by the renderer.
@@ -51,7 +54,8 @@ export function evaluateDagSelectionKernel(
   const livePages = packed.live?.pages ?? packed.pageCount
   // The per-primitive prologue and per-node verdict are those of `math.fixture.ts`,
   // written once: frontier counting rereads them, and neither it nor the oracle can drift alone.
-  const frames = dagViewFrames(packed, uniforms)
+  if (room.planes.length !== packed.worldCount) room = dagFrameRoom(packed.worldCount)
+  const frames = dagViewFrames(packed, uniforms, room)
   // Descent, mirror of `../shader/levelWgsl.ts`: each node's verdict, a leaf open by its child bits.
   const covers = oracleWorldCovers(packed)
   const nodeFlags = dagOracleDescent(packed, frames, covers, levels, asking, resident?.childReady)
@@ -73,12 +77,10 @@ export function evaluateDagSelectionKernel(
   }
   let frustumRejected = 0,
     lodLevel = 0
-  // A world cluster whose cell its HLOD does not draw is neither drawn nor asked for.
-  const hides = oracleWorldHides(packed)
   for (let i = 0; i < livePages; i++) {
     const w = worldOf(records, i)
     // Room past the roots, as a table read back from the GPU holds it: no placement, no cut.
-    if (w === NO_INDEX || hides(i)) continue
+    if (w === NO_INDEX) continue
     const leaf = ownerOf(records, i)
     if (
       leaf !== NO_INDEX &&
@@ -118,7 +120,7 @@ export function evaluateDagSelectionKernel(
   const drawablePageIds: number[] = []
   for (let i = 0; i < livePages; i++) {
     const w = worldOf(records, i)
-    if (w === NO_INDEX || hides(i) || asks(w) || !visible(i)) continue
+    if (w === NO_INDEX || asks(w) || !visible(i)) continue
     const ready = !resident || !!resident.ready[i],
       childReady = !resident || !!resident.childReady[i]
     if (!draws(i, frames.pixelError, ready, childReady)) continue

@@ -65,7 +65,8 @@ type Lives = Pick<
  *  the device each session it opens is handed, and its options. `switched`: the world's own
  *  switches (`worldSwitches`), what its page writes read by each opening; `failed` hears an
  *  opening that failed; `lives`, the lives its modules switch; `noted`, each step its openings
- *  note (`world.loading`). Its `scene` is the test's to fill. */
+ *  note (`world.loading`); `options`, the page's own (`WorldOptions`), none by default. Its `scene`
+ *  is the test's to fill. */
 export function worldOn(
   device: WorldDevice,
   loading: () => Promise<unknown> | undefined,
@@ -74,6 +75,7 @@ export function worldOn(
     failed = assert.fail as (error: unknown) => void,
     lives = {} as Lives,
     noted = (() => {}) as OpeningHeard,
+    options = {} as object,
   } = {},
 ) {
   const canvas = { width: 1, height: 1 } as HTMLCanvasElement
@@ -105,14 +107,14 @@ export function worldOn(
       }
   const modules = createWorldModules({ canvas, changed: () => {}, lives })
   const runtime: ReturnType<typeof worldRuntimeOf> = worldRuntimeOf({
-    ...{ canvas, device, scene, options: {}, invalidate() {}, step() {}, noted },
+    ...{ canvas, device, scene, options, invalidate() {}, step() {}, noted },
     state: { camera: new Camera('perspective'), animating: false, disposed: false },
     frames: FRAMES,
     switches,
     // The world's pools: none asked, its page cache the one every session reads through.
     pools: worldPools(),
     diagnostic: { notices: createWorldNotices(), failed, opening() {}, apply() {} },
-    views: { list: [], attach() {}, drawnIn() {}, dispatch() {} },
+    views: { list: [], attach() {}, drawnIn() {}, dispatch() {}, mainRect: () => undefined },
     modules,
     ...{ loading, flying: () => undefined },
   } as never)

@@ -3,7 +3,7 @@ import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { doubleAsSingle } from '../../../../../math/src/wgsl/f32.ts'
 import { rayBoxFrom, rayInverseDirection } from '../../../../../math/src/wgsl/geometry.ts'
 import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
-import { NODE_CHILD_COUNT, NODE_FIRST_CHILD, NODE_KIND } from '../nodeLayout.ts'
+import { NODE_FIRST_CHILD, NODE_KIND, TREE_RAY_COUNT } from '../nodeLayout.ts'
 import { TREE_GROUP } from '../placement/placementTree.ts'
 
 /** Tree levels a ray walks down at most: a tree of 64-way nodes holds 2⁴² members in seven. */
@@ -37,6 +37,9 @@ type TreeWalk = {
   visit: string
   /** The bound on the walk's steps, an expression. */
   steps: string
+  /** Where the ray enters the box of the block of `TREE_BLOCK` members that holds the member slot of the name given, an expression, past the best hit where it misses it.
+   *  Unset, the members are tested one by one. */
+  block?: (slot: string) => string
   /** What a walk cut short by its steps, not by the tree's end, does: a statement. */
   cut: string
   /** How far a cell's box is grown on every side, an expression of the names of its two corners
@@ -54,7 +57,7 @@ export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
     WALK_DEPTH: TREE_DEPTH,
     WALK_LIST,
     WALK_HELD: TREE_DEPTH * WALK_LIST,
-    WALK_NODE_COUNT: NODE_CHILD_COUNT,
+    WALK_NODE_COUNT: TREE_RAY_COUNT,
     WALK_NODE_FIRST: NODE_FIRST_CHILD,
     WALK_NODE_KIND: NODE_KIND,
     WALK_GROUP: TREE_GROUP,
@@ -102,13 +105,24 @@ const walkHeadWgsl = (t: TreeWalk) => `
    let group=${t.table}Word(node,WALK_NODE_KIND)==WALK_GROUP;
    `
 
+/** The members of a group a ray tests one box for before theirs, where a host keeps those boxes (`TreeWalk.block`). */
+export const TREE_BLOCK = 8
+
+/** The members of a block the ray misses, passed by as one, its box a step of the walk; none where the host keeps no block's box. */
+const blockStep = (t: TreeWalk) =>
+  t.block
+    ? `
+     let slot=first+k;
+     if((k==0u||slot%${TREE_BLOCK}u==0u)&&${t.block('slot')}>best.distance){k+=${TREE_BLOCK - 1}u-slot%${TREE_BLOCK}u;continue;}`
+    : ''
+
 /** A group's next member, entered in turn, where the ray meets it. */
 const walkGroupWgsl = (t: TreeWalk) => `if(group){
     // In one loop: the node's words are read once, a dense group's members being most of a ray's boxes.
     for(var k=0u;k<count&&step<${t.steps};k++){
      ${t.stop}
      step++;
-     ${t.visit}
+     ${t.visit}${blockStep(t)}
      let w=${t.table}Member(first+k);
      if(w!=NO_INDEX${t.entry ? `&&${t.entry}<=best.distance` : ''}){
       ${t.enter}
@@ -187,6 +201,9 @@ const walkEnterWgsl = (t: TreeWalk) => `   let slot=level*WALK_LIST+taken[level]
  * goes to the surfaces nearest it: in index order, a long ray across a dense field spent it on the far
  * patches it met first. A group's members are entered in turn, once each, the ones a host's box test (`entry`) misses
  * passed by: a ray that crosses the many boxes of a dense group would scan it again for each list of them.
+ *
+ * A node's children are those a ray walks (`TREE_RAY_COUNT`): the groups of HLOD actors, whose
+ * placements no ray meets, cost it no box.
  *
  * A level holds its node, its list (`WALK_LIST` indices and entries), how many it holds and has entered,
  * the last kept and whether the scan left any out: `2 · WALK_LIST + 6` words, `WALK_DEPTH` levels. Cost: a

@@ -45,12 +45,16 @@ export function refreshBlendScene(
     buffer = blendState.itemBuffer,
     moved = poses === 'moved',
     flipped = moved && refreshBlendWorlds(blendState)
-  if (!buffer || !blendState.blendGpu.length) {
+  // Only retired items stand, their scene buffers let go (`followDrawnItems`): no pose to send, but their records still say what the
+  // programs are compiled for, so that the move back waits for none.
+  const parked = !buffer && blendState.parkedUnmounted
+  if (parked && poses) return
+  if ((!buffer && !parked) || !blendState.blendGpu.length) {
     // No item left: no lobe either, so the lobes target and the lobed programs are dropped too,
     // and no responsiveness.
     blendState.lobed = false
     blendState.responsive = false
-    blendState.unposed = false
+    blendState.unposed = blendState.deformed = false
     blendState.channelled = false
     blendState.skyItems = []
     blendState.skyRanks = []
@@ -58,12 +62,14 @@ export function refreshBlendScene(
     blendState.translucencyPasses = 0
     blendState.frontOutputs = 0
     blendState.frontLit = false
-    // And no water body: the camera's test reads none (`waterViewOf`).
+    // And no water body: the camera's test reads none (`waterViewOf`), and what was held by the plan's
+    // ranks goes (`waterExclusionVolumes`).
+    if (blendState.waterItems.length) blendState.planPass++
     blendState.waterItems = []
     blendState.waterRanks = []
     return
   }
-  if (poses) {
+  if (poses && buffer) {
     const written = writeBlendPoses(blendState, device.queue, buffer, rt.run.frame)
     if (moved && !flipped && !written) keepBlendPlan(blendState)
     else refreshBlendPlan(blendState, moved)
@@ -72,7 +78,7 @@ export function refreshBlendScene(
   writeBlendRecords(rt, device.queue, buffer)
   // Records written whole may hold any pose: a see-through surface may have moved (`layerMovers`).
   blendState.posesMovedAt = rt.run.frame
-  blendState.unposed = unposedOf(blendState)
+  noteUnposed(blendState)
   refreshBlendPlan(blendState)
   // A blending or a responsiveness written on a surface starts its compile here, off the frame
   // (`reach.ts`), for every item the pass holds (`programsResponsive`): the frames wait for it
@@ -91,16 +97,18 @@ export function refreshBlendScene(
   else void programs.prepare(widening)
 }
 
-/** Whether an item, not a sky surface — a layer of none —, is deformed or its surface's offset moves
- *  its vertices, as its record names them (`ITEM.deform`, `ITEM.wpo`): its layer may move by itself
- *  with its pose standing (`WebgpuBlendState.unposed`). */
-const unposedOf = ({ blendGpu, itemInts, itemWords }: WebgpuPagesRuntime['blendState']) =>
-  blendGpu.some(
-    (item, i) =>
-      item.surface.sky !== true &&
-      (itemInts[i * itemWords + ITEM_DEFORM_WORD] !== 0 ||
-        itemInts[i * itemWords + ITEM_WPO_WORD] !== 0),
-  )
+/** Whether an item is deformed (`deformed`), or that or offset (`unposed`), as the records just written name them. */
+function noteUnposed(blendState: WebgpuPagesRuntime['blendState']) {
+  blendState.deformed = namesWord(blendState, ITEM_DEFORM_WORD)
+  blendState.unposed = blendState.deformed || namesWord(blendState, ITEM_WPO_WORD)
+}
+
+/** Whether the record of an item, not a sky surface — a layer of none —, names what `word` holds: its deformation or its surface's offset
+ *  (`ITEM.deform`, `ITEM.wpo`), by which its layer may move by itself with its pose standing (`WebgpuBlendState.unposed`). */
+const namesWord = (
+  { blendGpu, itemInts, itemWords }: WebgpuPagesRuntime['blendState'],
+  word: number,
+) => blendGpu.some((item, i) => item.surface.sky !== true && itemInts[i * itemWords + word] !== 0)
 
 /** The copies' fade groups the records carry the words of: none while the session draws no copy, or
  *  while its records are not the copies' (`blendItemWords`), whose programs read none. */
@@ -108,8 +116,8 @@ const copyFadesOfRecords = (blendState: WebgpuPagesRuntime['blendState']) =>
   blendState.itemWords === BLEND_ITEM_WORDS ? undefined : blendState.copyFades
 
 /** Every record written whole, the lobe and responsive switches derived from them, and what the
- *  front pass writes. */
-function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUBuffer) {
+ *  front pass writes; sent to `buffer` where the scene's stands. */
+function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUBuffer | undefined) {
   const { blendState, vis } = rt,
     items = blendState.blendGpu,
     packed = blendState.itemPacked
@@ -167,7 +175,7 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
   const layers = sky.length ? items.filter((item) => item.surface.sky !== true) : items
   blendState.frontOutputs = frontStageOf(layers)
   blendState.frontLit = layers.some((item) => blendFrontLit(item.surface))
-  queue.writeBuffer(buffer, 0, packed.buffer, 0, packed.byteLength)
+  if (buffer) queue.writeBuffer(buffer, 0, packed.buffer, 0, packed.byteLength)
 }
 
 /** The poses alone, in the image `frame`: each item whose matrix, HLOD 0 actor bit or copy's words

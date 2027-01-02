@@ -50,8 +50,10 @@
  * What draws is then: a cell's actor as above; a visible HLOD 0 cell's placements — its HLOD 0
  * actor, the source meshes instanced —; and the placements of a cell file shown as its main cell,
  * whatever their HLOD 0 cell draws (`worldFiles.ts`). The cells and files wished and not yet shown
- * are counted as they switch (`worldUnshown.ts`): none left, everything within range shows
- * (`shown`) — but a cell whose cell file was refused for good (`CELL_TOLD.lost`).
+ * are counted as they switch (`worldUnshown.ts`): none left that holds the first image
+ * (`holdsVeil`: beside or behind the view, or ahead past the veil's reach under a stand-in, holds
+ * none), everything the view waits for shows (`shown`) — but a cell whose cell file was refused
+ * for good (`CELL_TOLD.lost`).
  *
  * One cell may be shown whatever its distance (`solo`, `world.diagnostic.hlodCell`): it draws its
  * stand-in, alone — every other cell and file drawing nothing — or over what the rest draws; the
@@ -71,7 +73,9 @@ import { heldPlacements } from './worldHeld.ts'
 import {
   CELL_TOLD,
   createFollowState,
+  fileHoldsVeil,
   followWords,
+  holdsVeil,
   markAll,
   settleAll,
   tell,
@@ -89,7 +93,7 @@ function send(cold: RangeTarget, moved: Follow['movedStates'], words: RangeSourc
 
 /** The queries on the cells and files: what is visible, what draws, which file is shown where. */
 function cellQueries(s: Follow) {
-  const { cells, states, roots } = s.world
+  const { cells, states, actorAt } = s.world
   const { instances, visible } = s
   return {
     /** Whether cell `cell` of instance `instance` was visible at the last cut. */
@@ -106,9 +110,9 @@ function cellQueries(s: Follow) {
     fileSlot: s.files.slotIn,
     /** Each placement of a file held back under an actor, as it stands (`worldHeld.ts`). */
     heldPlacements: (visit: (w: number) => void) => heldPlacements(s, visit),
-    /** The packed page of world rank 0 in instance `instance`: its rank `r` is packed page
-     *  `pageBase(instance) + r`. */
-    pageBase: (instance: number) => s.packed.cutLinks[roots[instance]].pageBase,
+    /** The first packed page of the actor of cell slot `at` — cell `h` of instance `k` at
+     *  `k · cells + h` —: its rank `r` is packed page `actorBase(at) + r`; -1 for none packed. */
+    actorBase: (at: number) => (actorAt[at] < 0 ? -1 : s.packed.cutLinks[actorAt[at]].pageBase),
     /** Each cell of instance `instance` whose visibility moved since the last call for it. */
     moved: s.moves.moved,
     /** Each page whose drawing a switch moved since the last call, told to `visit` by its placement
@@ -126,7 +130,11 @@ function followerInputs(s: Follow) {
     /** The rows' flags `next` reach the cut, changed at `changes` (every page without): the
      *  readiness follows (`worldPlacements.ts`). */
     residency: placed.residency,
-    /** Placement `w` lies in HLOD 0 cell `cell` and cell file `file` of the world DAG's instance
+    /** Actor `w` took its slots, or left them: one whose records come with its cell counts its roots
+     *  meanwhile (`worldPlacements.ts`). */
+    actorSeated: placed.actorSeated,
+    actorLeft: placed.actorLeft,
+    /** Placement `w` lies in HLOD 0 cell `cell` and cell file `file` of the chain's instance
      *  `instance` now — or is a row of `cell`'s actor (`actor`) —, or in none (`-1`), its file's
      *  main cell wished (`main`) or not: what it counted moves with it (`worldPlacements.ts`). */
     placeInCell: placed.place,
@@ -191,7 +199,7 @@ function followerSwitches(s: Follow) {
   }
 }
 
-/** The follower of the world's cells in `packed`'s cold words; none without a world DAG. A member
+/** The follower of the world's cells in `packed`'s cold words; none without a world HLOD. A member
  *  of the run (`../runtime/runtime.ts`): `placeInCell` moves a link, `waitRow` a row without its
  *  root, `show` what a cell is told, every residency the cut receives moves the readiness
  *  (`residency`), and every cut takes the moves up first (`sync`). */
@@ -201,6 +209,8 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
   const s = createFollowState(packed, packed.world)
   const words = followWords(packed.world)
   const { files, placed, marks, unshown } = s
+  const veils = (at: number) => holdsVeil(s, at),
+    fileVeils = (g: number) => fileHoldsVeil(s, g)
   return {
     ...followerInputs(s),
     ...followerSwitches(s),
@@ -212,12 +222,13 @@ export function createLinkFollower(resources: { packed: PackedDag; cold: RangeTa
     get warming() {
       return s.warmth.warming
     },
-    /** Whether every cell and every cell file wished shows its own content, as the last cut
-     *  switched them — none drawn by an actor, none drawing nothing, but a cell whose content is
+    /** Whether every cell and every cell file wished that holds the first image (`holdsVeil`:
+     *  ahead within the veil's reach, or ahead past it with no stand-in drawn over it) shows its own
+     *  content, as the last cut switched them — none drawing nothing, but a cell whose content is
      *  lost (`CELL_TOLD.lost`) —, and no cell waits to be switched again: what the session's first
      *  image waits for (`../../../frame/loop/firstImage.ts`). */
     get shown() {
-      return unshown.none && files.shown && marks.count === 0
+      return marks.count === 0 && !unshown.some(veils) && !files.unshownWhere(fileVeils)
     },
     /** Advanced whenever a cell's or a file's visibility moved. */
     get revision() {

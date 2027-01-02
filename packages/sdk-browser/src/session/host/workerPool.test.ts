@@ -79,3 +79,86 @@ test('a request withdrawn answers the refusal: queued, it leaves the queue; post
     void pool.submit({ name: 'cut' }, [], { long: true })
     assert.deepEqual(postedNames()[1], ['cut'], 'a new worker takes the next, the long work let go')
   }))
+
+test('warm starts every worker ahead of a request, each greeted first, and a request goes to one of them', () =>
+  withHeldWorkers(async () => {
+    const pool = createWorkerPool<Asked, Answered>({
+      source: 'file:///held.js',
+      size: 3,
+      depth: 1,
+      refusal: (id) => ({ id, refused: true }),
+      greeting: () => ({ name: 'hello' }),
+    })
+    pool.warm()
+    assert.deepEqual(postedNames(), [['hello'], ['hello'], ['hello']])
+    void pool.submit({ name: 'cut' }, [], { long: true })
+    assert.equal(HeldWorker.made.length, 3, 'no worker past the warmed ones')
+    assert.deepEqual(postedNames(), [['hello', 'cut'], ['hello'], ['hello']])
+    pool.warm()
+    assert.equal(HeldWorker.made.length, 3, 'warming twice starts none more')
+  }))
+
+test('a greeting known only after workers started is posted to them once, and read at start by those after', () =>
+  withHeldWorkers(async () => {
+    let hello: Asked | undefined = undefined
+    const pool = createWorkerPool<Asked, Answered>({
+      source: 'file:///held.js',
+      size: 2,
+      depth: 1,
+      refusal: (id) => ({ id, refused: true }),
+      greeting: () => hello,
+    })
+    void pool.submit({ name: 'cells' })
+    pool.greet()
+    assert.deepEqual(postedNames(), [['cells']], 'no greeting yet: none posted')
+    hello = { id: 0, name: 'hello' }
+    pool.greet()
+    pool.warm()
+    assert.deepEqual(postedNames(), [['cells', 'hello'], ['hello']])
+  }))
+
+// The cuts went first asked, first served, whatever the view: a mesh behind the camera held the one ahead (#1677). Mutant, red:
+// `queue.splice(nextWaiting(queue), 1)` as `queue.shift()`.
+test('a queued request goes by its rank as read when a worker frees, the lowest first, send order between equals', () =>
+  withHeldWorkers(async () => {
+    const pool = poolOf(1)
+    const ranks: Record<string, number> = { behind: 700, ahead: 300, beside: 450 }
+    void pool.submit({ name: 'first' }, [], { long: true })
+    for (const name of ['behind', 'ahead', 'beside', 'unranked'])
+      void pool.submit({ name }, [], {
+        long: true,
+        rank: ranks[name] ? () => ranks[name] : undefined,
+      })
+    HeldWorker.made[0].answer('first')
+    await settle()
+    ranks.behind = 100 // the view turned: what was behind is ahead now
+    HeldWorker.made[0].answer('unranked')
+    await settle()
+    HeldWorker.made[0].answer('behind')
+    await settle()
+    HeldWorker.made[0].answer('ahead')
+    await settle()
+    assert.deepEqual(postedNames(), [['first', 'unranked', 'behind', 'ahead', 'beside']])
+  }))
+
+// Each worker freed ranked the whole queue, each rank reading the camera anew: N² reads of the view
+// with a meadow's 1800 cuts queued (#1677). A post names its scan, one for every rank it reads, so
+// a rank reads its view once per post. Mutant, red: no scan given (`rank?.()`).
+test('the ranks read in one post share its scan, a later post another', () =>
+  withHeldWorkers(async () => {
+    const pool = poolOf(1)
+    const scans: number[][] = []
+    const rank = (scan: number) => (scans.at(-1)!.push(scan), 0)
+    void pool.submit({ name: 'first' }, [], { long: true })
+    for (const name of ['a', 'b', 'c']) void pool.submit({ name }, [], { long: true, rank })
+    for (const name of ['first', 'a']) {
+      scans.push([])
+      HeldWorker.made[0].answer(name)
+      await settle()
+    }
+    const [one, two] = scans
+    assert.deepEqual([one.length, two.length], [3, 2], 'every rank queued read at each post')
+    assert.equal(new Set(one).size, 1, 'one scan for the post')
+    assert.equal(new Set(two).size, 1)
+    assert.notEqual(one[0], two[0], 'a later post, another scan')
+  }))

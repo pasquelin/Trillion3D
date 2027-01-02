@@ -82,19 +82,17 @@ test('a shadowed lamp added after the first image: no image held, each lit, the 
     images.map(({ lit }) => lit),
     [true, true, true, true],
   )
-  // The lamp's own program compiles under the twin, then the path's pipelines under it: two images by the batched loop.
+  // The lamp's own program compiles under the twin, the path's pipelines beside it (#1677): one image by the batched loop.
   assert.deepEqual(
     images.map(({ labels }) => drawsAlone(labels)),
-    [false, false, true, true],
+    [false, true, true, true],
   )
-  for (const { labels } of images.slice(0, 2))
-    assert.deepEqual(
-      kindsOf(labels[0]),
-      ['INDIRECT', 'SUN', 'LOCAL'],
-      'every local light by the whole loop',
-    )
-  assert.ok(images[0].told > 0, 'the lamp’s program landing drew the view again')
-  assert.ok(images[1].told > images[0].told, 'the path’s landing drew it again')
+  assert.deepEqual(
+    kindsOf(images[0].labels[0]),
+    ['INDIRECT', 'SUN', 'LOCAL'],
+    'every local light by the whole loop',
+  )
+  assert.ok(images[0].told > 1, 'the lamp’s program’s landing and the path’s drew the view again')
 })
 
 test('a per-light pipeline the device refuses is said once by name; the images go on lit by the batched loop, none held', async () => {
@@ -121,14 +119,16 @@ test('an image drawn while the path compiles binds no record of a light drawn al
   const { perLight } = perLightLights(made.gpu)
   const images = []
   for (let k = 0; k < 3; k++) images.push(await image(made, perLight))
-  for (const { order, groups } of images.slice(0, 2)) {
-    assert.deepEqual(order, [`render ${SURFACE_COLOUR_PASS}`], 'no mask encoded')
-    assert.equal(binds(groups, perLight.records), false, 'no light record bound')
-    assert.equal(binds(groups, perLight.mask!), false, 'no mask of a light read')
-  }
+  // The path compiles beside the lamp's program (#1677): the first image alone is drawn without it.
+  const [{ order, groups }] = images
+  assert.deepEqual(order, [`render ${SURFACE_COLOUR_PASS}`], 'no mask encoded')
+  assert.equal(binds(groups, perLight.records), false, 'no light record bound')
+  assert.equal(binds(groups, perLight.mask!), false, 'no mask of a light read')
   const colour = `render ${SURFACE_COLOUR_PASS}`
-  assert.deepEqual(images[2].order, [colour, 'mask 0', colour, 'mask 1', colour])
-  assert.equal(binds(images[2].groups, perLight.records), true, 'the path binds them once landed')
+  for (const landed of images.slice(1)) {
+    assert.deepEqual(landed.order, [colour, 'mask 0', colour, 'mask 1', colour])
+    assert.equal(binds(landed.groups, perLight.records), true, 'the path binds them once landed')
+  }
 })
 
 /** The packed mask the one-pass projection writes, as the lighting binds it (`pagedShadowMapMask`). */
@@ -161,15 +161,15 @@ test('masks of their own, a lit key changed: each image the path cannot draw pro
   for (let k = 0; k < 4; k++) images.push(await ownMaskImage(made, lights))
   assert.deepEqual(
     images.map(({ onePass }) => onePass),
-    [true, true, false, false],
-    'one pass while the lamp’s program, then its per-light pipelines, compile',
+    [true, false, false, false],
+    'one pass while the lamp’s program and its per-light pipelines, beside it, compile',
   )
   assert.deepEqual(
     images.map(({ labels }) => drawsAlone(labels)),
-    [false, false, true, true],
+    [false, true, true, true],
     'each light from its own mask once they landed',
   )
-  for (const { lit, groups } of images.slice(0, 2)) {
+  for (const { lit, groups } of images.slice(0, 1)) {
     assert.equal(lit, true)
     assert.equal(binds(groups, LOCALS), true, 'the loop reads the one pass’s mask')
     assert.equal(

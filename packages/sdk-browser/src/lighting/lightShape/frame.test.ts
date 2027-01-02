@@ -230,3 +230,14 @@ test('a rectangle light’s box is the rectangle between its barn doors and the 
   }
   assert.ok(Math.abs(farthest - 10) < 1e-3, 'the far end reaches the sphere')
 })
+
+// The time 0 also meant 'never switched': shapes switched on in a world's first image were missing from it.
+test('shapes switched on at the clock’s 0 are drawn, whole at once with no fade, and switched off there', () => {
+  const held = { toggle: 0, animating: false }
+  assert.equal(toggledShapes(held, true, 0, fadeOf(0)), true)
+  assert.equal(held.animating, false, 'over at once')
+  assert.equal(toggledShapes(held, true, 0, fadeOf(0)), true, 'kept while the clock stands')
+  assert.equal(toggledShapes(held, false, 0, fadeOf(0)), false)
+  assert.equal(toggledShapes(held, true, 0, fadeOf(0.5)), true)
+  assert.equal(held.animating, true, 'fades in from there')
+})

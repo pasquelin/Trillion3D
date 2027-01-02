@@ -17,12 +17,13 @@ import {
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { measurementSdk, proofCanvas } from '../../kit/device/renderHarness.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** Frames a pose gets to be held before the proof gives up on it: the surface atlas's light
  *  settles over `settleImages` images after its last capture (255 at the defaults), its captures
  *  confirmed a few images after they are drawn — twice when its light begins again after the first
  *  captures (a transmissive surface whose light arrives late), so two countdowns. */
-const SETTLE_FRAMES = 640
+export const SETTLE_FRAMES = 640
 
 /** The measurement SDK as a URL, for the bench helpers that import it themselves. */
 export const SDK_URL = pathToFileURL(
@@ -139,14 +140,15 @@ const PROOF_CANVAS = [320, 240] as const
  *  proofs on it (`createWorld`): drawn when the proof draws, one image pixel a CSS pixel, no
  *  temporal pass, at a scale of one — `settings` beside, over them. `close` disposes of the world
  *  and removes the canvas. */
-export function proofWorld(
-  settings: WorldSettings = {},
-  [width, height]: readonly [number, number] = PROOF_CANVAS,
-) {
+export function proofWorld(settings: WorldSettings = {}, size?: readonly [number, number]) {
+  const [width, height] = size ?? PROOF_CANVAS
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `width:${width}px;height:${height}px;display:block`
   document.body.append(canvas)
+  // The bench's page lays nothing out: a canvas has its display's size there until it is told its own.
+  if (size && 'css' in canvas) Object.assign(canvas.css as object, { width, height })
   const world = createWorld(canvas, {
+    quality: PROOF_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,

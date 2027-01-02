@@ -12,7 +12,7 @@ import { poolSortReplayOf } from './fakePoolSorts.ts'
 import {
   DAG_SLOT,
   boundListCap,
-  frameWord,
+  frameWords,
   packedFromBindings,
   readDagUniforms,
 } from './fakeDag.ts'
@@ -192,7 +192,7 @@ export function simulateComputeDispatch(
   // So is each primitive's root, its frame row's root word: a parked one is NONE (`parkWorld`),
   // and the cut skips it as the shader does.
   const rootNodes = packed
-    ? dag.rootNodes.map((_, w) => frameWord(boundFrames, w, ROOT_WORD))
+    ? frameWords(boundFrames, dag.rootNodes.length, ROOT_WORD)
     : dag.rootNodes
   const result = evaluateDagSelectionKernel(
     { ...dag, worlds, rootNodes },

@@ -1,7 +1,7 @@
 import { createWebgpuBindIdentity } from '../../../gpu/bind/bindIdentity.ts'
 import {
   isPending,
-  isSwapped,
+  isStarted,
   REFLECTION_HIT_GROUP,
 } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { namedEntries, wholeBuffer } from '../../../gpu/core/computeBindings.ts'
@@ -105,7 +105,7 @@ export function hitShadingFits(
   return false
 }
 
-/** The hit shading of this image where it runs (`hitShadingFits`: `group` is the reflection group of its first pass, given only then), the scene stage casts its rays through the scene's triangles (`rays`) and the kernels are compiled — swapped in (`isSwapped`): the session's first image waits for them, a page's read too, and their landing draws the view again. */
+/** The hit shading of this image where it runs (`hitShadingFits`: `group` is the reflection group of its first pass, given only then), the scene stage casts its rays through the scene's triangles (`rays`) and the kernels are compiled — started (`isStarted`, #1677): no image waits for them, the session's first one included, a page's read does, and their landing draws the view again. */
 export function hitShadingRun(
   reflection: TraceResources,
   settings: HitShadingSettings,
@@ -121,7 +121,7 @@ export function hitShadingRun(
     'hit shading',
     light,
     hitShadingMaker(reflection.device, light),
-    isSwapped,
+    isStarted,
     isPending,
     REFLECTION_HIT_GROUP,
   )?.kernel

@@ -16,6 +16,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { floorMod } from '../../../../math/src/wgsl/reals.ts'
 import { PAGE_INFO } from '../pageInfo.ts'
+import { ARRIVAL_MARK, ARRIVAL_OPAQUE } from '../arrival.ts'
 
 type Dash = (at: number, dash: number[]) => boolean
 const DASHES: Record<string, Dash> = {
@@ -70,7 +71,7 @@ test('every path that draws a line reads the dash, and a solid surface keeps eve
   const keep = maskKeepWgsl(maskAlphaWgsl(false)).text.replace(/\s+\/\/[^\n]*/g, '')
   assert.ok(
     keep.includes(
-      ' if((page.flags&128u)==0u){return true;}\n let m=materialAt(page.material);\n if(!lineDash(uv.x,m.dash)){return false;}\n if(m.cut<=0.0){return true;}',
+      ` if((page.flags&128u)==0u){return true;}\n if(page.marks>=${ARRIVAL_MARK}u){if((page.marks&${ARRIVAL_OPAQUE}u)!=0u){return true;}}\n let m=materialAt(page.material);\n if(!lineDash(uv.x,m.dash)){return false;}\n if(m.cut<=0.0){return true;}`,
     ),
   )
   // The camera's one cutting fragment stage, and the software raster's cut.

@@ -3,11 +3,12 @@
  * page reaches its elements, and none of it reaches the page. One group fills the box, laid over
  * the canvas' box. Sober and unbranded, legible over any image: light text with a shadow, over a
  * dark veil while the first image is to come (`veil`, `fault`), over a dark band on the canvas'
- * lower edge for a later load (`line`), the image left visible. The step's words, the bar under
+ * lower edge for a later load (`line`), the image left visible. The step's words — and, beside
+ * them under the veil, the share of the opening done in figures of one width —, the bar under
  * them and its count under the bar in figures of one width stand together, centred: a step that
  * counts nothing keeps the count's line, so the bar never jumps (a band's count stays over its
- * bar, at the canvas' edge, and drops away when empty); the bar fills to
- * its count, or slides where the step counts nothing; under `prefers-reduced-motion` it neither
+ * bar, at the canvas' edge, and drops away when empty); the veil's bar fills to the share of the
+ * opening, a band's to its count, or slides where its step counts nothing; under `prefers-reduced-motion` it neither
  * slides nor eases. The box inherits nothing of the page (its inline `all:initial`), so the group
  * states its own font and colour, and none of the page's pseudo-elements is drawn on it (an
  * `!important` of the shadow root outranks the page's). The line's words stand at the start of the
@@ -20,6 +21,10 @@ export const LOADING_STYLE = `
   text-shadow:0 1px 2px rgba(0,0,0,.6);overflow:hidden;text-align:center}
 :host([data-mode=veil]) .t3l-box,:host([data-mode=fault]) .t3l-box{background:rgba(12,14,18,.8)}
 :host([data-mode=line]) .t3l-box{justify-content:flex-end;align-items:stretch;padding:0;background:none}
+.t3l-head{display:flex;align-items:baseline;justify-content:center;gap:.6em;max-width:40em}
+:host([data-mode=line]) .t3l-head,:host([data-mode=fault]) .t3l-head{display:contents}
+.t3l-share{font-variant-numeric:tabular-nums;opacity:.8}
+.t3l-share:empty{display:none}
 .t3l-words,.t3l-count{margin:0;max-width:40em}
 :host::before,:host::after{content:none!important}
 :host([data-mode=line]) .t3l-words,:host([data-mode=line]) .t3l-count{align-self:flex-start;

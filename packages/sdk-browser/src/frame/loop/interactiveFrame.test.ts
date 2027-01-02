@@ -80,3 +80,13 @@ test('a lit program that fails to compile lets the unlit view by, never holds fo
   assert.equal(render(), true)
   assert.equal(lighting.usesContract, false, 'the failure is said and the unlit view drawn')
 })
+
+// Mutant: `besideAwaited` not read, red: the loop rests before the last image of a view beside.
+test('a held frame asks another only while a view beside is awaited', async () => {
+  const rt = settledRt()
+  rt.run.frameHeld = true
+  for (const awaited of [true, false]) {
+    rt.run.besideAwaited = awaited
+    assert.equal(await pendingWebgpuFrame(rt), awaited)
+  }
+})

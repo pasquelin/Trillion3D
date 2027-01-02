@@ -5,7 +5,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { checked, retriableError } from './checked.ts'
-import { outcome, platform, refusedProbes, server, violation } from './checked.fixture.ts'
+import { outcome, platform, refusedProbes, server, violation, isProbe } from './checked.fixture.ts'
 import { forgetPolicy, listenPolicy, refusedByPolicy } from './policyRefusals.ts'
 import { probeOutcome } from './probe.ts'
 
@@ -21,7 +21,7 @@ function policed(
   fixture.reachable.now = false // nothing reaches the CDN: neither a read nor a probe
   fixture.fetched.mock.mockImplementation(async (url: string, init: RequestInit = {}) => {
     const blocked = refused(String(url))
-    if (init.cache === 'no-store') fixture.probes.push(0)
+    if (isProbe(init)) fixture.probes.push(0)
     else fixture.sent.push(0)
     if (blocked === undefined) return new Response(new Uint8Array([1]))
     setTimeout(() => fire(violation(blocked, disposition)), 0)

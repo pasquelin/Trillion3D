@@ -60,6 +60,13 @@ export const FOG_VIEW_SLOT = {
   /** The alpha holdout (`../../frame/prepare/alphaHoldout.ts`) as this view has it: 1 in `x` where
    *  the height fog holds its light out (`SceneHeightFog.holdout`), else 0. */
   holdout: 20,
+  /** The loading mist (`../../frame/render/loadingMist.ts`), read by the fog pass's mist program
+   *  alone, bound while the world loads: the metres from the eye where it starts (`x`) and where it
+   *  is full (`y`), its opacity there (`z`); zero where none stands. */
+  mist: 21,
+  /** The mist's colour where no atmosphere is shown: the view's background, as the image's target
+   *  holds it (`rgb`). */
+  mistColour: 22,
 } as const
 
 /** How far above the base of a layer with a density the held observer's height may lie, metres, for
@@ -68,6 +75,6 @@ export const FOG_VIEW_SLOT = {
 export const FOG_OBSERVER_REACH = 655.36
 
 /** `vec4f` slots of the block. */
-export const FOG_VIEW_SLOTS = 21
+export const FOG_VIEW_SLOTS = 23
 /** Floats of the block. */
 export const FOG_VIEW_FLOATS = FOG_VIEW_SLOTS * 4

@@ -33,9 +33,10 @@ export interface CharacterReport {
  * (`sdk-core/src/collision/characterDrive.ts`) turns the page's last input into the
  * velocity of the step — the speed gathered under the movement model, the jump, the fall, sent as
  * the step's mean velocity so a jump reaches the same apex — and the module's virtual character moves
- * the capsule by it (`physics-jolt-wasm/src/character.cpp`). The state it hands back decides the
- * landings, a floor walked off and a ceiling met. The page's input reaches the next step: at most one
- * step late. A body standing still in a world at rest asks for no step at all.
+ * the capsule by it (`physics-jolt-wasm/drivers/jolt/character/character.cpp`). The state it hands
+ * back decides the landings, a floor walked off and a ceiling met. The page's input reaches the
+ * next step: at most one step late. A body standing still in a world at rest asks for no step at
+ * all.
  */
 export function createCharacterDriver(
   /** The height of the water's surface over `(x, z)` now, or null with no water. */

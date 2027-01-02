@@ -51,7 +51,12 @@ function takeFirst(free: Set<number>) {
 
 /** What the allocator keeps: the pool's layout, and the places taken and free. */
 interface Pool {
+  /** The catalogue's homes, held or not: what bounds a page's room (`room`). */
+  homes: PageHomes | undefined
+  /** The homes the pool lays its streaming pages at: `homes` while its bytes hold them. */
   held: PageHomes | undefined
+  /** The bytes the pool is laid out in. */
+  bytes: number
   widest: number
   units: PageUnitsOf | undefined
   rootUrls: ReadonlySet<string> | undefined
@@ -146,14 +151,14 @@ const freePage = (p: Pool, page: ResidentPage) => {
 }
 
 /** What the allocator tells without moving anything. */
-function placementQueries(p: Pool, homes: PageHomes | undefined) {
+function placementQueries(p: Pool) {
   return {
     /** The bytes `key`'s page may fill from its place: one past them would write over a neighbour
      *  or the next streaming page. The catalogue's own bytes of its streaming page bound it
      *  whenever it names them, the pool holding the catalogue or not; else the place's width. */
     room(key: string) {
       const { unit, offset } = unitOf(p, key)
-      return (homes?.homes.get(unit)?.bytes ?? slotWidth(p, unit, key)) - offset
+      return (p.homes?.homes.get(unit)?.bytes ?? slotWidth(p, unit, key)) - offset
     },
     /** The byte `key`'s streaming page starts at in the pool, none while it holds no place: where
      *  the clusters a page names vertices of are found (`../install/installer.ts`). */
@@ -204,6 +209,15 @@ function placementMoves(p: Pool) {
     /** `page` left without an arrival to take its place: its streaming page's slot or grain is free
      *  for the next one with its last page. */
     freed: (page: ResidentPage) => freePage(p, page),
+    /** The catalogue grown to `homes`, the pool's bytes as they stand: every home held keeping its
+     *  offset and width (`extendHomes`), each streaming page keeps its place, and the allocator
+     *  takes the new homes in place of a layout anew (`resize.ts`), its cost none of the pages
+     *  held. Whether it could: the pool holds the catalogue before and after; else nothing changes. */
+    grow(homes: PageHomes) {
+      if (!p.held || p.bytes < homes.bytes) return false
+      p.homes = p.held = homes
+      return true
+    },
   }
 }
 
@@ -251,7 +265,9 @@ export function createPlacement(o: {
     for (let at = 0; at < roots.slots; at++) freeRoots.add(at)
   }
   const p: Pool = {
+    homes,
     held,
+    bytes: o.bytes,
     widest,
     units,
     rootUrls,
@@ -264,7 +280,7 @@ export function createPlacement(o: {
     freeRoots,
   }
   return joined({
-    ...placementQueries(p, homes),
+    ...placementQueries(p),
     ...placementMoves(p),
     /** The root grains no streaming page holds: none while the pool holds the catalogue. */
     get rootFree() {

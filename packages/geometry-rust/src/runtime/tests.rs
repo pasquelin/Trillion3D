@@ -1,6 +1,10 @@
 use super::*;
 use crate::testing::{grid, sphere};
+mod golden;
+mod quick;
 mod reach;
+mod shared;
+mod thin;
 
 /// The cut of `positions` and `indices` deformed by `deformation`, its levels asked for or not, in
 /// an order of its own or not.
@@ -18,6 +22,7 @@ fn cut_of(
         deformation,
         ordered,
         levels,
+        quick: false,
     };
     cut(&drawn).expect("cut")
 }
@@ -125,8 +130,13 @@ fn a_cut_without_levels_keeps_no_roots_and_one_with_levels_keeps_them() {
     assert!(grid_cut(16, false, false).cover.is_none());
     let cut = grid_cut(16, true, false);
     let cover = cut.cover.expect("roots");
-    let roots = triangles(cut.pages.iter().filter(|p| p.cluster.is_root()));
-    assert_eq!(cover.indices.len() / 3, roots);
+    // The last cluster whole: its thinner versions stand past it (`thin.rs`).
+    let last = triangles(
+        cut.pages
+            .iter()
+            .filter(|p| p.cluster.lod_error == cover.lod_error),
+    );
+    assert_eq!(cover.indices.len() / 3, last);
     assert!(cover.lod_error > 0.0 && cover.sphere[3] > 0.0);
 }
 

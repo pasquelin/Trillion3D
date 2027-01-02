@@ -6,8 +6,7 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
 import { shownUnder } from '../../../scene/host/world/rooted.ts'
-import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
-import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { drawnFlags, noteDrawn, noteRuns, noteSent } from './drawnFrom.ts'
 import {
   drawnAs,
   dropInstanceMarks,
@@ -69,6 +68,28 @@ export function sendHeldMoves(state: PoseState, frame: PoseFrame) {
   state.heldMoves.length = 0
 }
 
+/** Where the rows of `mesh` at `seat`, and at each seat it moves to, begin, and how many placements it has: what its links name. */
+const rowsLinked = (state: PoseState, mesh: PageInstancedMesh, seat: Seat) => [
+  mesh.instanceMatrix.count,
+  ...[seat, ...state.movesOf(mesh as Object3D as Mesh)].flatMap(({ batch, row }) => [
+    batch.rows,
+    row,
+  ]),
+]
+
+/** Whether the links the session holds for `mesh` still name its rows: a seat taken or let go elsewhere moved none of them. */
+export function linkStands(
+  state: PoseState,
+  mesh: PageInstancedMesh,
+  seats: ReadonlyMap<Mesh, Seat>,
+) {
+  const linked = state.linkedRows.get(mesh),
+    seat = seats.get(mesh as Object3D as Mesh)
+  if (!linked || !seat || !mesh._alive) return false
+  const now = rowsLinked(state, mesh, seat)
+  return now.length === linked.length && now.every((at, k) => at === linked[k])
+}
+
 /** The links of placements `from` to `to`: each row at its placement's matrix, a view read during
  *  the call. */
 function instanceLinks(mesh: PageInstancedMesh, seat: Seat, from: number, to: number) {
@@ -119,6 +140,7 @@ function writeWhole(
   sendMeshMoves(state, frame, mesh, seat, followEverySlot(state.slots, mesh, shown))
   writeInstances(state, mesh, seat, shown, 0, last)
   writeMoves(state, key)
+  noteDrawn(state, mesh, shown)
   const { composer } = frame,
     world = mesh.matrixWorld.elements
   if (
@@ -129,10 +151,8 @@ function writeWhole(
     dropLink(state, mesh)
     return
   }
-  const switches = offsetSwitchesOf(mesh)
   state.composed.set(mesh, shown)
-  state.composedCasting.set(mesh, nodeCasting(mesh, switches))
-  state.composedDistance.set(mesh, switches.maxDrawDistance)
+  state.linkedRows.set(mesh, rowsLinked(state, mesh, seat))
 }
 
 /**
@@ -152,15 +172,11 @@ export function writeInstanced(
   if (!seat.batch.rows || seat.row < 0) return
   const shown = drawnAs(state, mesh as Object3D, chain)
   const { composer } = frame
-  const switches = offsetSwitchesOf(mesh)
-  const still =
-    composer &&
-    state.composed.get(mesh) === shown &&
-    state.composedCasting.get(mesh) === nodeCasting(mesh, switches) &&
-    state.composedDistance.get(mesh) === switches.maxDrawDistance
-  if (!still) return writeWhole(state, frame, mesh, seat, shown)
+  if (!composer || state.composed.get(mesh) !== shown || !drawnFlags(state, mesh, shown))
+    return writeWhole(state, frame, mesh, seat, shown)
   // Placements written meanwhile are written after every move (`writeInstanceRuns`).
   composer.link(mesh, mesh.matrixWorld.elements, NONE, false)
+  noteSent(state, mesh)
 }
 
 /** Marks placements `from` to `to` of `node`, an instanced mesh or a model's instances, written:
@@ -197,6 +213,7 @@ function writeCopies(state: PoseState, frame: PoseFrame, model: ModelInstances, 
     const from = pairs[2 * k]!
     modelRowsWritten(state, model, copies.draws, from, copies.write(from, pairs[2 * k + 1]!))
   }
+  noteRuns(state, model)
   dropInstanceMarks(state, model)
   if (links?.length) composer!.link(model, model.matrixWorld.elements, links, false)
 }
@@ -227,6 +244,7 @@ function writeRuns(
     writeMoves(state, key, from, to)
     appendLinks(state, links, mesh, seat, from, to)
   }
+  noteRuns(state, mesh)
   dropInstanceMarks(state, key)
   const { composer } = frame
   if (composer && state.composed.has(mesh) && links.length)

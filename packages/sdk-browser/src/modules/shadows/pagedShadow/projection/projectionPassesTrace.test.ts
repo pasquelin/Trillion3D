@@ -13,6 +13,9 @@ import {
   PAGED_SHADOW_TRACE_KINDS_SUN,
 } from '../../../../lighting/shadows/pagedShadow/trace/traceWgsl.ts'
 import { PAGED_SHADOW_PROJECTION_VIEW_WORD } from '../../../../lighting/shadows/pagedShadow/projection/projectionView.ts'
+import { pagedShadowProjectionStages } from './projectionPipelines.ts'
+import { pipelinesSettled } from '../../../../lighting/deferred/compileLedger.ts'
+import { commandArgs } from '../../../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import { sun } from './projectionScene.fixture.ts'
 import { projectionKit } from './projectionKit.fixture.ts'
 import { PAGED_SHADOW_UNFILTERED_RAYS } from '../../../../../../sdk-core/src/contracts/shadowMapOptions.ts'
@@ -144,4 +147,42 @@ test('a trace takes the view’s rays and steps for its kind of light, the filte
     /PAGED_SHADOW_TRACE_RAYS|PAGED_SHADOW_TRACE_STEPS/,
     'no constant of the shader',
   )
+})
+
+test('suns that trace no ray are projected by a pipeline without the march, both made with the set: a change of the count compiles nothing', async () => {
+  const kit = projectionKit()
+  const { device, res, project } = kit
+  await Promise.all(
+    pagedShadowProjectionStages(device, res.layout, 'rg32uint').map((stage) => stage.prepare()),
+  )
+  await pipelinesSettled(device)
+  const constantsOf = (shadowRayCountDirectional: number, light = sun) => {
+    const passes = kit.computePasses.length
+    const trace = {
+      ...{ shadowRayCountDirectional, shadowRayCountLocal: 0 },
+      ...{ shadowSamplesPerRayDirectional: 4, shadowSamplesPerRayLocal: 4 },
+    }
+    project([light], { trace })
+    const [set] = commandArgs(kit.computePasses[passes].commands, 'setPipeline')
+    return (set[0] as { constants?: object }).constants
+  }
+  const compiled = kit.computePipelines.length
+  const rayless = { PAGED_SHADOW_RAYLESS: 1, PAGED_SHADOW_FIRST_PERSON: 0 }
+  assert.deepEqual(constantsOf(0), rayless, 'no ray: no march')
+  assert.equal(constantsOf(4), undefined, 'rays: the march')
+  assert.deepEqual(constantsOf(0), rayless, 'none again')
+  assert.equal(kit.computePipelines.length, compiled, 'nothing compiled in play')
+  // A sun with a first-person clipmap keeps its second trace: the whole pipeline until its own is compiled, never the one without it.
+  const held = { ...sun, firstPersonMapId: 3 }
+  assert.equal(constantsOf(0, held), undefined, 'the whole pipeline meanwhile')
+  await pipelinesSettled(device)
+  assert.deepEqual(constantsOf(0, held), { PAGED_SHADOW_RAYLESS: 1 }, 'the clipmap merged in')
+  assert.deepEqual(constantsOf(0), rayless, 'compiled out once it is gone')
+  assert.match(SUNS, /override PAGED_SHADOW_FIRST_PERSON:bool=true;/)
+  assert.match(SUNS, /override PAGED_SHADOW_RAYLESS:bool=false;/)
+  assert.match(
+    SUNS,
+    /let rays=select\(rays,0u,PAGED_SHADOW_RAYLESS\);\n[^\n]*\n[^\n]*\n\s*if\(rays==0u\)\{/,
+  )
+  assert.doesNotMatch(LOCALS, /PAGED_SHADOW_RAYLESS/)
 })

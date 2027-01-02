@@ -142,7 +142,8 @@ sha2 = "0.10"
 
 # The dev profile, which `cargo test` inherits, keeps file and line tables only and no incremental
 # cache, so the build folder stays small: the incremental cache leaves the test run's time unchanged
-# and only grows the folder. Every script builds with `--release`.
+# and only grows the folder. No script builds with it: the shipped builds take `release`, the tests
+# `native-test`, `release` without its link-time optimisation (`scripts/native/native.ts`).
 [profile.dev]
 debug = "line-tables-only"
 incremental = false
@@ -159,7 +160,7 @@ codegen-units = 1
 # optimised as one unit (fat LTO), a panic ends the process at once — a scoped worker's panic
 # already ended it, now without the unwinding tables —, and the symbols stripped. None of them
 # changes an arithmetic operation: the cooked bytes stay the same. Its own profile, so that the
-# checkout's builds and the tests keep the quicker release one. Profile-guided optimisation is
+# checkout's builds keep the quicker release one. Profile-guided optimisation is
 # added by `scripts/native/compiler-dist.ts`, which trains this build on the reference scenes.
 [profile.dist]
 inherits = "release"

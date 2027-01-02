@@ -195,6 +195,10 @@ export interface ExplorerRuleApi {
   setLightDataPacking: FamilyWriter<'lightDataPacking'>
   /** Writes the ray tracing switch's setting `field` (`rayTracingOptions.ts`): whether the features that trace the scene's triangles do, or all march the distance fields — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
   setRayTracing: FamilyWriter<'rayTracing'>
+  /** Writes the loading display's setting `field` (`loadingOptions.ts`): how a world shows what is still loading — the veil
+   *  over its first image, the mist that draws back as the far content arrives and the dither a mesh arrives through — one
+   *  `null` gives it back to its default, one left out stays —; one a setting does not take is refused; read by the next image. */
+  setLoadingDisplay: FamilyWriter<'loadingDisplay'>
   /** Writes the path tracer's setting `field` (`pathTracingOptions.ts`), a render mode of the view: its samples and bounces, its
    *  tiles, adaptive sampling, lights, air, clouds and denoiser, and the views of its payload, and — in a session no world opened
    *  alone — whether the view is drawn by it (`pathTracing`): a session a world opened reads the world's word on the path tracing

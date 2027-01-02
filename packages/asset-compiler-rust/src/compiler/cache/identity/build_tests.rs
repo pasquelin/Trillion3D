@@ -33,7 +33,7 @@ fn the_build_hashes_its_path_dependencies_and_the_cpp_flags() {
         "../math/rust/Cargo.toml",
         "../../.cargo/config.toml",
         "../physics-jolt-wasm/cook/cook.cpp",
-        "../physics-jolt-wasm/src/layout.h",
+        "../physics-jolt-wasm/drivers/jolt/world/layout.h",
         "../physics-jolt-wasm/CMakeLists.txt",
     ] {
         assert!(inputs.contains(&input), "{input} is not hashed");

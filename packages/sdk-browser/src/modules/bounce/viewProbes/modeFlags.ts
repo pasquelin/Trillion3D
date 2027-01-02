@@ -9,6 +9,12 @@ export interface ViewProbeImage {
   /** The view's frame index, the image's stochastic phase (`stochasticPhase`): its ray directions' turn, its noise, which a fixed index
    *  may move for some of the passes (`createViewProbeParams`). It advances on every image drawn. */
   frame: number
+  /** The images the view has cast since its history began (`followHistory`), whatever its noise's clock does — frozen, begun again —: which
+   *  tiles take their turn, where a probe is traced once in a period. */
+  cast: number
+  /** The index the rays of a probe traced once in a period go through their directions and their noise by: `cast`, or zero where the
+   *  page freezes the images' sequences. */
+  sequence: number
   /** The last image's history is there to read (its view-projection is the one the reflection's radiance holds). */
   history: boolean
   /** The screen is traced (the depth and the last lit image are there). */
@@ -49,12 +55,18 @@ export interface ViewProbeImage {
   hitLight?: number
   /** The exposure the CPU knows for this view's image (`PreExposure.exposure`), which the hit shading's lights are strengthened under (1 when absent). */
   exposure?: number
+  /** The change of the pre-exposure since the last image (`exposureChange`), which the light the probes keep from it — their pixels' history, their
+   *  last filtered radiance — is multiplied by to be this image's: every light of their chain is kept pre-exposed (1 when absent). */
+  historyExposure?: number
   /** The view of the history's frames is drawn (`'view-probe-history-frames'`): every lit pixel's words are set aside and the lighting
    *  is given its counts in their place (`spHistoryFramesWord`), its history left as it is. */
   historyView?: boolean
   /** The young history's filtered words are held (`admitYoungWords`): the temporal pass sets young pixels aside for its filter; none while
    *  the budget refuses them, and the probes are then drawn without the young history's filter (the occlusion keeps its own count). */
   youngHistory?: boolean
+  /** The image is drawn at the jitter's first phase (the temporal pass's `sample` zero, the one a still view is held on), or at none (no
+   *  temporal pass): the uniform probes take their own pixels' surfaces (`spStayingPixel`). */
+  canonicalJitter?: boolean
 }
 
 /** The mode word's flags of an image at `settings`: each bit its meaning (`VIEW_PROBE_FLAGS`). */
@@ -87,6 +99,7 @@ export function viewProbeFlags(settings: ViewProbeSettings, image: ViewProbeImag
     flagIf(values.viewProbeDebugForceTracesMoving, F.forceMoving) |
     flagIf(!!image.historyView, F.historyView) |
     flagIf(!!image.youngHistory, F.youngHistory) |
+    flagIf(!!image.canonicalJitter, F.canonicalJitter) |
     flagIf(!!image.movers, F.movers)
   )
 }

@@ -61,19 +61,23 @@ test('a lobed surface the scene holds and no resident row wears has its lobed re
   const { device, lighting, labels, draw } = await lobelessLighting()
   const census = { lobed: true }
   // The lit programs the lighting is asked for, by key.
-  const asked: unknown[] = []
+  const asked: unknown[] = [],
+    awaited: unknown[] = []
   const deferred = new Proxy(lighting, {
     get: (target, key) =>
       key === 'awaited'
-        ? (direct: typeof FULL_CONTRACT) => (asked.push(direct), target.awaited(direct))
-        : Reflect.get(target, key),
+        ? (direct: typeof FULL_CONTRACT) => (awaited.push(direct), target.awaited(direct))
+        : key === 'landing'
+          ? (direct: typeof FULL_CONTRACT) => (asked.push(direct), target.landing(direct))
+          : Reflect.get(target, key),
   })
   askLobedPrograms(runtime({ deferred, census }), device)
-  assert.deepEqual(asked, [], 'not among the asks the first image waits for')
+  assert.deepEqual([...asked, ...awaited], [], 'not among the asks the first image waits for')
   startLobedProgram(runtime({ deferred, census }))
   assert.deepEqual(asked, [FULL_CONTRACT], 'started ahead (`startProgramsAhead`)')
+  assert.deepEqual(awaited, [], 'by no ask a frame may wait on')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
-  await lighting.settle()
+  await lighting.landing(FULL_CONTRACT)
   // Landed: the entry that finds it so is the last to ask it, the next ones ask nothing.
   startLobedProgram(runtime({ deferred, census }))
   const told = asked.length
@@ -82,6 +86,25 @@ test('a lobed surface the scene holds and no resident row wears has its lobed re
   // The move that streams the lobed row in finds it compiled: nothing held.
   askLobedPrograms(runtime({ deferred, clusters: clustersOf(true), census }), device)
   assert.equal(pipelinesCompiling(device), false, 'the row that wears it holds no frame')
+  assert.equal(draw({ lobeless: false }), true, 'and is lit with its lobes')
+  assert.deepEqual(labels(), ['DIRECT_LOBELESS', 'DIRECT'])
+  lighting.dispose()
+})
+
+test('prepare asks, held, the lobed resolve of a lobed surface the scene holds and no resident row wears yet: the first image a lobed row joins is lit with its lobes, held on nothing', async () => {
+  const { device, lighting, labels, draw } = await lobelessLighting()
+  const census = { lobed: true }
+  // Prepare's asks (`askFramePipelines(rt, true)`): the rows that stream in with the first images wear the lobe, and that image binds its code (#1677).
+  askLobedPrograms(runtime({ deferred: lighting, census }), device, true)
+  assert.equal(
+    pipelinesCompiling(device),
+    true,
+    "prepare waits for it, as for the first image's programs",
+  )
+  await pipelinesSettled(device, true)
+  // The first images: the lobed row joins one, which finds the lobed resolve made.
+  askLobedPrograms(runtime({ deferred: lighting, clusters: clustersOf(true), census }), device)
+  assert.equal(pipelinesCompiling(device), false, 'the image the lobed row joins is not held')
   assert.equal(draw({ lobeless: false }), true, 'and is lit with its lobes')
   assert.deepEqual(labels(), ['DIRECT_LOBELESS', 'DIRECT'])
   lighting.dispose()

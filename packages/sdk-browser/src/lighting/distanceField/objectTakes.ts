@@ -3,6 +3,7 @@ import { flagsOf } from './objectCasting.ts'
 import {
   noteRefined,
   takeModified,
+  takeRefined,
   takeUpload,
   type ObjectTable,
   type TrackedObject,
@@ -57,13 +58,16 @@ function fillSource(source: Source, entry: TrackedObject, drawScale: number, ins
   source.field = entry.field
   source.asset = entry.asset
   source.instance = entry.instance
-  source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark)
+  source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark, entry.emits)
   source.drawDistance = root.drawDistance
   source.drawScale = drawScale
   source.instanceDrawDistances = instances
   source.cullCentre = cullCentreOf(root)
   return source
 }
+
+/** Hands the copies whose mesh took a mip to `mark`. */
+export type RefinedCopies = (mark: (copy: TrackedObject) => void) => void
 
 /** What a frame takes of `table`: the records to write, the regions changed. */
 export function frameTakes(table: ObjectTable) {
@@ -74,6 +78,10 @@ export function frameTakes(table: ObjectTable) {
   // instance's culled it.
   let scaleWritten = 1,
     instancesWritten = true
+  // The share of a voxel their surfaces were told off by, none before the first record.
+  let shareWritten: number | undefined
+  const refined: RefinedCopies = (mark) => takeRefined(table, mark)
+  const allRefined: RefinedCopies = (mark) => takeRefined(table, mark, Infinity)
   return {
     /** The view distance's scale the draw distances are taken at from now on (`viewDistanceFactor`),
      *  and whether an instance's cull it (`cutDrawDistanceCulling`): another of either writes the
@@ -83,6 +91,14 @@ export function frameTakes(table: ObjectTable) {
       scaleWritten = scale
       instancesWritten = instances
       for (let at = 0; at < objects.length; at++) if (objects[at].drawDistance) table.upload.add(at)
+    },
+    /** The share of a voxel the records tell their surfaces off by from now on
+     *  (`meshFieldSurfaceBiasExpand`): another writes every record again. */
+    surfaceShare(share: number) {
+      if (share === shareWritten) return
+      if (shareWritten !== undefined)
+        for (let at = 0; at < objects.length; at++) table.upload.add(at)
+      shareWritten = share
     },
     /** The record indices to write, ascending; the list is emptied. */
     takeUpload: () => takeUpload(table),
@@ -96,7 +112,11 @@ export function frameTakes(table: ObjectTable) {
     },
     /** The regions changed since the last call, per cache. */
     takeModified: () => takeModified(table),
-    /** The regions of the placements whose mesh took a mip (`noteRefined`). */
+    /** The copies of the meshes that took a mip, a bounded part of them a frame (`takeRefined`) or, for a `barrier`, them all; none once all
+     *  were looked at. */
+    refined: (barrier = false) =>
+      table.refining.size ? (barrier ? allRefined : refined) : undefined,
+    /** The meshes that took a mip, their copies to look at (`noteRefined`). */
     noteRefined: (refined: ReadonlySet<number>) => noteRefined(table, refined),
     /** The source of object `index`'s records: the tracker's own, written over by the next call
      *  (`createObjectBuffers` reads each before it asks the next), so read and never kept. */

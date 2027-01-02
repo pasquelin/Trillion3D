@@ -2,6 +2,7 @@ import { unmetered, type ByteMeter } from './byteMeter.ts'
 import { checked, letGo } from './checked.ts'
 import { followSignal } from '../../../../sdk-core/src/runtime/followSignal.ts'
 import { waitShared, waited, type SharedRead } from '../../../../sdk-core/src/runtime/sharedRead.ts'
+import type { RangeStore } from './rangeStore.ts'
 
 /** How one range is read: the meter counting what arrives, and the signal that lets its asker go. */
 export type RangeAsk = {
@@ -54,11 +55,16 @@ const download = (file: Reading, response: Response, stop: AbortController) => {
   file.download = own
 }
 
+/** Whether `origin` is another than the page's: its answer may hide its `Age`. */
+const foreign = (origin: string) => !!globalThis.location && origin !== globalThis.location.origin
+
 /** One request of `[offset, offset + length)` of `file` at `url`, on a signal of its own that its
- *  asker's stops until the answer turns out whole: its range, or nothing once the whole file is
- *  on its way. `ranged` holds the origins known to answer ranges. */
+ *  asker's stops until the answer turns out whole: its range, kept in `store` where its server
+ *  marks it fresh, or nothing once the whole file is on its way. `ranged` holds the origins known
+ *  to answer ranges. */
 const request = async (
   ranged: Set<string>,
+  store: RangeStore | undefined,
   file: Reading,
   url: string,
   origin: string,
@@ -77,7 +83,15 @@ const request = async (
     const response = meter.read(await answer, url)
     // Its asker left while it was asked: what came is let go, never kept.
     if (stop.signal.aborted) throw (letGo(response), stop.signal.reason)
-    if (response.status === 206) return (ranged.add(origin), await response.arrayBuffer())
+    if (response.status === 206) {
+      ranged.add(origin)
+      const bytes = await response.arrayBuffer()
+      store?.keep(url, offset, length, bytes, {
+        headers: response.headers,
+        crossOrigin: foreign(origin),
+      })
+      return bytes
+    }
     if (!file.download) download(file, response, stop)
     else letGo(response) // a server that stopped answering ranges
   } finally {
@@ -108,6 +122,7 @@ const fromDownload = async (
 
 const readOf = async (
   ranged: Set<string>,
+  store: RangeStore | undefined,
   files: WholeFiles,
   file: Reading,
   url: string,
@@ -115,6 +130,12 @@ const readOf = async (
   length: number,
   asked: RangeAsk,
 ) => {
+  // No store, no wait: the request goes in the asker's own turn, as before the store came.
+  if (store) {
+    const kept = await store.read(url, offset, length)
+    asked.signal?.throwIfAborted()
+    if (kept) return (asked.meter?.held(url, kept.byteLength), kept)
+  }
   const origin = new URL(url).origin
   // Waiting on another range's answer, its own signal still lets it go at once.
   while (!ranged.has(origin) && file.asking)
@@ -127,7 +148,7 @@ const readOf = async (
     if (whole) return cut(whole, offset, length)
     const own = file.download
     if (own) return fromDownload(files, file, own, url, offset, length, asked)
-    const range = await request(ranged, file, url, origin, offset, length, asked)
+    const range = await request(ranged, store, file, url, origin, offset, length, asked)
     if (range) return range
   }
 }
@@ -138,12 +159,17 @@ const readOf = async (
  * and stopped once none does before it lands. Landed, it is cut for every range waiting on it and
  * is one entry of the page cache among the pages (`files`) when it fits the cache's room, evicted
  * by last use as they are, every range cut from it until then; a file past the room is let go at
- * once. Either way it is asked again by the next range once it left. Until an origin answered a
- * range, one request of a file is sent at a time and the ranges of that file asked meanwhile wait
- * on its answer: the whole file is downloaded once. A file is followed only while a read of it is under way: what it keeps once
- * read is the cache's, and the origins that answer ranges are a few words.
+ * once. Either way it is asked again by the next range once it left. A range `store` gives (the
+ * origin's `rangeStore.ts`, read at each range) is read from there, and one its server marks fresh
+ * is kept there. Until an origin answered a range, one request of a file is sent at a time and
+ * the ranges of that file asked meanwhile wait on its answer: the whole file is downloaded once. A
+ * file is followed only while a read of it is under way: what it keeps once read is the cache's,
+ * and the origins that answer ranges are a few words.
  */
-export function createRangedReads(files: WholeFiles) {
+export function createRangedReads(
+  files: WholeFiles,
+  store: () => RangeStore | undefined = () => undefined,
+) {
   /** The origins known to answer ranges: their ranges go at once, none waits on another's
    *  answer. */
   const ranged = new Set<string>()
@@ -155,7 +181,7 @@ export function createRangedReads(files: WholeFiles) {
     if (!file) reading.set(url, (file = { asking: undefined, download: undefined, reads: 0 }))
     file.reads++
     try {
-      return await readOf(ranged, files, file, url, offset, length, asked)
+      return await readOf(ranged, store(), files, file, url, offset, length, asked)
     } finally {
       if (--file.reads === 0) reading.delete(url)
     }

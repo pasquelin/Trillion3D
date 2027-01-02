@@ -39,14 +39,16 @@ import {
   translucentBounceFormatSetting,
   translucentBounceSettings,
   wanted,
+  wantedAhead,
 } from '../../../lighting/translucentBounce/settings.ts'
 import { cacheReadOf, type CacheRead } from './cache.ts'
+import { cellsHeld, cellsRead, volumeRests } from './rest.ts'
 import { viewProbeStoreHeld } from '../../../lighting/bounce/screen/storeOf.ts'
 
 /** Asks the volume's kernels of the device off the frame once the scene's surfaces could read it: the frames are drawn without it while they compile. */
 export function askTranslucentBounce(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const v = translucentBounceSettings(rt)
-  if (!wanted(rt, v)) return
+  if (!wantedAhead(rt, v)) return
   const format = translucentBounceConeFormat(device.features, translucentBounceFormatSetting(rt, v))
   const light = translucencyCacheLight(rt, device, v)
   translucentBounceKernels(device, format, light)
@@ -78,6 +80,7 @@ export function translucentBounceTraced(
     !v.translucentBounceHardwareRayTracing ||
     !v.translucentBounceTraceFromVolume ||
     !wanted(rt, v) ||
+    volumeRests(rt, v) ||
     cam.perspective !== 1
   )
     return false
@@ -153,6 +156,28 @@ function traceInputs(
   return true
 }
 
+/** The cells of `grid` as the surfaces read them and the mark covers them. */
+function publishCells({ published }: TranslucentBounceState, grid: TranslucentBounceGrid) {
+  const cells = published.grid
+  cells[0] = grid.x
+  cells[1] = grid.y
+  cells[2] = grid.z
+  cells[3] = 1
+}
+
+/** The state after an image the volume rests in (`volumeRests`): nothing published and no history, but its textures, its cells and the
+ *  pool they mark ready, so that the image it starts again in marks its probes and traces it whole. */
+function rest(
+  held: TranslucentBounceState,
+  grid: TranslucentBounceGrid,
+  marks: TranslucentBounceState['marks'],
+) {
+  held.published.volume = held.published.fogView = undefined
+  held.known = false
+  held.marks = marks
+  publishCells(held, grid)
+}
+
 /** The state after an image: the volume written is the history of the next, the surfaces read it, the history's view-projection is kept; the
  *  cells' probes are marked in the pool `marks` names, where the probe cache is read. */
 function publish(
@@ -166,11 +191,7 @@ function publish(
   const { published } = held
   published.volume = held.resources!.volumes[held.turn]
   published.fogView = held.resources!.fogVolume
-  const cells = published.grid
-  cells[0] = grid.x
-  cells[1] = grid.y
-  cells[2] = grid.z
-  cells[3] = 1
+  publishCells(held, grid)
   const law = published.z
   law[0] = grid.logZScale
   law[1] = grid.logZOffset
@@ -180,7 +201,9 @@ function publish(
   held.known = true
   held.previous.set(image.viewProjection)
   held.previousEye.set(image.eye)
-  held.frames = kept ? held.frames + 1 : 1
+  // Cells that came in begin their own history.
+  held.frames = kept && cellsHeld(held) ? held.frames + 1 : 1
+  held.past.set(held.window)
   held.horizon = v.translucentBounceTemporalReprojection
     ? historyImages(v.translucentBounceTemporalHistoryWeight)
     : 1
@@ -268,7 +291,7 @@ function settleHistory(
  * The translucency global illumination volume of this image, built after the view probes and the probe cache (`traceViewProbes`,
  * `flushProbeCache`) and before the blends read it: the grid fitted to the view, its cells' cones traced, filtered and integrated into
  * the harmonics (`encodeGiPasses`). An image that casts no view probe, a scene with no blended surface, a camera that is not a perspective
- * or a setting off makes nothing and publishes none: the surfaces read the sky light.
+ * or a setting off makes nothing and publishes none: the surfaces read the sky light. A volume at rest (`volumeRests`) encodes nothing.
  */
 export function encodeTranslucentBounce(
   rt: WebgpuPagesRuntime,
@@ -299,9 +322,11 @@ export function encodeTranslucentBounce(
   held.idle = 0
   const cached = probes !== undefined && !!translucencyCacheProbes(rt, v)?.cache.views
   const shared = v.translucentBounceShareProbeCacheWithOpaque
+  if (volumeRests(rt, v)) return rest(held, grid, marksOf(cached, shared))
   const triangles = trianglesStageOf(rt, device, held, v, coneFormat, light)
   const history = settleHistory(rt, held, grid, v, cam, cached, shared, !!triangles)
   const image = imageOf(rt, cam, history, triangles?.rays)
+  cellsRead(held.window, rt, v, grid)
   writeGiFrame(device, held, grid, v, image, READ)
   const pass = encoder.beginComputePass(PASS)
   encodeGiPasses(device, pass, held, kernels, grid, v, held.inputs, group, triangles)

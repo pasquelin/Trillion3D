@@ -27,6 +27,7 @@ import {
   bindingTable,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
 import { STILL_PAST_WGSL, spVectors } from '../../../lighting/bounce/screen/vectorsWgsl.ts'
+import { VIEW_PRE_EXPOSED_WGSL } from '../../../post/exposure/preWgsl.ts'
 
 /** The rays' bindings: the probes' records and pixels, the last image's probes and their filtered radiance, the probes'
  *  coefficients of the pixels' directions, the ray words written, the cascades and
@@ -67,11 +68,11 @@ const B = RAYS_BINDINGS.at
  * jitter, those on its plane, `exp2(scale · (distance / depth)²)` over `importanceHistoryMinWeight`), the share the last image does
  * not give — one minus a quarter of the probes that did — from the probe cache through the direction (`spCacheSample`, the cone
  * of the probe's rays one texel of its octahedron); where the cache covers no point of the probe or is not read, one. A direction's
- * luminance is that light's.
+ * luminance is that light's, both under this image's pre-exposure (`spHistoryExposure`, `preExposed`).
  */
 const SP_LIGHTING = wgslBlock(
   'SP_LIGHTING',
-  [ndcToPixel, luminance, STILL_PAST_WGSL],
+  [ndcToPixel, luminance, STILL_PAST_WGSL, VIEW_PRE_EXPOSED_WGSL],
   `const SP_HISTORY_MIN_WEIGHT_PROBE:f32=${VIEW_PROBE_CONSTANTS.importanceHistoryMinWeight};
 const SP_HISTORY_PLANE_SCALE:f32=${VIEW_PROBE_CONSTANTS.depthWeightScale};
 @group(0) @binding(${B.historyInfo}) var historyInfo:texture_2d<f32>;
@@ -97,7 +98,8 @@ fn spHistoryLighting(P:vec3f,N:vec3f,depth:f32,pixel:vec2u,t:vec2u)->vec4f{
    total+=1.0;
   }
  }
- if(total>0.0){out=vec4f(radiance/total,out.a);}
+ // The last image's light was kept under its pre-exposure: brought to this image's, as the probe cache's is.
+ if(total>0.0){out=vec4f(radiance*(spHistoryExposure()/total),out.a);}
  out.a=1.0-saturate(total/4.0);
  return out;
 }
@@ -111,7 +113,7 @@ fn spLightLuminance(probe:SpProbe,pixel:vec2u,direction:vec3f,t:vec2u)->f32{
   transparency=kept.a;
  }
  if(transparency>0.0){
-  if(spFlag(SP_FLAG_CACHE)&&spCacheCovers()){lighting+=transparency*spCacheSample(probe.P,direction,f32(SP_TRACE)).radiance;}
+  if(spFlag(SP_FLAG_CACHE)&&spCacheCovers()){lighting+=transparency*preExposed(spCacheSample(probe.P,direction,f32(SP_TRACE)).radiance);}
   else{lighting=vec3f(1.0);}
  }
  return luminance(lighting);
@@ -206,8 +208,11 @@ fn spRefine(lane:u32){
 }
 @compute @workgroup_size(SP_TRACE,SP_TRACE)
 fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) lane:u32){
- let index=spIndexOf(group.xy);
- let probe=spProbeOrDead(group.xy);
+ // A group a probe of the list of those on a lit surface (\`spListedAtlas\`), past its end none: the same for every lane of the group.
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
+ let index=spIndexOf(atlas);
+ let probe=spProbeOrDead(atlas);
  let live=probe.depth>0.0;
  let lit=spFlag(SP_FLAG_IMPORTANCE_LIGHTING);
  let t=vec2u(lane%SP_TRACE,lane/SP_TRACE);
@@ -221,7 +226,7 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  workgroupBarrier();
  if(recorded&&lane==0u){spCacheKeepFacing(under,probe.N);}
  workgroupBarrier();
- if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2u(group.x*2u+lane,group.y),spCacheRecordWords()[lane]);}
+ if(recorded&&lane<2u){textureStore(cacheRecordOut,vec2u(atlas.x*2u+lane,atlas.y),spCacheRecordWords()[lane]);}
  // The direction the texel's ray takes this image (\`spRayDirection\`).
  var ray=vec3f(0.0,0.0,1.0);
  if(live){ray=equalAreaDecode((vec2f(t)+blueNoiseVec2(spProbeTile(index,probePixels[index]),sp.mode.w))/f32(SP_TRACE));}
@@ -244,14 +249,16 @@ fn genRays(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_index) l
  let settled=rays[lane];
  // A direction no pixel asks that the merges left (they take the lowest by threes): no ray is cast, none counted (#1598).
  let none=select(0u,SP_RAY_NONE,spInfoPdf(settled)<0.0);
- textureStore(rayOut,vec2i(group.xy*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
+ textureStore(rayOut,vec2i(atlas*SP_TRACE+t),vec4u(spPackRay(spInfoCoord(settled),spInfoLevel(settled))|none,0u,0u,0u));
 }
 @group(0) @binding(${B.lobes}) var<storage,read_write> lobes:array<atomic<i32>>;
 @compute @workgroup_size(8,8)
 fn scatterLobes(@builtin(workgroup_id) group:vec3u,@builtin(local_invocation_id) local:vec3u){
- let probe=spProbeOrDead(group.xy);
+ if(!spListed(group.xy)){return;}
+ let atlas=spListedAtlas(group.xy);
+ let probe=spProbeOrDead(atlas);
  if(probe.depth<=0.0){return;}
- let index=spIndexOf(group.xy);
+ let index=spIndexOf(atlas);
  // The level the probe's rays read this image (\`spCacheDither\`): the lobes go to the probes they read.
  let cover=cacheCoverage(probe.P,spCacheDither(index));
  if(!cover.valid){return;}

@@ -4,7 +4,7 @@
 // and the pane it holds keeps the reflection the trace answers there. Each image after the sun casts shows the pane as the session
 // at rest after them does, its mean within four steps over the pane's pixels. Red where that stage was first asked by the image
 // that projects the sun's shadow and nothing stood in for it: swapped in, the front pass drawn in none of the images it compiles
-// over, the pane reflects the black environment alone in them (before 7967a38f47).
+// over, the pane reflects the black environment alone in them (before 0ba309221a).
 //
 //   node bench/dawn/proofs.ts tests/gpu/paged-shadow/sun-lit-front-pass.gpu.ts
 import test from 'node:test'

@@ -1,6 +1,9 @@
+import { GRAPH_SHADING_MODELS } from '../../../../../sdk-core/src/world/material/graph/outputs.ts'
 import { wgslBlock } from '../../../../../math/src/wgsl/decl.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
 import { mix, saturate } from '../../../../../math/src/scalar/reals.ts'
+import { wiresOutput } from '../../../../../sdk-core/src/world/material/graph/closures.ts'
+import type { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 import { showsInImprints, type ShadowAsker } from '../../../materials/surface/transparentShadow.ts'
 
 /** The words a placement's material takes in the scene trace's table (`sceneTraceResources.ts`): nineteen words, read by a hit through its placement. */
@@ -22,8 +25,15 @@ export const TRACED_MATERIAL_AT = {
 } as const
 
 /** The flags of a material: it is worn (a placement without a surface is opaque grey), it is translucent (blended or transmissive), it stands in the
- *  imprints (`carded`, a translucent surface the imprints draw, `showsInImprints`: a ray that reads the imprints where it stops may meet it, `stLeavesOut`). */
-export const TRACED_MATERIAL_FLAGS = { worn: 1, translucent: 2, carded: 4 } as const
+ *  imprints (`carded`, a translucent surface the imprints draw, `showsInImprints`: a ray that reads the imprints where it stops may meet it, `stLeavesOut`),
+ *  its base colour is its constant one (`plain`: no map, vertex colour nor graph makes it another), no light reaches it (`unlit`). */
+export const TRACED_MATERIAL_FLAGS = {
+  worn: 1,
+  translucent: 2,
+  carded: 4,
+  plain: 8,
+  unlit: 16,
+} as const
 
 /** The bits of a cutout's word: the surface is cut by its base map's alpha or its opacity (`masked`), reads a base map (`mapped`), reads it by the filter its slot takes (`sampled`), multiplies the alpha by the vertex colour's (`coloured`) and is cut by the `opacityMask` of its material graph (`graph`: the map word is then the rank of its record in the material table, and no base map is read). */
 export const TRACED_MASK_FLAGS = {
@@ -56,13 +66,22 @@ export interface TracedSurface extends Pick<ShadowAsker, 'water' | 'sky' | 'fami
   readonly transmission?: number
   readonly ior?: number
   readonly attenuationColor?: readonly number[]
+  readonly map?: unknown
+  readonly vertexColors?: boolean
+  readonly lit?: boolean
+  readonly shadingModel?: number
+  readonly graph?: MaterialGraph
 }
+
+/** Whether the base colour of `surface` is its constant one. */
+const isPlain = ({ map, vertexColors, graph }: TracedSurface) =>
+  !map && !vertexColors && !(graph && wiresOutput(graph, 'baseColor'))
 
 /** The dielectric reflectance at normal incidence (the specular colour of a non-metal). */
 const DIELECTRIC_F0 = 0.04
 
 /**
- * @internal THE MATERIAL WORDS OF A SURFACE, written into `out` at `at` (`TRACED_MATERIAL_WORDS` floats): the diffuse colour (the base colour less its metalness), the specular colour (the dielectric
+ * THE MATERIAL WORDS OF A SURFACE, written into `out` at `at` (`TRACED_MATERIAL_WORDS` floats): the diffuse colour (the base colour less its metalness), the specular colour (the dielectric
  * reflectance mixed to the base colour by the metalness), the roughness, the emitted light, the opacity (the coverage of a blended surface; one for an opaque one), and, for a transmissive one,
  * the index of refraction and the colour its medium lets through (its attenuation colour times its transmission) — a blended surface lets through what its coverage leaves. A surface the
  * material graph shades by texture is read at its constants: the hit shading reads the textures where it lights a hit.
@@ -100,14 +119,18 @@ export function writeTracedMaterial(
   new Uint32Array(out.buffer, out.byteOffset, out.length)[at + A.flags] =
     TRACED_MATERIAL_FLAGS.worn |
     (translucent ? TRACED_MATERIAL_FLAGS.translucent : 0) |
-    (showsInImprints(surface) ? TRACED_MATERIAL_FLAGS.carded : 0)
+    (showsInImprints(surface) ? TRACED_MATERIAL_FLAGS.carded : 0) |
+    (isPlain(surface) ? TRACED_MATERIAL_FLAGS.plain : 0) |
+    (surface.lit === false || surface.shadingModel === GRAPH_SHADING_MODELS.unlit
+      ? TRACED_MATERIAL_FLAGS.unlit
+      : 0)
   if (mask) {
     out[at + A.cut] = mask.cut
     new Uint32Array(out.buffer, out.byteOffset, out.length).set([mask.map, mask.flags], at + A.map)
   }
 }
 
-/** The material words of every root, in the order of the cut's roots, the cutout of each (`maskOf`) beside. */
+/** @internal The material words of every root, in the order of the cut's roots, the cutout of each (`maskOf`) beside. */
 export function tracedMaterialsOf<
   Root extends { readonly worn?: { readonly surface: TracedSurface } },
 >(

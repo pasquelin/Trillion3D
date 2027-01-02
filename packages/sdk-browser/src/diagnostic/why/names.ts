@@ -77,6 +77,7 @@ export const EVERY_IMAGE_TERMS = [
   'particles',
   'lightPatterns',
   'fogSunLightPattern',
+  'waterRipples',
   'lightProfiles',
   'ambientCubemap',
   'lightShapes',
@@ -91,6 +92,7 @@ export const EVERY_IMAGE_TERMS = [
   'skyCaptureOwed',
   'finishAnimated',
   'grassBlades',
+  'arrivalDither',
 ] as const
 /** One term of `EVERY_IMAGE_TERMS`. */
 export type EveryImageTerm = (typeof EVERY_IMAGE_TERMS)[number]
@@ -166,6 +168,7 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   particles: true,
   lightPatterns: false,
   fogSunLightPattern: false,
+  waterRipples: true,
   lightProfiles: false,
   ambientCubemap: false,
   lightShapes: true,
@@ -176,6 +179,7 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   decals: false,
   tyreMarks: true,
   grassBlades: true,
+  arrivalDither: true,
   clouds: false,
   skyCubemaps: false,
   skyCaptureOwed: false,

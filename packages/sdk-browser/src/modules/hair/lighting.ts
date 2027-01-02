@@ -1,9 +1,11 @@
+import { storageBufferCap } from '../../session/memory/pools.ts'
 import { readHairStrandsSetting } from '../../../../sdk-core/src/contracts/hairStrandsOptions.ts'
 import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { ensureSet, type HeldSet } from '../../gpu/core/heldTextures.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import type { HairVelocityInputs } from '../../post/taa/velocity.ts'
+import { laidOverWater } from '../../post/taa/frameState.ts'
 import type { ResourceAllocator } from '../../gpu/core/resourceAllocator.ts'
 import { wordViews } from '../../gpu/core/wordViews.ts'
 import { writeChanged } from '../../gpu/core/writeChanged.ts'
@@ -72,8 +74,9 @@ import { attachmentUsage } from '../../gpu/core/attachmentTexture.ts'
 
 /** The words of a voxel transmittance's light block (`TransmittanceLight`). */
 const LIGHT_BLOCK_WORDS = 12
-/** The ranks of lights the table of slots has room for, a multiple of this. */
-const RANK_STEP = 16
+/** The ranks of lights the table of slots has room for, a multiple of this: the masks bound after it start where a storage
+ *  binding may (256 bytes). */
+const RANK_STEP = 64
 /** The slots a batch of lights is made with, a multiple of this. */
 const SLOT_STEP = 4
 
@@ -87,7 +90,8 @@ const velocityInputs = frameRecord({ type: 'closest', coverageThreshold: 0, thre
 const PASS = `${HAIR_STRANDS_PASS_PREFIX}light transmittance`
 const PASS_DESCRIPTOR: GPUComputePassDescriptor = { label: PASS }
 
-/** The masks of one batch of lights, one after the other (`stride` words a light), the slot of each light by its rank, the
+/** The slot of each light by its rank (`ranks` words) and, after them, the masks of one batch of lights, one after the other
+ *  (`stride` words a light) — one buffer, the light's pass having none to spare (`HAIR_LIGHT_GROUP`) —, the
  *  parameters of each batch's pass, a block of each traced light, the image block of the composition and the grid the samples
  *  are lit on. */
 function allocateLighting(
@@ -101,8 +105,7 @@ function allocateLighting(
 ) {
   const attached = attachmentUsage()
   return {
-    masks: allocator.buffer('masks', stride * perBatch, 'storage'),
-    slotTable: allocator.buffer('slots', ranks, 'storage'),
+    masks: allocator.buffer('masks', ranks + stride * perBatch, 'storage'),
     params: Array.from({ length: batches }, (_, k) =>
       allocator.buffer(`parameters ${k}`, HAIR_LIGHT_PARAM_WORDS, 'uniform'),
     ),
@@ -363,7 +366,7 @@ function encodeBatchMasks(frame: BatchFrame, batch: number) {
   const pass = encoder.beginComputePass(PASS_DESCRIPTOR)
   for (let at = first; at < end; at++) {
     const { light, deepOffset } = traced[at]!
-    const maskOffset = (at - first) * stride * 4
+    const maskOffset = (set.ranks + (at - first) * stride) * 4
     if (deepOffset !== undefined) encodeDeepMask(frame, pass, at, deepOffset, maskOffset)
     else encodeVoxelMask(frame, pass, at, light, maskOffset)
   }
@@ -383,6 +386,7 @@ function writeLightParams(
   set.paramWords.u[5] = set.perBatch
   set.paramWords.u[6] = environment.ran ? 1 : environment.staticLit ? 2 : 0
   set.paramWords.u[7] = draws?.word ?? 0
+  set.paramWords.u[8] = set.ranks
   writeChanged(device, set.params[batch]!, set.paramWords.u, 0, HAIR_LIGHT_PARAM_WORDS)
 }
 
@@ -408,7 +412,6 @@ function encodeBatchLight(frame: BatchFrame, batch: number) {
       made: hairLightGroup(device, hairLightLayout(device), {
         nodes,
         masks: set.masks,
-        slots: set.slotTable,
         params: set.params[batch]!,
         lut: lutView,
         scene: scene,
@@ -426,11 +429,11 @@ function encodeBatchLight(frame: BatchFrame, batch: number) {
   )
 }
 
-/** The slot of each traced light by its rank: its place in the traced lights, the batch it is lit in and its place in the batch from it. */
+/** The slot of each traced light by its rank, ahead of the masks: its place in the traced lights, the batch it is lit in and its place in the batch from it. */
 function writeSlotTable(device: GPUDevice, set: HairLighting, traced: readonly Tracing[]) {
   set.table.fill(HAIR_LIGHT_NO_SLOT)
   for (let at = 0; at < traced.length; at++) set.table[traced[at]!.rank] = at
-  writeChanged(device, set.slotTable, set.table, 0, set.ranks)
+  writeChanged(device, set.masks, set.table, 0, set.ranks)
 }
 
 /** @internal The sizes of the light of `count` traced lights over `nodes`, written into `into` (the image's record by default) and
@@ -443,7 +446,8 @@ export function lightingSizesOf(
   into = imageSizes,
 ): LightingSizes | undefined {
   const stride = alignUp(nodes.capacity, HAIR_NODE_GROUP_SIZE)
-  const room = Math.floor(device.limits.maxStorageBufferBindingSize / (stride * 4))
+  const ranks = alignUp(Math.max(rt.lights.store.count, 1), RANK_STEP)
+  const room = Math.floor((storageBufferCap(device.limits) / 4 - ranks) / stride)
   if (room < 1) return undefined
   const lights = alignUp(Math.max(count, 1), SLOT_STEP)
   const perBatch = Math.min(lights, room)
@@ -451,7 +455,7 @@ export function lightingSizesOf(
   into.perBatch = perBatch
   into.lights = lights
   into.batches = ceilDiv(Math.max(count, 1), perBatch)
-  into.ranks = alignUp(Math.max(rt.lights.store.count, 1), RANK_STEP)
+  into.ranks = ranks
   into.side = hairLightSide(nodes.capacity)
   into.room = room
   into.count = count
@@ -568,8 +572,8 @@ function batchFrameOf(
 /** The volume and the table the sampled lighting reads the strands' samples by, written in place by each image
  *  (`encodeSampledDraws`). */
 type SampledHairArgs = Parameters<typeof encodeHairSamples>
-const sampledVolume = frameRecord({} as NonNullable<SampledHairArgs[6]>)
-const sampledTable = frameRecord({ components: 0 } as SampledHairArgs[7])
+const sampledVolume = frameRecord({} as NonNullable<SampledHairArgs[5]>)
+const sampledTable = frameRecord({ components: 0 } as SampledHairArgs[6])
 
 /** The lights of the strands' samples drawn by the sampled lighting, where its passes are compiled. */
 function encodeSampledDraws(
@@ -577,7 +581,7 @@ function encodeSampledDraws(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  { view, nodes, inputs, lutView }: BatchFrame,
+  { view, inputs, lutView }: BatchFrame,
   sampled: boolean,
   voxelized: boolean,
 ) {
@@ -593,8 +597,7 @@ function encodeSampledDraws(
     rt,
     device,
     encoder,
-    nodes,
-    view.viewBlock.buffer,
+    view,
     cam.eye,
     voxelized ? sampledVolume : undefined,
     sampledTable,
@@ -659,6 +662,58 @@ const PLACES: Record<string, HairCompositionPlace> = {
   afterTranslucentBeforeDepthOfField: 'afterTranslucent',
 }
 
+/** The strands' velocity, where the image measures one: the camera's alone at the depth of the samples the setting takes it from. The forward
+ *  raster keeps no list of samples a pixel for it to take its pick from: the strands keep the surfaces' velocity there. */
+function writeStrandsVelocity(
+  rt: WebgpuPagesRuntime,
+  encoder: GPUCommandEncoder,
+  { nodes, targets }: NonNullable<NonNullable<WebgpuPagesRuntime['gpu']['hair']>['record']>,
+) {
+  const { velocity } = rt.gpu
+  if (!velocity?.measured) return
+  const steps = velocityRun.begin(encoder)
+  const strands = velocityInputs
+  strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
+  strands.coverageThreshold = readHairStrandsSetting(
+    rt,
+    'hairVisibilityWriteVelocityCoverageThreshold',
+  )
+  strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
+  strands.depth = targets.hairOnlyDepthView
+  strands.coverageMap = targets.coverageView
+  strands.nodeIndex = targets.nodeIndexView
+  strands.nodes = nodes.nodeData
+  velocity.encodeHair(steps, strands)
+  steps.end()
+}
+
+/** What the composition reads of the strands (`LightingExtra.sources`), made again where a view it names moved. */
+function followSources(
+  set: Pick<LightingExtra, 'sources'> & { readonly image: GPUBuffer },
+  targets: {
+    readonly nodeIndexView: GPUTextureView
+    readonly coverageView: GPUTextureView
+    readonly hairOnlyDepthView: GPUTextureView
+  },
+  light: GPUTextureView,
+) {
+  const { sources } = set
+  if (
+    sources?.nodeIndexView === targets.nodeIndexView &&
+    sources.coverageView === targets.coverageView &&
+    sources.nearestDepth === targets.hairOnlyDepthView &&
+    sources.light === light
+  )
+    return sources
+  return (set.sources = {
+    image: set.image,
+    nodeIndexView: targets.nodeIndexView,
+    coverageView: targets.coverageView,
+    nearestDepth: targets.hairOnlyDepthView,
+    light,
+  })
+}
+
 /**
  * Lays the lit strands on `gpu.hdrView` where the setting `hairStrandsComposition` puts them, when `at` is that place, the fog
  * along the way to the strands taken in (the fog pass's own code) and the strands' velocity written where the temporal
@@ -681,25 +736,7 @@ export function composeHairStrands(
   const pipeline = fog && hairComposePipeline(device, fog.layout, fog.fogSphere, forward).get()
   if (!fog || !pipeline) return
   const { nodes, targets } = record
-  // The strands' velocity: the camera's alone at the depth of the samples the setting takes it from.
-  // The forward raster keeps no list of samples a pixel for the velocity to take its pick from: the strands keep the surfaces' velocity.
-  const velocity = gpu.velocity?.measured && !forward ? gpu.velocity : undefined
-  if (velocity) {
-    const steps = velocityRun.begin(encoder)
-    const strands = velocityInputs
-    strands.type = readHairStrandsSetting(rt, 'hairVelocityType')
-    strands.coverageThreshold = readHairStrandsSetting(
-      rt,
-      'hairVisibilityWriteVelocityCoverageThreshold',
-    )
-    strands.threshold = readHairStrandsSetting(rt, 'hairVelocityThreshold')
-    strands.depth = targets.hairOnlyDepthView
-    strands.coverageMap = targets.coverageView
-    strands.nodeIndex = targets.nodeIndexView
-    strands.nodes = nodes.nodeData
-    velocity.encodeHair(steps, strands)
-    steps.end()
-  }
+  if (!forward) writeStrandsVelocity(rt, encoder, record)
   const size = view.inputs.size
   set.imageWords.u[0] = size[0]
   set.imageWords.u[1] = size[1]
@@ -710,19 +747,7 @@ export function composeHairStrands(
   // Lit only once the light is there: a forward raster still compiling leaves the strands to the next call.
   if (!light) return
   set.lit = false
-  if (
-    set.sources?.nodeIndexView !== targets.nodeIndexView ||
-    set.sources.coverageView !== targets.coverageView ||
-    set.sources.nearestDepth !== targets.hairOnlyDepthView ||
-    set.sources.light !== light
-  )
-    set.sources = {
-      image: set.image,
-      nodeIndexView: targets.nodeIndexView,
-      coverageView: targets.coverageView,
-      nearestDepth: targets.hairOnlyDepthView,
-      light,
-    }
+  const sources = followSources(set, targets, light)
   encodeHairComposition(
     device,
     encoder,
@@ -731,10 +756,11 @@ export function composeHairStrands(
     set.composeBinds,
     record.buffers.tiles,
     nodes,
-    set.sources,
+    sources,
     gpu.hdrView,
     size,
   )
+  laidOverWater(rt)
   // The strands written into the surfaces, for the passes that read them next.
   encodeHairGbufferOverride(
     device,

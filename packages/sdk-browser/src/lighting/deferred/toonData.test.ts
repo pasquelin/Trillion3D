@@ -20,25 +20,42 @@ test('the toon data is a program of its own, no cut: its label says it and its c
   assert.doesNotMatch(variantLabel(FULL_CONTRACT), /TOON_DATA/)
 })
 
-test('the passes of the lights of a class that holds the models write the toon data beside the light', () => {
-  for (const [name, code, entry] of [
-    ['the sun’s', text(sunPassWgsl(WITH, TILE_CLASS.single)), 'sunMain'],
-    ['the local lights’', text(localPassWgsl(WITH, TILE_CLASS.single)), 'localMain'],
-    ['a light’s own', text(localPassWgsl(WITH, TILE_CLASS.single, { loop: 'one' })), 'localMain'],
-    ['the per-light draw’s', text(perLightPassWgsl(WITH, TILE_CLASS.single)), 'perLightMain'],
-  ] as const) {
+test('the light passes that hold the toon data write it beside the light, and the pass after the lights reads it and applies the ramp once', () => {
+  // the passes of the lights of a class that holds the models write the toon data beside the light
+  {
+    for (const [name, code, entry] of [
+      ['the sun’s', text(sunPassWgsl(WITH, TILE_CLASS.single)), 'sunMain'],
+      ['the local lights’', text(localPassWgsl(WITH, TILE_CLASS.single)), 'localMain'],
+      ['a light’s own', text(localPassWgsl(WITH, TILE_CLASS.single, { loop: 'one' })), 'localMain'],
+      ['the per-light draw’s', text(perLightPassWgsl(WITH, TILE_CLASS.single)), 'perLightMain'],
+    ] as const) {
+      assert.match(
+        code,
+        /struct LitOut\{@location\(0\) light:vec4f,@location\(1\) toon0:vec4f,@location\(2\) toon1:vec2f,\}/,
+        name,
+      )
+      assert.match(
+        code,
+        new RegExp(`fn ${entry}\\(@builtin\\(position\\) pixel:vec4f\\)->LitOut\\{`),
+        name,
+      )
+      assert.match(code, /return litOut\(lightOut\(/, name)
+      assert.match(code, /toonUnified=\(modelBits&/, name)
+    }
+  }
+  // the pass after the lights reads the toon data in the second group and applies the ramp once
+  {
+    const code = text(localPassWgsl(WITH, TILE_CLASS.single))
+    assert.match(code, /@group\(1\) @binding\(0\) var toonData0:texture_2d<f32>;/)
+    assert.match(code, /@group\(1\) @binding\(1\) var toonData1:texture_2d<f32>;/)
+    assert.match(code, /fn toonMain\(@builtin\(position\) pixel:vec4f\)->@location\(0\) vec4f\{/)
     assert.match(
       code,
-      /struct LitOut\{@location\(0\) light:vec4f,@location\(1\) toon0:vec4f,@location\(2\) toon1:vec2f,\}/,
-      name,
+      /toonApplyDiffuse\(textureLoad\(toonData0,coord,0\)\.rgb,textureLoad\(toonData1,coord,0\)\.rg\)/,
     )
-    assert.match(
-      code,
-      new RegExp(`fn ${entry}\\(@builtin\\(position\\) pixel:vec4f\\)->LitOut\\{`),
-      name,
-    )
-    assert.match(code, /return litOut\(lightOut\(/, name)
-    assert.match(code, /toonUnified=\(modelBits&/, name)
+    // No light is walked again by it.
+    assert.doesNotMatch(code, /toonDiffuseOnly/)
+    assert.doesNotMatch(code.split('fn toonMain')[1].split('@fragment')[0], /sliceLighting/)
   }
 })
 
@@ -47,20 +64,6 @@ test('the plain class, and the program without the toon data, write the light al
   const plain = text(localPassWgsl(FULL_CONTRACT, TILE_CLASS.single))
   assert.doesNotMatch(plain, /LitOut|toonUnified=\(modelBits|toonMain|toonData0/)
   assert.match(plain, /fn localMain\(@builtin\(position\) pixel:vec4f\)->@location\(0\) vec4f\{/)
-})
-
-test('the pass after the lights reads the toon data in the second group and applies the ramp once', () => {
-  const code = text(localPassWgsl(WITH, TILE_CLASS.single))
-  assert.match(code, /@group\(1\) @binding\(0\) var toonData0:texture_2d<f32>;/)
-  assert.match(code, /@group\(1\) @binding\(1\) var toonData1:texture_2d<f32>;/)
-  assert.match(code, /fn toonMain\(@builtin\(position\) pixel:vec4f\)->@location\(0\) vec4f\{/)
-  assert.match(
-    code,
-    /toonApplyDiffuse\(textureLoad\(toonData0,coord,0\)\.rgb,textureLoad\(toonData1,coord,0\)\.rg\)/,
-  )
-  // No light is walked again by it.
-  assert.doesNotMatch(code, /toonDiffuseOnly/)
-  assert.doesNotMatch(code.split('fn toonMain')[1].split('@fragment')[0], /sliceLighting/)
 })
 
 test('the pipelines of a program that writes the toon data name its targets, written by the classes that hold toon pixels only', () => {

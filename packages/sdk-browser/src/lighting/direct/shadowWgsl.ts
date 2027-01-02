@@ -19,6 +19,7 @@ import {
 import { SHADOW_SLICE_WGSL } from './shadowSlice.ts'
 import { pagedShadowSampleMapLocalWgsl } from '../shadows/pagedShadow/sampleMapWgsl.ts'
 import { beerShadowReadWgsl } from '../../modules/volumes/engine.ts'
+import { causticsReadWgsl, type CausticReadBindings } from '../../modules/water/engine.ts'
 import { SHADOW_RULES } from '../../../../sdk-core/src/contracts/shadowOptions.ts'
 import {
   PAGED_SHADOW_TRACE_KINDS_BOTH,
@@ -90,6 +91,28 @@ const blendReadWgsl = (sun: string, local: string, localAny: boolean, localShado
   return `\n let channel=shadowSliceRecord(slice);${directional}${gate}\n if(shadowSkipSun&&pagedShadowView.lights[channel].kind==LIGHT_KIND_DIRECTIONAL){return 1.0;}${read}`
 }
 
+/**
+ * How a fragment of a program that reads its shadows as `read` reads each kind of light, as WGSL expressions over the surface's marks
+ * `bits`: whether the suns' shadow (`sun`) and the local lights' (`local`) is the trace, whether a local light's reaches it at all
+ * (`reachesLocal`). Always where the project's switch says, where the surface's mark does, else never: one sample. The one rule of the read
+ * (`blendShadowWgsl`) and of the marks of the pages it reads (`../../modules/shadows/pagedShadow/layerMarks/layerMarksWgsl.ts`).
+ */
+export function translucentReadsOf(
+  { quality, localShadows, classic, materials: asked }: TranslucentShadow,
+  bits = 'translucentShadowBits',
+) {
+  const materials = asked ?? NO_TRANSLUCENT_MATERIAL_SHADOW,
+    always = classic || quality > 0
+  const where = (on: boolean, asks: boolean, mark: number) =>
+    on ? 'true' : asks ? `(${bits}&${mark}u)!=0u` : 'false'
+  const { directionalTrace, localTrace, local } = TRANSLUCENT_SHADOW_MARK
+  return {
+    sun: where(always, materials.directionalTrace, directionalTrace),
+    local: where(always, materials.localTrace, localTrace),
+    reachesLocal: where(localShadows, materials.local, local),
+  }
+}
+
 /** The shadow read of a blend pass: one sample or the trace of its fragment. */
 const blendShadowWgsl = (options: BlendShadowOptions) => {
   const {
@@ -98,6 +121,7 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
     quality = TRANSLUCENT_SHADOW_DEFAULT.quality,
     localShadows = TRANSLUCENT_SHADOW_DEFAULT.localShadows,
     classic = false,
+    kept = false,
     materials = NO_TRANSLUCENT_MATERIAL_SHADOW,
   } = options
   // The classic filter reads no edge bound.
@@ -110,18 +134,13 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
   const kinds =
     (options.kinds ?? PAGED_SHADOW_TRACE_KINDS_BOTH) &
     (localAny ? PAGED_SHADOW_TRACE_KINDS_BOTH : PAGED_SHADOW_TRACE_KINDS_SUN)
-  // Whether each kind of light is read by the trace, as an expression of the fragment: always
-  // where the project's switch says, where the surface's mark does, else never (one sample).
-  const traceOf = (asks: boolean, mark: number) =>
-    classic || quality > 0 ? 'true' : asks ? `(translucentShadowBits&${mark}u)!=0u` : 'false'
-  const sun = traceOf(materials.directionalTrace, TRANSLUCENT_SHADOW_MARK.directionalTrace)
-  const local = traceOf(materials.localTrace, TRANSLUCENT_SHADOW_MARK.localTrace)
+  const { sun, local } = translucentReadsOf({ quality, localShadows, classic, materials })
   const reads = localAny ? [sun, local] : [sun]
-  const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`})`
+  const label = `directShadowWgsl(${pagedShadowBindingsLabel(pagedShadow)}, ${pagedShadowTraceBindingsLabel(trace)}, ${kinds}, ${quality > 0}, ${localShadows}${classic ? ', classic' : ''}${materialsLabel(materials)}${edges === undefined ? '' : `, edges ${edges}`}${kept ? ', kept' : ''})`
   if (!kinds) {
     return wgslBlock(
       label,
-      [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked)],
+      [PAGED_SHADOW_NO_PIXEL_WGSL, shadowFactorWgsl('\n return 1.0;', asked, kept)],
       '',
     )
   }
@@ -138,7 +157,7 @@ const blendShadowWgsl = (options: BlendShadowOptions) => {
       ...(samples
         ? [pagedShadowFragmentSampleWgsl(pagedShadow.pool, trace.view, kinds, 0, !traces)]
         : []),
-      shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked),
+      shadowFactorWgsl(blendReadWgsl(sun, local, localAny, localShadows), asked, kept),
     ],
     '',
   )
@@ -167,9 +186,19 @@ fn pagedShadowMaskAt(coord:vec2i){pagedShadowMaskPixel=coord;}`,
   )
 
 /** The shadow read of an opaque lit pass: the trace the projection stored in the frame's masks. */
-const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOptions) =>
-  wgslBlock(
-    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${pagedShadowBindingsLabel(fallback.pagedShadow)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`})`,
+const maskShadowWgsl = ({
+  sun,
+  local,
+  fallback,
+  volumeShadow,
+  waterCaustics,
+}: MaskShadowOptions) => {
+  // A sun in shadow reads no caustics.
+  const sunShare = waterCaustics
+    ? 'causticSunFactor(shadowSliceRecord(slice),P)'
+    : 'pagedShadowSunFactor(shadowSliceRecord(slice))'
+  return wgslBlock(
+    `directShadowWgsl(${sun}, ${local ?? null}${fallback ? `, ${fallback.lightGrid} ${pagedShadowBindingsLabel(fallback.pagedShadow)} ${fallback.view}` : ''}${volumeShadow === undefined ? '' : ` volume ${volumeShadow}`}${waterCaustics ? ` caustics ${waterCaustics.map}` : ''})`,
     [
       pagedShadowMaskWgsl(sun, local, fallback?.lightGrid),
       SHADOW_SLICE_WGSL,
@@ -181,27 +210,47 @@ const maskShadowWgsl = ({ sun, local, fallback, volumeShadow }: MaskShadowOption
           ]
         : []),
       ...(volumeShadow === undefined ? [] : [beerShadowReadWgsl(volumeShadow)]),
+      ...(waterCaustics ? [causticsReadWgsl(waterCaustics)] : []),
       shadowFactorWgsl(
         volumeShadow === undefined
           ? `
- if(shadowSliceIsSun(slice)){return pagedShadowSunFactor(shadowSliceRecord(slice));}${
+ if(shadowSliceIsSun(slice)){return ${sunShare};}${
    local === undefined ? '\n return 1.0;' : '\n return pagedShadowLocalFactor(slice,P);'
  }`
           : // The share of the light times the transmittance of the volumes toward it.
             `
  var share=1.0;
- if(shadowSliceIsSun(slice)){share=pagedShadowSunFactor(shadowSliceRecord(slice));}${
+ if(shadowSliceIsSun(slice)){share=${sunShare};}${
    local === undefined ? '' : '\n else{share=pagedShadowLocalFactor(slice,P);}'
  }
  return share*beerShadowMask(light,P);`,
       ),
     ],
-    '',
+    waterCaustics
+      ? `fn causticSunFactor(layer:u32,P:vec3f)->f32{
+ let share=pagedShadowSunFactor(layer);
+ if(share<=0.0){return 0.0;}
+ return share*causticSunShare(layer,P);
+}`
+      : '',
   )
+}
+
+/** The \`shadowFactor\` of a program that uses one light's share twice (the water: its surface, then its volume): the read of the light whose
+ *  slice is \`shadowKeptSlice\` is kept in \`shadowKept\`, below zero while none was. */
+const KEPT_SHADOW_TEXT = `
+var<private> shadowKeptSlice:i32=-2;
+var<private> shadowKept:f32=-1.0;
+fn shadowFactor(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
+ let share=shadowFactorRead(slice,light,P,N,facing);
+ if(facing&&slice==shadowKeptSlice){shadowKept=share;}
+ return share;
+}`
 
 /** \`shadowFactor\` reading a shadowed light's share through \`read\`; with \`marks\`, the fragment's
- *  surface's marks (\`translucentShadowBits\`) its stage sets from its flags. */
-const shadowFactorWgsl = (read: string, marks = false) =>
+ *  surface's marks (\`translucentShadowBits\`) its stage sets from its flags; with \`kept\`,
+ *  \`KEPT_SHADOW_TEXT\`. */
+const shadowFactorWgsl = (read: string, marks = false, kept = false) =>
   // One name for every variant: a program holds one `shadowFactor`, and two variants listed together are refused by the assembler
   // as a name declared twice with different texts, not written twice into the module.
   wgslBlock(
@@ -216,8 +265,8 @@ var<private> shadowSkipSun:bool=false;${
  *  (\`TRANSLUCENT_SHADOW_MARK\`), set by its stage from its item's flags. */
 var<private> translucentShadowBits:u32=0u;`
         : ''
-    }
-fn shadowFactor(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
+    }${kept ? KEPT_SHADOW_TEXT : ''}
+fn ${kept ? 'shadowFactorRead' : 'shadowFactor'}(slice:i32,light:DirectLight,P:vec3f,N:vec3f,facing:bool)->f32{
  if(slice<0){return 1.0;}
  if(!facing){return 0.0;}${read}
 }`,
@@ -234,6 +283,8 @@ export type TranslucentShadow = {
   localShadows: boolean
   /** The shadows are classic shadow maps (`shadowVirtualEnable` off): every light is read by the classic filter, whatever `quality` says. */
   classic?: boolean
+  /** The program uses one light's share twice and keeps it: the water's. */
+  kept?: boolean
   /** What the surfaces of the scene ask past the switches: the code the program holds. */
   materials?: TranslucentMaterialShadow
   /** The binding of the pool's edge bounds, where the programs' layout holds them (`grantsShadowEdges`,
@@ -285,7 +336,7 @@ export const TRANSLUCENT_SHADOW_DEFAULT: TranslucentShadow = {
 /** The switches as a block name reads them, empty where a program names none (the defaults). */
 export const translucentShadowLabel = (read?: TranslucentShadow) =>
   read
-    ? `, ${read.classic ? 'classic' : read.quality > 0 ? 'traced' : 'sampled'}${read.localShadows ? ', local' : ''}${read.materials ? materialsLabel(read.materials) : ''}${read.edges === undefined ? '' : `, edges ${read.edges}`}`
+    ? `${read.kept ? ', kept' : ''}, ${read.classic ? 'classic' : read.quality > 0 ? 'traced' : 'sampled'}${read.localShadows ? ', local' : ''}${read.materials ? materialsLabel(read.materials) : ''}${read.edges === undefined ? '' : `, edges ${read.edges}`}`
     : ''
 
 /** What a shadow read takes (`directShadowWgsl`): the pass kind — a mask read at the binding of the
@@ -313,6 +364,8 @@ type BlendShadowOptions = {
   localShadows?: boolean
   /** The shadows are classic shadow maps: one read, the classic filter's, for every light (`TranslucentShadow.classic`). */
   classic?: boolean
+  /** One light's share is kept for its stage to use again (`TranslucentShadow.kept`). */
+  kept?: boolean
   /** What some surface asks of its own: none unless given. */
   materials?: TranslucentMaterialShadow
   /** The binding of the pool's edge bounds the trace answers a window from (`TranslucentShadow.edges`): none unless given. */
@@ -327,6 +380,8 @@ type MaskShadowOptions = {
   local?: number
   /** Where the shadows the density volumes cast are bound (`beerShadowReadWgsl`); left out, none is read. */
   volumeShadow?: number
+  /** Where the caustics of the water are bound (`causticsReadWgsl`); left out, none is read. */
+  waterCaustics?: CausticReadBindings
   /** Where the shadowed lights' grid and the maps a light past the mask's lanes is read from are bound
    *  (`local` needs them). */
   fallback?: PagedShadowMaskReadBindings

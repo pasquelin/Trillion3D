@@ -29,20 +29,21 @@ import type { PagedShadowLayout } from '../../../../lighting/shadows/pagedShadow
  * (`LitProgram.perLight`) of the program the image will bind (`pickKeyOf`), each swapped in (`compiledOrSwapped`): asked before the session's first image, which
  * waits for them — known ahead, made ahead —, started after it, no frame held, the view drawn again once they land. Meanwhile the image lights every local light by
  * the batched loop (`drawLights`): a lamp added in motion, or a lit program the lights' key changed to, never leaves a frame without an image. Nothing asked once
- * they are compiled.
+ * they are compiled. The lit pipelines are keyed by the options and the lights the scene declares, never by the maps' set the first lit frame makes
+ * (`heldPagedShadow`): prepare asks them, and the first images find them made (#1677). The projection's pipeline is the set's (`res.layout`): asked
+ * once the set is made.
  */
 export function askPerLightLights(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  const res = rt.lights.pagedShadow?.res
   if (
-    !res ||
     !wantsContractLighting(rt) ||
     !shadowsOn(rt) ||
     !rt.lights.store.shadowedLocals ||
     shadowsBatched(rt)
   )
     return
-  const packed = shadowsOnePass(rt)
-  if (!packed) {
+  const packed = shadowsOnePass(rt),
+    res = rt.lights.pagedShadow?.res
+  if (!packed && res) {
     const { projection } = perLightPipelinesOf(pipelinesFor(device, res.layout))
     compiledOrSwapped(device, projection, rt.run.gate, CAUSE.litProgram)
   }

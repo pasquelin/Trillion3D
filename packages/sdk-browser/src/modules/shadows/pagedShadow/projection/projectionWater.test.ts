@@ -21,21 +21,24 @@ test('a pixel is a tile’s of the list of the tiles that hold water, valid wher
   assert.ok(water.includes('var<uniform> pagedShadowWaterCount:vec4u;'), 'the count a uniform')
 })
 
-test('the water reads no surface flags, thin transmission or coat', () => {
-  for (const name of [
-    'pagedShadowFlags',
-    'pagedShadowSurfaceOf',
-    'pagedShadowLobes',
-    'subsurfaceColor',
-  ])
-    assert.ok(!water.includes(name), `${name} stays out of the water's program`)
-})
-
-test('the receiver is moved along its normal like an opaque surface, and back faces are culled', () => {
-  assert.ok(water.includes('let receiver=pagedShadowReceiverOf(pixel,pixel.info.valid);'))
-  assert.ok(water.includes('pagedShadowFacesAwayFromSun'), 'the region test of the surfaces')
-})
-
-test('the program writes a layer of the suns’ mask a sun', () => {
-  assert.ok(water.includes('textureStore(pagedShadowSunMask,pixel.pos,k,'))
+test('the water’s program reads no surface flags, thin transmission or coat, moves the receiver like an opaque surface and writes a sun’s layer of the suns’ mask', () => {
+  // the water reads no surface flags, thin transmission or coat
+  {
+    for (const name of [
+      'pagedShadowFlags',
+      'pagedShadowSurfaceOf',
+      'pagedShadowLobes',
+      'subsurfaceColor',
+    ])
+      assert.ok(!water.includes(name), `${name} stays out of the water's program`)
+  }
+  // the receiver is moved along its normal like an opaque surface, and back faces are culled
+  {
+    assert.ok(water.includes('let receiver=pagedShadowReceiverOf(pixel,pixel.info.valid);'))
+    assert.ok(water.includes('pagedShadowFacesAwayFromSun'), 'the region test of the surfaces')
+  }
+  // the program writes a layer of the suns’ mask a sun
+  {
+    assert.ok(water.includes('textureStore(pagedShadowSunMask,pixel.pos,k,'))
+  }
 })

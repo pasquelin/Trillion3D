@@ -3,6 +3,7 @@ import type { FoliageOptions } from '../../../../sdk-core/src/contracts/foliageO
 import type { MarksOptions } from '../../../../sdk-core/src/contracts/marksOptions.ts'
 import type { VehicleSoundsOptions } from '../../../../sdk-core/src/contracts/vehicleSoundsOptions.ts'
 import type { WindOptions } from '../../../../sdk-core/src/contracts/windOptions.ts'
+import type { LoadingOptions } from '../../../../sdk-core/src/contracts/loadingOptions.ts'
 import type { CutOptions } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { DynamicResolutionOptions } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import type {
@@ -84,4 +85,11 @@ export interface WorldSceneSettings {
    *  does not take is refused. */
   get wind(): FamilyValues<'wind'>
   set wind(options: WindOptions)
+  /** How the world shows what is still loading: whether its first image waits for the view ahead
+   *  to load (`loadingVeil`; off, each image is shown as it is drawn), each setting by its field
+   *  (`WorldOptions`), resolved over the page. Written, the settings named apply from the next
+   *  frame — one `null` gives it back to its default, one left out stays —; one a setting does not
+   *  take is refused. `world.loading` is another thing: what a person waits for. */
+  get loadingDisplay(): FamilyValues<'loadingDisplay'>
+  set loadingDisplay(options: LoadingOptions)
 }

@@ -321,8 +321,10 @@ fn spRoughLevel()->u32{
  let texels=sqrt(1.0-cosHalf)*f32(sp.counts.w);
  return u32(floor(clamp(log2(texels),0.0,f32(SP_MIP_LEVELS-1u))+0.5));
 }
-fn spTonemap(c:vec3f)->vec3f{return weightedTonemap(c,1.0);}
-fn spUntonemap(c:vec3f)->vec3f{return weightedUntonemap(c,1.0);}`
+// The probes' light is pre-exposed; the samples are tonemapped as the light is, by the luminance the pre-exposure is taken out of.
+fn spToneScale()->f32{return 1.0/max(view.preExposure.x,1e-20);}
+fn spTonemap(c:vec3f)->vec3f{return weightedTonemap(c,spToneScale());}
+fn spUntonemap(c:vec3f)->vec3f{return weightedUntonemap(c,spToneScale());}`
 
 /** The rough specular of a lit pixel: the lobe's frame and widths, the samples drawn over the lobe or the sphere, their light averaged in the tonemapped space. */
 const roughSpecularBody = (
@@ -384,7 +386,7 @@ fn spRoughSpecular(pixel:vec2u,s:SpSurface,picked:SpPicked,irradiance:vec3f,sky:
  * nearest level the cone of a sample asks, `spRoughLevel`). Where the occlusion is
  * applied during the integration (`viewProbeNearOcclusionApplyDuringIntegration`, off by default), or the probes keep an extra ambient occlusion (`extraAo`),
  * the samples are multiplied by the share of its direction the pixel's open sky leaves (`directionVisibility`: the occlusion's bent normal and amount
- * against the hemisphere); else the lighting applies the occlusion to the rough specular once, after the blend (`screenSpecularOcclusion`). The samples are averaged tonemapped (`light / (1 + luminance)`), so that one bright texel does not flicker the pixel, and the mean
+ * against the hemisphere); else the lighting applies the occlusion to the rough specular once, after the blend (`screenSpecularOcclusion`). The samples are averaged tonemapped (`light / (1 + luminance)`, of the light the pre-exposure taken out of), so that one bright texel does not flicker the pixel, and the mean
  * mapped back.
  */
 const roughSpecularWgsl = (lobes: number, extraAo: boolean, mips: number) =>
@@ -465,8 +467,9 @@ fn spSampledDiffuse(picked:SpPicked,N:vec3f,sphere:bool)->vec3f{
 
 /**
  * THE DIFFUSE LIGHT OF A PIXEL INTEGRATED NUMERICALLY (`spNumericalDiffuse`), the slow reference of the integral methods: the radiance of the probes `picked` at every texel of the
- * octahedron, in the finest level of their filtered radiance (inside its border), weighed by the cosine of its direction with the normal — the hemisphere's texels alone, all of them for a pixel with backface
- * diffuse light —, the sum normalised to two pi over the texels counted. The caller puts it under the occlusion (`distantLightRescale`).
+ * octahedron, in the finest level of their filtered radiance (inside its border), weighed by the cosine of its direction with the normal and by the solid angle of the
+ * equal-area map's texel, four pi over their count: a white furnace never reads over pi, whatever the texels the hemisphere's edge crosses. A pixel with backface diffuse
+ * light takes half of it. The caller puts it under the occlusion (`distantLightRescale`).
  */
 const numericalDiffuseWgsl = (mips: number) =>
   wgslBlock(
@@ -477,24 +480,22 @@ const numericalDiffuseWgsl = (mips: number) =>
  let side=res+2u*SP_MIP_BORDER;
  var places=picked.atlas;
  var sum=vec3f(0.0);
- var counted=0u;
  for(var y=0u;y<res;y++){
   for(var x=0u;x<res;x++){
    let d=equalAreaDecode((vec2f(f32(x),f32(y))+vec2f(0.5))/f32(res));
    let cosine=dot(d,s.N);
-   if(cosine>0.0||s.backface){
+   if(cosine>0.0){
     var radiance=vec3f(0.0);
     for(var corner=0u;corner<4u;corner++){
      if(picked.weights[corner]>0.0){
       radiance+=textureLoad(probeGather,vec2i(places[corner]*side+vec2u(x,y)+vec2u(SP_MIP_BORDER)),0).rgb*picked.weights[corner];
      }
     }
-    sum+=radiance*saturate(cosine);
-    counted++;
+    sum+=radiance*cosine;
    }
   }
  }
- return select(vec3f(0.0),sum*TWO_PI/f32(counted),counted>0u);
+ return sum*select(2.0*TWO_PI,TWO_PI,s.backface)/f32(res*res);
 }`,
   )
 

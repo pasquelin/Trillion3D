@@ -1,4 +1,4 @@
-import { stagesPending, stagesSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { stagesPending, stagesStarted } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { followsLast } from '../../../frame/loop/imageNumber.ts'
 import { resetHistory } from '../../../gpu/core/stampOnSubmit.ts'
 import {
@@ -43,7 +43,7 @@ import {
   TRACE_TRACED_HIT,
   TRACE_TRACED_SCENE,
 } from '../../../lighting/rays/sceneTrace/tracedBindings.ts'
-import { listSwapped, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
+import { listStarted, preparedFullscreen } from '../../../lighting/deferred/fullscreen.ts'
 import { loadedView } from '../../../gpu/core/passTargets.ts'
 import { sceneTraceGroupBinder } from '../../../lighting/rays/sceneTrace/sceneTraceGroup.ts'
 import { surfaceHitReads } from '../../../lighting/surfaceAtlas/frame.ts'
@@ -319,8 +319,8 @@ type SceneRays = NonNullable<ReturnType<typeof sceneRaysOf>>
 
 /** The trace's kernel over the graph masks the scene trace `rays` holds, for the surface atlas's
  *  final light in `light`, once it, the denoising's `denoise` and the composition's `compose` are
- *  compiled — all three asked of the device at each call, the trace and the denoising swapped in
- *  (their landing tells `gate`) —; none before, the raster drawing the surfaces meanwhile. */
+ *  compiled — all three asked of the device at each call, started, no image held, the first one
+ *  included (#1677; their landing tells `gate`) —; none before, the raster drawing the surfaces meanwhile. */
 function readyTrace(
   rays: SceneRays,
   device: GPUDevice,
@@ -333,15 +333,15 @@ function readyTrace(
     'translucency reflections',
     light,
     traceMaker(device, light),
-    stagesSwapped,
+    stagesStarted,
     stagesPending,
   )?.kernel
   // Every denoising kernel asked, whatever the others answer.
   let denoised = true
   for (let at = 0; at < denoise.length; at++)
-    if (!denoise[at]!.stages.swapped(gate)) denoised = false
-  // Both draws, held for the device: swapped in where not compiled, whatever the trace answers.
-  const composed = listSwapped(device, compose, gate)
+    if (!denoise[at]!.stages.started(gate)) denoised = false
+  // Both draws, held for the device: started where not compiled, whatever the trace answers.
+  const composed = listStarted(device, compose, gate)
   const ready = trace?.stages.ready && denoised && composed
   return ready ? trace : undefined
 }

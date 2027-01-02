@@ -22,7 +22,8 @@ import {
 import { runVerdict } from '../../../packages/sdk-browser/src/blend/verdict/verdictRun.fixture.ts'
 import { VERDICT_BINDING } from '../../../packages/sdk-browser/src/blend/verdict/verdictWgsl.ts'
 import type { ComputeBind } from './fakeCompute.ts'
-import { boundWords, vectors } from './fakeBuffers.ts'
+import { boundResource, boundWords, vectors } from './fakeBuffers.ts'
+import { viewTexels } from './fakeWorldPose.ts'
 import { WORKGROUP_THREADS } from '../../../packages/sdk-browser/src/gpu/dispatch/grid.ts'
 
 /** The compaction's three entry points. */
@@ -115,10 +116,28 @@ function simulateBlendExpansion(bind: ComputeBind, offsets?: readonly number[]) 
   })
 }
 
+/** A dispatch of the paint order already run: all it read, and what it left in the buffers it
+ *  writes, in `ORDER_WRITTEN`'s order. */
+type OrderReplay = { read: readonly Uint32Array[]; written: readonly Uint32Array[] }
+/** The replays kept, the last used first: an image's dispatches for each of a few images. */
+const orderReplays: OrderReplay[] = []
+const ORDER_REPLAYS = 64
+/** The bindings the paint order may write (`read_write`), and those it only reads. */
+const ORDER_WRITTEN = [ORDER_BINDING.plan, ORDER_BINDING.sorted, ORDER_BINDING.placed]
+const ORDER_READ = [ORDER_BINDING.keyed, ORDER_BINDING.frame]
+
+const sameWords = (a: Uint32Array, b: Uint32Array) => {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
 /** Runs a dispatch of the paint order (`BLEND_ORDER_SHADER`), entry point `entry` of
  *  `BLEND_ORDER_ENTRIES` (its rank): its shipped WGSL (`runOrderDispatch`) over the words the
  *  dispatch binds, under the uniform at its dynamic offset, at the `groups` workgroups the host
- *  dispatched — a host that sizes a dispatch wrong runs wrong here too. */
+ *  dispatched — a host that sizes a dispatch wrong runs wrong here too. A still scene sorts the same
+ *  words image after image: a dispatch that finds every word it may read as another found it, the
+ *  buffers it writes among them, leaves the words that one left (`orderReplays`). */
 function simulateBlendOrder(
   bind: ComputeBind,
   offsets: readonly number[] | undefined,
@@ -130,6 +149,22 @@ function simulateBlendOrder(
   const words = at(ORDER_BINDING.uni).subarray((offsets?.[0] ?? 0) / 4)
   const uni: Record<string, number> = {}
   for (const [name, rank] of Object.entries(ORDER_UNI)) uni[name] = words[rank]
+  const written = ORDER_WRITTEN.map(at)
+  const read = [
+    Uint32Array.from([entry, groups, ...Object.values(uni)]),
+    ...ORDER_READ.map(at),
+    ...written,
+  ]
+  const known = orderReplays.findIndex((replay) =>
+    replay.read.every((held, i) => sameWords(held, read[i])),
+  )
+  if (known >= 0) {
+    const [replay] = orderReplays.splice(known, 1)
+    orderReplays.unshift(replay)
+    written.forEach((held, i) => held.set(replay.written[i]))
+    return
+  }
+  const before = read.map((held) => held.slice())
   const scope = {
     uni,
     plan: at(ORDER_BINDING.plan),
@@ -140,10 +175,13 @@ function simulateBlendOrder(
     held: [] as number[][],
   }
   runOrderDispatch(orderKernelOf(scope), scope, entry, groups)
+  orderReplays.unshift({ read: before, written: written.map((held) => held.slice()) })
+  orderReplays.length = Math.min(orderReplays.length, ORDER_REPLAYS)
 }
 
 /** Runs the frustum verdict (`judgeBlendItems`): its shipped WGSL (`runVerdict`) over the words
- *  the dispatch binds, every workgroup the frame's item count asks. */
+ *  the dispatch binds and the texels of the cells' table it binds, every workgroup the frame's item
+ *  count asks. */
 function simulateBlendVerdict(bind: ComputeBind) {
   const at = (binding: number) => boundWords(bind.entries, binding)
   runVerdict({
@@ -153,6 +191,7 @@ function simulateBlendVerdict(bind: ComputeBind) {
     frame: at(VERDICT_BINDING.frame),
     keep: at(VERDICT_BINDING.keep),
     verdict: at(VERDICT_BINDING.verdict),
+    cells: viewTexels(boundResource(bind.entries, VERDICT_BINDING.cells)),
   })
 }
 

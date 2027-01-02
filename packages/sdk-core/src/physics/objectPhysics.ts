@@ -62,6 +62,9 @@ export interface ContactListenOptions {
 export interface PhysicsHost {
   /** A setting the body was created with changed: it is created again. */
   rebuild(body: ObjectPhysics): void
+  /** The page took the body off its node, or gave the node another: the node stands where the body
+   *  last was from now on, before the page moves it. */
+  left?(body: ObjectPhysics): void
   /** Friction, restitution or gravity scale changed. */
   tune(body: ObjectPhysics): void
   /** The velocity was written. */

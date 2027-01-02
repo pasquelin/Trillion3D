@@ -1,6 +1,6 @@
 //! Stage `physics-cook`: the colliders of a compiled scene, cooked at build time by the native physics engine
-//! (`packages/physics-jolt-wasm/cook/cook.cpp`, linked by `build.rs` from the same pinned
-//! submodule as the web module) and written with the engine's own binary state. At runtime, loading a
+//! (`packages/physics-jolt-wasm/cook/cook.cpp`, linked by `build.rs` from the same physics
+//! library as the web module) and written with the engine's own binary state. At runtime, loading a
 //! collider is a decode and a copy: no tree, hull or mass is computed in the browser.
 //!
 //! What it makes, per primitive: a collision level cut through the DAG at one tolerance derived

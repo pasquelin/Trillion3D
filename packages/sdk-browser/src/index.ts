@@ -160,6 +160,7 @@ export type {
   TextureCompression,
 } from './materials/texture/blockFormats.ts'
 export type { TextureCache } from './materials/texture/textureCaches.ts'
+export type { MeshFile } from './lighting/meshFiles.ts'
 export type { WorldCells } from './geometry/dag/worlds/worldCells.ts'
 export type { ActorWarmth } from './geometry/dag/worlds/worldWarm.ts'
 export type {
@@ -209,6 +210,7 @@ export {
   type CacheSession,
   type PageCache,
 } from './geometry/streaming/pageCache.ts'
+export type { RangeAnswer, RangeStore } from './geometry/cluster/rangeStore.ts'
 export type { RangeAsk, ReadRange } from './geometry/cluster/ranged.ts'
 export type { ByteMeter } from './geometry/cluster/byteMeter.ts'
 export { LOD_QUALITY } from '../../sdk-core/src/lod/policy.ts'

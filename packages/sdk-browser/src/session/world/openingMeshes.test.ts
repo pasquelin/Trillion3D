@@ -1,7 +1,7 @@
 // What a person waits for while a world reads and cuts the meshes made by code its first session
 // opens on (`runtime.ts`, `worldResolution`): each mesh counted as it lands, forward only, to the
-// total, then the session about to open (`runtimeParts.ts`, `closeForPlan`); nothing once a session
-// reads them. Each test names the mutant that turns it red.
+// total, then the session about to open (`runtimeParts.ts`, `closeForPlan`) — at the first mesh
+// landed, the others joining it as they land (#1677) —; nothing once a session opens. Each test names the mutant that turns it red.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
@@ -66,10 +66,10 @@ test('a resolve that throws counts out the meshes it leaves to the next, whose l
   contents.cuts.dispose()
 })
 
-test('the meshes a world reads before its first session opens are noted with their count, then the session about to open, and none once that session reads the settings', async (t) => {
+test('the meshes a world reads before its first session opens are noted with their count, then the session about to open, and none once it opens', async (t) => {
   // Mutants: `worldResolution` notes nothing — the cut of the meshes made by code is said as the
-  // view opening, with no count —; it notes past the settings read — a mesh added while the session
-  // prepares would cover the steps the session notes.
+  // view opening, with no count —; it notes past the opening — a mesh landing while the session
+  // opens or prepares would step the indicator back from the steps the session notes.
   const notes: unknown[][] = []
   const world = heldOpening(
     t,
@@ -80,17 +80,18 @@ test('the meshes a world reads before its first session opens are noted with the
   const paint = material.meshStandard()
   for (const size of [1, 2, 3]) world.scene.add(object.mesh(geometry.box(size, 1, 1), paint))
   await until(() => world.given.length === 1)
-  assert.deepEqual(notes, [
+  // The session opens at the first mesh landed: the two others land while it opens.
+  const opened = [
     ['contents', 0, 3],
     ['contents', 1, 3],
-    ['contents', 2, 3],
-    ['contents', 3, 3],
     ['opening', undefined, undefined],
-  ])
-  // The session prepares on its settings read: a mesh the page adds now joins it once open.
+  ]
+  assert.deepEqual(notes, opened)
+  // A mesh the page adds now joins the session once open.
   world.scene.add(object.mesh(geometry.box(5, 1, 1), paint))
   await turns()
-  assert.equal(notes.length, 5, 'nothing noted once a session reads the settings')
   world.arrive()
   await until(() => world.runtime.explorer !== null)
+  await world.runtime.settled()
+  assert.deepEqual(notes, opened, 'nothing noted once a session opens, every mesh landed')
 })

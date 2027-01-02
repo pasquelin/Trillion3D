@@ -1,6 +1,6 @@
 //! The distance fields of the HLOD actors in a compilation: a layer that allows one
-//! (`allowDistanceField`: an approximated layer by default, a merged or simplified one when it
-//! asks) has the field of each cell's actors written beside the source meshes', in the same
+//! (`allowDistanceField`: every layer that builds a mesh by default, an approximated, merged or
+//! simplified one, none where it refuses) has the field of each cell's actors written beside the source meshes', in the same
 //! `distanceFields.bin`, and named by the same manifest section.
 //!
 //! Provenance: the synthetic grid world of `world_roots.rs`, the fixture triangle placed 48 × 48
@@ -11,8 +11,8 @@ use crate::distance_field::abi::{
     DISTANCE_FIELD_FILE, DISTANCE_FIELD_FLAG_HLOD_CELL, DISTANCE_FIELD_HEAD_BYTES,
     DISTANCE_FIELD_MESH_BYTES,
 };
-use crate::hlod::chain::tests::decoded::table;
-use crate::hlod::chain::WORLD_ROOTS_FILE;
+use crate::hlod::chain::tests::decoded::world_in;
+use crate::tests::fixtures::ATLAS_SIDE;
 
 /// The world under the layers `lower` (HLOD 1) and `upper` (HLOD 2), each named by its settings
 /// over its builder: its result, and the cells that have a field with the level of their actors.
@@ -29,8 +29,12 @@ fn compiled(lower: Value, upper: Value) -> (Value, Vec<(u64, u64)>) {
     }
     let chain = json!({"layers": layers, "default": "hlod0"});
     let hlod = crate::Hlod::read(Some(&chain)).expect("the chain reads");
-    let (_root, result, directory) = grid_world_with(48, json!([]), hlod);
-    let table = table(&fs::read(directory.join(WORLD_ROOTS_FILE)).expect("table"));
+    // The fields are the subject: they keep the compiler's own settings.
+    let (_root, result, directory) = grid_world_with(48, json!([]), |options| {
+        options.hlod = Ok(hlod);
+        options.mesh_build = crate::MeshBuildOptions::read(None);
+    });
+    let table = world_in(&directory);
     // The records of the file, as the runtime reads them: the first word names the mesh or the
     // cell, the second holds the flags.
     let file = fs::read(directory.join(DISTANCE_FIELD_FILE)).expect("the fields' file");
@@ -77,27 +81,29 @@ fn assert_level_one_fields(result: &Value, cells: &[(u64, u64)], what: &str) {
 }
 
 #[test]
-fn an_approximated_layer_gets_a_field_for_its_actors_by_default_and_a_merged_one_none() {
-    // HLOD 1 approximated, HLOD 2 merged: the shells have one, the merged cells none.
+fn a_merged_layer_gets_a_field_for_its_actors_by_default() {
+    // HLOD 1 merged naming nothing, HLOD 2 approximated refusing: the merged cells have one, so a
+    // merged cell the cut draws in place of its objects stands in the world field for them.
     let (result, cells) = compiled(
-        json!({"builder": "approximate"}),
         json!({"builder": "merge"}),
+        json!({"builder": "approximate", "textureSize": ATLAS_SIDE, "allowDistanceField": false}),
     );
-    assert_level_one_fields(&result, &cells, "approximated");
+    assert_level_one_fields(&result, &cells, "merged");
 }
 
 #[test]
-fn a_merged_layer_gets_a_field_only_when_it_asks_and_an_approximated_one_none_when_it_refuses() {
-    // HLOD 1 merged asking, HLOD 2 approximated refusing: the merged cells have one, the shell none.
+fn an_approximated_layer_gets_a_field_by_default_and_a_layer_that_refuses_none() {
+    // HLOD 1 approximated naming nothing, HLOD 2 merged refusing: the shells have one, the merged
+    // cells none.
     let (result, cells) = compiled(
-        json!({"builder": "merge", "allowDistanceField": true}),
-        json!({"builder": "approximate", "allowDistanceField": false}),
+        json!({"builder": "approximate"}),
+        json!({"builder": "merge", "allowDistanceField": false}),
     );
-    assert_level_one_fields(&result, &cells, "merged");
-    // Both layers refusing or defaulting off leave the source meshes' fields alone.
+    assert_level_one_fields(&result, &cells, "approximated");
+    // Both layers refusing leave the source meshes' fields alone.
     let (_, none) = compiled(
-        json!({"builder": "merge"}),
-        json!({"builder": "approximate", "allowDistanceField": false}),
+        json!({"builder": "merge", "allowDistanceField": false}),
+        json!({"builder": "approximate", "textureSize": ATLAS_SIDE, "allowDistanceField": false}),
     );
     assert!(none.is_empty(), "no HLOD cell has a field: {none:?}");
 }

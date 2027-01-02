@@ -8,6 +8,13 @@ import {
   RAY_TRACING_TRIANGLE_BYTES,
   RAY_TRACING_WIDTH,
 } from '../contracts/rayTracingAbi.ts'
+import type { DrawnDeformation } from '../world/geometry/drawnDeformation.ts'
+import {
+  deformationFits,
+  deformationSize,
+  treeDeformationOf,
+  type RayTracingDeformation,
+} from './rayTracingDeformation.ts'
 
 /**
  * THE TREE OF A MESH THE COMPILER DID NOT BUILD, built where the mesh is made: the structure a ray walks (`rayTracingFile.ts`),
@@ -44,8 +51,11 @@ export interface RayTracingTree {
   readonly high: readonly [number, number, number]
   /** The SHA-256 of `triangles`, taken in the worker that cut the mesh at run time (`geometry/work/task.ts`): what the mesh's distance
    *  field is built from, so the key the page keeps the field under (`distanceField/runtime/fieldCache.ts`). None for a compiled
-   *  tree, a transient cut's, or where the thread takes no digest. */
+   *  tree, a transient cut's, a deformed one's (it has no field), or where the thread takes no digest. */
   readonly digest?: string
+  /** How its triangles deform, for a mesh that does (`rayTracingDeformation.ts`): the tree is then built over its rest pose. None for a
+   *  mesh that does not deform, a compiled tree among them. */
+  readonly deformation?: RayTracingDeformation
 }
 
 /** A box as six floats, its low corner then its high corner. */
@@ -504,15 +514,26 @@ export function binaryTreeOf(
  * of stack for every three levels, within the shader's 64 for any tree of up to 3 · 2^30 triangles, as the compiler's
  * `within_stack`. None for a mesh with no triangle or one a walk's stack would not hold even so (the compiler stops with
  * `RAY_TRACING_TREE_TOO_DEEP` there: a mesh cut at run time goes on without its tree instead); `stack` is the nodes the walk holds,
- * `RAY_TRACING_STACK`. A `RangeError` for an index out of the vertices or a corner that is not a number.
+ * `RAY_TRACING_STACK`. A `RangeError` for an index out of the vertices or a corner that is not a number. A mesh that `deformation` moves
+ * (`DrawnTriangles.deformation`) has its tree built over `positions`, its rest pose, each corner carrying what moves it
+ * (`RayTracingTree.deformation`).
  */
 export function rayTracingTreeOf(
   positions: ArrayLike<number>,
   indices: ArrayLike<number>,
   stack = RAY_TRACING_STACK,
+  deformation?: DrawnDeformation,
+  refused?: (bytes: number) => void,
 ): RayTracingTree | undefined {
   const items = itemsOf(positions, indices)
   if (items.count === 0) return undefined
+  // A deformation past the budget a mesh has: no tree, said by `refused` with its bytes, asked before anything is built.
+  const vertices = positions.length / 3,
+    size = deformation && deformationSize(indices, vertices, deformation)
+  if (size && !deformationFits(size.bytes)) {
+    refused?.(size.bytes)
+    return undefined
+  }
   let binary = build(items, false)
   let { wide, triangles } = collapse(binary, 'widest')
   if (stackNeed(wide) > stack) {
@@ -524,11 +545,15 @@ export function rayTracingTreeOf(
     }
   }
   const box = binary.nodes[0].box
+  const words = triangleWords(positions, indices, triangles)
+  const deformed =
+    deformation && size && treeDeformationOf(words, indices, vertices, deformation, size.moves)
   return {
     nodes: nodeWords(wide),
-    triangles: triangleWords(positions, indices, triangles),
+    triangles: words,
     low: [box[0], box[1], box[2]],
     high: [box[3], box[4], box[5]],
+    ...(deformed && { deformation: deformed }),
   }
 }
 
@@ -552,4 +577,14 @@ export function treePositions(tree: RayTracingTree) {
   for (let t = 0; t < count; t++)
     for (let k = 0; k < 9; k++) bits[9 * t + k] = triangles[TRIANGLE_WORDS * t + k]
   return positions
+}
+
+/** The arrays `tree` holds — its nodes and triangles, and its deformation's words —: what a cut hands
+ *  across a thread and what a kept cut weighs. */
+export function treeArrays(
+  tree: RayTracingTree | undefined,
+): readonly (Uint32Array | Float32Array)[] {
+  if (!tree) return []
+  const { nodes, triangles, deformation } = tree
+  return deformation ? [nodes, triangles, deformation.words] : [nodes, triangles]
 }

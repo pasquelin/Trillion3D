@@ -13,7 +13,7 @@ import {
   release,
   type ScenePreparee,
 } from '../../kit/device/sharedSceneProof.ts'
-import { untilHeld } from '../../kit/device/sceneImageProof.ts'
+import { HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { SHADOW_PAGES_LIGHT, pixelLuminance } from './shadowScene.ts'
 import { penumbraCamera, squareAdder } from './penumbraScene.ts'
 
@@ -74,10 +74,10 @@ export async function shotOf(
   const { backend, done } = frontEngine(device, events, scene, sun, more)
   try {
     await backend.prepare()
-    const { settled: held, rendered } = await untilHeld(backend, penumbraCamera())
+    const { settled, held } = await untilHeld(backend, penumbraCamera(), undefined, HELD_WITHIN)
     // What the caller reads of the engine's targets while it still holds them.
     await kept?.()
-    return { held: held !== null, pixels: held ?? rendered ?? [] }
+    return { held, pixels: settled }
   } finally {
     await done()
   }

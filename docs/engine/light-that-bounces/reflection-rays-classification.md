@@ -27,12 +27,17 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
   generation marks it (its depth's lowest bit, `REFLECTION_RAY_WHOLE`) and lists it for them, one append a tracing tile: the screen,
   the meshes' fields stage and the field's scene stage never see it, the triangles answer it from its start, their walk whole; its light is
   the lit image's where the image shows the point they met (on the screen, its depth there within the threshold, facing the eye,
-  shown by the last image), else the imprints' (`reflectionLitHolds`, `reflectionHardwareHit`). The outline of what a mirror
+  shown by the last image), else the imprints' (`reflectionLitHolds`, `reflectionHardwareHit`). A hit no imprint lights takes the
+  sky's light on a mean grey (`reflectionUncardedLight`), and the forward sun's beside it where the object is too small on the
+  screen to hold an imprint — a pebble, a blade of grass far from the eye, which would else show a sunlit ground almost black — and
+  a shadow ray from the hit reaches the sun (`hitSunWgsl.ts`; one grid texel in sixteen casts it, one in four on a small thing alone, in a pass between the trace and the answer, an answer serving three images on the same thing while the sun stands and nothing moves between them, the others take the answers around them, nearest hits first); such an object keeps its own base colour where one constant makes
+  it. No sun is sought where the lit image shows the hit, on an unlit material, nor where clouds or a light pattern shade the sun.
+  The outline of what a mirror
   shows is thus one stage's at every pixel and every image: the screen's raster — a pixel off the shape as the jitter moves its
   samples, a ray passing behind an edge within the thickness taken for a hit, one clipping it between two samples sent past it —
   no longer takes turns with the triangles along an edge, which toothed a moving block's reflection where the block seen
   directly had none. Every other ray — a rough lobe, a far mirror, an image without the triangles — goes through the screen,
-  the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU) and one
+  the meshes' fields and the field. Cost: a sharp ray spends a tree walk of the scene (a compute program on WebGPU), a second one to the sun from such a small object at one texel in sixteen (one in four on a small thing alone), one image in three, and one
   projection, one depth read and the last image's test for its light, in place of the screen's march, the probe cache shortening
   none of it, whatever the roughness a project starts the cache at (`cacheLimits`); the imprints are read only
   where the lit image does not show the point whole. Listed by the ray generation, it holds no entry of the rays the screen missed,
@@ -88,14 +93,41 @@ raster, and the trace's code is never fetched ([Modules](../modules.md)).
 - Transparents' front layer traced like an opaque surface only where level allows and level or
   project asks (`reflectionFrontLayer`, true default: on from `high`, always at `cinematic`), a ray
   for `reflectionFrontLayerDownsample` pixels a side over opaque block (1).
+  A pane's ray the screen missed meets the meshes' own fields first (`reflectionMeshFieldTrace`,
+  `reflectionFrontMeshesOf`), through the grid cell the pane itself stands in, over
+  `meshFieldTraceDistance`. The view's one grid lists the meshes about its panes too, whatever stands
+  behind them: a pass over the front layer's flags and depth (`MESH_GRID_PANE_DEPTHS_WGSL`) tells each
+  column of the grid its nearest and its farthest pane, and the scatter fills the slices between the two
+  beside those of the opaque surface. An image that traces no pane runs no such pass
+  and pays nothing. A shop window before which thin bars stand costs about 0.8 ms more than panes that
+  skip those meshes, on an Apple GPU, for a display of 4112 x 2294. A
+  hit answers the ray. One that came near a mesh and missed it is marched through the global field
+  from a voxel past where it leaves the mesh's box, itself grown by a voxel: that field holds the mesh
+  a voxel thicker, and its march widens it. A mesh the global field tells as finely
+  (`reflectionPaneFiner`) is left to it, but for a ray that neared another mesh: the field takes that
+  ray up past the mesh it neared, so what stands before is marched too, by its own field, where the ray crosses its box. A ray is near a mesh, by the
+  mesh's own field, where it stands within a voxel of it, and no farther from it than the way it went,
+  while it does not go away from it (`reflectionPaneTrace`): a floor the ray runs along is near, the
+  wall the pane stands on is not, at any angle, nor is an arch the ray goes under. A mesh whose grown
+  box the ray starts out of is marched first, and its field read only where that march missed; a bar
+  thinner than a voxel is near by its box alone.
+  A coarser mesh marched so is told at its whole width from its box on, where the ray starts out of
+  that box. Where it starts in it, a wall thinner than the mesh's voxel may be passed through: the
+  field, read half a voxel off, shows no surface there.
+  Where the mesh's field cannot tell (a brush shorter than a voxel, a surface
+  half a voxel to a voxel off, a byte of the field), the ray may be left to the field. A ray whose
+  stretch misses the box of every listed mesh, or leaves it, is told so by the boxes alone
+  (`reflectionPaneMayNear`): the compaction does not list it, and no field is read for it. A
+  ray that neared no mesh, or one of a pane past `meshFieldTraceEndDistance`, is the field's from
+  where the screen left it.
   Without it a transparent surface reflects, along mirror direction, view probes' probe cache
   where it covers its point (`reflectionTranslucencyProbeCache`, true), else environment, and,
   asked, last lit image via 12-step depth-pyramid march (`reflectionTranslucencyScreenQuality`, 0) on a
   device granting 23 sampled textures per stage (`grantsTranslucentReflection`), environment alone
   otherwise. Its front pass writes covering depth alone.
 - Front pass draws only where a feature reads what it writes: `reflectionFrontLayer`, depth
-  pyramid's transparents fold (`hizFoldTransparents`) or shadow pages translucent surfaces mark
-  (`shadowTranslucentQuality` 1, `markingFrontLayer`).
+  pyramid's transparents fold (`hizFoldTransparents`) or the suns' shadow projected on the
+  layer (`shadowTranslucentQuality` 1, `projectsFrontSuns`).
 - Front layer lit by the sampled lighting (`sampledLightsFrontLayer`) writes five targets, 40 colour
   bytes a sample. A device holding fewer (WebGPU's default 32) draws it in two passes over the same
   runs: covering depth, flags, normal and lobes first, depth written; then base colour alone, depth

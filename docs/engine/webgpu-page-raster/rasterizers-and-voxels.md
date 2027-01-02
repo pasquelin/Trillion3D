@@ -62,7 +62,9 @@ indirect dispatch.
 
 Both rasterizers write a pixel by one rule, `visWriteWgsl` (`visibility/raster/pixelWgsl.ts`): the
 64-bit maximum of `(depth, identifier)` (depth key = reversed depth's bits raised by the cluster's
-coplanar layer units plus its placement's, added at decode and capped at the deepest layer — the
+coplanar layer units plus its placement's, added at decode and capped at the deepest layer, each
+layer also adding 1/128 of the plane's depth step over one pixel (`visLayerKey`, a depth bias's
+slope term: two triangulations of one tilted plane part by up to a few 256ths of that step) — the
 layer two placed objects in one plane are given, [surfaces in one plane](../../sdk/surfaces-in-one-plane.md); identifier `(index + 1) << 8 | triangle`, `index` the cluster's place in the
 visible-cluster list): the nearest wins, a tie goes to the greater identifier.
 
@@ -105,6 +107,13 @@ entry; main takes the clusters the cut listed before its post pass opened, post 
 compute pass exports the buffer (`visibility/raster/export.ts`) into the depth level the Hi-Z is built
 from after each pass; the last, once both depths are down, into the identifiers the material passes
 read; a full-screen draw writes the scene's depth attachment from that level (a compute pass cannot).
+
+A still view that a measurement forces to draw again cuts once, in one pass, then encodes no cut
+(`frame/render/cutRest.ts`, `geometry/dag/cutStands.ts`), where its last cut tested the
+occlusion and it hid nothing, or where the host asks for no occlusion. That cut widens its planes past the jitter
+and keeps every box in the frustum, so its list serves every image of the view. The next images
+draw the list it left. The cut runs again when the view, a pose, a page, a table, a cluster's
+measured edge or the raster's choices change, or when the image that carried it is dropped.
 
 A voxel page ([FORMAT.md](../../format/pages.md#voxels)) (a voxelized mesh's far levels, a `voxel` HLOD
 cell) is catalogued, streamed and chosen by the cut at its voxels' error like any page. Each brick draws

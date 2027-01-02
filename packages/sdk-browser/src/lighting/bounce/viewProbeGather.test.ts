@@ -102,7 +102,7 @@ test('the noise of a ray is drawn at its texel of the traces’ atlas, and the l
     trace,
     /let noise=interleavedGradientNoise\(vec2f\(at\)\+vec2f\(0\.5\),f32\(sp\.frames\.x%SP_TILE_JITTERS\)\);/,
   )
-  assert.match(trace, /packLight\(ditherLight\(seen\.radiance,noise\)\)/)
+  assert.match(trace, /packLight\(ditherLight\(preExposed\(seen\.radiance\),noise\)\)/)
 })
 
 test('the composite writes the dithered light, the code of the nearest hit, and each texel’s moving weight as a byte, a probe’s the mean of its bytes', () => {
@@ -130,10 +130,12 @@ test('the composite writes the dithered light, the code of the nearest hit, and 
 test('each pass of the spatial filter dithers its light by the blue noise of its own rank, and reads the hits as codes', () => {
   const spatial = code('spatial')
   assert.match(spatial, /var<uniform> spatialPass:vec4u;/)
-  // The texel's dither is drawn in its own function (`spFilterTexel`, #1598), whose `id` is the thread's texel, `id.xy`: the same blue noise,
-  // at the same texel and the same index, as when the entry drew it itself.
+  // The texel's dither is drawn in its own function (`spFilterTexel`, #1598), whose `id` is the probe's own texel of the atlas, the thread's
+  // place in the list of the probes on a lit surface taken to it: the same blue noise, at the same texel and the same index, as when the
+  // entry drew it itself.
   assert.match(spatial, /spFilterTexel\(id\.xy,wg\.xy\);/)
-  assert.match(spatial, /fn spFilterTexel\(id:vec2u,wg:vec2u\)\{/)
+  assert.match(spatial, /fn spFilterTexel\(texel:vec2u,wg:vec2u\)\{/)
+  assert.match(spatial, /let id=atlas\*SP_GATHER\+t;/)
   assert.match(
     spatial,
     /let dither=blueNoiseScalar\(id,sp\.size\.w%SP_TILE_JITTERS\+spatialPass\.x\+11u\);/,

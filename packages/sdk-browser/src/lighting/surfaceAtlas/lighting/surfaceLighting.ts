@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { RayTracing } from '../../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { SurfaceAtlasSettings } from '../../../../../sdk-core/src/contracts/surfaceAtlasOptions.ts'
+import { leastImprintSize } from '../../../../../sdk-core/src/lighting/surfaceAtlas/imprintResolution.ts'
 import { updateFrameFrozen } from '../../../../../sdk-core/src/lighting/surfaceAtlas/lightingMath.ts'
 import {
   createMeshShadowState,
@@ -29,16 +30,19 @@ import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import type { LandingGate } from '../../deferred/compileLedger.ts'
-import {
-  sceneMaskProgramsOf,
-  type SceneMaskPrograms,
-} from '../../rays/sceneTrace/sceneMaskPrograms.ts'
+import { type SceneMaskPrograms } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
 import {
   sceneTraceWords,
   type SceneTrace,
   type SceneTraceWords,
 } from '../../rays/sceneTrace/sceneTraceResources.ts'
-import { imageSceneTrace, maskHoldReport } from '../../rays/sceneTrace/sceneTraceImage.ts'
+import { imagePoseRoom } from '../../rays/sceneTrace/imagePoses.ts'
+import {
+  cullTracedPlacements,
+  imageSceneTrace,
+  maskHoldReport,
+  settleTracedPrograms,
+} from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import type { SurfaceTables } from '../tables.ts'
@@ -186,6 +190,8 @@ export interface SceneRays {
   readonly views: DagReadTables
   readonly depthBias: number
   readonly minHitDistance: number
+  /** The least size of an object an imprint of it is kept at, centimetres. */
+  readonly imprintLeast: ReturnType<typeof leastImprintSize>
   readonly selfIntersections: number
   readonly frame: number
   /** Whether the reflections' mirror rays alone asked for it (`LightingInputs.mirrorsAlone`). */
@@ -230,6 +236,9 @@ export interface SurfaceLightingState {
   why: string | null
   /** The images it still takes to settle. */
   settle: number
+  /** How many times the pages' light reached its end, `settle` brought down to zero (`settleRuns`): what a ray read of the pages
+   *  before is not their light, and the probes' series that read it opens again (`restartOnLightChange`). */
+  lightSettled: number
   /** Whether the light has begun: its inputs were ready once (`lightInputsReady`), and the image number it began at (`noiseFrame`). */
   begun: boolean
   begunAt?: number
@@ -288,25 +297,36 @@ export const sceneRaysOf = (state: SurfaceLightingState | undefined, frame: numb
 export const mirrorRaysOf = (state: SurfaceLightingState | undefined, frame: number) =>
   state?.rays?.frame === frame ? state.rays : undefined
 
+/** What a lighting that has lit nothing holds: no light begun, no history. */
+const UNLIT = {
+  settle: 0,
+  lightSettled: 0,
+  begun: false,
+  begunAt: undefined,
+  begunFeedback: undefined,
+  epoch: NaN,
+  historyLost: true,
+  directHeld: true,
+  stochasticRead: 0 as const,
+  stochasticHistory: false,
+  atlasContent: -1,
+} satisfies Partial<SurfaceLightingState>
+
 export function createSurfaceLighting(): SurfaceLightingState {
   return {
     words: new Uint32Array(new ArrayBuffer(LIGHTING_PARAMS.words * 4)),
     shape: blankShape(),
     pass: new LazyComputePass(SURFACE_ATLAS_LIGHTING_PASS),
     why: null,
-    settle: 0,
-    begun: false,
-    epoch: NaN,
-    historyLost: true,
-    directHeld: true,
     maskHold: createMaskHold(),
     meshShadow: createMeshShadowState(),
     meshVolume: { eye: [0, 0, 0], reach: 0 },
-    stochasticRead: 0,
-    stochasticHistory: false,
-    atlasContent: -1,
+    ...UNLIT,
   }
 }
+
+/** The lighting begun again as if it had lit nothing, its kernels kept (`restartSurfaceAtlas`). */
+export const restartLighting = (state: SurfaceLightingState) => void Object.assign(state, UNLIT)
 
 /** The images the updates take to cycle the atlas and, with the radiosity, to blend: the larger factor times the blend. */
 export function settleImages(settings: SurfaceAtlasSettings) {
@@ -618,7 +638,7 @@ function tracedNeeds(
       : { why: 'the scene has no acceleration structures' }
   const selection = rt.run.gpuSelection
   const placements = rt.layout.selectionRoots.length
-  const scene = sceneTraceWords(file, placements, selection)
+  const scene = sceneTraceWords(file, placements, selection, imagePoseRoom(rt))
   const wantedTiles = shadows ? shape.directTiles * shape.maxLights : 0
   const shadowsFit = shadows && tracedRaysFit(device.limits, wantedTiles, scene, format)
   if (!shadowsFit && !tracedAloneFits(device.limits, radiosity || probes, scene, format))
@@ -629,11 +649,10 @@ function tracedNeeds(
   // The programs compile off the frame, only those of what is traced, each feature on its own: until a feature's are ready its
   // rays are the distance field's. The kernels are made over the held set of graph programs (`sceneMaskHold.ts`), which a join of the graph
   // replaces only when every pass that casts rays has its kernels ready for the new one.
-  const wanted = sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies)
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
   state.holdReport ??= maskHoldReport(rt)
-  maskHold.settle(wanted, rt.run.frame, state.holdReport, rt.run.gate)
+  settleTracedPrograms(maskHold, rt, file, state.holdReport)
   const traced = {
     shadows: shadowsFit
       ? heldKernels(maskHold, 'surface shadows', format, shadowKernelsMaker(device, format))
@@ -721,6 +740,7 @@ export const sceneRaysOver = (
   views,
   depthBias: settings.surfaceAtlasHardwareRayTracingSurfaceAtlasSamplingDepthBias,
   minHitDistance: settings.surfaceAtlasHardwareRayTracingMinTraceDistanceToSampleSurfaceAtlas,
+  imprintLeast: leastImprintSize(settings),
   selfIntersections: settings.surfaceAtlasHardwareRayTracingAvoidSelfIntersections,
   frame,
   mirrorsAlone,
@@ -872,8 +892,18 @@ function runLightingPasses(
     state.stochasticHistory = true
   } else state.stochasticHistory = false
   state.pass.end()
-  state.settle = Math.max(0, state.settle - runs)
+  settleRuns(state, runs)
   return 'lit' as const
+}
+
+/** @internal `runs` updates of the pages' light taken off what it still takes to settle; the one that ends it counts the light's end
+ *  (`lightSettled`), whatever changed it — pages captured or copied, the lights' transport, the light patterns. */
+export function settleRuns(
+  state: Pick<SurfaceLightingState, 'settle' | 'lightSettled'>,
+  runs: number,
+) {
+  if (state.settle > 0 && state.settle <= runs) state.lightSettled++
+  state.settle = Math.max(0, state.settle - runs)
 }
 
 /** What an image's lighting is made over: the state, the session and device, the encoder, the cache and its atlases, the image's inputs, its shape and the kernels and resources it is lit with. */
@@ -966,14 +996,7 @@ function lightStep(step: LightingStep) {
   state.rays = rays
   // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
   const placed = traced || scene || rays
-  if (placed)
-    placed.sceneTrace.cullPlacements(
-      encoder,
-      placed.views,
-      rt.run.gpuSelection?.previous,
-      rt.run.gate,
-      rt.vis.fadesCopies,
-    )
+  if (placed) cullTracedPlacements(rt, encoder, placed.sceneTrace, placed.views)
   const field = fieldShadowsOf(step, !!traced)
   if (field === 'waiting' || field === 'none') return field
   const stochastic = stochasticOf(state, device, shape, settings, format, !!traced, rt.run.gate)

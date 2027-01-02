@@ -1,7 +1,8 @@
 import { countsBlendOverdraw } from '../diagnostic/experiments/gpuVariant.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { drawnDepthOfField } from '../modules/effects/engine.ts'
-import { poolPasses, translucencyPassBit } from './translucencyPasses.ts'
+import { shownPoolPasses } from './shownPools.ts'
+import { translucencyPassBit } from './translucencyPasses.ts'
 
 /**
  * THE PASSES OF THE TRANSLUCENCY (`translucencyPasses.ts`): `afterDepthOfField`, the default, apart
@@ -16,11 +17,8 @@ import { poolPasses, translucencyPassBit } from './translucencyPasses.ts'
  */
 
 /** The set of passes the image's layers are drawn in: its items' and its pools'. */
-export const imagePasses = ({
-  blendState,
-  context,
-}: Pick<WebgpuPagesRuntime, 'blendState' | 'context'>) =>
-  blendState.translucencyPasses | poolPasses(context.particles)
+export const imagePasses = (rt: Pick<WebgpuPagesRuntime, 'blendState' | 'context'>) =>
+  rt.blendState.translucencyPasses | shownPoolPasses(rt)
 
 /** @internal Whether this image splits its layers by pass: the depth of field is drawn on it
  *  (`drawnDepthOfField`: not while its programs compile), and the counting variant does not measure

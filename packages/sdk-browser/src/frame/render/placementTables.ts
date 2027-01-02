@@ -1,7 +1,7 @@
 import { HLOD_INDEX } from '../../diagnostic/see/colors.ts'
 import type { PlacementInfoSource } from '../../geometry/cluster/placementInfo.ts'
 import { PLACEMENT_INFO_BYTES } from '../../geometry/dag/info/placementInfoLayout.ts'
-import { rowWrittenAs } from '../prepare/worldRoot.ts'
+import { rowSwitched, rowWrittenAs } from '../prepare/worldRoot.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
@@ -12,7 +12,8 @@ import { rowCopyCentre } from '../../placement/rows/rows.ts'
 /**
  * What the placements' records are made from (`../../geometry/cluster/placementInfo.ts`), read
  * off the runtime when a record is made: the session's deformation, what each root's object says of
- * its surfaces' offsets, the HLOD level the placement draws as, the cut's pages, the deformed results
+ * its surfaces' offsets, the HLOD level the placement draws as and whether a world's switch draws
+ * it, the cut's pages, the deformed results
  * of the root's pages and the placement's coplanar layer. Bound once, at the services' making.
  */
 export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
@@ -24,6 +25,7 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
       const drawn = rowWrittenAs(layout.selectionRoots, rank)
       return drawn >= 0 ? HLOD_INDEX.level0 + drawn : HLOD_INDEX.none
     },
+    switched: (rank) => rowSwitched(layout.selectionRoots, rank),
     infoShift: (rank) => rt.run.gpuSelection?.infoShift[rank] ?? 0,
     pageBase: (rank) => layout.placement.baseOfRoot[rank] ?? 0,
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,
@@ -56,7 +58,7 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   const wantBytes = Math.max(PLACEMENT_INFO_BYTES, host.capacity * PLACEMENT_INFO_BYTES),
     wantOutputs = Math.max(8, host.outputWords * 4)
   const held = vis.placementGpu
-  let whole = false
+  let fresh = false
   if (!held || held.buffer.size < wantBytes || held.outputs.size < wantOutputs) {
     if (held) {
       retire(device, held.buffer)
@@ -75,13 +77,15 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
       }),
       fades: held?.fades,
     }
-    whole = true
+    fresh = true
+    const cut = held && cutHeld.get(held)
+    if (cut) cutHeld.set(vis.placementGpu, cut)
   }
   const gpu = vis.placementGpu!
   // A cut made again names its pages by other indices: every record is made again for it.
-  whole ||= cutHeld.get(gpu) !== run.gpuSelection
+  const whole = cutHeld.get(gpu) !== run.gpuSelection
   cutHeld.set(gpu, run.gpuSelection)
-  host.flush(device, gpu.buffer, gpu.outputs, whole)
+  host.flush(device, gpu.buffer, gpu.outputs, whole, fresh)
   // A session that draws no copy holds no table of fade groups and its decode binds none; one that
   // draws no copy that fades culls as it did before copies, one that does culls such a copy at its
   // whole copy's centre.

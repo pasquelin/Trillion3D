@@ -2,9 +2,11 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { AlphaMode } from '../../../sdk-core/src/contracts/material.ts'
 import type { PlacementRows } from './rows/rows.ts'
 import type { PlacementLink } from './compose/gpuCompose.ts'
+import type { ParentsOnGpu } from './compose/gpuParents.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
 import type { ClusterManifest, Primitive } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { WorldCells } from '../geometry/dag/worlds/worldCells.ts'
+import type { MeshFile } from '../lighting/meshFiles.ts'
 import type { TextureCache } from '../materials/texture/textureCaches.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import type { PageMaterials } from '../geometry/pages/pageMesh.ts'
@@ -92,6 +94,10 @@ export type PlacementGrowth = {
    *  read from —, handed before its sources: each texture it draws reads its own cache's levels,
    *  as the open's do (`materials/texture/textureCaches.ts`). */
   addTextureCaches?(caches: readonly TextureCache[]): void
+  /** The scene draws the meshes of `files` and no other cache's: the distance fields and imprints
+   *  of a new one are read beside its pages, waited for by nothing, those of one gone let go
+   *  (`lighting/meshFiles.ts`). */
+  followMeshFiles?(files: readonly MeshFile[]): void
   /** The world DAG a model joined with (a `WorldRootsHold`, its sources handed to `addPlacements`
    *  first) is drawn from now on, its cells held far where the cut says: its root joins the cut
    *  made over every root. `undefined` once it waits to join, or when there is nothing to draw —
@@ -156,7 +162,7 @@ export interface EngineSceneUpdates extends PlacementGrowth {
   /** Rows `links` follow `parent`, whose world is `world`; the engine composes them on the
    *  GPU. `whole`: they are every row that follows it, none unlinks it; otherwise rows it holds,
    *  at a new local matrix. False where it took none: a parent holding none yet, while the kernels
-   *  that compose them compile after the session's first image — started, no frame held
+   *  that compose them compile, before the session's first image too — started, no frame held
    *  (`placement/compose/gpuComposeFrame.ts`, `takesLinks`) —; its rows are then the caller's to
    *  write, as with no composition, and a later call links them. */
   composePlacements(
@@ -165,6 +171,9 @@ export interface EngineSceneUpdates extends PlacementGrowth {
     links: readonly PlacementLink[],
     whole: boolean,
   ): boolean
+  /** The composition for parents whose world the GPU alone holds — the physics' debris
+   *  (`placement/compose/gpuParents.ts`) —; none while the engine draws on no device. */
+  parentsOnGpu?(): ParentsOnGpu | undefined
   /** The cut's world cells while it packs the world DAG of `roots` (`GpuSelection.world`), which a
    *  partition's plan tells what each HLOD 0 cell wants; `undefined` while none packs it, or it
    *  packs another's: the cut draws one. */

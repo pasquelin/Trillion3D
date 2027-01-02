@@ -3,6 +3,7 @@ import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../../sdk-core/src/page/format.ts'
 import type { MeshFieldTraceSettings } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
 import {
+  computeSamplerEntry,
   computeUniformEntry,
   layoutsOf,
   namedEntries,
@@ -12,8 +13,10 @@ import {
 } from '../../../gpu/core/computeBindings.ts'
 import { dispatchOn, preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { chainCompiled, pipelineLayoutOf } from '../../deferred/fullscreen.ts'
+import { programStarted, type LandingGate } from '../../deferred/compileLedger.ts'
 import { shapeView, type ShapeHolder, type ShapeMaker } from '../../../gpu/core/shapeView.ts'
 import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { postSamplers } from '../../../gpu/core/postSamplers.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { hizDepthBindEntries, hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import type { HizDepth } from '../../../visibility/hiz/gpu/types.ts'
@@ -26,9 +29,12 @@ import { viewResources, type ViewTexture } from '../../distanceField/viewResourc
 import {
   MESH_GRID_COMPACT_WGSL,
   MESH_GRID_CULL_WGSL,
+  MESH_GRID_PANE_DEPTHS_WGSL,
   MESH_GRID_SCATTER_WGSL,
   MESH_GRID_START_OFFSETS_WGSL,
 } from './cullWgsl.ts'
+import { gridCountReader, type GridShort } from './gridCount.ts'
+import { meshGridOrder } from './gridOrder.ts'
 import {
   gridCellCount,
   gridEntryCapacity,
@@ -45,6 +51,7 @@ import {
   MESH_GRID_PARAMS_BYTES,
   MESH_GRID_STAND_IN_FORMAT,
   SCATTER_ENTRY_WORDS,
+  paneDepthsBytes,
 } from './layout.ts'
 
 const LABEL = 'Trillion3D mesh field trace'
@@ -76,6 +83,13 @@ const LAYOUTS = {
       B.objects + MESH_FIELD_BOUNDS,
     ]),
     ...hizDepthEntries(B.depth, FRAGMENT),
+  ],
+  paneDepths: [
+    params(),
+    { binding: B.depth, visibility: COMPUTE, texture: { sampleType: 'depth' } },
+    { binding: B.depth + 1, visibility: COMPUTE, texture: { sampleType: 'uint' } },
+    computeSamplerEntry(B.depth + 2, 'non-filtering'),
+    write('scatterCount'),
   ],
   startOffsets: [
     params(),
@@ -119,6 +133,12 @@ const meshGridPrograms = oncePerDevice((device: GPUDevice) => {
       }),
       'msdfStartOffsets',
     ),
+    // Compiled from the first image that traces a pane: a scene without one compiles none.
+    paneDepths: stage(
+      'paneDepths',
+      device.createShaderModule({ code: MESH_GRID_PANE_DEPTHS_WGSL, label: label('paneDepths') }),
+      'msdfPaneDepths',
+    ),
     compact: stage(
       'compact',
       device.createShaderModule({ code: MESH_GRID_COMPACT_WGSL, label: label('compact') }),
@@ -158,6 +178,11 @@ export function startMeshGridPrograms(device: GPUDevice) {
   chainCompiled(cull, startOffsets, compact, scatter)
 }
 
+/** Whether the panes' depths are compiled, started while they are not, no image held, the landing told `gate`: the front surface's kernels, which
+ *  read the cells the panes stand in, run from then on (`reflectionMeshKernel`). */
+export const paneDepthsStarted = (device: GPUDevice, gate: LandingGate) =>
+  programStarted(device, meshGridPrograms(device).paneDepths, gate)
+
 /** What decides the size of a view's resources: the cells and entries of the largest grid its buffers are made at, and the
  *  meshes the lists have room for (rounded up to 256). */
 interface MeshGridShapeKey {
@@ -168,6 +193,11 @@ interface MeshGridShapeKey {
 }
 
 export const objectCapacity = (count: number) => Math.max(1, ceilDiv(count, 256)) * 256
+
+/** The groups the passes bind, the panes' depths' on an image that traces panes alone. */
+type MeshGridGroups = Record<Exclude<Program, 'paneDepths'>, GPUBindGroup> & {
+  paneDepths: GPUBindGroup | undefined
+}
 
 /**
  * A VIEW'S TRACE RESOURCES: the uniform, the meshes culled to the view and the draw's arguments, the entries the scatter
@@ -187,7 +217,9 @@ interface MeshGridView {
   readonly allocator: GPUBuffer
   readonly standIn: ViewTexture
   /** The bind groups the passes were made over, kept while what they name is the same. */
-  groups: { over: unknown[]; made: Record<Program, GPUBindGroup> } | undefined
+  groups: { over: unknown[]; made: MeshGridGroups } | undefined
+  /** What reads back the entries the scatter was asked, made with the first image encoded. */
+  counts?: ReturnType<typeof gridCountReader>
   readonly bytes: number
   dispose(): void
 }
@@ -205,7 +237,7 @@ function sizesOf(key: MeshGridShapeKey) {
     params: MESH_GRID_PARAMS_BYTES,
     culledObjects: key.objects * 4,
     objectArgs: 20,
-    scatterCount: 4,
+    scatterCount: paneDepthsBytes(key.size[0] * key.size[1]),
     scatterEntries: key.entries * SCATTER_ENTRY_WORDS * 4,
     // The compacted lists follow the cells (`MESH_TRACE_BINDING`).
     cells: gridCellBytes(key.cells) + key.entries * 4,
@@ -218,12 +250,12 @@ function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): Mesh
   const sizes = sizesOf(key)
   const { sized: buffer, texture, dispose } = viewResources(device, LABEL, sizes)
   const STORAGE = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-  return {
+  const view: MeshGridView = {
     key,
     params: buffer('params', GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST),
     culledObjects: buffer('culledObjects', STORAGE),
     objectArgs: buffer('objectArgs', STORAGE | GPUBufferUsage.INDIRECT),
-    scatterCount: buffer('scatterCount', STORAGE),
+    scatterCount: buffer('scatterCount', STORAGE | GPUBufferUsage.COPY_SRC),
     scatterEntries: buffer('scatterEntries', STORAGE),
     cells: buffer('cells', STORAGE),
     compactArgs: buffer('compactArgs', STORAGE | GPUBufferUsage.INDIRECT),
@@ -236,8 +268,12 @@ function makeView(device: GPUDevice, key: MeshGridShapeKey, bytes: number): Mesh
     ),
     groups: undefined,
     bytes,
-    dispose,
+    dispose() {
+      view.counts?.dispose()
+      dispose()
+    },
   }
+  return view
 }
 
 /** The meshes field trace's views: a view keeps a copy of the key it is made for. */
@@ -267,7 +303,7 @@ const asked: { cells: number; entries: number; objects: number; size: [number, n
 }
 
 /** The meshes' fields as the passes bind them (`meshFieldWgsl`, from `B.objects`). */
-type MeshGridObjects = Pick<MeshFieldScene, 'bindEntries' | 'generation' | 'count'>
+type MeshGridObjects = Pick<MeshFieldScene, 'bindEntries' | 'generation' | 'count' | 'ordered'>
 
 /** What an image gives the trace. */
 export interface MeshGridInputs {
@@ -280,6 +316,10 @@ export interface MeshGridInputs {
   endDistance: number
   traceDistance: number
   sceneDetail: number
+  /** The share of its voxel a mesh's surface is told off by (`meshFieldSurfaceBiasExpand`). */
+  biasShare: number
+  /** The depth and the flags of the see-through surfaces whose reflections this image traces (`FrontLayer`), none where it traces none. */
+  panes: { depth: GPUTextureView; flags: GPUTextureView } | undefined
 }
 
 /** What the rays read once the lists are made: the uniform, the cells and the lists, to bind beside the meshes' fields at
@@ -298,13 +338,14 @@ function groupsOf(
   programs: MeshGridPrograms,
   view: MeshGridView,
   inputs: MeshGridInputs,
+  panes: MeshGridInputs['panes'],
 ) {
-  const over = [inputs.depth, inputs.objects.generation, view]
+  const over = [inputs.depth, inputs.objects.generation, view, panes?.depth, panes?.flags]
   if (view.groups && sameValues(view.groups.over, over)) return view.groups.made
   const group = paramsGroupMaker<Program>(device, programs.layouts, view.params, B.params, LABEL)
   const named = (resources: Partial<Record<keyof typeof B, GPUBindingResource>>) =>
     namedEntries(B, resources)
-  const made = {
+  const made: MeshGridGroups = {
     cull: group(
       'cull',
       inputs.objects.bindEntries(B.objects).slice(1, 3),
@@ -324,6 +365,13 @@ function groupsOf(
       inputs.objects.bindEntries(B.objects),
       hizDepthBindEntries(B.depth, inputs.depth),
     ),
+    paneDepths:
+      panes &&
+      group('paneDepths', named({ scatterCount: wholeBuffer(view.scatterCount) }), [
+        { binding: B.depth, resource: panes.depth },
+        { binding: B.depth + 1, resource: panes.flags },
+        { binding: B.depth + 2, resource: postSamplers(device).point },
+      ]),
     startOffsets: group(
       'startOffsets',
       named({
@@ -346,7 +394,8 @@ function groupsOf(
   return made
 }
 
-/** The culling, the scatter and the compaction, in order; false while the scatter's pipeline is not compiled. */
+/** The culling — with the panes' depths where the image traces panes —, the scatter and the compaction, in order, then the lists put in
+ *  `order`, a reference's; false while the scatter's pipeline is not compiled. */
 function encodeGridPasses(
   encoder: GPUCommandEncoder,
   programs: MeshGridPrograms,
@@ -354,9 +403,12 @@ function encodeGridPasses(
   view: MeshGridView,
   shape: MeshGridShape,
   objectCount: number,
+  order: ReturnType<typeof meshGridOrder> | undefined,
 ) {
   const cull = encoder.beginComputePass({ label: `${LABEL} cull` })
   dispatchOn(cull, programs.cull, groups.cull, ceilDiv(objectCount, MESH_GRID_GROUP))
+  if (groups.paneDepths)
+    dispatchOn(cull, programs.paneDepths, groups.paneDepths, shape.cells[0], shape.cells[1])
   cull.end()
   const scattered = encodeTileScatter(
     encoder,
@@ -387,12 +439,13 @@ function encodeGridPasses(
     compaction.setBindGroup(0, groups.compact)
     compaction.dispatchWorkgroupsIndirect(view.compactArgs, 0)
   }
+  order?.encode(compaction, view.params, view.cells, gridCellCount(shape.cells))
   compaction.end()
   return true
 }
 
 /** What a view keeps of its grid: the resources, and the lists the last encode made with the encoder and the inputs it was made for (`encodeMeshGrid`). */
-export interface MeshGridHeld {
+export interface MeshGridHeld extends GridShort {
   view: MeshGridView | undefined
   why: string | undefined
   encoded?: {
@@ -403,7 +456,15 @@ export interface MeshGridHeld {
 }
 
 /** The numbers a cull depends on besides the scene's meshes and the settings of the view: the same view and image give the same lists. */
-const gridKey = ({ image, objects, endDistance, traceDistance, sceneDetail }: MeshGridInputs) => [
+const gridKey = ({
+  image,
+  objects,
+  endDistance,
+  traceDistance,
+  sceneDetail,
+  panes,
+}: MeshGridInputs) => [
+  panes ? 1 : 0,
   ...image.view,
   ...Array.from(image.viewProjection),
   image.frame,
@@ -438,6 +499,14 @@ function viewOfGrid(
   return ensureMeshGridView(held, device, asked)
 }
 
+/** Empties what an image of `cells` cells counts in `view`. */
+function clearGrid(encoder: GPUCommandEncoder, view: MeshGridView, cells: number) {
+  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator])
+    encoder.clearBuffer(buffer)
+  // This image's cells alone: what follows them is the lists, written before they are read.
+  encoder.clearBuffer(view.cells, 0, gridCellBytes(cells))
+}
+
 /**
  * THE MESHES CULLED TO THE VIEW'S GRID, encoded: the buffers cleared, the meshes culled to the view, scattered by the draw of
  * their bounding spheres to the cells they reach, the runs of the cells allocated, the meshes compacted into them. Returns
@@ -459,6 +528,10 @@ export function encodeMeshGrid(
   held.encoded = undefined
   const programs = meshGridPrograms(device)
   if (!meshGridProgramsReady(programs)) return undefined
+  // Left out until they are compiled, no image held: no kernel reads the panes' cells before (`paneDepthsStarted`).
+  const panes = inputs.panes && programs.paneDepths.start().ready ? inputs.panes : undefined
+  const order = objects.ordered ? meshGridOrder(device) : undefined
+  if (order && !order.stage.ask().ready) return undefined
   const shape = meshGridShape(
     image.view,
     image.near * CENTIMETRES_PER_METRE,
@@ -484,15 +557,17 @@ export function encodeMeshGrid(
       traceDistance: inputs.traceDistance,
       sceneDetail: inputs.sceneDetail,
       entries: view.key.entries,
+      biasShare: inputs.biasShare,
+      panes: !!panes,
     },
   })
   device.queue.writeBuffer(view.params, 0, floats)
-  for (const buffer of [view.objectArgs, view.scatterCount, view.allocator])
-    encoder.clearBuffer(buffer)
-  // This image's cells alone: what follows them is the lists, written before they are read.
-  encoder.clearBuffer(view.cells, 0, gridCellBytes(gridCellCount(shape.cells)))
-  const groups = groupsOf(device, programs, view, inputs)
-  if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count)) return undefined
+  clearGrid(encoder, view, gridCellCount(shape.cells))
+  const groups = groupsOf(device, programs, view, inputs, panes)
+  if (!encodeGridPasses(encoder, programs, groups, view, shape, objects.count, order))
+    return undefined
+  view.counts ??= gridCountReader(device, held, view.key.entries)
+  view.counts.sample(encoder, view.scatterCount)
   const lists = { params: view.params, cells: view.cells, shape }
   held.encoded = { encoder, key, lists }
   return lists

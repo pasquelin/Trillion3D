@@ -1,7 +1,7 @@
 import {
   choiceSetting as choice,
   flagSetting as flag,
-  integerSetting as integer,
+  prioritySetting,
   nonNegativeSetting as nonNegative,
   numberSetting as number,
   rulesOf,
@@ -10,6 +10,7 @@ import {
   type SettingValues,
 } from './settingRules.ts'
 import type { Object3D } from '../world/object/object3d.ts'
+import type { LoadPriority } from './loadPriority.ts'
 
 /**
  * A STREAMING SOURCE OF A PAGE'S OWN, BESIDE THE CAMERA: what a streaming source carries — its name, whether it streams, its
@@ -34,10 +35,14 @@ export const STREAMING_SOURCE_RULES = /* @__PURE__ */ (() =>
     name: text('name', ''),
     /** Whether it streams. @defaultValue true */
     enabled: flag('enabled', true),
-    /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
-     *  highest of theirs, before its level and its distance. Takes a whole number from 0 to 255.
-     *  @defaultValue 128 */
-    priority: integer('priority', 128, [0, 255]),
+    /** Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written —
+     *  `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a
+     *  cell several sources wish ranks by the highest of theirs, `critical` before every view band
+     *  (ahead, beside, behind within the reach, then past it) and held by the first image wherever
+     *  it stands, `deferred` after them all and held by nothing, any other within its band, before
+     *  its level and its distance. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or
+     *  a whole number from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+    priority: prioritySetting('priority'),
     /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
      *  "activated" */
     targetState: choice('targetState', 'activated', ['activated', 'loaded']),
@@ -112,10 +117,14 @@ export interface StreamingSourceOptions {
   name?: string
   /** Whether it streams. @defaultValue true */
   enabled?: boolean
-  /** Its priority, 0 (the highest) to 255 (the lowest): a cell several sources wish ranks by the
-   *  highest of theirs, before its level and its distance. Takes a whole number from 0 to 255.
-   *  @defaultValue 128 */
-  priority?: number
+  /** Its load priority, 0 (the highest) to 255 (the lowest); a word of the scale written —
+   *  `critical`, `high`, `normal`, `low`, `deferred` (`LOAD_PRIORITY`) — is read as its mark: a
+   *  cell several sources wish ranks by the highest of theirs, `critical` before every view band
+   *  (ahead, beside, behind within the reach, then past it) and held by the first image wherever it
+   *  stands, `deferred` after them all and held by nothing, any other within its band, before its
+   *  level and its distance. Takes one of 'critical', 'high', 'normal', 'low', 'deferred', or a
+   *  whole number from 0 (the highest) to 255 (the lowest). @defaultValue 128 */
+  priority?: LoadPriority
   /** What it asks of the cells it reaches. Takes one of 'activated', 'loaded'. @defaultValue
    *  "activated" */
   targetState?: StreamingSourceTarget

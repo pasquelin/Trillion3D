@@ -31,7 +31,8 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    `frontLayer.ts`), and the blocks of pixels a texel of the front layer traces one ray of, across and down
  *    (`yz`, which the scene's water may set apart from the level's, even not square);
  *  - `temporal`, the reflections' turn (`x`: the image's rank in the samples' sequence, advanced
- *    every image, `stageReflectionImage`; `y`: the frame index modulo eight, which dithers the noise of the hits, the
+ *    every image, `stageReflectionImage`; `y`: the frame index modulo eight, zero
+ *    where neither layer accumulates nor the temporal anti-aliasing runs, which dithers the noise of the hits, the
  *    resolve's discs, the history's clamp and the march's step; `z`: the frame index itself, which turns the pixel a block of
  *    pixels traces its ray from, `reflectionJitter`, whatever the period of the ray directions; `w`, the velocity stage's words, a
  *    bit each: one where the image is still (`imageStill`), which spares the accumulation its reading of a mirror's neighbours,
@@ -55,7 +56,7 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *    (`z`), the disocclusion frames (`w`);
  *  - `lobe`, the roughness past which a lobe casts no ray (`x`), the fade to it (`y`), the sampling's bias (`z`), the smooth
  *    bias of every roughness (`w`, `reflectionSmoothed`, `surfacesWgsl.ts`);
- *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w` unused (the period of the ray directions is the CPU's, `stageReflectionImage`);
+ *  - `taps`, the reconstruction's samples (`x`), the bilateral filter's (`y`), the lanes of a subgroup that must still be marching for the screen march to go on (`z`, `occupancy`); `w`, in a mirrored view, the intensity the probes hold a ray to, a float's bits, zero in any other (the period of the ray directions is the CPU's, `stageReflectionImage`);
  *  - `leak`, the share of the sky light's diffuse light that leaks onto a hit of the scene, by channel (`xyz`: the leaking
  *    times its tint, shared with the view probes; `w`: the albedo a hit is taken to reflect it with);
  *  - `eyeSpread`, the angle one pixel spans at the eye (`eyeToPixelSpread`, `screenSlab.ts`), none under an orthographic projection;
@@ -82,7 +83,10 @@ import { skyLightReadWgsl } from '../../../modules/sky/read/engine.ts'
  *  - `background`, the world's background as scene radiance (`rgb`), what the screen shows where nothing is drawn and no sky either, which a
  *    ray that meets no surface reaches where no sky light shines (`reflectionMiss`, `field.ts`); none where a sky is drawn;
  *  - `forgetImages`, the images a history of the setting's images takes to forget a change to under a display's step
- *    (`imagesToForget` of `denoise.x`), which a settled history stands before it grows past them (`temporalPixel`).
+ *    (`imagesToForget` of `denoise.x`), which a settled history stands before it grows past them (`temporalPixel`);
+ *  - `imprintLeast`, the larger half side of an object over its distance from the eye under which the surface atlas keeps no imprint of it, and
+ *    `imprintLeastSide`, the one, metres, under which it keeps none at any distance (`leastImprintSize`): the sun is sought for the hits under it (`reflectionHitInSun`, `../../../modules/reflections/hitSunWgsl.ts`);
+ *  - `image`, how many images the reflections staged (`ReflectionFrame.image`), what the rays to the sun are told apart by (`reflectionSunStamp`).
  */
 const LAYOUT = fieldLayout('ReflectionView', [
   ['viewProj', 'mat4x4f'],
@@ -119,6 +123,9 @@ const LAYOUT = fieldLayout('ReflectionView', [
   ['radianceInverse', 'mat4x4f'],
   ['background', 'vec4f'],
   ['forgetImages', 'f32'],
+  ['imprintLeast', 'f32'],
+  ['imprintLeastSide', 'f32'],
+  ['image', 'u32'],
 ] as const)
 
 /** Each field's first word in the view. */

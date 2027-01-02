@@ -3,7 +3,7 @@ import {
   oncePerDeviceOverPrograms,
   sceneMaskKey,
 } from '../../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
-import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isStarted } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import type { TranslucentBounceValues } from '../../../../../sdk-core/src/contracts/translucentBounceOptions.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { dagReadGroupEntries, dagReadResourcesAt } from '../../../geometry/dag/shader/bindings.ts'
@@ -153,7 +153,7 @@ export function trianglesStageOf(
     'translucent bounce',
     key,
     trianglesMaker(device, key),
-    isSwapped,
+    isStarted,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined

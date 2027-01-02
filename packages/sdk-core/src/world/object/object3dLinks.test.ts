@@ -87,6 +87,67 @@ test('reparenting tells both worlds and changes every descendant ownership', () 
   assert.ok(leaf._link === null)
 })
 
+// Mutants: `add` tells no `pose`, red; it tells one while `attach` adds, red: two, the first scaled.
+test('a node given to another parent of its world is told moved once, at the pose it keeps', () => {
+  const scene = new Object3D(),
+    small = new Object3D(),
+    large = new Object3D(),
+    child = new Linked(),
+    leaf = new Object3D(),
+    { world, structure } = link(),
+    told: number[] = [],
+    entered: Object3D[] = []
+  child.add(leaf)
+  scene.add(small, large)
+  small.add(child)
+  large.scale.set(2, 2, 2)
+  world.pose = (node) => told.push(node.updateWorldMatrix(true, false).matrixWorld.elements[0])
+  world.entered = (node) => entered.push(node)
+  scene.traverse((node) => (node._link = world))
+  large.add(child)
+  assert.deepEqual(told, [2])
+  sameNodes(structure, [small, large])
+  sameNodes(entered, [child, leaf])
+  assert.deepEqual(child.transitions, [true], 'it never left')
+  small.attach(child)
+  assert.deepEqual(told, [2, 2], 'it stands where it stood')
+  // Its own parent again: nothing moved.
+  structure.length = entered.length = 0
+  small.add(child)
+  assert.equal(told.length, 2)
+  sameNodes(entered, [])
+})
+
+// Mutants: `attach` keeps every node silent, red; a nested one ends the silence of the first, red.
+test('an object an overridden `add` moves while another is attached is told moved', () => {
+  const told: Object3D[] = [],
+    scene = new Object3D(),
+    from = new Object3D(),
+    child = new Object3D(),
+    other = new Object3D(),
+    third = new Object3D()
+  class Shelf extends Object3D {
+    override add(...objects: Object3D[]) {
+      if (objects[0] === child) {
+        from.add(other)
+        from.attach(third)
+        told.length = 0
+        scene.add(other)
+      }
+      for (const object of objects) super.add(object)
+      return this
+    }
+  }
+  const shelf = new Shelf()
+  scene.add(from, shelf, other, third)
+  from.add(child)
+  const { world } = link()
+  world.pose = (node) => told.push(node)
+  scene.traverse((node) => (node._link = world))
+  shelf.attach(child)
+  sameNodes(told, [other, child])
+})
+
 test('visible traversal skips hidden subtrees while regular traversal and copy keep them', () => {
   const root = new Object3D(),
     hidden = new Object3D(),

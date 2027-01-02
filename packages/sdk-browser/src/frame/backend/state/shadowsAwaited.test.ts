@@ -30,6 +30,7 @@ function sunLights() {
     store: { count: 1, unlit: false },
     lampsOn: true,
     pagedShadow: { settle, countersOn: true },
+    finer: { owed: false },
   } as unknown as WebgpuLightState
   return { lights, settles, settle }
 }
@@ -81,4 +82,17 @@ test('a still scene still waits for its maps to be drawn, a capture for them to 
   assert.equal(wait.images, LATE + 1, 'the page wait draws until the first count lands')
   assert.ok(wait.arrived)
   assert.equal(drain(true, still).images, LATE + 2, 'the capture until a count says none drawn')
+})
+
+test('a capture waits for the pages of the see-through surfaces, the maps settled, and a page wait for none', () => {
+  const { lights, settle } = sunLights()
+  const awaited = (layersOwed: boolean) => {
+    notePagedShadowFrame(settle, 1, { ...imagePlan(false), layersOwed }, 0, 0, true)
+    // The count of that image read back: no page drawn, the maps settled.
+    Object.assign(settle, { landedFrame: 1, landedRendered: 0 })
+    return [shadowsAwaited(lights, true), shadowsAwaited(lights, false)]
+  }
+  assert.deepEqual(awaited(false), [false, false])
+  assert.deepEqual(awaited(true), [true, false])
+  assert.deepEqual(awaited(false), [false, false], 'asked')
 })

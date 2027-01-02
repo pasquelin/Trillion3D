@@ -12,7 +12,7 @@ const UNASKED = -2,
   NO_ROW = -1
 
 /** True when `node` sits at the origin, unturned and unscaled: its children's world is their local. */
-function atRest({ parent, position, quaternion, scale }: Object3D) {
+export function atRest({ parent, position, quaternion, scale }: Object3D) {
   if (parent) return false
   const p = position.elements,
     q = quaternion.elements,

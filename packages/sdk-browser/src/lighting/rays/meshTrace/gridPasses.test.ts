@@ -2,10 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import {
-  MESH_FIELD_TRACE_RULES,
-  resolveMeshFieldTrace,
-} from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { MESH_FIELD_TRACE_RULES } from '../../../../../sdk-core/src/contracts/meshFieldTraceOptions.ts'
+import { resolveMeshFieldTrace } from '../../../../../sdk-core/src/contracts/meshFieldTraceResolve.ts'
 import { resolveSettings } from '../../../../../sdk-core/src/contracts/settingRules.ts'
 import { hizDepthEntries } from '../../../visibility/hiz/gpu/pyramidTexture.ts'
 import { resourcesOn } from './bindResources.fixture.ts'
@@ -48,6 +46,8 @@ function grid(view: [number, number] = [256, 256], binding = 2 ** 30) {
     endDistance: 1000,
     traceDistance: 100,
     sceneDetail: 1,
+    biasShare: 0.25,
+    panes: undefined,
   })
   return { gpu, device, held, inputs }
 }
@@ -104,4 +104,58 @@ test('cells that fill a binding leave the rays to the global field: no buffer th
   assert.match(held.why ?? '', /do not fit a binding/)
   assert.equal(held.view, undefined)
   assert.equal(disposed, 1)
+})
+
+test('an image that traces panes writes their depths before the scatter, one that traces none makes nothing of them', async () => {
+  const made = grid()
+  const { gpu, device, held, inputs } = made
+  await encoded(made, device.createCommandEncoder())
+  const compiled = () =>
+    gpu.computePipelines.filter(({ label }) => label?.includes('paneDepths')).length
+  assert.equal(compiled(), 0, 'no pane, no pipeline')
+  const view = device.createTexture({ size: [256, 256], format: 'depth32float', usage: 4 })
+  const panes = { depth: view.createView(), flags: view.createView() }
+  const ran = () => {
+    const from = gpu.dispatches.length
+    assert.ok(encodeMeshGrid(device, device.createCommandEncoder(), held, { ...inputs(), panes }))
+    return gpu.dispatches.slice(from).map(({ entryPoint }) => entryPoint)
+  }
+  assert.ok(!ran().includes('msdfPaneDepths'), 'no image waits for them')
+  await turns(4)
+  assert.ok(ran().includes('msdfPaneDepths'))
+  assert.equal(compiled(), 1)
+})
+
+test('the entries the scatter was asked are copied one image in fifteen, and again once that image is submitted', async () => {
+  const made = grid()
+  const { gpu, device, held, inputs } = made
+  await encoded(made, device.createCommandEncoder())
+  const { view } = held
+  const image = async () => {
+    encodeMeshGrid(device, device.createCommandEncoder(), held, inputs())
+    view!.counts!.submitted()
+    await turns(2)
+  }
+  const copied = () => gpu.copies.filter(({ from }) => from === view!.scatterCount).length
+  assert.equal(copied(), 1, 'the first image')
+  for (let k = 0; k < 14; k++) await image()
+  assert.equal(copied(), 1)
+  await image()
+  assert.equal(copied(), 2)
+})
+
+test("a reference's grid orders its lists after the compaction, a play's has no such pass", async () => {
+  const kernelsOf = async (ordered: boolean) => {
+    const kit = grid()
+    const inputs = () => {
+      const made = kit.inputs()
+      return { ...made, objects: { ...made.objects, ordered } as never }
+    }
+    await encoded({ ...kit, inputs }, kit.device.createCommandEncoder())
+    return { dispatched: kit.gpu.dispatches.length, pipelines: kit.gpu.computePipelines.length }
+  }
+  const play = await kernelsOf(false),
+    reference = await kernelsOf(true)
+  assert.equal(reference.dispatched, play.dispatched + 1)
+  assert.equal(reference.pipelines, play.pipelines + 1, 'not even compiled for a play')
 })

@@ -13,18 +13,24 @@ test('the meshes’ stage kernel is ready when its compaction and its trace are 
   // The trace reads the meshes' fields: more storage buffers than WebGPU's default, as the engine's device is granted.
   const gpu = fakeDevice({ limits: { maxStorageBuffersPerShaderStage: 16 } })
   const device = gpu.device as GPUDevice
-  const shape = { side: 8, samples: [4, 4] as const, heightFog: false, light: WORD_LIGHT_FORMAT }
+  const shape = {
+    side: 8,
+    samples: [4, 4] as const,
+    heightFog: false,
+    light: WORD_LIGHT_FORMAT,
+    amortized: false,
+  }
   // The scene stage's group 0, which both kernels are checked against: their shaders name only the bindings they read.
   const layout = device.createBindGroupLayout({
     entries: traceSceneEntries(false, shape.light, false),
   })
   const kernel = meshStageKernel(device, shape, { traceScene: { layout } } as never)
-  assert.equal(kernel.swapped(NO_GATE), false, 'nothing is compiled at the call')
-  await stepUntil(() => kernel.swapped(NO_GATE), 20, turns, 1)
-  assert.equal(kernel.compact.swapped(NO_GATE), true)
-  assert.equal(kernel.trace.swapped(NO_GATE), true)
+  assert.equal(kernel.started(NO_GATE), false, 'nothing is compiled at the call')
+  await stepUntil(() => kernel.started(NO_GATE), 20, turns, 1)
+  assert.equal(kernel.compact.started(NO_GATE), true)
+  assert.equal(kernel.trace.started(NO_GATE), true)
   assert.equal(
-    kernel.swapped(NO_GATE),
+    kernel.started(NO_GATE),
     true,
     'the kernel follows the compile, it is not a value taken at the call',
   )

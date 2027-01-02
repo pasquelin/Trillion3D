@@ -57,7 +57,11 @@ test('the sun, local and per-light passes bind what their text reads, under ever
             (line) => `${what} ${at}: ${line}`,
           ),
         )
-      check('sun', sunPassWgsl(key, tileClass) as never, sunLayoutEntries(lobes, contact, volume))
+      check(
+        'sun',
+        sunPassWgsl(key, tileClass) as never,
+        sunLayoutEntries(lobes, contact, volume, !!key.caustics),
+      )
       check(
         'local',
         localPassWgsl(key, tileClass) as never,

@@ -5,6 +5,7 @@ import { noteKeyRecord } from '../../blend/keyRecords.ts'
 import { flipWorld } from '../../placement/webgpuPlacements.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { noteRootWorld } from '../../placement/roots/rootWorlds.ts'
+import { followTurn } from './movedRoot.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { finishMoves, noteMoved } from './movedBatch.ts'
 import { composeHostWrites } from '../../placement/compose/gpuComposeState.ts'
@@ -81,6 +82,7 @@ function sendWorlds(rt: WebgpuPagesRuntime) {
     for (const rank of moved) {
       worldMoved(selectionRoots[rank], rank)
       noteRootWorld(rt, rank)
+      followTurn(rt, selectionRoots[rank], rank)
     }
     invalidateOccluderHistory(run)
   }

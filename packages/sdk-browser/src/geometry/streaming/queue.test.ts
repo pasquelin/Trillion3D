@@ -4,11 +4,11 @@
 // `../../../../../bench/oracles/browser/`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createJobHeap, takeAdmissible } from './queueOrder.ts'
+import { createJobHeap } from './queueOrder.ts'
 import { referenceAdmission } from '../../../../../bench/oracles/browser/arrival-admission.ts'
 import { referenceRetireDeLaFile } from '../../../../../bench/oracles/browser/streaming-lookups.ts'
 import type { Job } from './types.ts'
-import { heapAdmission } from './admission.fixture.ts'
+import { heapAdmission, takeAdmissible } from './admission.fixture.ts'
 
 const LIMIT = 6,
   BUDGET = 2 * 1024 * 1024
@@ -85,7 +85,7 @@ test('same-size jobs within budget fill up to the active-transfer limit, identic
 function job(url: string, order: number, priority = 0): Job {
   const promise = new Promise<Uint8Array>(() => {})
   return {
-    ...{ url, priority, order, bytes: 0, slot: -1, stop: new AbortController() },
+    ...{ url, priority, order, bytes: 0, slot: -1, head: false, stop: new AbortController() },
     ...{ state: 'queued' as const, askers: 0, promise, resolve: () => {}, reject: () => {} },
   }
 }
@@ -174,4 +174,21 @@ test('a budget no queued job fits is known at once, by a lower bound a search no
   assert.equal(takeAdmissible(heap, 1, BUDGET - 200, BUDGET)?.url, 'b')
   heap.clear()
   assert.equal(heap.least(), Infinity)
+})
+
+test('a search passes over a bounded number of jobs too large for the room left: a city’s thousands of reads never make each take a sweep', () => {
+  const heap = createJobHeap<Job>()
+  const large = Array.from({ length: 5000 }, (_, i) => job(`big${i}`, i, 0))
+  large.forEach((each) => ((each.bytes = BUDGET), heap.push(each)))
+  const small = job('small', 5000, 1)
+  small.bytes = 1
+  heap.push(small)
+  assert.equal(heap.first(BUDGET - 1), undefined, 'the small job lies past the bound: none taken')
+  assert.equal(heap.least(), 1, 'a bounded search leaves the lower bound as it was')
+  assert.equal(
+    takeAdmissible(heap, 0, 0, BUDGET)?.url,
+    'big0',
+    'no transfer in flight: the first leaves',
+  )
+  assert.equal(heap.first(BUDGET)?.url, 'big1', 'room for the first: it leaves first')
 })

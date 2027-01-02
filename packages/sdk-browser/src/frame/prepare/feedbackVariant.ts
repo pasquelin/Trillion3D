@@ -3,6 +3,7 @@ import { FEEDBACK_BYTES } from '../../materials/surface/surfaceBuffer.ts'
 import { createWebgpuBlendPipelines } from '../../blend/pipelines.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
 import { programsResponsive } from './responsiveTarget.ts'
+import { withLayerMarks } from './visibilitySteps.ts'
 import { blendContext, worldVariant } from './contractLight.ts'
 import { sameVariant, type BlendVariant } from '../../blend/variant.ts'
 import { makeFeedbackTarget } from './targets.ts'
@@ -30,13 +31,13 @@ export type FeedbackAside = {
 /** Whether the blend pipelines in place hold the transmissive stages (`TransmitPipelines`). */
 const transmitsNow = (rt: WebgpuPagesRuntime) => !!rt.vis.blendPipelines?.transmission
 
-/** The variant the blend pipelines in place stand for: the water's cut as the world asks it, the object shadow read and the sorting stage as they were
+/** The variant the blend pipelines in place stand for: the water's cut and ripples as the world asks them, the object shadow read and the sorting stage as they were
  *  made (none where there are none). */
-const variantNow = (rt: WebgpuPagesRuntime): BlendVariant => ({
-  exclusion: worldVariant(rt).exclusion,
-  objectShadow: !!rt.vis.blendPipelines?.world.objectShadow,
-  oit: !!rt.vis.blendPipelines?.world.oit,
-})
+function variantNow(rt: WebgpuPagesRuntime): BlendVariant {
+  const { exclusion, ripples } = worldVariant(rt),
+    made = rt.vis.blendPipelines?.world
+  return { exclusion, ripples, objectShadow: !!made?.objectShadow, oit: !!made?.oit }
+}
 
 /** Whether the scene wears a texture: a colour or a data map in the atlases' layers. */
 export const wearsTextures = (rt: Pick<WebgpuPagesRuntime, 'vis'>) =>
@@ -151,18 +152,19 @@ async function feedbackPipelines(
     vis.writesEmissiveAo,
     () => vis.rasters,
   )
+  const items = blendState.blendGpu
   const blendMade =
     vis.blendPipelines &&
     createWebgpuBlendPipelines(
       device,
-      blendState.blendGpu,
+      items,
       undefined,
       feedback,
       vis.blendBindGroupLayout,
       programsResponsive(rt),
       // The transmissive stages in place have their twin in this variant, copies joined or not.
       { ...blendContext(rt), holdsTransmission: transmitsNow(rt) },
-    )
+    ).then((built) => withLayerMarks(rt, items, built))
   // Neither compile reads the other: both run at once.
   const [shade, blend] = await Promise.all([shadeMade, blendMade])
   return {

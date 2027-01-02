@@ -10,11 +10,19 @@ import { emptyBuffer } from './poolBuffers.ts'
 import { planeClippingFor } from '../../../gpu/core/clipDistances.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
-import { noteFirstImage, pipelinesCompiling } from '../../../lighting/deferred/compileLedger.ts'
+import {
+  heldCompiles,
+  noteFirstImage,
+  pipelinesCompiling,
+} from '../../../lighting/deferred/compileLedger.ts'
 import { swappedAfterFirstImage } from '../../../lighting/deferred/swapIn.fixture.ts'
-import { gatedDevice, tellingGate } from '../../../lighting/deferred/gatedDevice.fixture.ts'
+import {
+  gatedDevice,
+  NO_GATE,
+  tellingGate,
+} from '../../../lighting/deferred/gatedDevice.fixture.ts'
 import { families } from '../../../session/host/families.ts'
-import { frame, kept, renderRecorder, scene } from './particleDraw.fixture.ts'
+import { frame, kept, poolOf, renderRecorder, scene } from './particleDraw.fixture.ts'
 
 test("WebGPU: a routed draw compiling after the session's first image holds no frame: its pools left out, a page's read waiting for it, its landing drawing the view again", async () => {
   const gpu = gatedDevice(),
@@ -176,4 +184,22 @@ test('without the switch the pools’ draw cuts at a view’s plane all the same
   const draws = await firstDrawCodes(gpu.particles, kit, smoke)
   // The kit's device has no `clip-distances`: each fragment leaves the pixel behind the plane.
   assert.ok(draws.length > 0 && draws.every((code) => code.includes('particleClipped')))
+})
+
+test("WebGPU: the frame's entry asks the programs of the keys the world's pools sort by before any pool lives: the first image waits for them, the image a pool first lives in finds them made (#1677)", async () => {
+  const kit = fakeDevice()
+  const main = {},
+    rt = {
+      context: { particles: [poolOf(0, { sort: 'viewDistance' })] },
+      gpu: {},
+      run: { gate: NO_GATE },
+      views: { main, active: main },
+      setup: { planeClipping: 'pixel' },
+    }
+  await families.particles.load()
+  askParticles(rt as never, kit.device)
+  assert.ok(
+    heldCompiles(kit.device).some((label) => label.includes(' sort viewDistance ')),
+    'its sort’s kernels, which the first image waits for',
+  )
 })

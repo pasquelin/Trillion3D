@@ -6,8 +6,13 @@ import { createHeap } from '../../../../math/src/sequence/heap.ts'
 type Queued = { priority: number; order: number; bytes: number; slot: number }
 
 /** Whether `a` leaves before `b`: the smaller priority, then the earlier arrival. */
-const before = (a: Queued, b: Queued) =>
+export const before = (a: Queued, b: Queued) =>
   a.priority < b.priority || (a.priority === b.priority && a.order < b.order)
+
+/** The jobs too large for the room left a search passes over before it finds none: past them, the
+ *  next takes waited for a transfer's end. Unbounded, a city's thousands of reads behind large ones
+ *  made each take a sweep, seconds of one task. */
+const PASSED_AT_MOST = 64
 
 /**
  * The queue of a streamer's jobs: a heap on (priority, arrival) (`math/src/sequence/heap.ts`), each job's place in it
@@ -15,7 +20,7 @@ const before = (a: Queued, b: Queued) =>
  * stands in O(log n), and one whose priority rose climbs to its place: a camera asking thousands of
  * reads never pays a sweep of the queue. A lower bound of the bytes a queued job holds is kept
  * (`least`), made exact by a search none passes, so a budget none fits is known at once and never
- * rescans the queue; the places a search visits are a heap of their own, reused.
+ * rescans the queue; the places a search visits are a heap of their own, reused, and bounded.
  */
 export function createJobHeap<T extends Queued>() {
   const heap = createHeap<T>(before, (job, at) => (job.slot = at)),
@@ -47,19 +52,21 @@ export function createJobHeap<T extends Queued>() {
       return true
     },
     /** The first job, in the queue's order, whose bytes fit in `room`, left in place: those before
-     *  it are visited in order, each child after its parent, and none is moved. A search none
-     *  passes visited every job: the smallest it saw is the exact `least`. */
+     *  it are visited in order, each child after its parent, and none is moved. The search passes
+     *  over `PASSED_AT_MOST` jobs at most, then finds none: the room a transfer frees lets the first
+     *  go. A search none passes that visited every job: the smallest it saw is the exact `least`. */
     first(room: number) {
       if (!jobs.length || jobs[0].bytes <= room) return jobs[0] as T | undefined
       open.clear()
       let smallest = jobs[0].bytes
-      for (let at = 0; ;) {
+      for (let at = 0, passed = 1; passed <= PASSED_AT_MOST; passed++) {
         visit(at)
         if (!open.size) return void (least = smallest)
         at = open.take()!
         if (jobs[at].bytes <= room) return jobs[at]
         smallest = Math.min(smallest, jobs[at].bytes)
       }
+      return undefined
     },
     /** A lower bound of the bytes a queued job holds, `Infinity` for an empty queue. */
     least: () => least,
@@ -78,11 +85,11 @@ export function createJobHeap<T extends Queued>() {
 export type JobHeap<T extends Queued> = ReturnType<typeof createJobHeap<T>>
 
 /**
- * The first job of `heap` the transfer budget lets go, taken out, or `undefined`: those it passes
+ * The first job of `heap` the transfer budget lets go, left where it stands, or `undefined`: those it passes
  * over stay where they are. The first transfer always leaves: without it nothing would move when a
  * single page exceeds the budget.
  */
-export function takeAdmissible<T extends Queued>(
+export function firstAdmissible<T extends Queued>(
   heap: JobHeap<T>,
   active: number,
   activeBytes: number,
@@ -90,8 +97,5 @@ export function takeAdmissible<T extends Queued>(
 ) {
   const room = active === 0 ? Infinity : maxTransferBytes - activeBytes
   // Not even the least a queued job may hold fits: none does, known at once.
-  if (heap.least() > room) return undefined
-  const job = heap.first(room)
-  if (job) heap.remove(job)
-  return job
+  return heap.least() > room ? undefined : heap.first(room)
 }

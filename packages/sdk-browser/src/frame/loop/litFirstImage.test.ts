@@ -20,7 +20,6 @@ test('the lit program starts compiling with prepare, before the first frame asks
   const compiled = () => renderPipelines.map((made) => made.fragment?.module.label ?? '')
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, narrow: true },
   })
   // No frame has asked anything: prepare alone started and awaits them.
@@ -44,7 +43,6 @@ test('the per-light path waits for the program the image will bind, never for th
   const { device } = fakeDevice()
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, narrow: true },
   })
   await lighting.litReady
@@ -57,13 +55,14 @@ test('the per-light path waits for the program the image will bind, never for th
   assert.equal(lighting.askPerLight(later, false), undefined, 'compiled: its pipelines are asked')
 })
 
-test('the per-light path asks the pipelines of the one program the frame binds, once, and none of the stand-in lent while the exact program compiles', async () => {
+test('the per-light path asks the pipelines of the one program the frame binds, once, beside its compile, and none of the stand-in lent while it compiles', async () => {
   const { device, renderPipelines } = fakeDevice()
   const perLight = () =>
-    renderPipelines.filter((made) => /_LOCAL_UNBATCHED/.test(made.fragment?.module.label ?? ''))
+    renderPipelines
+      .map((made) => made.fragment?.module.label ?? '')
+      .filter((label) => /_LOCAL_UNBATCHED/.test(label))
   const lighting = await createDeferredLighting(device, undefined, {
     precompile: true,
-    bounce: false,
     key: { ...FULL_CONTRACT, narrow: true },
   })
   await lighting.litReady
@@ -77,16 +76,21 @@ test('the per-light path asks the pipelines of the one program the frame binds, 
   const compiling = lighting.askPerLight(later, false)
   assert.ok(compiling, 'the exact program compiles, the frame waits for it')
   await Promise.resolve()
-  assert.equal(
-    perLight().length,
-    0,
+  // The exact program's per-light passes are made before its other passes compile, and asked beside them (#1677).
+  const exact = 'DIRECT_NARROW_RECTLESS_LOCALLESS_LOBELESS_LOCAL_UNBATCHED_'
+  assert.ok(perLight().length > 0, 'the exact program’s per-light pipelines compile beside it')
+  assert.ok(
+    perLight().every((label) => label.startsWith(exact)),
     'the lent stand-in’s per-light pipelines are not compiled meanwhile',
   )
   await compiling
   assert.equal(lighting.askPerLight(later, false), undefined)
   await Promise.resolve()
   const once = perLight().length
-  assert.ok(once > 0, 'the exact program’s per-light pipelines are asked')
+  assert.ok(
+    perLight().every((label) => label.startsWith(exact)),
+    'the exact program’s per-light pipelines alone',
+  )
   assert.equal(lighting.askPerLight(later, false), undefined)
   assert.equal(perLight().length, once, 'asked once, however often the frames ask')
 })
@@ -111,6 +115,10 @@ test('an unshadowed program that fails holds the frame on its shadowed twin, nev
   await turns(1)
   const twin = lighting.awaited(direct)
   assert.ok(twin, 'the failed program hands the frame to its twin')
+  // The held frame's trace names the program it waits for: the twin, never the failed one.
+  const label = lighting.awaitedLabel()
+  assert.match(label ?? '', /^DIRECT/)
+  assert.doesNotMatch(label ?? '', /_UNSHADOWED/, 'the twin named, not the program that failed')
   release()
   await twin
   assert.equal(redrawn, 1, 'the twin landing redraws the frame')
@@ -119,10 +127,12 @@ test('an unshadowed program that fails holds the frame on its shadowed twin, nev
   assert.equal(lighting.usesContract, true, 'the frame is lit')
 })
 
-test('prepare precompiles the lit program only for a lit view, and says a failure either way', () => {
+test('prepare precompiles the lit program only for a lit view, never the bounce’s, and says a failure either way', () => {
   const rt = Object.assign(settledRt(), { diag: { diagnosticFailure: () => {} } })
   Object.assign(rt.bounce, { wanted: true })
-  assert.deepEqual([litPrograms(rt).precompile, litPrograms(rt).bounce], [true, true])
+  assert.equal(litPrograms(rt).precompile, true)
+  // The bounce's are no first image's: started once its programs landed (`startBounceLitPrograms`, #1677).
+  assert.equal('bounce' in litPrograms(rt), false, 'no bounce program precompiled')
   Object.assign(rt.lights, { store: { count: 0, unlit: true, simple: { capacity: 0 } } })
   assert.equal(litPrograms(rt).precompile, false, 'an unlit view compiles it only when asked')
   assert.equal(typeof litPrograms(rt).onFailure, 'function')

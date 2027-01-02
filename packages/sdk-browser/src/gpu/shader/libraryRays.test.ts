@@ -10,6 +10,7 @@ import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { subtract } from '../../../../math/src/vector/vectorTuple.ts'
 import { run, take, type V } from './libraryGeometry.fixture.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
+import { DIRECTION, HALVES, ORIGIN } from '../../../../math/src/geometry/rayTriangle.fixture.ts'
 
 test('the slab entry is where the slab cut starts, from 0 on, or past the limit on a miss', () => {
   const g = lcgRandom(5)
@@ -47,7 +48,13 @@ test('the ray meets the triangle where the ray meets its plane inside its corner
     const [u, v] = take(g, 2).map((x) => 0.5 + x)
     const aim = a.map((x, k) => x + u * (b[k] - x) + v * (c[k] - x))
     const direction = subtract(aim, origin)
-    const got = run.rayTriangleDistance(origin, direction, a, b, c, limit) as number
+    const [got, sb, sc, sum] = run.rayTriangleHit(
+      run.triangleRay(origin, direction),
+      a,
+      b,
+      c,
+      limit,
+    ) as V
     // Independent: the plane's distance along the ray, then the point's side of each edge.
     const n = run.faceNormal(a, b, c) as V
     const t = dotVector3(n, subtract(a, origin)) / dotVector3(n, direction)
@@ -61,10 +68,38 @@ test('the ray meets the triangle where the ray meets its plane inside its corner
     const want = inside && t > 1e-4 && t < limit ? t : limit
     // A ray grazing an edge may fall either side of it in rounding: those are left out.
     if (minOf(sides.map(Math.abs)) < 1e-9) continue
-    nearRelative(got, want, `ray ${i}`)
+    nearRelative(got!, want, `ray ${i}`)
+    // A hit's weights are those the ray was aimed through.
+    if (want < limit)
+      assert.ok(Math.abs(sb! / sum! - u) < 1e-9 && Math.abs(sc! / sum! - v) < 1e-9, `weights ${i}`)
     hits += Number(want < limit)
   }
   assert.ok(hits > 20, `hits met: ${hits}`)
+})
+
+test('a ray through the edge two triangles share meets one of them, never neither', () => {
+  const ray = run.triangleRay(ORIGIN, DIRECTION)
+  const met = HALVES.map(([a, b, c]) => (run.rayTriangleHit(ray, a, b, c, 50) as V)[0]!)
+  assert.ok(
+    met.some((t) => t < 50),
+    `lost between its halves: ${met}`,
+  )
+})
+
+// The weights come from the test's own sides of the edges: no threshold of its own scales them, so
+// a triangle a micrometre across is met where it is, at the weights the ray was aimed through.
+test('the weights of a hit are those of the point met, however small the triangle', () => {
+  const size = 5e-7
+  const hit = run.rayTriangleHit(
+    run.triangleRay([0.2 * size, 0.3 * size, 1], [0, 0, -1]),
+    [0, 0, 0],
+    [size, 0, 0],
+    [0, size, 0],
+    10,
+  ) as V
+  assert.equal(hit[0], 1)
+  const [wb, wc] = run.rayHitWeights(hit) as V
+  assert.ok(Math.abs(wb! - 0.2) < 1e-9 && Math.abs(wc! - 0.3) < 1e-9, `${hit}`)
 })
 
 // A line has no area: the ray meets it where it passes within its reach. Against a dense walk of

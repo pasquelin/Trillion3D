@@ -51,7 +51,7 @@ test('a light scene behind a CPU lead of 6 ms at 120 Hz that keeps up at every r
 })
 
 /**
- * The three loads of the vehicle cadence proof on a 120 Hz display (`tests/gpu/frame`, 228df4c30a:
+ * The three loads of the vehicle cadence proof on a 120 Hz display (`tests/gpu/frame`, 488a6053d7:
  * GPU 8.87, 17.99 and 32.74 ms behind 7.18, 7.41 and 6.33 ms of script), each script time swaying
  * 1.5 ms either way: the cadence, the refreshes each image is shown after, and the images a second.
  * The light and the middle loads' script and GPU times, read high, end past the slot of their

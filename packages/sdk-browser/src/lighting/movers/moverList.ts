@@ -7,6 +7,8 @@ import {
   dagReadLayoutEntries,
 } from '../../geometry/dag/shader/bindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
+import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { mirrorRaysOf } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { labelledProgramParts, startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
@@ -39,6 +41,7 @@ const moverKernels = oncePerDevice((device: GPUDevice) => {
       sceneHitVelocityEntry(),
       computeBufferEntry(B.list, 'storage'),
       computeUniformEntry(B.params),
+      computeBufferEntry(B.poses, 'read-only-storage'),
     ],
     MOVER_LIST_WGSL,
   )
@@ -101,7 +104,8 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice): MoverListState {
   const params = device.createBuffer({
     label: `${LABEL} parameters`,
     size: MOVER_PARAMS_WORDS * 4,
-    usage: UNIFORM | COPY_DST,
+    // The poses' stand-in too, where no trace has any (`moverListRun`).
+    usage: UNIFORM | STORAGE | COPY_DST,
   })
   state = {
     device,
@@ -131,20 +135,25 @@ export const moverListBuffer = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
 /**
  * THE LISTING OF THIS IMAGE (`moverListWgsl.ts`), asked by every pass that reads the list before it encodes: its run, the parameters written
  * once an image (the camera's eye, the placements the cut's tables hold), the group made again only where a table it names moved; none
- * where no pose moved since the last drawn frame (`GpuSelection.posesMoving`: a still world lists nothing, its readers read nothing), the
+ * where no pose moved since the last drawn frame (`GpuSelection.posesMoving`, and `SceneTrace.movingPoses` for what deforms in place: a still world lists nothing, its readers read nothing), the
  * cut has no tables, or the kernels compile — none listed yet, the readers read none. Whether the rays are marched or cast through the
- * triangles, the same: the cut's tables are every path's. A reader that has a run encodes it (`encodeMoverList`) before its own dispatches.
+ * triangles, the same but for what deforms in place, which the rays through the triangles alone meet: the cut's tables are every path's. A reader that has a run encodes it (`encodeMoverList`) before its own dispatches.
  */
 export function moverListRun(rt: WebgpuPagesRuntime, device: GPUDevice): MoverListRun | undefined {
   const selection = rt.run.gpuSelection
   const cut = selection?.cutTables()
   const kernels = moverKernels(device)
-  if (!selection?.posesMoving || !cut || !kernels.stages.ready) return undefined
+  const trace = mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)?.sceneTrace,
+    posesAt = trace?.movingPoses()
+  if (!selection || !cut || !kernels.stages.ready) return undefined
+  if (!selection.posesMoving && posesAt === undefined) return undefined
   const state = stateOf(rt, device)
   if (state.asked !== rt.run.frame) {
     state.asked = rt.run.frame
     packDoubles(state.words, 0, rt.run.gate.cam.eye)
     state.words[8] = rt.layout.selectionRoots.length
+    state.words[9] = posesAt ?? NO_INDEX
+    state.words[10] = trace?.capacity ?? 0
     device.queue.writeBuffer(state.params, 0, state.words)
   }
   const { next } = state.identity
@@ -153,6 +162,8 @@ export function moverListRun(rt: WebgpuPagesRuntime, device: GPUDevice): MoverLi
   next[2] = cut.views.worlds
   next[3] = cut.views.tree
   next[4] = selection.previous
+  // The parameters stand in where no trace has poses: `placements.y` names none, no word of it is read.
+  const poses = (next[5] = trace?.table ?? state.params)
   if (state.identity.moved() || !state.run)
     state.run = {
       clear: kernels.stages.pipelineOf(CLEAR_MOVERS),
@@ -165,6 +176,7 @@ export function moverListRun(rt: WebgpuPagesRuntime, device: GPUDevice): MoverLi
           { binding: DAG_BINDING.previous, resource: selection.previous },
           { binding: B.list, resource: { buffer: state.list } },
           { binding: B.params, resource: { buffer: state.params } },
+          { binding: B.poses, resource: { buffer: poses } },
         ],
       }),
       placements: 0,

@@ -1,6 +1,7 @@
 //! The nearest-first trace over a set known to hold every triangle a ray can hit (`Among`): the
 //! voxels', each against the triangles that overlap its voxel (`voxel::sample` lists the set).
 use super::{normal_of, triangle_hit, Hit, World};
+use trillion3d_math::geometry::triangle::TriangleRay;
 use trillion3d_math::vector::vecn::dot;
 
 /// A set known to hold every triangle a ray can hit, `ranks`, ordered by `near` — per rank in the
@@ -32,13 +33,13 @@ impl Among<'_> {
     ) -> Hit {
         // The farthest a later triangle's hit may lie and still win: past it, the loop ends.
         let (mut best, mut facing, mut reach) = (Hit::none(limit), 0.0f64, f64::INFINITY);
+        let sighted = TriangleRay::new(origin, ray);
         for &rank in self.ranks {
             let rank = rank as usize;
             if self.near[rank] - self.from > reach {
                 break;
             }
-            let Some((distance, barycentric)) = triangle_hit(world, rank, origin, ray, limit)
-            else {
+            let Some((distance, barycentric)) = triangle_hit(world, rank, &sighted, limit) else {
                 continue;
             };
             // Its cosine only where it decides: a tie, or a win.

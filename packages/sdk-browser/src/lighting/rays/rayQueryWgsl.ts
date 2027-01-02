@@ -9,6 +9,8 @@ import {
 } from '../../geometry/dag/tree/treeWalkWgsl.ts'
 import { HIT_CUT, HIT_FOUND, RAY_HIT, RAY_RECORD } from './rayRecord.ts'
 import { RAY_PLACEMENT_WGSL } from './rayPlacementWgsl.ts'
+import { SPRITE_UNCULLED } from '../../visibility/shader/spriteWgsl.ts'
+import { reachUnboundedWgsl } from '../../geometry/dag/placement/rootReach.ts'
 
 /**
  * THE RAY QUERY (`rayQuery.ts`): one thread a ray, the nearest triangle it meets of what the engine
@@ -18,8 +20,10 @@ import { RAY_PLACEMENT_WGSL } from './rayPlacementWgsl.ts'
  * pointer's pixels open, as wide as at each cell's farthest corner (`rqGrowth`) —, from the
  * ray's origin rounded to single precision — a packing too small for a tree tries its placements in
  * turn. Level 2 is each placement met: its hierarchy, its pages and their triangles, in its own
- * space from the ray's exact origin (`rayPlacementWgsl.ts`). One dispatch reads every placement,
- * each table a record table whatever the world's size. The hit is written at the ray's rank: the
+ * space from the ray's exact origin (`rayPlacementWgsl.ts`). Beside the walk, each member the tree
+ * lists as drawn whatever the view (`PlacementTree.always`) is entered whatever its box: no box
+ * bounds a sprite kept on screen nor a placement deformed past every finite reach. One dispatch
+ * reads every placement, each table a record table whatever the world's size. The hit is written at the ray's rank: the
  * placement, the page and the triangle met, the distance, and the face normal brought to the world
  * by the inverse transpose of the placement's world, as its winding turns it — what the host turns
  * into an intersection (`rayQueue.ts`).
@@ -32,6 +36,9 @@ export const RAY_QUERY_WGSL = wgslProgram(
     RQ_FOUND: HIT_FOUND,
     RQ_CUT: HIT_CUT,
   })}
+/** Whether placement \`w\` is one the tree lists as drawn whatever the view (\`drawnAlways\`): a
+ *  sprite kept on screen, or deformed past every finite reach. */
+fn rqListed(w:u32)->bool{let mark=framesWord(w,PE_MARK_WORD);return (mark&${SPRITE_UNCULLED}u)!=0u||reachUnbounded(mark);}
 /** Ray \`k\` of the batch, as its record lies in the query's buffer (\`rayRecord.ts\`). */
 fn rqRay(k:u32)->RqRay{
  let at=params.rayWord+k*RQ_RAY_WORDS;
@@ -44,7 +51,13 @@ fn rqRay(k:u32)->RqRay{
   bitcast<vec3f>(vec3u(query[d],query[d+1u],query[d+2u])),
   bitcast<f32>(query[at+${RAY_RECORD.at.reach}u]),
   bitcast<f32>(query[at+${RAY_RECORD.at.lineReach}u]),
-  bitcast<f32>(query[at+${RAY_RECORD.at.lineSlope}u]));
+  bitcast<f32>(query[at+${RAY_RECORD.at.lineSlope}u]),
+  mat4x4f(rqColumn(at,0u),rqColumn(at,1u),rqColumn(at,2u),rqColumn(at,3u)));
+}
+/** Column \`c\` of the view the sprites of the ray at word \`at\` face (\`rayRecord.ts\`, \`facing\`). */
+fn rqColumn(at:u32,c:u32)->vec4f{
+ let f=at+${RAY_RECORD.at.facing}u+c*4u;
+ return bitcast<vec4f>(vec4u(query[f],query[f+1u],query[f+2u],query[f+3u]));
 }
 /** Ray \`k\`'s hit, written at its rank (\`rayRecord.ts\`): the nearest it met, its face normal
  *  brought to the world, unit, and whether its walk was cut short. */
@@ -67,6 +80,8 @@ fn rqAnswer(k:u32,best:RqHit){
  if(k>=params.rays){return;}
  let ray=rqRay(k);
  rqCut=false;
+ rqFacing=ray.facing;
+ rqSighted=triangleRay(vec3f(0.0),ray.direction);
  // The reach in the walks' measure (\`rqLift\`): a hit on no layer is met within it.
  var best=RqHit(ray.reach/rqLowest(),1.0,0u,0u,0u,vec3f(0.0),false);
 ${placementTreeCast({
@@ -76,7 +91,8 @@ ${placementTreeCast({
   placements: 'params.placements',
   root: 'params.treeRoot',
   table: 'tree',
-  enter: 'best=rqEnter(w,ray,best);',
+  // A member the tree lists as drawn whatever the view is the list's to enter (below), once.
+  enter: 'if(params.always==0u||!rqListed(w)){best=rqEnter(w,ray,best);}',
   stop: '',
   visit: '',
   steps: 'RQ_TREE_STEPS',
@@ -85,6 +101,14 @@ ${placementTreeCast({
   // placement's nodes are (`rqGrowth`): never by the ray's reach, which a miss holds as its best.
   grow: (low, high) => `rqGrowth(${low},${high},ray.lineReach,vec4f(origin,ray.lineSlope))`,
 })}
+ // What no box of the tree bounds — a sprite kept on screen, a placement deformed past every finite
+ // reach — is entered whatever its box: the members drawn whatever the view, the tree's own list.
+ for(var j=0u;j<params.always;j++){
+  let w=treeAlwaysAt(j);
+  // A sprite kept on screen faces the ray's view: a ray cast through none passes it by.
+  if((framesWord(w,PE_MARK_WORD)&${SPRITE_UNCULLED}u)!=0u&&!rqFaces()){continue;}
+  best=rqEnter(w,ray,best);
+ }
  rqAnswer(k,best);
 }`,
   [
@@ -94,5 +118,6 @@ ${placementTreeCast({
     RAY_PLACEMENT_WGSL,
     inverseTranspose3,
     unitOrZero,
+    reachUnboundedWgsl,
   ],
 )

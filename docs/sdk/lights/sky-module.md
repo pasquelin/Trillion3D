@@ -162,27 +162,32 @@ world.quality.asked('shadows') // { min: 'balanced', max: 'fine' }
 
 **The hardware benchmark.** `world.quality.benchmark(options)` runs it, keeps the result in the
 origin's local storage (page memory where none) for this GPU adapter, and draws it: preset becomes
-`auto`. A world under `auto` draws the result kept for its adapter; with none, it opens at once
-with every group at `balanced`, runs the benchmark beside its frames, keeps the result and draws
-it once it lands, as any quality change: the image never waits for the measure. A page naming a
-preset runs nothing. A result kept for another adapter or older engine is not read. The benchmark
-is a module, on by default ([Modules](../modules.md)): `world.modules.set('benchmark', false)`
-never measures the machine — no code fetched, no worker, no work given the device —; `auto` then
-draws the result kept for the adapter, else every group at `max`, and `world.quality.benchmark()`
-is refused (`MODULE_OFF`). Switched off during a run, the run is refused at once, keeping nothing;
-another world of the page waiting on the same measure keeps it going.
+`auto`. A world under `auto` draws the result kept for its adapter; with none, it opens at once with
+every group at `balanced`, runs the benchmark beside its frames, keeps the result and draws it once
+it lands, as any quality change: the image never waits for the measure. A page naming a preset runs
+nothing. A result kept for another adapter or older engine is not read. A processor index under 18
+with a graphics index above it, which alone takes the shadows away, may be a busy machine's: the
+next visit opens as with no result and measures again, and keeps for good what it finds. The
+benchmark is a module, on by default ([Modules](../modules.md)):
+`world.modules.set('benchmark', false)` never measures the machine — no code fetched, no worker, no work given the device —; `auto`
+then draws the result kept for the adapter, else every group at `max`, and
+`world.quality.benchmark()` is refused (`MODULE_OFF`). A level found that leaves the lights without
+shadows is said on the console. Switched off during a run, the run is refused at once, keeping
+nothing; another world of the page waiting on the same measure keeps it going.
 
-Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads);
-graphics tests on the device the world draws with, once its work is done (on a device of their
-own only where the world was granted none), each pass submitted alone so the frames drawn beside
-it wait for one pass at most. Disposing the world stops a run. Two processor and seven
-graphics tests (GPU timestamps), each against the machine whose index is 100, give a processor and
-a graphics index. Rounded browser timestamps (100 µs) are detected by their step; graphics work is
-multiplied by that step in microseconds (at most 1000). A run ends within 3 s, its code fetched:
-the processor tests take 750 ms at most, a graphics probe a third of what is left, the measure the
-rest — its work held to what runs three iterations in it, its iterations stopped at the one that
-would end past it. A group reads the graphics index against
-three thresholds; `min` groups read the lower of the two (no processor index: graphics):
+Processor tests run in a worker (page refuses it: `cpuIndex` `null`, which no level reads); graphics
+tests on the device the world draws with, once its work is done (on a device of their own only where
+the world was granted none), each pass submitted alone so the frames drawn beside it wait for one
+pass at most. Disposing the world stops a run. Two processor and seven graphics tests (GPU
+timestamps), each against the machine whose index is 100, give a processor and a graphics index. A
+processor test is timed in short pieces of equal work and read at its fastest: other work on the
+machine hardly lowers the index. A browser that rounds its clocks to more than 5 ms gives no
+`cpuIndex`. Rounded browser timestamps (100 µs) are detected by their step; graphics work is
+multiplied by that step in microseconds (at most 1000). A run ends within 3 s, its code fetched: the
+processor tests take 750 ms at most, a graphics probe a third of what is left, the measure the rest
+— its work held to what runs three iterations in it, its iterations stopped at the one that would
+end past it. A group reads the graphics index against three thresholds; `min` groups read the lower
+of the two (no processor index: graphics):
 
 | Group           | Index    | Thresholds of levels 1, 2 and 3 |
 | --------------- | -------- | ------------------------------- |
@@ -208,7 +213,7 @@ the two indices).
 ```js
 const world = createWorld('viewer') // auto: the result kept, else balanced while one run measures
 // world.modules.set('benchmark', false) here: the result kept, else max; never a run
-const found = await world.quality.benchmark() // measured now, kept for this adapter, drawn
+const found = await world.quality.benchmark() // measured now, drawn, kept (a low cpuIndex once confirmed)
 console.log(found.groups) // { viewDistance: 'fine', edgeSmoothing: 'max', … }
 world.quality.preset = 'max' // the page's preset wins
 ```

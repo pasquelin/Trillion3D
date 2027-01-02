@@ -3,6 +3,7 @@
 import {
   ANIMATION_BANK_WGSL,
   DEFORMATION_COMPUTE_WGSL,
+  TRACED_MESH_WGSL,
 } from '../../modules/deformation/kit.fixture.ts'
 import {
   OCCLUSION_BOX_WGSL,
@@ -65,6 +66,7 @@ const compositions = (label: string, sources: Record<string, string>) =>
 export const ENGINE_SHADERS_CORE: Record<string, string> = {
   DEFORMATION_COMPUTE_WGSL,
   ANIMATION_BANK_WGSL,
+  TRACED_MESH_WGSL,
   PRESENT_AT_SHADER,
   // The hardware benchmark's programs (`../../modules/benchmark/gpu/gpuBenchmark.ts`).
   BENCHMARK_WGSL,

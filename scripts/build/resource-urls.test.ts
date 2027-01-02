@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { REPOSITORY_ROOT, underFolder } from '../git/repository-files.ts'
+import { PHYSICS_LIBRARY, REPOSITORY_ROOT, underFolder } from '../git/repository-files.ts'
 import { engineModules } from '../git/engineModules.fixture.ts'
 import { moduleReferences } from '../check/import-facts.ts'
 
@@ -30,7 +30,11 @@ test("the engine's modules name every file beside them by a literal a bundler fo
   const packages = join(REPOSITORY_ROOT, 'packages')
   const sources = engineModules(
     packages,
-    (_path, name) => name === 'node_modules' || name === 'target',
+    // The physics library is a repository of its own: its scripts are no module of the engine.
+    (path, name) =>
+      name === 'node_modules' ||
+      name === 'target' ||
+      underFolder(REPOSITORY_ROOT, path) === PHYSICS_LIBRARY,
   ).flatMap((path) =>
     unfollowedUrls(underFolder(REPOSITORY_ROOT, path), readFileSync(path, 'utf8')),
   )

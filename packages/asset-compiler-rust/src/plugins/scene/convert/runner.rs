@@ -82,6 +82,8 @@ pub fn import_source(request: &SceneRequest<'_>, plugin: &dyn ScenePlugin) -> Re
         importer.check()?;
         importer.load(input, &mapped[index], index, total)?;
     }
+    // A cancel during the last mesh stopped its cut halfway: neither judged nor written.
+    importer.check()?;
     let (mesh_nodes, triangles) = importer.scene.stats();
     if !importer
         .scene

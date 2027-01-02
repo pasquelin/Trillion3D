@@ -35,6 +35,13 @@ export function followSampledLights(rt: WebgpuPagesRuntime): SampledLightsSettin
   return settings
 }
 
+/** Whether the view asks the sampled lighting to light its suns (`sampledLightsDirectional`): no other pass then does, once
+ *  it lights. */
+export function samplesSuns(rt: WebgpuPagesRuntime) {
+  const values = followSampledLights(rt)
+  return values.sampledLights && values.sampledLightsDirectional
+}
+
 /** Whether the sampled lighting lights the nearest translucent layer (`sampledLightsFrontLayer`): it
  *  is on, whatever the directional lights do (the layer's mark says whether its light holds them). */
 export function lightsFrontLayer(rt: WebgpuPagesRuntime) {
@@ -71,7 +78,7 @@ export function sampledLightsKey(
   const values = followSampledLights(rt)
   const on = opaque && values.sampledLights && litLast(rt)
   key.sampled = on
-  key.sampledSun = on && values.sampledLightsDirectional
+  key.sampledSun = on && samplesSuns(rt)
 }
 
 /**

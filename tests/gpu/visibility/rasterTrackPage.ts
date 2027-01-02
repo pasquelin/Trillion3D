@@ -110,8 +110,11 @@ hookAfter(GPUComputePassEncoder.prototype as unknown as Proto, 'setPipeline', (_
       code = code.split(lot).join(before)
       tally.rewritten++
     }
-    if (code === descriptor.code) return original.apply(this, args)
-    return original.call(this, { ...descriptor, code } as never)
+    // Written into the descriptor the engine notes, never a copy: the device keeps its pipelines across the worlds it serves,
+    // keyed by their modules' text (`pipelineCache.ts`), and a rewritten module noted by the text it was asked with would hand
+    // its pipelines to the next world that asks that text.
+    descriptor.code = code
+    return original.apply(this, args)
   }
 }
 

@@ -1,6 +1,7 @@
 import { Object3D } from './object3d.ts'
 import type { ScenePlanarReflection } from '../../scene/planarReflection/contracts.ts'
 import type { SceneCubeCapture } from '../../scene/cubeCapture/contracts.ts'
+import type { SceneDensityVolume } from '../../scene/densityVolume/contracts.ts'
 import type { SceneFogSphere } from '../../scene/fogSphere/contracts.ts'
 
 /** A planar reflection's settings (`ScenePlanarReflection`) but its name and its place, which its node gives. */
@@ -9,6 +10,12 @@ export type PlanarReflectionSettings = Omit<ScenePlanarReflection, 'id' | 'matri
 export type CubeCaptureSettings = Omit<SceneCubeCapture, 'id' | 'matrix'>
 /** A fog sphere's settings (`SceneFogSphere`) but its name and its place, which its node gives. */
 export type FogSphereSettings = Omit<SceneFogSphere, 'id' | 'matrix'>
+/** A density volume's settings (`SceneDensityVolume`) but its name and its place, which its node gives. */
+export interface DensityVolumeSettings extends Omit<SceneDensityVolume, 'id' | 'matrix' | 'cache'> {
+  /** The loaded model whose file's nodes `source` and the graph name, where several models of the
+   *  scene bring volumes: the first of them that cites one at that node, by default. */
+  model?: Object3D
+}
 
 /**
  * A NODE THE SESSION DRAWS AN OBJECT OF ITS OWN FOR: placed where the node stands — its world
@@ -50,4 +57,11 @@ export class CubeCapture extends PlacedObject<CubeCaptureSettings> {
 export class FogSphere extends PlacedObject<FogSphereSettings> {
   /** The kind of node, `'FogSphere'`. @defaultValue "FogSphere" */
   override type = 'FogSphere'
+}
+
+/** A medium read from a volume file — smoke, fire, a cloud —, its voxels placed by the node's world
+ *  matrix after the file's own (`SceneDensityVolume`). */
+export class DensityVolume extends PlacedObject<DensityVolumeSettings> {
+  /** The kind of node, `'DensityVolume'`. @defaultValue "DensityVolume" */
+  override type = 'DensityVolume'
 }

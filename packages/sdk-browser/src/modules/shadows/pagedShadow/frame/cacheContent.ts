@@ -27,6 +27,8 @@ const PAGE_CONTENT: readonly ShadowField[] = [
   'shadowResolutionLodBiasLocalMoving',
   'shadowMaxResolution',
   'shadowPrefilteredDistant',
+  // Whether a page keeps the mark of a level it lacks: one drawn without it can not say.
+  'shadowInvalidateOnLodDelta',
 ]
 
 /** The key of what the cached pages hold, rewritten into `into`: the settings of `PAGE_CONTENT` as the

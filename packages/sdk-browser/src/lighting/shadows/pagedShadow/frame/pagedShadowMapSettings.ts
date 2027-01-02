@@ -18,6 +18,7 @@ import type {
 } from '../mapSettings.ts'
 import type { CastDiffAsk } from '../../casters/castDiff.ts'
 import type { PagedShadowAsked } from './pagedShadowLightMaps.ts'
+import type { PagedShadowLayout } from '../layout.ts'
 
 /** The watch of each session's shadow settings (`followShadowSettings`), how many readings it found
  *  differing from the one before — their revision, which moves at a change whether or not the
@@ -114,6 +115,9 @@ export interface SetMove {
   from: object
   readonly maps: HeldMapSettings
   readonly asked: PagedShadowAsked
+  /** The tables the set asked is made with, and the blend programs whose layers' marks were compiled over them last. */
+  readonly next: PagedShadowLayout
+  marked: object | undefined
   landed: boolean
 }
 
@@ -136,14 +140,21 @@ export function setMoveHolding(rt: WebgpuPagesRuntime) {
   return move && !move.landed && move.from === rt.lights.pagedShadow ? move : undefined
 }
 
-/** The lights a pixel's one-pass mask keeps that a session's frames are planned with (`followMaskLights`,
- *  `modules/shadows/pagedShadow/frame/pagedShadowPipelines.ts`): `planned`, the count of its last plan; while the
- *  projection's pipelines of a count asked of another mask format compile, `maps`, a copy of the
- *  session's settings at the count planned, which the frames of the set `from` plan and draw with —
- *  the masks written, projected and lit in the format compiled, every light shadowed — until they
- *  land, the format and its pipelines then swapped in one image. */
+/** The settings a shadow mask's pipelines are chosen by: the lights a pixel's one-pass mask keeps, and the rays of each kind of light. */
+export type MaskCounts = Pick<
+  ShadowValues,
+  'shadowOnePassProjectionMaxLightsPerPixel' | 'shadowRayCountDirectional' | 'shadowRayCountLocal'
+>
+
+/** The mask's counts a session's frames are planned with (`followMaskLights`,
+ *  `modules/shadows/pagedShadow/frame/pagedShadowPipelines.ts`): `planned`, those of its last plan; while the
+ *  pipelines of a count asked — another mask format's projection, the filter of a light that now traces rays, the
+ *  disks of a sun that no longer does — compile, `maps`, a copy of the
+ *  session's settings at the counts planned, which the frames of the set `from` plan and draw with —
+ *  the masks written, projected, filtered and lit by what is compiled, every light shadowed — until they
+ *  land, the count and its pipelines then swapped in one image. */
 interface MaskLightsHold {
-  planned: number
+  planned: MaskCounts
   maps: HeldMapSettings | undefined
   from: object | undefined
 }
@@ -151,17 +162,24 @@ interface MaskLightsHold {
 /** The mask's hold of each session, by its lights' state. */
 const maskHolds = new WeakMap<object, MaskLightsHold>()
 
-/** The mask's hold of the session of `lights`, made at its first ask planned with `asked`. */
-export function maskLightsOf(lights: object, asked: number) {
+/** The mask's hold of the session of `lights`, made at its first ask planned with the counts of `asked`. */
+export function maskLightsOf(lights: object, asked: MaskCounts) {
   let hold = maskHolds.get(lights)
-  if (!hold) maskHolds.set(lights, (hold = { planned: asked, maps: undefined, from: undefined }))
+  if (!hold) {
+    const planned = {
+      shadowOnePassProjectionMaxLightsPerPixel: asked.shadowOnePassProjectionMaxLightsPerPixel,
+      shadowRayCountDirectional: asked.shadowRayCountDirectional,
+      shadowRayCountLocal: asked.shadowRayCountLocal,
+    }
+    maskHolds.set(lights, (hold = { planned, maps: undefined, from: undefined }))
+  }
   return hold
 }
 
 /** The map settings the frame's maps are planned and drawn with — the plan's, the cache's key, the
  *  frame's lights, the projection's, the raster's, the marking's —: while the set `rt` holds stays
  *  for a move (`SetMove`), the settings of its last plan at this frame's numbers; while its mask's
- *  format waits for its pipelines (`MaskLightsHold`), the session's settings at the lights it was
+ *  format waits for its pipelines (`MaskLightsHold`), the session's settings at the counts it was
  *  planned with; else the session's (`pagedShadowMapSettings`). Allocation-free. */
 export function planMapSettings(rt: WebgpuPagesRuntime): PagedShadowMapSettings {
   const maps = pagedShadowMapSettings(rt)
@@ -179,7 +197,7 @@ export function planMapSettings(rt: WebgpuPagesRuntime): PagedShadowMapSettings 
  *  by the plan once the placements are followed (`ask`, `followRoots`) and before the world's change
  *  boxes are read: the light store, each sun reading its own light's revision in it; the shadow
  *  settings' revision, read here (`followShadowSettings`); whether a caster changed (a box
- *  the world declared, or a run of the placements' diff or of their state per view, each of which may
+ *  the world declared, a cluster whose finer group came in, or a run of the placements' diff or of their state per view, each of which may
  *  append a change; the room the list is asked each frame, `reserveCasts`, is none); and the writes of
  *  the texture atlases' texels, which a masked caster's cutout reads (`TileCounters.texelsWritten`:
  *  the tiles served and every host picture copied in, a page's canvas or video included). */
@@ -190,7 +208,10 @@ export function noteShadowMoves(
   const { moves } = sessionMapSettings(rt)
   moves.lights = rt.lights.store
   moves.settings = followShadowSettings(rt)
-  moves.casters = rt.lights.changes.count() > 0 || (!!ask && (ask.diff || ask.state))
+  moves.casters =
+    rt.lights.changes.count() > 0 ||
+    rt.lights.finer.count() > 0 ||
+    (!!ask && (ask.diff || ask.state))
   moves.texels = rt.vis.textures?.residency.tally.texelsWritten() ?? 0
 }
 

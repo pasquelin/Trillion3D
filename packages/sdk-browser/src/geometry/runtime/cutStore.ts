@@ -20,13 +20,14 @@ import { indexedDbCutStore } from './cutStoreIndexedDb.ts'
 /**
  * The version of what shapes a kept cut beside the module that cuts it (`sdkWasmIdentity`) and the
  * answer's layout (`PAGE_TASK_PROTOCOL`): the JavaScript that reads the module's answer into pages
- * (`readCut`, `readPages`), builds the tree rays walk (`rayTracingTreeOf`) with its triangles'
- * digest (`RayTracingTree.digest`) and an assembly's roots (`assembleRoots`). Bump it
+ * (`readCut`, `readPages`), builds the tree rays walk (`rayTracingTreeOf`, a deforming
+ * mesh's too) with its triangles' digest (`RayTracingTree.digest`), the flat faces (`flatFacesOf`) and an assembly's roots
+ * (`assembleRoots`). Bump it
  * with any change to them that changes a cut: a cut kept under another version is another key,
  * never read.
  * @internal Read by cutStore.test.ts.
  */
-export const CUT_STORE_VERSION = 6
+export const CUT_STORE_VERSION = 10
 
 /** What the store keeps under a key: a cut, and the digest of the whole of it (`entryDigest`),
  *  written with it and checked when it is read back.
@@ -79,6 +80,18 @@ function readsAsKept(value: unknown): value is KeptCut {
   )
 }
 
+/** The cut `store` kept under `key`, where it reads as one. */
+async function keptAt(store: CutStore, key: string) {
+  const kept = await store.get(key).catch(() => undefined)
+  return readsAsKept(kept) ? kept.cut : undefined
+}
+
+/** The cut `store` kept of `source` by the task `op`; none where it kept none or cannot be asked. */
+export async function keptCut(op: string, source: ArrayBuffer, store: CutStore | null) {
+  const key = store && (await keyOf(op, source).catch(() => null))
+  return store && key ? keptAt(store, key) : undefined
+}
+
 /**
  * The cut `op` makes of `source`: the one `store` kept under the same key when it reads back whole
  * (`readsAsKept`), else `make`'s, handed to `store` with its digest in place of what was kept —
@@ -94,8 +107,8 @@ export async function keptOrMade(
 ): Promise<PageCutPayload> {
   const key = store && (await keyOf(op, source).catch(() => null))
   if (!store || !key) return make()
-  const kept = await store.get(key).catch(() => undefined)
-  if (readsAsKept(kept)) return kept.cut
+  const kept = await keptAt(store, key)
+  if (kept) return kept
   const cut = await make()
   await store.put(key, { cut, digest: entryDigest(cut) }).catch(() => {})
   return cut

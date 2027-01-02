@@ -127,13 +127,22 @@ test('the limit never passes the depth of the texel the point lies in, so a guid
   assert.equal(cases, surfaces.length * JITTERS.length * points.length)
 })
 
-test('the shader tests the guide against the scene depth carried to its point, from the one depth step', () => {
-  assert.match(
-    GUIDE_WGSL,
-    /if \(in\.position\.z < guideDepthLimit\(in\.position\.xy \* \(view\.scene \/ view\.viewport\.xy\), in\.position\.z\)\) \{ discard; \}/,
-  )
-  assert.ok(GUIDE_WGSL.includes(sceneDepthLimit.text), 'the shared depth rule, not a copy')
-  assert.ok(GUIDE_WGSL.includes(surfaceSlopeOf.text), 'and the shared slope rule')
+test("the guide program tests the guide against the shared depth rule and places its corners with the line corner's text", () => {
+  // the shader tests the guide against the scene depth carried to its point, from the one depth step
+  {
+    assert.match(
+      GUIDE_WGSL,
+      /if \(in\.position\.z < guideDepthLimit\(in\.position\.xy \* \(view\.scene \/ view\.viewport\.xy\), in\.position\.z\)\) \{ discard; \}/,
+    )
+    assert.ok(GUIDE_WGSL.includes(sceneDepthLimit.text), 'the shared depth rule, not a copy')
+    assert.ok(GUIDE_WGSL.includes(surfaceSlopeOf.text), 'and the shared slope rule')
+  }
+  // the guide program places its corners with that text
+  {
+    assert.ok(
+      GUIDE_WGSL.includes(LINE_CLIP_WGSL.text) && GUIDE_WGSL.includes(GUIDE_CORNER_WGSL.text),
+    )
+  }
 })
 
 // The guides draw with the engine's line corner (`lineClip`), not a second program,
@@ -191,8 +200,4 @@ test('a guide behind the eye draws nothing, one crossing it starts on the near p
   assert.ok(Math.abs(area) < 1e-6, `no area: ${area}`)
   const c = corner([0.5, 0, 1], [0.5, 0, -10], [0, 1], 2)
   assert.ok(Math.abs(c[3] - c[2]) < 1e-9 && c[3] > 0, 'on the near plane, in front of the eye')
-})
-
-test('the guide program places its corners with that text', () => {
-  assert.ok(GUIDE_WGSL.includes(LINE_CLIP_WGSL.text) && GUIDE_WGSL.includes(GUIDE_CORNER_WGSL.text))
 })

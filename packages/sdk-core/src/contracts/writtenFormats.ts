@@ -225,10 +225,10 @@ export const BAKED_LIGHT_VOLUME_CELL_TEXELS = 125
  * Version of the world-roots products; what each version changed is told in `docs/FORMAT.md`
  * (World HLOD).
  */
-export const WORLD_ROOTS_VERSION = 40
+export const WORLD_ROOTS_VERSION = 41
 
 /**
- * Bytes a row takes in its cell's rows bundle (`lay_rows`), little-endian: its mesh's published
+ * Bytes a row takes in its cell's rows bundle (`row_bytes`), little-endian: its mesh's published
  * rank, the item of the animation banks it plays and the core node it hangs under (`u32::MAX` for
  * none: the scene root, its matrix its world), and its flags (bit 0: that node's host mesh is its
  * animation source), as `u32`s, then its matrix as sixteen `f64`.
@@ -353,7 +353,7 @@ export const ANIMATION_BANK_LOOPING = 1
 
 /**
  * The Jolt commit the engine's physics module is built from: the pin of the submodule
- * `packages/physics-jolt-wasm/JoltPhysics`, read from the index as the compiler's cook reads
- * the submodule head (`build.rs`).
+ * `JoltPhysics` of the physics library (`packages/physics-jolt-wasm`, a submodule too), read from
+ * the library's index as the compiler's cook reads the submodule head (`build.rs`).
  */
 export const JOLT_COMMIT = '6a985659a781c5a196b8f34a8394b2ccf6a9e1cc'

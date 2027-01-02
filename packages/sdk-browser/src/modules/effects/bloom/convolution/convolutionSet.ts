@@ -23,6 +23,7 @@ import type { ConvolutionTargets } from './convolutionTargets.ts'
 import { applyConstants, type ApplyConstants, type KernelStats, type Vec4 } from './kernelStats.ts'
 import { planConvolution, type ConvolutionPlan } from './plan.ts'
 import { writeTransformWords } from './transformShape.ts'
+import { createFactors, type Factors } from './twiddles.ts'
 import { spliceAll } from '../../../../../../math/src/sequence/lists.ts'
 
 const PASS: GPUComputePassDescriptor = { label: BLOOM_PASS }
@@ -153,8 +154,28 @@ function transformGroups(
   ]
 }
 
-/** Writes the pre-filter of `boost` into the transform's uniform and sends it; whether it lifts. */
-function sendPreFilter(uniform: UniformBlock, boost: Bloom['convolution']) {
+/** The three stages of `transform` over `groups`, in one compute pass. */
+function dispatchTransform(
+  encoder: GPUCommandEncoder,
+  transform: ConvolutionTransform['stages'],
+  groups: readonly GPUBindGroup[],
+  shape: ConvolutionPlan['shapes']['image'],
+) {
+  const pass = encoder.beginComputePass(PASS)
+  dispatchOn(pass, transform.forwardRows, groups[0], shape.lines)
+  dispatchOn(pass, transform.convolveColumns, groups[1], shape.columns)
+  dispatchOn(pass, transform.inverseRows, groups[2], shape.lines)
+  pass.end()
+}
+
+/** Writes the pre-filter of `boost` into the transform's uniform and sends it; where it lifts, the
+ *  exposure is copied in `encoder` from `exposed`, the finishing's uniform. */
+function sendPreFilter(
+  encoder: GPUCommandEncoder,
+  uniform: UniformBlock,
+  boost: Bloom['convolution'],
+  exposed: GPUBuffer,
+) {
   const { u, f } = uniform.words,
     at = FFT_PARAMS.at
   const lifts = boost.preFilterMin < boost.preFilterMax
@@ -163,7 +184,9 @@ function sendPreFilter(uniform: UniformBlock, boost: Bloom['convolution']) {
   f[at.lift + 1] = boost.preFilterMax
   f[at.lift + 2] = boost.preFilterMult
   uniform.send()
-  return lifts
+  // The luminance is read at the exposure the image is shown at, which only the GPU knows.
+  if (lifts)
+    encoder.copyBufferToBuffer(exposed, EXPOSURE_BYTE, uniform.buffer, (at.lift + 3) * 4, 4)
 }
 
 /**
@@ -173,7 +196,12 @@ function sendPreFilter(uniform: UniformBlock, boost: Bloom['convolution']) {
  * transformed back — and its rows transformed back into the glow (`./fftWgsl.ts`). The uniform and
  * the three bind groups are kept while the images, the buffers and the settings hold.
  */
-function createTransformPass(device: GPUDevice, programs: Programs, targets: ConvolutionTargets) {
+function createTransformPass(
+  device: GPUDevice,
+  programs: Programs,
+  targets: ConvolutionTargets,
+  factors: Factors,
+) {
   const uniform = uniformBlock(device, BLOOM_PASS, FFT_BYTES)
   const identity = createWebgpuBindIdentity(1)
   let groups: GPUBindGroup[] = []
@@ -182,7 +210,7 @@ function createTransformPass(device: GPUDevice, programs: Programs, targets: Con
     run(
       encoder: GPUCommandEncoder,
       plan: ConvolutionPlan,
-      { stages: transform, twiddles }: ConvolutionTransform,
+      { stages: transform }: ConvolutionTransform,
       image: GPUTextureView,
       kernel: GPUBuffer,
       scale: Vec4,
@@ -194,17 +222,10 @@ function createTransformPass(device: GPUDevice, programs: Programs, targets: Con
         writeTransformWords(uniform.words, shape, scale)
         written = { shape, scale }
       }
-      // The luminance is read at the exposure the image is shown at, which only the GPU knows.
-      if (sendPreFilter(uniform, boost))
-        encoder.copyBufferToBuffer(
-          post.uniform,
-          EXPOSURE_BYTE,
-          uniform.buffer,
-          (FFT_PARAMS.at.lift + 3) * 4,
-          4,
-        )
+      sendPreFilter(encoder, uniform, boost, post.uniform)
       const planes = targets.spectrum(plan.bytes.image)
       const glow = targets.glowImage(plan.image[0], plan.image[1])
+      const twiddles = factors.of(plan)
       identity.next[0] = image
       identity.next[1] = planes
       identity.next[2] = kernel
@@ -219,11 +240,7 @@ function createTransformPass(device: GPUDevice, programs: Programs, targets: Con
           glow,
           twiddles,
         })
-      const pass = encoder.beginComputePass(PASS)
-      dispatchOn(pass, transform.forwardRows, groups[0], shape.lines)
-      dispatchOn(pass, transform.convolveColumns, groups[1], shape.columns)
-      dispatchOn(pass, transform.inverseRows, groups[2], shape.lines)
-      pass.end()
+      dispatchTransform(encoder, transform, groups, shape)
       return glow
     },
     dispose() {
@@ -237,14 +254,16 @@ function createTransformPass(device: GPUDevice, programs: Programs, targets: Con
 /**
  * ONE BLOOM'S CONVOLUTION, over the images its chain shares (`ConvolutionTargets`): the plan of the
  * transform for the image and the settings (`planConvolution`), the kernel's transform
- * (`createConvolutionKernel`), then, each image, the passes that read the image and write the glow
- * (`createInputPass`, `createTransformPass`). An image allocates nothing.
+ * (`createConvolutionKernel`), the table of factors both transforms read (`createFactors`), then,
+ * each image, the passes that read the image and write the glow (`createInputPass`,
+ * `createTransformPass`). An image allocates nothing.
  */
 export function createConvolution(device: GPUDevice, targets: ConvolutionTargets) {
   const programs = convolutionPrograms(device)
-  const kernel = createConvolutionKernel(device)
+  const factors = createFactors(device)
+  const kernel = createConvolutionKernel(device, factors)
   const input = createInputPass(device, programs, targets)
-  const transform = createTransformPass(device, programs, targets)
+  const transform = createTransformPass(device, programs, targets, factors)
   const planFor = createPlanner(device, programs)
   const constants = createConstants()
   // What `encode` returns, rewritten by each image: an image allocates none.
@@ -288,6 +307,7 @@ export function createConvolution(device: GPUDevice, targets: ConvolutionTargets
     },
     dispose() {
       kernel.dispose()
+      factors.dispose()
       input.dispose()
       transform.dispose()
     },

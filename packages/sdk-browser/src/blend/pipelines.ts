@@ -20,6 +20,7 @@ import {
   startedRanked,
   type BlendModePipelines,
   type FilteredProgram,
+  type LayerMarkSource,
   type RankedPipelines,
   type TransmitPipelines,
 } from './stagePipelines.ts'
@@ -111,6 +112,7 @@ type BlendProgramSetup = {
   front: ReturnType<typeof createFrontStages>
   /** The stage that marks the probe cache's cells the transparents read (`createRadianceMarkStage`). */
   radianceMark: ReturnType<typeof createRadianceMarkStage>
+  layerMarks: LayerMarkSource
   objectShadow: ReturnType<typeof createObjectShadowStage>
   /** How the programs read their object's shadow in the volume read (`blendLayoutsFor`: the project switch `translucentObjectShadows` and a device that grants it), none else. */
   objectShadowRead?: ObjectShadowAtlasRead
@@ -145,8 +147,8 @@ type BlendProgramSetup = {
   scene: TranslucentScene
   /** Whether the scene holds a thin water: the programs hold its stage (`waterWgsl`). */
   water: boolean
-  /** Whether the water pipelines write the separated sun (`BlendPipelineOptions.waterSeparate`). */
-  waterSeparate: boolean
+  /** Whether a filter reads the water's separated sun now (`BlendPipelineOptions.waterSeparate`). */
+  waterSeparate: () => boolean
   /** The format the programs read the probe cache's final maps in where their fragments reflect the scene (`grantsTranslucentReflection`), else none. */
   reflectScene: LightAtlasFormat | undefined
   /** Whether the programs hold the stage that collects the layers the pixels sort (the variant's `oit`, the project switch `sortedTranslucentPixels`, outside a diagnostic variant, on a device that grants the buffer: `grantsOit`). */
@@ -269,10 +271,9 @@ export interface BlendPipelineOptions {
    *  `thinWaterPagedShadowFiltering` marks it with (`thinWaterShadersSupportPagedShadowFiltering`, read when the
    *  session opens, a later write refused by name). */
   waterSunTrace?: boolean
-  /** Whether the programs keep the water's sun apart from the rest of its light (the separated sun,
-   *  `thinWaterShadersSupportFieldShadow` or `…PagedShadowFiltering`, read when the session opens, a later
-   *  write refused by name). */
-  waterSeparate?: boolean
+  /** Whether a filter reads the water's sun apart from the rest of its light (the separated sun, `waterKeepsSun`), asked as the
+   *  programs are prepared: the shading that writes it is compiled with them then, by the first image that wants it else. */
+  waterSeparate?: () => boolean
   /** Whether the settings mark the probe cache from the translucent surfaces (`viewProbeTranslucencyReflectionsProbeCache`): the mark stage
    *  (`radianceMarkStage.ts`) is then compiled with the scene, else at the first frame that asks it. */
   radianceMark?: boolean
@@ -379,13 +380,18 @@ function blendProgramSetup(
     fogSphere = true,
     rasters = NO_RASTERS,
     waterSunTrace = false,
-    waterSeparate = false,
+    waterSeparate = () => false,
     world = PLAIN_VARIANT,
     closures,
     layerMotion = false,
   } = options
   const graphs = graphProgramsOf(items, closures)
   const offsets = blendWpo(rasters, graphs)
+  const translucentShadow = {
+    ...projectShadow,
+    materials: translucentShadowOf(items, waterSunTrace),
+    ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
+  }
   return {
     ...base,
     layerMotion,
@@ -407,11 +413,8 @@ function blendProgramSetup(
       ? translucentReflectionLight(base.device)
       : undefined,
     translucentLightVolume: translucentLightVolumeOf(items),
-    translucentShadow: {
-      ...projectShadow,
-      materials: translucentShadowOf(items, waterSunTrace),
-      ...(base.edges && { edges: BLEND_SHADOW_EDGES_BINDING }),
-    },
+    translucentShadow,
+    layerMarks: { clipping, graphs, offsets, translucentShadow },
     scene: { rectLights: translucentRectLights, contact: contactShadowsOf(items), sampledFront },
   }
 }
@@ -456,6 +459,8 @@ function blendModuleCode(setup: BlendProgramSetup, key: ContractKey, pictures: b
           asksOfItsOwn(setup.translucentShadow.materials!),
           scene,
           setup.world.exclusion,
+          setup.world.ripples,
+          !!setup.reflectScene,
         )
       : undefined,
   })
@@ -740,6 +745,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
     water,
     front: setup.front,
     radianceMark: setup.radianceMark,
+    layerMarks: setup.layerMarks,
     objectShadow: setup.objectShadow,
     objectShadowCut: cutsWater(setup.world.exclusion, setup.graphs),
     world: setup.world,

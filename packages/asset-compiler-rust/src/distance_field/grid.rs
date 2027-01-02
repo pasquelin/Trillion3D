@@ -57,13 +57,26 @@ pub(super) fn most_bricks(settings: &DistanceFieldSettings) -> usize {
     most.max(1) as usize
 }
 
+/// The least bricks a side of an even field (`DistanceFieldSettings::even`) keeps at mip 0 where the
+/// density asked gives it as many: one at the coarsest mip.
+const LEAST_EVEN_BRICKS: i64 = 1 << (DISTANCE_FIELD_MIPS - 1);
+
 /// The bricks along each axis at mip 0 of a box of `size`: its voxels at the density the scale
-/// gives, in bricks, rounded and held between 1 and the most the resolution allows.
+/// gives, in bricks, rounded and held between 1 and the most the resolution allows. An even field
+/// (`settings.even`) takes on every axis the voxel its longest axis is held to, a short side keeping
+/// `LEAST_EVEN_BRICKS` of those the density gives it.
 fn mip0_bricks(size: Vec3, settings: &DistanceFieldSettings) -> [usize; 3] {
     let unique = DISTANCE_FIELD_UNIQUE_BRICK as f64;
     let most = most_bricks(settings) as i64;
+    let at = |per_unit: f64| size.map(|s| round(s * per_unit / unique).clamp(1, most));
     let per_unit = settings.density * settings.scale;
-    size.map(|s| round(s * per_unit / unique).clamp(1, most) as usize)
+    let asked = at(per_unit);
+    if !settings.even {
+        return asked.map(|bricks| bricks as usize);
+    }
+    let longest = size.into_iter().fold(0.0, f64::max);
+    let even = at(per_unit.min(most as f64 * unique / longest));
+    [0, 1, 2].map(|k| even[k].max(asked[k].min(LEAST_EVEN_BRICKS)) as usize)
 }
 
 /// The tiles a mesh's field is built as, each a box `low, high` (centimetres) and the settings it

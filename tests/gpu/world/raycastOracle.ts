@@ -3,7 +3,7 @@
 // their weights —, by every triangle in turn, with the engine's two-sided test in doubles. The test
 // kit's alone: the engine's query is on the GPU.
 import type { Mesh } from '../../../packages/sdk-core/src/world/object/mesh.ts'
-import { rayTriangle } from '../../../packages/math/src/geometry/rayTriangle.ts'
+import { rayTriangle, triangleRay } from '../../../packages/math/src/geometry/rayTriangle.ts'
 import {
   dotVector3 as dot,
   normalizeVector3,
@@ -45,11 +45,11 @@ export function drawnTriangles(mesh: Mesh): OracleTriangle[] {
   return out
 }
 
-/** Where the engine's test rejects a hit, as near (`rayTriangleDistance`): at or under 1e-4. */
+/** Where the engine's test rejects a hit, as near (`rayTriangleHit`): at or under 1e-4. */
 const NEAR = 1e-4
 
-/** The nearest of `triangles` the ray meets — the engine's Möller–Trumbore test, its processor
- *  twin in doubles (`rayTriangle`) —: the triangle, the distance, and its world normal as its
+/** The nearest of `triangles` the ray meets — the engine's watertight test, its processor twin in
+ *  doubles (`rayTriangle`) —: the triangle, the distance, and its world normal as its
  *  winding orients it, or `null`. */
 export function nearestTriangle(
   triangles: readonly OracleTriangle[],
@@ -57,9 +57,10 @@ export function nearestTriangle(
   direction: number[],
 ) {
   let best: { triangle: OracleTriangle; distance: number } | null = null
+  const sighted = triangleRay(origin, direction)
   for (const triangle of triangles) {
     const far = best?.distance ?? Infinity
-    const t = rayTriangle(origin, direction, triangle.corners.flat(), 0, NEAR, far)
+    const t = rayTriangle(sighted, triangle.corners.flat(), 0, NEAR, far)
     if (t < far) best = { triangle, distance: t }
   }
   if (!best) return null

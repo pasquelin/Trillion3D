@@ -5,7 +5,7 @@ import { placementDeformation } from './placementSource.ts'
 import { deformedOf } from './source.ts'
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import { rekeyRebound } from '../../placement/growth/growth.ts'
-import { createRowsAnimate, rootHasOutputs, unsourced } from './outputs.ts'
+import { createRootHasOutputs, createRowsAnimate, unsourced } from './outputs.ts'
 import { createBankTracks } from './bankTracks.ts'
 import { createRootTracks } from './rootTracks.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -39,19 +39,16 @@ function recordOf(owner: ClusterRoot<PageRec>, capacities: Capacities) {
 
 /**
  * Whether `roots` give the deformation work: a bank's track to play (`createRootTracks`), a
- * record (`recordOf`) or a page's results (`rootHasOutputs`). The one rule that loads the stage's
+ * record (`recordOf`) or a page's results (`createRootHasOutputs`). The one rule that loads the stage's
  * code, at the open as at a growth and a start (`families.deformation`); its compute is made
  * wherever the code is.
  */
 export function deformsAny(roots: readonly ClusterRoot<PageRec>[]) {
   const capacities: Capacities = new WeakMap()
-  const rowsAnimate = createRowsAnimate(),
+  const hasOutputs = createRootHasOutputs(),
     playable = createRootTracks()
   return roots.some(
-    (root) =>
-      playable(root).length > 0 ||
-      rootHasOutputs(root, rowsAnimate) ||
-      !!recordOf(root, capacities),
+    (root) => playable(root).length > 0 || hasOutputs(root) || !!recordOf(root, capacities),
   )
 }
 
@@ -75,6 +72,8 @@ type Held = {
   /** A root joined it at rest — every one, where it is `still` —: it deforms less than its roots
    *  ask while its module runs (`followDeformationGate`). */
   rested: boolean
+  /** The roots parked for good or drawn again so far (`restRank`). */
+  rests: number
 }
 
 /** What a root at rest plays: no track. */
@@ -120,7 +119,7 @@ function createHeld(still: boolean): Held {
   const frame = createDeformationFrame()
   return {
     ...{ capacities: new WeakMap(), frame, tracks: createBankTracks(frame) },
-    ...{ rankEntry: [], recordRanks: [], byWorld: new Map(), still, rested: still },
+    ...{ rankEntry: [], recordRanks: [], byWorld: new Map(), still, rested: still, rests: 0 },
   }
 }
 
@@ -148,8 +147,10 @@ function posedBoxOfRank(
  *  its own record written by no frame meanwhile, and cold the frame it is drawn again
  *  (`frame.rest`); a root that can play a bank's track played by no frame meanwhile, and its
  *  state read anew at the next, at the time its track's clock stands at (`tracks.rest`). */
-function restRank({ frame, rankEntry, tracks }: Held, rank: number, retired: boolean) {
-  const entry = rankEntry[rank]
+function restRank(held: Held, rank: number, retired: boolean) {
+  const { frame, rankEntry, tracks } = held,
+    entry = rankEntry[rank]
+  held.rests++
   if (entry !== undefined) frame.rest(entry, retired)
   tracks.rest(rank, retired)
 }
@@ -205,6 +206,8 @@ function rankCalls(held: Held) {
     posedBoxOf: (rank: number, out: Float32Array, o = 0) => posedBoxOfRank(held, rank, out, o),
     /** The root at `rank` parked for good by a class move, or drawn again (`restRank`). */
     retire: (rank: number, retired: boolean) => restRank(held, rank, retired),
+    /** Another number once a root was parked for good or drawn again (`retire`). */ rests: () =>
+      held.rests,
     /** The records at the ranks a compaction keeps of `roots`, the roots before it
      *  (`renumberSession`): the result blocks let go. */
     renumber: (roots: readonly ClusterRoot<PageRec>[], ranks: Renumbering) =>

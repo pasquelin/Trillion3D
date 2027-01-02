@@ -75,6 +75,7 @@ const span = (): StatsWindow => ({
   page: null,
   profile: [],
   sceneTriangles: null,
+  camera: null,
   held: false,
   gpuLast: false,
   why: null,
@@ -169,4 +170,10 @@ test('a window of withheld images alone: no rate shown, the costs kept, nothing 
   )
   const shown = statsReport(span(), statsParts(undefined)).summary
   assert.deepEqual([shown.fps, shown.withheld, shown.details.bound], [60, false, 'pacing'])
+})
+
+test("the summary carries the window's camera pose whole, for a page to set it back", () => {
+  const camera = { position: [1.234, 4.5, -7], rotation: [0.1, -1.5, 0], order: 'XYZ' } as const
+  assert.deepEqual(statsReport({ ...span(), camera }, statsParts(undefined)).summary.camera, camera)
+  assert.equal(statsReport(span(), statsParts(undefined)).summary.camera, null, 'no camera, none')
 })

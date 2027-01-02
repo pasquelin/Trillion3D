@@ -149,7 +149,7 @@ function uploadSlots(
   if (slots.length !== nodes.length) slots.length = nodes.length
   for (let k = 0; k < nodes.length; k++) {
     const node = nodes[k]
-    const read = sparse.volumeOfNode(node)
+    const read = sparse.volumeOfNode(node, volume.cache)
     if (!read) {
       // Its record let go with the slot: no frame nor GPU resource of it held past it.
       slots[k] = reads[k] = undefined

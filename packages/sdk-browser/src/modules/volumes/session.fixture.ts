@@ -4,6 +4,7 @@
 // word on the module (`SlotGate`); and the volumes' family served by the test (`servedFamily`),
 // the points its code is called at recorded. For the volumes' tests (`volumesArrival.test.ts`,
 // `volumesModule.test.ts`).
+import type { FileVolumes, SparseVolumesReader } from './file/sparseVolumeLoad.ts'
 import { createSceneDensityVolumeStore } from '../../../../sdk-core/src/scene/densityVolume/store.ts'
 import type { SceneDensityVolume } from '../../../../sdk-core/src/scene/densityVolume/contracts.ts'
 import { litSession, servedFamily } from '../../frame/slots/passSlot.fixture.ts'
@@ -15,14 +16,30 @@ import { createVolumesGate } from './world/gate.ts'
 /** A volume of the scene's node 0, every other field its default. */
 export const SMOKE: SceneDensityVolume = { id: 'smoke', source: 0 }
 
+/** A reader that follows one cache's file, never another, read by `read`. */
+export const followsOne = (
+  read: () => Promise<FileVolumes>,
+  forget: () => void = () => {},
+): SparseVolumesReader => {
+  const files = [{ cache: '', read: Object.assign(read, { forget() {} }) }]
+  return {
+    files: () => files,
+    announced: () => true,
+    revision: () => 1,
+    follow() {},
+    forget,
+  }
+}
+
 /** A reader of the sparse volumes file that never answers: the reads asked, and the reads let go
  *  (`SparseVolumesReader.forget`). */
 export function pendingReader() {
   let reads = 0,
     forgets = 0
-  const reader = Object.assign(() => (reads++, new Promise<never>(() => {})), {
-    forget: () => void forgets++,
-  })
+  const reader = followsOne(
+    () => (reads++, new Promise<never>(() => {})),
+    () => void forgets++,
+  )
   return { reader, reads: () => reads, forgets: () => forgets }
 }
 

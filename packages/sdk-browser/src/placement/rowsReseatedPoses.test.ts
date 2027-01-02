@@ -62,3 +62,25 @@ test('a row shown again after it was parked arrives anew, unless the session nam
   updateWebgpuPlacements(rt, rows, 1, 1)
   assert.deepEqual(told, [], 'drawn since: it follows its own pose')
 })
+
+test('a row given another placer is looked at once by the coplanar layers, a row that moves for the same one never for it', () => {
+  const { rows, rt, moveRow } = placedRows()
+  updateWebgpuPlacements(rt, rows, 0, 1)
+  const looks: number[] = []
+  const looksOf = (last: number) => {
+    looks.length = 0
+    updateWebgpuPlacements(rt, rows, 0, last)
+    return [...looks]
+  }
+  Object.assign(rt.vis, { coplanar: { looked: (rank: number) => looks.push(rank) } })
+  rows.placedAnew = new Set([1])
+  assert.deepEqual(looksOf(0), [], 'the row is out of the run: its mark waits')
+  assert.deepEqual(looksOf(1), [1], 'its pose the same, the row is looked at')
+  assert.deepEqual(looksOf(1), [], 'once')
+  // What a pose moved asks is the pose's own look, with a mark on another row or none.
+  moveRow(30)
+  const moved = looksOf(1)
+  rows.placedAnew.add(0)
+  moveRow(31)
+  assert.deepEqual(looksOf(1).sort(), [0, ...moved].sort(), 'the other row’s mark is its own')
+})

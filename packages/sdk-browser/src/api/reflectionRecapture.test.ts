@@ -16,6 +16,7 @@ test('a recapture asked draws the main view once where the store holds a capture
   const api = createExplorerCubeCaptureApi({
     check: () => {},
     store,
+    wanted: () => store.count > 0,
     engine: { refreshFogVolumes() {}, recaptureReflections: () => void asked++ } as never,
   })
   api.recaptureCubeCaptures()

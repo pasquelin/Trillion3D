@@ -21,6 +21,7 @@ import type { PixelProgram } from '../../materials/graph/pixelProgram.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
+import { ARRIVAL_MARK, ARRIVAL_OPAQUE } from '../arrival.ts'
 
 /** The material record a masked surface reads: its graph, its cutoff, whether it dithers it. */
 const materialOf = (graph: number, cut: number, dither: boolean) => ({
@@ -35,11 +36,13 @@ const materialOf = (graph: number, cut: number, dither: boolean) => ({
 test('the cutout is the hard threshold: the mask test, with the dash, vertex alpha and opacity', () => {
   // The mask test reads `maskAlpha(...)>=m.cut` after the flag test, its surface's record read
   // once. A dashed line's gaps cut it, the vertex alpha multiplies it and the colour factor's
-  // opacity, saturated, does too; nothing else may stand between the read and the threshold.
+  // opacity, saturated, does too; nothing else may stand between the read and the threshold. A
+  // row that arrives (`../arrival.ts`) is kept whole before it where it is opaque.
   assert.equal(
     maskKeepWgsl(maskAlphaWgsl(false)).text.replace(/\n *\/\/[^\n]*/g, ''),
     `fn maskKeep(page:PageInfo,uv:vec2f,vertexAlpha:f32,ddx:vec2f,ddy:vec2f)->bool{
  if((page.flags&128u)==0u){return true;}
+ if(page.marks>=${ARRIVAL_MARK}u){if((page.marks&${ARRIVAL_OPAQUE}u)!=0u){return true;}}
  let m=materialAt(page.material);
  if(!lineDash(uv.x,m.dash)){return false;}
  if(m.cut<=0.0){return true;}

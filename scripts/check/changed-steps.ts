@@ -2,6 +2,8 @@ import { GOLDEN } from '../native/golden-checks.ts'
 import { TREE_GATES } from './validate-steps.ts'
 import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 import { heldReads } from './held-sources.ts'
+import { SLOW_TESTS_LIST } from './slow-tests.ts'
+import { isUnitTest } from './unit-tests.ts'
 
 // What `check:changed` runs for a change (`scripts/check/check-changed.ts`). A change that touches only
 // documentation — Markdown, and images outside the code trees — runs the gates, and no scene cache,
@@ -39,6 +41,7 @@ export type ChangedStep =
   | 'check:lines'
   | 'check:cohesion'
   | 'check:held'
+  | 'check:slow-tests'
   | 'format'
   | 'lint'
   | 'types'
@@ -49,6 +52,20 @@ export type ChangedStep =
   | 'golden'
   | 'check:material-reads'
   | 'tests'
+
+/** The steps a push runs (`check:changed --push`): those that read the changed files alone, so that
+ *  their time follows the change, never the size of the repository. Every other step builds, types
+ *  or reads the whole tree: the pull request's CI runs it, away from the shared machine. */
+const PUSH_STEPS: ReadonlySet<ChangedStep> = new Set([
+  'check:lines',
+  'format',
+  'lint',
+  'check:cohesion',
+])
+
+/** `steps`, those a push runs alone (`PUSH_STEPS`). */
+export const pushSteps = (steps: readonly ChangedStep[]) =>
+  steps.filter((step) => PUSH_STEPS.has(step))
 
 /** The script that prints what each kind of material reads, and the table it prints:
  *  `check:changed` runs its check where a change reaches the script or touches the table
@@ -83,6 +100,9 @@ export function changedSteps(
   // an engine source is read for the objects its functions write there (`check-held.ts`), a deleted
   // one, the gate's reading or its baseline for the names nothing writes any more.
   if (changed.some(heldReads)) steps.push('check:held')
+  // The list of slow tests only shrinks, and names no test that is gone.
+  if (changed.some((file) => file === SLOW_TESTS_LIST || isUnitTest(file)))
+    steps.push('check:slow-tests')
   if (sources || existing.some((file) => file.endsWith('.rs'))) steps.push('duplicates')
   // A deleted source can leave an export only its tests used: any code change, deletions included.
   if (code) steps.push('check:unused')

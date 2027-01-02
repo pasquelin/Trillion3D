@@ -3,11 +3,13 @@ import { after } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
+import type { Waited } from '../openWatch.ts'
 import type { Scene } from './scene.ts'
 import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 import { pageLocation } from '../../../../../tests/kit/pageLocation.ts'
+import './sessionCode.fixture.ts'
 
 const restoreLocation = pageLocation(new URL('http://engine.test/'))
 Reflect.set(globalThis, 'ProgressEvent', globalThis.ProgressEvent ?? Event)
@@ -63,6 +65,7 @@ export function runtimeOf(
     viewport: () => undefined,
     options: () => ({ manifestUrl: '' }),
     drawing: () => true,
+    simpleLights: () => [],
     opened: () => {},
     frame: () => {},
     drawn: () => false,
@@ -116,13 +119,15 @@ export function sessionStandIn() {
       void (written.irradiance = environment.irradiance),
     addLight: (record: SceneLight) => void written.lights.push(record),
     setLight() {},
+    replaceLight: (record: SceneLight) =>
+      void (written.lights = [...written.lights.filter(({ id }) => id !== record.id), record]),
     removeLight: (id: string) =>
       void (written.lights = written.lights.filter((record) => record.id !== id)),
     /** The background, written before the first frame (`./background.ts`). */
     setClearColor() {},
     /** No rectangle's picture to draw, no placed object to draw. */
     syncRectLightPictures() {},
-    syncPlacedObjects() {},
+    syncPlacedObjects: () => false,
     /** No sky to draw. */
     applySky() {},
     render: () => ({}),
@@ -131,6 +136,8 @@ export function sessionStandIn() {
     /** No optional family on its way, no wait for pages drawing: every frame draws
      *  (`../familyUse.ts`). */
     frameWaits: (): Promise<void> | undefined => undefined,
+    /** Nothing on its way to its images. */
+    onItsWay: (): Waited[] => [],
     dispose() {},
   }
   return { session, written }

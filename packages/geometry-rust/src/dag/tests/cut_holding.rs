@@ -131,7 +131,7 @@ fn a_solve_merging_two_positions_of_the_cut_at_one_of_them_does_not_hold_it() {
 // along the row leaves the surface around it drawn (the test above). Every group that took such an
 // imprint stalled, and the coarsest merged levels of a world of bushes drew no fewer triangles than
 // the ones below (`hlod::chain::tests::coarser`). Mutant: `HeldCut::holds` asking every position
-// drawn, as 36857fcafa wrote it, answers that the solve does not hold it, and this fails.
+// drawn, as 14c2e88d5c wrote it, answers that the solve does not hold it, and this fails.
 #[test]
 fn a_solve_taking_a_imprint_on_the_cut_away_whole_holds_it() {
     let (mut positions, mut indices) = grid(4);

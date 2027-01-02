@@ -53,6 +53,7 @@ export function settledRt() {
     viewFrames: FRAMES_NOT_DRAWN,
     viewImages: 0,
     frameHeld: false,
+    besideAwaited: false,
     heldEmpty: false,
     heldOn: -1,
     imageAsked: { verdict: -1, because: -1, unsettled: 0, forSlot: false },
@@ -67,6 +68,8 @@ export function settledRt() {
     frustumRejected: 0,
     lodLevel: 0,
     gpuDrawCalls: 2,
+    // No draw of a post pass: the signature takes them off the draws (`sampleWebgpuFrame`).
+    postDrawCalls: 0,
     blendDrawCalls: 0,
     blendSubmittedTriangles: 0,
     blendFrustumRejected: 0,
@@ -121,6 +124,8 @@ export function settledRt() {
       store: { count: 0, epoch: 1, environment: { exposure: 1 }, simple: noSimpleLights() },
       // The declared lights' buffer the lit program binds (`directLightResources`, `preparePages.ts`).
       buffer: {} as GPUBuffer,
+      // Every arrival of finer clusters told to the shadow pages (`shadowsFollowFiner`).
+      finer: { owed: false },
     },
     bounce: { probes: undefined as unknown },
     capture: { capturing: false, capturePending: false },
@@ -128,6 +133,7 @@ export function settledRt() {
       bootstrapState: { ready: true },
       // No cluster owes its record.
       clustersOwed: () => false,
+      clustersMissing: () => false,
       residency: { busy: false, progress: async () => {} },
       // Count of cut pages still waiting for their bytes, held by the difference.
       cutPending: { count: 0 },
@@ -232,7 +238,7 @@ export function temporalRt() {
     targetSize: [64, 32],
     allocatedSize: [64, 32],
     displaySize: [64, 32],
-    temporal: { frame },
+    temporal: { frame, inputs: {} },
   })
   Object.assign(rt.run, { diagnostic: 'beauty', textureConverging: false })
   armHold(rt)

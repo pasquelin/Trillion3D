@@ -79,28 +79,34 @@ test('the programs hold no product name', () => {
   for (const text of texts) assert.doesNotMatch(text, /Unreal|Epic|Lumen|Nanite|Substrate/)
 })
 
-test('the bounces past the compaction depth go on over the last compacted list, and a path that ended is left alone', () => {
-  const trace = ptTraceProgram()
-  assert.match(trace, /fn ptCountAt\(bounce:u32\)->u32\{return min\(bounce,ptView\.counts\.z\);\}/)
-  assert.match(
-    ptFinishProgram(),
-    /else if\(keep&&bounce<ptView\.counts\.z\)\{ptPush\(bounce\+1u,index\);\}/,
-  )
-  assert.match(trace, /if\(path\.dead\)\{\s*ptEndHit\(index\);/)
-  assert.match(PT_ARGS_WGSL, /min\(bounce,ptView\.counts\.z\)/)
-  assert.match(
-    shadeHitProgram(),
-    /fn ptCountAt\(bounce:u32\)->u32\{return min\(bounce,ptView\.counts\.z\);\}/,
-  )
-})
-
-test("a ray that went through a surface is traced again in the same bounce: every stage reads the round's list, the finish sends the path back, the arguments empty the list it fills", () => {
-  for (const text of [ptTraceProgram(), ptFinishProgram(), shadeHitProgram(), PT_ARGS_WGSL]) {
-    assert.match(text, /fn ptRoundCount\(bounce:u32\)->u32/)
-    assert.match(text, /select\(ptListAt\(bounce\),ptRetryListAt\(turn\),turn>0u\)/)
+test('the bounce programs go on past the compaction depth over the last compacted list and trace a ray that went through a surface again in the same bounce', () => {
+  // the bounces past the compaction depth go on over the last compacted list, and a path that ended is left alone
+  {
+    const trace = ptTraceProgram()
+    assert.match(
+      trace,
+      /fn ptCountAt\(bounce:u32\)->u32\{return min\(bounce,ptView\.counts\.z\);\}/,
+    )
+    assert.match(
+      ptFinishProgram(),
+      /else if\(keep&&bounce<ptView\.counts\.z\)\{ptPush\(bounce\+1u,index\);\}/,
+    )
+    assert.match(trace, /if\(path\.dead\)\{\s*ptEndHit\(index\);/)
+    assert.match(PT_ARGS_WGSL, /min\(bounce,ptView\.counts\.z\)/)
+    assert.match(
+      shadeHitProgram(),
+      /fn ptCountAt\(bounce:u32\)->u32\{return min\(bounce,ptView\.counts\.z\);\}/,
+    )
   }
-  assert.match(ptFinishProgram(), /if\(ptPassedThrough\)\{ptPushRetry\(index\);\}/)
-  assert.match(PT_ARGS_WGSL, /atomicStore\(&ptQueue\[ptRetryCountAt\(turn\+1u\)\],0u\)/)
+  // a ray that went through a surface is traced again in the same bounce: every stage reads the round's list, the finish sends the path back, the arguments empty the list it fills
+  {
+    for (const text of [ptTraceProgram(), ptFinishProgram(), shadeHitProgram(), PT_ARGS_WGSL]) {
+      assert.match(text, /fn ptRoundCount\(bounce:u32\)->u32/)
+      assert.match(text, /select\(ptListAt\(bounce\),ptRetryListAt\(turn\),turn>0u\)/)
+    }
+    assert.match(ptFinishProgram(), /if\(ptPassedThrough\)\{ptPushRetry\(index\);\}/)
+    assert.match(PT_ARGS_WGSL, /atomicStore\(&ptQueue\[ptRetryCountAt\(turn\+1u\)\],0u\)/)
+  }
 })
 
 test('the traced atmosphere’s optical depth program has its entry and the trace and finish programs bind its block and table', () => {

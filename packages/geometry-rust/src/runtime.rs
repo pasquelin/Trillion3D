@@ -1,8 +1,8 @@
 //! THE RUN-TIME CUT: the triangles a page draws, made into the pages the engine streams, by the
 //! compiler's own steps — the clusters, the coarser levels a static surface's groups reduce to, the
 //! grid the finest clusters call for, each cluster's page and the culling hierarchy over them. The
-//! browser's kernels run it (`wasm.rs`, `runtime_cut`), so a mesh a page makes is cut as the compiler
-//! would cut it: the same clusters, the same levels, the same bytes a page.
+//! browser's kernels run it (`wasm.rs`, `runtime_cut`): the clusters, levels and bytes a page are the
+//! compiler's, then coarser versions of its last cluster, for a mesh a few pixels wide.
 //!
 //! Every cluster is a page of its own, its rank its index: each is a part of the hierarchy alone
 //! (no streaming page joins two), its group's ball and replacement error its LOD band, its own ball
@@ -12,8 +12,8 @@
 //! they move it and which vertices they leave where they lie (`Reach`), measured over what its
 //! pages decode as the compiler measures it.
 //!
-//! A static surface's cut keeps the triangles its roots draw (`RootCover`): what an assembly of its
-//! placements climbs from (`assembly.rs`).
+//! A static surface's cut keeps its roots' triangles, the last cluster's whole (`RootCover`): what
+//! an assembly of its placements climbs from (`assembly.rs`).
 use crate::dag::assembly::RootCover;
 use crate::dag::bounds::{page_extents, page_grid};
 use crate::dag::{
@@ -23,14 +23,15 @@ use crate::dag::{
 use crate::Result;
 use trillion3d_page_codec::balls::points_ball;
 use trillion3d_page_codec::bits::grid::{Extent, PageGrid, Precision};
+use trillion3d_page_codec::clusters::spread::cluster_spread;
 use trillion3d_page_codec::clusters::{cluster, Caps, Clustered};
 use trillion3d_page_codec::culling::{build_culling_bvh, CullingNode, CullingPart};
 use trillion3d_page_codec::cut::reach::{drawn_balls, target_radius, Balls};
 use trillion3d_page_codec::encode::deformation::Deformation;
 use trillion3d_page_codec::encode::{encode_deformed, Attribute, Encoded};
 
-/// The triangles a page draws: its corners over its positions, the attributes they carry, its skin
-/// and morph targets, whether it keeps its source order, and whether its coarser levels are built.
+/// The triangles a page draws: its corners over its positions, their attributes, its deformation,
+/// whether it keeps its source order, has its coarser levels built, and as a quick cut (`quick.rs`).
 pub struct Drawn<'a> {
     pub indices: &'a [u32],
     pub positions: &'a [f32],
@@ -38,6 +39,7 @@ pub struct Drawn<'a> {
     pub deformation: &'a Deformation,
     pub ordered: bool,
     pub levels: bool,
+    pub quick: bool,
 }
 
 /// One page of the cut: its cluster — its corners, its level, its errors and balls, its links —,
@@ -69,7 +71,10 @@ pub struct Reach {
 }
 
 mod assembly;
+mod quick;
+mod shared;
 pub use assembly::{assemble, Assembled, Part};
+pub use shared::SharedCut;
 
 /// The cut of `drawn`: with its levels for a static surface drawn in no order of its own, which
 /// asks for them; one level otherwise.
@@ -78,17 +83,18 @@ pub fn cut(drawn: &Drawn) -> Result<Cut> {
     let static_surface = deformation.skin.is_none() && deformation.targets.is_empty();
     let carried: Vec<&Attribute> = drawn.attributes.iter().collect();
     if drawn.levels && !drawn.ordered && static_surface {
-        cut_levels(drawn, &carried)
-    } else {
-        cut_flat(drawn, &carried)
+        let cut = [cut_levels, quick::cut_quick][usize::from(drawn.quick)];
+        return cut(drawn, &carried);
     }
+    cut_flat(drawn, &carried)
 }
 
-/// The settings every run-time hierarchy is built under: the compiler's, the frames kept as the
-/// page made them (`InputRules::as_made`).
+/// Every run-time hierarchy's settings: the compiler's, the frames kept as the page made them
+/// (`InputRules::as_made`), the last cluster thinned for a far mesh (`DagSettings::thin_root`).
 fn level_settings() -> DagSettings<'static> {
     DagSettings {
         input: InputRules::as_made(),
+        thin_root: true,
         ..DagSettings::from(DagStrategy::QemEndpoints)
     }
 }
@@ -104,12 +110,8 @@ fn cut_levels(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
         level_settings(),
         &|| Ok(()),
     )?;
-    paged(
-        built,
-        (drawn.positions, attributes),
-        drawn.deformation,
-        true,
-    )
+    let source = (drawn.positions, attributes);
+    paged(built, source, drawn.deformation, true)
 }
 
 /// The pages of a built hierarchy: every cluster written over the vertices the build reads — the
@@ -123,7 +125,7 @@ fn paged(
 ) -> Result<Cut> {
     let (positions, carried) = Grown::arrays(&built.grown, source, attributes);
     let cover = if roots {
-        RootCover::of(&built.clusters, positions, &carried)
+        RootCover::whole(&built, positions, &carried)
     } else {
         None
     };
@@ -150,14 +152,31 @@ fn paged(
     })
 }
 
-/// A cut of one level: the compiler's clusters, each a root drawn as it is, its first corner where
-/// the one before it ended.
+/// The caps of every run-time cluster: the compiler's.
+const CAPS: Caps = Caps {
+    triangles: DAG_CLUSTER_TRIANGLES,
+    vertices: DAG_CLUSTER_VERTICES,
+};
+
+/// A cut of one level: the compiler's clusters — a large free cut's spread over spatial parts
+/// (`cluster_spread`), as several workers share it (`SharedCut`) —, each a root drawn as it is.
 fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
-    let caps = Caps {
-        triangles: DAG_CLUSTER_TRIANGLES,
-        vertices: DAG_CLUSTER_VERTICES,
+    let clustered = if drawn.ordered {
+        cluster(drawn.positions, drawn.indices, CAPS, true)
+    } else {
+        cluster_spread(drawn.positions, drawn.indices, CAPS)
     };
-    let Clustered { indices, ends } = cluster(drawn.positions, drawn.indices, caps, drawn.ordered);
+    let deformed = (drawn.deformation, &[][..]);
+    flat_pages((drawn.positions, carried), deformed, clustered)
+}
+
+/// The pages of one level's clusters `clustered` over `positions` carrying `carried`, deformed by
+/// `deformed`: each cluster a root drawn as it is, its first corner where the one before it ended.
+fn flat_pages(
+    (positions, carried): (&[f32], &[&Attribute]),
+    deformed: (&Deformation, &[u32]),
+    Clustered { indices, ends }: Clustered,
+) -> Result<Cut> {
     // One start per cluster: where the one before it ended.
     let starts: Vec<usize> = std::iter::once(0)
         .chain(ends[..ends.len().saturating_sub(1)].iter().copied())
@@ -165,16 +184,16 @@ fn cut_flat(drawn: &Drawn, carried: &[&Attribute]) -> Result<Cut> {
     let clusters: Vec<DagCluster> = (starts.iter().zip(&ends))
         .map(|(&from, &to)| {
             let corners = indices[from..to].to_vec();
-            let sphere = points_ball(drawn.positions, &corners);
+            let sphere = points_ball(positions, &corners);
             DagCluster::leaf(corners, 0.0, sphere, 0)
         })
         .collect();
     let written = Written {
-        positions: drawn.positions,
+        positions,
         carried,
-        deformed: (drawn.deformation, &[]),
+        deformed,
     };
-    let extents = page_extents(drawn.positions, &clusters);
+    let extents = page_extents(positions, &clusters);
     let starts = starts.iter().map(|&start| start as u32).collect();
     let (pages, reach) = written.pages(clusters, &extents, starts)?;
     Ok(Cut {

@@ -17,14 +17,9 @@ import {
 import { dagReadLayoutEntries, DAG_BINDING } from '../../../geometry/dag/shader/bindings.ts'
 import { assertProgramAssembles, topLevelNames } from '../../../gpu/core/wgslNames.fixture.ts'
 import { PROBE_FIRST, PROBE_GROUP, SCENE_TRACE_PROBE } from './sceneTraceProbe.fixture.ts'
-import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
-import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import {
-  SCENE_CULL_MOVED,
-  SCENE_CULL_UNDRAWN,
   SCENE_TRACE_CELL_DRAWN,
   SCENE_TRACE_PARAMS,
-  SCENE_TRACE_WORLD_BIT,
   sceneTraceBindEntries,
   sceneTraceLayoutEntries,
 } from './sceneTraceWgsl.ts'
@@ -42,7 +37,7 @@ test('it declares the trace, its ray and its hit, and the any-hit flag a shadow 
   )
   assert.match(
     SCENE_TRACE_PROBE,
-    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,frontFace:bool,twoSided:bool,hit:bool,\}/,
+    /struct StHit\{distance:f32,placement:u32,record:u32,triangle:u32,object:u32,normal:vec3f,bary:vec2f,sides:f32,frontFace:bool,twoSided:bool,hit:bool,\}/,
   )
   assert.match(SCENE_TRACE_PROBE, /const ST_ANY_HIT:u32=1u;/)
 })
@@ -128,67 +123,20 @@ test('the parameters end with the culling: the table word of its flags, its mode
   assert.match(P.wgsl, /cullWord:u32,cullMode:u32,cullFlags:u32,viewDirection:vec3f,/)
 })
 
-test('a placement the image’s culling left out, or whose box the ray misses, is passed by before anything of it is read, and no ray culls by distance or angle', () => {
-  assert.match(
-    SCENE_TRACE_PROBE,
-    /fn stPlacementEntry\(w:u32,origin:vec3f,inverse:vec3f,limit:f32\)->f32\{\n if\(w>=stParams\.placements\)\{return 2\.0\*limit\+1\.0;\}\n let at=stParams\.cullWord\+w\*ST_CULL_WORDS;\n let word=stTable\[at\];\n let leftOut=word&ST_CULL_LEFT_OUT;\n if\(leftOut==ST_UNDRAWN\|\|\(leftOut!=0u&&\(stRay\.flags&ST_MEET_CULLED\)==0u\)\|\|/,
-  )
-  // A box the culling has not written, the table's zeros, says nothing: the ray goes on.
-  assert.match(SCENE_TRACE_PROBE, /if\(all\(low==high\)\)\{return stRay\.tMin;\}/)
-  // Past any limit: a unit is lost in a path ray's reach of 1e30.
-  assert.equal(SCENE_TRACE_PROBE.match(/return 2\.0\*limit\+1\.0;/g)?.length, 2)
-  // A tree's member and a small packing's placement alike: nothing of a placement is read before its box is met.
-  assert.match(
-    SCENE_TRACE_PROBE,
-    /if\(w!=NO_INDEX&&stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{\s*best=stEnter\(w,best\);/,
-  )
-  assert.match(
-    SCENE_TRACE_PROBE,
-    /for\(var w=0u;w<stParams\.placements;w\+\+\)\{if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}\}/,
-  )
-  const enter = SCENE_TRACE_PROBE.slice(SCENE_TRACE_PROBE.indexOf('fn stEnter'))
-  assert.doesNotMatch(enter, /stParams\.cullRadius|culledTanAngleSq/)
-})
-
-/** A flag of the trace's rays, as the text declares it. */
-const flagOf = (name: string) =>
-  Number(SCENE_TRACE_PROBE.match(new RegExp(`const ${name}:u32=(\\d+)u;`))![1])
-
-/** Where a ray from (-5, 0, 0) along +x, asking `flags`, enters placement 0 of the culling's `word`, its box the cube of half side 1 at the
- *  origin, within 100 metres: 4, or past the limit where it is passed by. */
-function entryOf(word: number, flags: number) {
-  const box = [-1, -1, -1, 1, 1, 1].map(f32Bits)
-  return shaderRun<{
-    stPlacementEntry(w: number, origin: number[], inverse: number[], limit: number): number
-  }>(SCENE_TRACE_PROBE, ['stPlacementEntry'], {
-    stParams: { placements: 1, cullWord: 0 },
-    stTable: [word, ...box],
-    stRay: { flags, tMin: 0 },
-  }).stPlacementEntry(0, [-5, 0, 0], [1, 1e8, 1e8], 100)
-}
-
-test('a ray that passes the movers by (ST_SKIP_MOVING) is not met by a placement the culling told moved, culled or not; any other ray meets it as before, and a still placement meets every ray', () => {
-  const skip = flagOf('ST_SKIP_MOVING'),
-    culled = flagOf('ST_MEET_CULLED')
-  assert.equal(skip & (skip - 1), 0, 'one bit')
-  const passed = 201
-  for (const flags of [0, skip]) assert.equal(entryOf(0, flags), 4, `still, flags ${flags}`)
-  assert.equal(entryOf(SCENE_CULL_MOVED, 0), 4, 'moved, met by a ray that does not ask')
-  assert.equal(entryOf(SCENE_CULL_MOVED, skip), passed, 'moved, passed by')
-  assert.equal(
-    entryOf(1 | SCENE_CULL_MOVED, culled),
-    4,
-    'culled and moved, met by a ray that meets the culled',
-  )
-  assert.equal(entryOf(1 | SCENE_CULL_MOVED, culled | skip), passed)
-  assert.equal(entryOf(SCENE_CULL_UNDRAWN | SCENE_CULL_MOVED, culled), passed, 'undrawn')
-})
-
-test('a tree holds no placement of the world DAG: a ray tries them past it, what the tree met bounding them', () => {
-  assert.match(
-    SCENE_TRACE_PROBE,
-    /if\(stParams\.treeRoot!=NO_INDEX\)\{\n {2}for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {3}let w=stTable\[stParams\.worldWord\+i\];\n {3}if\(stPlacementEntry\(w,origin,inverse,best\.distance\)<=best\.distance\)\{best=stEnter\(w,best\);\}/,
-  )
+test('the trace enters the world’s directory past the tree and loads a node in two parts', () => {
+  // the actors' placements have no record: a ray enters the directory once an instance, tree or not
+  {
+    assert.match(
+      SCENE_TRACE_PROBE,
+      /\n for\(var i=0u;i<stParams\.worlds&&!stDone;i\+\+\)\{\n {2}let w=stTable\[stParams\.worldWord\+i\];\n {2}if\(stCarries\(w\)\)\{best=stEnterRecord\(w,stParams\.worldRecord,stParams\.cellsWord\+i\*stParams\.cells,best\);\}/,
+    )
+  }
+  // the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u
+  {
+    assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
+    assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
+    assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
+  }
 })
 
 test('the trace holds no accumulation of its own: it asks the program’s stAccumulates (default never) after the masks’ any-hit test and before the first hit of an any-hit ray ends it', () => {
@@ -200,7 +148,7 @@ test('the trace holds no accumulation of its own: it asks the program’s stAccu
   assert.doesNotMatch(SCENE_TRACE_PROBE, /stVisibility/)
   const triangle = SCENE_TRACE_PROBE.slice(
     SCENE_TRACE_PROBE.indexOf('fn stTriangle'),
-    SCENE_TRACE_PROBE.indexOf('fn stBarycentric'),
+    SCENE_TRACE_PROBE.indexOf('fn stBlas'),
   )
   assert.ok(triangle.indexOf('stMaskKeeps') < triangle.indexOf('stAccumulates'))
   assert.ok(triangle.indexOf('stAccumulates') < triangle.indexOf('stDone=true'))
@@ -217,23 +165,16 @@ test('the parameters end with the two distances a ray that passes near hits by r
   assert.match(P.wgsl, /viewDistanceScale:f32,skipsTranslucentSections:u32,/)
 })
 
-test('the node is loaded in two parts, the head for the box and the rest once the box is met; a triangle is three vec4u', () => {
-  assert.match(SCENE_TRACE_PROBE, /var nd=stNodeHead\(node\);/)
-  assert.match(SCENE_TRACE_PROBE, /nd=stNodeOpen\(nd,node\);/)
-  assert.doesNotMatch(SCENE_TRACE_PROBE, /stCorner|nd\.grid\d\[/)
-})
-
-test('a placement of the world DAG enters the world’s directory, which enters the actors whose cell the cut draws', () => {
+test('an instance of the world’s HLOD enters the directory, which enters the actors whose cell the cut draws', () => {
   const constant = (name: string, value: number) =>
     assert.match(SCENE_TRACE_PROBE, new RegExp(`const ${name}:u32=${value}u;`))
-  constant('ST_WORLD_BIT', SCENE_TRACE_WORLD_BIT)
   constant('ST_CELL_DRAWN', SCENE_TRACE_CELL_DRAWN)
   constant('ST_OBJECT_MASK', 0x7fffffff)
-  // The table's word is the directory by its bit, its instance under it; its cells' words start at the parameters'.
-  assert.match(SCENE_TRACE_PROBE, /let record=select\(slot,stParams\.worldRecord,world\);/)
+  // The directory is entered where the words of an instance's cells are named; a placement's own record names none.
+  assert.match(SCENE_TRACE_PROBE, /let world=cells!=NO_INDEX;/)
   assert.match(
     SCENE_TRACE_PROBE,
-    /let cells=select\(NO_INDEX,stParams\.cellsWord\+\(slot&~ST_WORLD_BIT\)\*stParams\.cells,world\);/,
+    /stEnterRecord\(w,stTable\[stParams\.placementWord\+w\],NO_INDEX,best\)/,
   )
   assert.match(
     SCENE_TRACE_PROBE,

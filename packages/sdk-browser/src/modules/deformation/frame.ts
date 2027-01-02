@@ -190,6 +190,7 @@ function updateRecords(r: Records, frame: number | undefined) {
     r.reach[i] = writeRecord(r, i, entry)
     // This frame's flag, which `writeRecord` just set.
     changed ||= r.moving[i] === 1
+    if (r.dirty[i] || !r.marks[i]) r.marks[i] = ++r.marked
   }
   clearKnown(r)
   r.knownFor = -1
@@ -273,6 +274,8 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
        *  for any other. */
       posedBox: (i: number, out: Float32Array, o = 0) => posedBoxOf(r, i, out, o),
       wavesAlone: (i: number) => wavesAloneOf(r, i),
+      /** Whether a soft body's source moves placement `i`. */
+      softens: (i: number) => !!r.placed[i]?.mesh.softSource,
       /** How many waves placement `i`'s record draws: its count when the session opened. */
       drawnWaves: (i: number) => r.placed[i]?.shape.waves ?? 0,
       /** Wave placement `i`'s world `elements` inverted, as its record holds it (`heldInverse`). */
@@ -324,6 +327,10 @@ function recordReads(r: Records) {
     },
     get dirty() {
       return r.dirty
+    },
+    /** Each record's mark (`Records.marks`). */
+    get marks() {
+      return r.marks
     },
   }
 }

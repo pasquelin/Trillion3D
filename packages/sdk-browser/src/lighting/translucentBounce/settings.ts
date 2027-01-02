@@ -26,16 +26,29 @@ const resolved = {} as TranslucentBounceValues
 export const translucentBounceSettings = (rt: WebgpuPagesRuntime) =>
   resolveSettingsStamped(TRANSLUCENT_BOUNCE_RULES, rt.context, resolved)
 
-/** Whether the scene holds anything that reads the volume, in view or not, so that one that comes into view finds it settled: a blended
+/** Whether the scene holds anything that reads the volume, in view or not, so that one that comes into view finds it settled (`volumeRests` says when a water out of view needs none): a blended
  *  surface the transparent pass draws — not one a class move retired (`drawnBlendItems`) —, the fog's cells or a density volume
  *  its module draws (`drawsVolumes`). */
 const hasReaders = (rt: WebgpuPagesRuntime) =>
-  drawnBlendItems(rt.blendState) > 0 || sceneBuildsFogVolume(rt) || drawsVolumes(rt.context)
+  drawnBlendItems(rt.blendState) > 0 || readBesideBlends(rt)
+
+/** Whether something other than a blended surface reads the volume: the fog's cells or a density volume. */
+export const readBesideBlends = (rt: WebgpuPagesRuntime) =>
+  sceneBuildsFogVolume(rt) || drawsVolumes(rt.context)
 
 /** Whether the volume is made this image: the setting is on, the lit image is shown, the view probes cast (their parameters are the
  *  march's, and, where the cache is shared, they own the probe cache the cells read) and the scene holds something that reads it. */
 export const wanted = (rt: WebgpuPagesRuntime, settings: TranslucentBounceValues) =>
   settings.translucentBounce && litImageShown(rt) && bounceLitImage(rt) && hasReaders(rt)
+
+/** Whether the volume's kernels are asked ahead, off the frame (`askTranslucentBounce`): as `wanted`, a surface the scene declares
+ *  that blends and whose pages have not joined yet reading it too (`ShadeCensus.blended`, #1677) — a session opened before its
+ *  scene's cuts landed asks them at prepare, as it would for a blended page. The volume itself is made for what is drawn (`wanted`). */
+export const wantedAhead = (rt: WebgpuPagesRuntime, settings: TranslucentBounceValues) =>
+  settings.translucentBounce &&
+  litImageShown(rt) &&
+  bounceLitImage(rt) &&
+  (hasReaders(rt) || !!rt.vis.shadeCensus?.blended)
 
 /** The view distance, centimetres, at which and past which the end distance is the setting's own: under it the scale is the view distance over it. The field keeps
  *  the scene farther for the reflections' rays (`worldFieldTraceViewDistance`), which is no reason for a longer volume. */

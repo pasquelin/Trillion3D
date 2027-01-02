@@ -49,10 +49,31 @@ test('a cut is read in a read-only transaction, then marked used in one of its o
     await db.settled()
     assert.deepEqual(
       db.log.slice(asked).map(({ mode, stores }) => `${mode} ${stores}`),
-      ['readonly cuts', 'readwrite uses', 'readonly cuts'],
-      'a miss marks nothing',
+      ['readonly cuts', 'readwrite uses'],
+      'a miss reads and marks nothing',
     )
     assert.deepEqual(uses(db).get('a'), { bytes: 200 * MIB, used: 5 })
+  }))
+
+test('the keys are listed once per connection: a key never kept reads nothing, so waits for no write', () =>
+  opened(async (db) => {
+    const writer = indexedDbCutStore()
+    await writer.put('a', cutOn())
+    await db.settled()
+    const reader = indexedDbCutStore()
+    const asked = db.log.length
+    assert.equal(await reader.get('b'), undefined)
+    assert.equal(await reader.get('c'), undefined)
+    await writer.put('b', cutOn())
+    await db.settled()
+    assert.equal(await reader.get('b'), undefined, 'a key kept since the list is cut again')
+    assert.ok(await reader.get('a'), 'a key the list holds is read')
+    await db.settled()
+    assert.deepEqual(
+      db.log.slice(asked).map(({ mode, stores }) => `${mode} ${stores}`),
+      ['readonly cuts', 'readwrite cuts,uses,total', 'readonly cuts', 'readwrite uses'],
+      'one list, then the reads of the keys it holds alone',
+    )
   }))
 
 test('past the budget the least recently used go first, walked by the index of uses: no use is scanned', () =>

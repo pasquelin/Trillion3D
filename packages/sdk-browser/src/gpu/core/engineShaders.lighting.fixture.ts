@@ -8,7 +8,6 @@ import {
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_CULL_WGSL,
   TRANSLUCENT_LIGHT_VOLUME_DEBUG_VISUALIZE_WGSL,
 } from '../../lighting/translucency/debugWgsl.ts'
-import { REFLECTION_DEBUG_WGSL } from '../../lighting/reflections/debugViewWgsl.ts'
 import {
   FIELD_OFFSETS_PROGRAM,
   fieldOffsetsProgram,
@@ -46,6 +45,7 @@ import {
 } from '../../modules/ambientOcclusion/kit.fixture.ts'
 import { DFAO_SHADERS, dfaoShadersOf } from '../../lighting/distanceField/ao/shaders.ts'
 import { DFSH_SHADERS } from '../../lighting/distanceField/shadow/shaders.ts'
+import { ALLOCATE_ORDERED_SHADER } from '../../lighting/distanceField/allocateOrderedWgsl.ts'
 import { ALLOCATE_SHADER, LISTS_SHADER } from '../../lighting/distanceField/allocateWgsl.ts'
 import { composeShader } from '../../lighting/distanceField/composeWgsl.ts'
 import { coverageShader } from '../../lighting/distanceField/coverageWgsl.ts'
@@ -214,8 +214,6 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   SSS_RASTER: sssRasterProgram(SSS_SHAPE),
   SSS_DEBUG_PIXEL: sssDebugPixelWgsl(SSS_SHAPE),
   SSS_VISUALIZE: SSS_VISUALIZE_WGSL,
-  // The views of the reflections' stages and histories (`../../lighting/reflections/debugView.ts`).
-  REFLECTION_DEBUG: REFLECTION_DEBUG_WGSL,
   // The reservoirs' resampling and pixels, the field's probe offsets, the marks of the eye and of the strands, the probes' list of the scene view.
   RESERVOIR_RESAMPLE: resampleProgram(),
   RESERVOIR_IMAGE: imageProgram(),
@@ -265,6 +263,7 @@ export const LIGHTING_SHADERS: Record<string, string> = {
   GDF_GRID_TILES: GRID_TILES_SHADER,
   GDF_CULL_GRID: CULL_GRID_SHADER,
   GDF_ALLOCATE: ALLOCATE_SHADER,
+  GDF_ALLOCATE_ORDERED: ALLOCATE_ORDERED_SHADER,
   GDF_LISTS: LISTS_SHADER,
   // The page atlas a buffer, and a texture where the device allows (`../../gpu/core/textureFormatsTier.ts`).
   GDF_COMPOSE: composeShader(false),

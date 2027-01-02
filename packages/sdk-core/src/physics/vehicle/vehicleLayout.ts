@@ -1,9 +1,10 @@
 /**
- * The vehicles' word layouts, shared with `packages/physics-jolt-wasm/src/vehicles.cpp`,
- * `vehicleSettings.cpp` and `vehicleTune.cpp`; part of `PHYSICS_LAYOUT_VERSION` (`../layout.ts`),
- * which a change here bumps. The bounds the core reads as it makes and checks a vehicle are
- * declared apart (`./vehicleBounds.ts`) and re-exported here, so the core reaches none of these
- * words; the digest and the module's header read them all here.
+ * The vehicles' word layouts, shared with
+ * `packages/physics-jolt-wasm/drivers/jolt/vehicle/vehicles.cpp`, `vehicleSettings.cpp` and
+ * `vehicleTune.cpp`; part of `PHYSICS_LAYOUT_VERSION` (`../layout.ts`), which a change here bumps.
+ * The bounds the core reads as it makes and checks a vehicle are declared apart
+ * (`./vehicleBounds.ts`) and re-exported here, so the core reaches none of these words; the digest
+ * and the module's header read them all here.
  */
 import { WHEEL_TYRE_WORDS } from './vehicleBounds.ts'
 

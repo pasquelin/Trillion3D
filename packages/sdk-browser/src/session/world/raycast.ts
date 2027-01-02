@@ -6,6 +6,7 @@ import type {
   CollisionOptions,
 } from '../../../../sdk-core/src/physics/body/engine.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import { Matrix4 } from '../../../../sdk-core/src/world/math/matrix4.ts'
 import type { Engine } from '../engine/types.ts'
 import type {
   GuideIntersection,
@@ -157,9 +158,10 @@ function worldRay(
  * triangle the world draws, at the finest detail it holds — a loaded model on its own triangles, a
  * deformed mesh where it is drawn —, traced on the GPU with every ray cast in the same tick and
  * answered a frame or so later, the main thread never waiting. A line is hit where the ray passes
- * within `lineThreshold` of it, a point on its dot; sprites are passed by, and so are the `helper`
- * marks unless asked (`helpers`); a world opening its session traces the ray once it is open
- * (`opened`), one with no session open or on its way, disposed or hidden answers `null`, a
+ * within `lineThreshold` of it, a point on its dot, a sprite on its quad turned to the camera of the
+ * view the ray is cast through, as that view draws it; the `helper` marks are passed by unless
+ * asked (`helpers`); a world opening its session traces the ray once it is open (`opened`), one
+ * with no session open or on its way, disposed or hidden answers `null`, a
  * sizeless canvas rejects (`RAYCAST_NO_VIEW`). Asked its `guides`, a canvas point meets them too,
  * on the CPU and at once, as the view draws them (`./raycastGuides.ts`): one of the foreground
  * answers before anything of the scene is traced, one of the scene's layer where it stands nearer
@@ -244,7 +246,8 @@ function eyeOf({ view }: RaycastOptions, main: () => Eye): Eye {
 }
 
 /** How far a ray reaches and how near a line it meets, `given` checked by name
- *  (`INVALID_RAYCAST_REACH`): `linePixels` the cone it opens in the view `eye` (`pixelCone`). */
+ *  (`INVALID_RAYCAST_REACH`): `linePixels` the cone it opens in the view `eye` (`pixelCone`); the
+ *  sprites met turned to that view's camera, as it draws them (`facing`). */
 function rayBounds(eye: Eye, given: RaycastOptions): RayReach {
   const { reach, lineThreshold = 1, linePixels = 0 } = given
   for (const [name, value] of [
@@ -257,7 +260,15 @@ function rayBounds(eye: Eye, given: RaycastOptions): RayReach {
         [name]: value,
       })
   const cone = pixelCone(eye.camera, eye.canvas, eye.viewport, linePixels)
-  return { reach, lineReach: lineThreshold + cone.reach, lineSlope: cone.slope }
+  const { camera } = eye
+  camera.updateWorldMatrix(true, false)
+  const facing = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  return {
+    reach,
+    lineReach: lineThreshold + cone.reach,
+    lineSlope: cone.slope,
+    facing: facing.elements,
+  }
 }
 
 /** `world.raycast` once called (`createWorldRaycast`): the guides asked picked first, at once —

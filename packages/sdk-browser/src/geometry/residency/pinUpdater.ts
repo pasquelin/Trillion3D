@@ -17,6 +17,9 @@ interface Pins {
   /** What the pin sample publishes: the image's DELTA, never the pinned set. */
   added: string[]
   removed: string[]
+  /** The root cover's keys, kept by its difference where a trace listens: what the trace names by
+   *  a probe (`traceKeys`), never by a walk of the catalogue. None without a trace. */
+  cover: ReturnType<typeof createDenseKeySet> | undefined
 }
 
 const pinKey = (p: Pins, key: number) => {
@@ -49,14 +52,14 @@ const unpin = (p: Pins, key: number) => {
 
 /** The pin sample of the image: what was added and removed, the cover and the pages shown. */
 const tracePins = (p: Pins, shown: PageRec[], frame: number) => {
-  const { tracking, bootstrapKey, traceDiagnostic } = p.options
+  const { tracking, traceDiagnostic } = p.options
   const { added, removed } = p
   traceDiagnostic('residency-pins', 'GPU pins updated', () => ({
     frame,
     added: tracking.traceSet('pins.added', added),
     removed: tracking.traceSet('pins.removed', removed),
     pinned: p.current.stats().pinned,
-    bootstrap: tracking.traceSet('pins.bootstrap', coverUrls(tracking, bootstrapKey)),
+    bootstrap: tracking.traceKeys('pins.bootstrap', p.cover!),
     wanted: tracking.traceKeys('pins.wanted', tracking.wanted),
     shown: tracking.traceRecs('pins.shown', shown),
   }))
@@ -75,9 +78,16 @@ const updatePins = (
   p.added.length = 0
   p.removed.length = 0
   const { coverEntering, coverLeaving } = sets
-  for (let i = coverLeaving.count - 1; i >= 0; i--) unpin(p, coverLeaving.list[i])
+  const { cover } = p
+  for (let i = coverLeaving.count - 1; i >= 0; i--) {
+    unpin(p, coverLeaving.list[i])
+    cover?.remove(coverLeaving.list[i])
+  }
   coverLeaving.clear()
-  for (let i = coverEntering.count - 1; i >= 0; i--) want(p, coverEntering.list[i])
+  for (let i = coverEntering.count - 1; i >= 0; i--) {
+    want(p, coverEntering.list[i])
+    cover?.add(coverEntering.list[i])
+  }
   coverEntering.clear()
   // A resize evicts pinned pages behind this path's back; a key the cover still holds waits again.
   cache.takeUnpinned((url) => {
@@ -101,7 +111,7 @@ type PinOptions = {
   tracking: WebgpuPageTracking
   sets: WebgpuResidencySets
   /** Holders per key of the root cover, read through their owner at each use (`./coverKeys.ts`):
-   *  what the trace names. */
+   *  a key a resize unpinned is wanted again while one holds it. */
   bootstrapKey: CoverKeys
   deferredDrops: Set<string>
   traceEnabled: boolean
@@ -125,6 +135,7 @@ export function createWebgpuPinUpdater(options: PinOptions) {
     current: undefined as unknown as GpuPageCache,
     added: [],
     removed: [],
+    cover: options.traceEnabled ? createDenseKeySet() : undefined,
   }
   return (
     cache: GpuPageCache | undefined,
@@ -135,12 +146,4 @@ export function createWebgpuPinUpdater(options: PinOptions) {
   ) => {
     if (cache) updatePins(p, cache, shown, frame, drop)
   }
-}
-
-/** The addresses of the root cover's pages, read off its holders: what a trace names. */
-function coverUrls(tracking: WebgpuPageTracking, { holders }: CoverKeys) {
-  const urls: string[] = []
-  for (let key = 0; key < holders.length; key++)
-    if (holders[key]) urls.push(tracking.pageCatalog[key])
-  return urls
 }

@@ -42,11 +42,13 @@ cells found around every source's eye:
   (weight `1 - priority / 255`).
 
 At most `worldStreamingMaxLoadingCells` load at once. Always-loaded actors (no cell) make one unit
-per level; it ranks after every reached cell, starts only while room is left, takes none
+per level; it ranks before every reached cell — the coarsest stand-ins, shown first —, takes no room
 (`geometry/hlod/hlodTops.ts`). A starting cell's reads ask the session queue in a lane ahead of cut
 pages (`geometry/streaming/priority.ts`, `geometry/partition/loadOrder.ts`, `geometry/partition/loadSlots.ts`). Unstarted cells are
-re-ranked every frame. Initial load holds none back; the first image waits for it: every cell wished
-visible, content placed, roots resident (`frame/loop/firstImage.ts`). Nor does a camera put
+re-ranked every frame. Initial load holds none back; the first image waits for the cells wished
+ahead of the camera within half their grid's reach (`veilReach`) visible, content placed, roots
+resident; one ahead past it only while no HLOD actor stands in for it; none beside or behind
+(`frame/loop/firstImage.ts`, `holdsVeil`). The ground under the camera is always ahead. Nor does a camera put
 elsewhere, its eye past 100 m from the last frame's (`sourceVelocity.ts` `jumped`, the distance that
 cuts the view), till the place it was put in has started every cell it wishes — the index's pages
 in reach read, no cell waiting for a slot (`cells.ts` `admitCells`) —; no image is held.
@@ -73,6 +75,23 @@ while its cell is visible and the cell it stands for is not.
   nearest —, 16 bundles asked at once at most for all held files), so the swap draws them finer
   than their roots.
 - HLOD 0 cell of a non-instanced layer = its main cell's own.
+- Each built cell's actor = one root of the cut per placement of its model, its clusters in ranks of
+  their own (`geometry/hlod/worldRecords.ts`, `worldSelectionRoots`): culled, refined and drawn as any
+  object, gated by its cell's word as its rows are (`geometry/dag/shader/worldGateWgsl.ts`).
+- An actor's nodes and records lie on the device only while its cell holds it, in slots of 64
+  clusters another cell's actor takes after it (`geometry/dag/pack/packSlots.ts`,
+  `geometry/dag/runtime/runtimeSeats.ts`); one always loaded takes none. Slots hold twice what the
+  loaded cells take, 65,536 clusters at least; a world no larger is packed whole. Once three quarters
+  are taken, the running cut takes more: its tables are made wider beside it, in slices between its
+  images, and nothing it holds moves (`geometry/dag/slotGrowth.ts`). A device that refuses is asked
+  again once 64 slots more are owed, or once it holds less memory, or its budget admits more, by as
+  many. An actor no slot is left for waits as one whose bytes are late, the coarser one drawing.
+- An actor's host records come with its cell's head and go with it, in a world of version 41
+  (`frame/prepare/lateActors.ts`). They join the catalogue and the page pool before the cell counts as
+  holding its actor. They leave once the cell is let go, the slot is free and no request, drawn cut or
+  read names a page of them. Its surfaces, their textures and transparent items are made at the open.
+  The entries of every cell, the index, are read at the open too (`geometry/hlod/worldIndexed.ts`).
+  A head that fails, or that the page pool cannot take, never comes: the coarser actor draws.
 - Actor whose layer asks no cluster DAG (`clusterDag`, off by default for a merged, approximated
   or simplified mesh) = level 0 alone, drawn whole, no error cut (`geometry/hlod/worldHlod.ts`).
 - Objects standing as themselves in an actor (every `instanced` layer object, any other's marked
@@ -81,6 +100,8 @@ while its cell is visible and the cell it stands for is not.
   counted in readiness. A moving object's row hangs where its cell row does (world roots 40): under
   that core node, composed with it as any row under a moved parent: it moves as the node does, its
   motion vectors those of any composed row; its cell shown, its own row draws and the actor's not.
+  In a world of version 41 the rows are read once the cell's head is in: it alone says where they lie.
+  Rows that cannot be read or decoded are said in the console, once a session.
 - A switch drawing an actor whose layer asks a warm-up (every builder's but `instanced`'s) waits
   `hlodWarmupFrames` frames (`frame/prepare/hlodWarm.ts`), counted once a frame (main view's image);
   meanwhile the actor asks its geometry (pages of its first 16 bundles past root page) and its
@@ -138,8 +159,9 @@ them. Only the files placed now are read: an object whose file is not placed, pa
 is not listed.
 
 `hlodCellsOf(actor, level?)` resolves to the cells that stand for one world actor (its `.t3dworld` id,
-`extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39,
-`WorldRoots.objects` and `worldActors`), the HLOD 0 cells whose objects it poured and every cell
+`extras.actor`) with no ray: read from the lists the cook writes per cell (`world-roots.table` v39 and
+v40, `WorldRoots.objects` and `worldActors`; from v41 on the world actors' section, read on
+the first call, no head), the HLOD 0 cells whose objects it poured and every cell
 above them, each a `{ cell, level }` as `hlodCell` takes it — at the level its actor draws as, an
 HLOD 0 cell whose actor is of a level above also at 0, its own rows —; only those of `level` when
 given. None for an actor the chain does not name, a table cooked before v39 or a world drawing no

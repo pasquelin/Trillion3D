@@ -1,7 +1,9 @@
+import { createWriteRing, type WriteRing } from '../../../../math/src/sequence/writeRing.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEFAULT_LIGHT_GROUPS_MASK } from '../../../../sdk-core/src/contracts/lightGroupsAbi.ts'
+import type { RayTracingTree } from '../../../../sdk-core/src/lighting/rayTracingTree.ts'
+import { createGrownImprints } from './grownImprints.ts'
 import type { MeshImprints } from '../../../../sdk-core/src/lighting/meshImprintsFile.ts'
-import { meshImprintsFromBounds } from '../../../../sdk-core/src/lighting/surfaceAtlas/boundsImprints.ts'
 import {
   invalidatePlacement,
   removePlacement,
@@ -17,15 +19,19 @@ import {
   listPlaced,
   placedAt,
   rootsOfPlaced,
+  sameWorld,
   type PlacedIndex,
 } from '../distanceField/placedIndex.ts'
 import { hardwareRayTracing } from '../rays/hardwareRayTracing.ts'
-import { writtenRank } from '../../geometry/selection/rootsRevision.ts'
-import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
+import { rootsRevision } from '../../geometry/selection/rootsRevision.ts'
 import { createReading, POLL_ALL, POLL_NONE } from './placementsReading.ts'
-import type { VisMaterial } from '../../visibility/materialType.ts'
+import { createPartRead } from './rereadPart.ts'
+import { createToldIndex } from './toldIndex.ts'
+import { createHeldSlots } from './heldSlots.ts'
+import { createRanker, type RankOfRoot } from './rootRanks.ts'
 import { surfaceEmitsLight } from '../../materials/surface/surfaceEmission.ts'
 import type { TrackedRoot } from '../distanceField/objectTracker.ts'
+import type { ClusterRoot } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { frameRecord } from '../../frame/frameRecord.ts'
 
@@ -50,32 +56,29 @@ import { frameRecord } from '../../frame/frameRecord.ts'
  */
 
 /** The roots the cache's placements follow, and the reflections' hit table ranks (`hitInstances.ts`): the
- *  ones the distance fields' scene placed, the HLOD cells' stand-ins among them, else the cut's. The one
- *  spelling of that list. */
+ *  ones the distance fields' scene placed, the HLOD cells' stand-ins among them, which wear nothing, else the
+ *  cut's. The one spelling of that list. */
 export const cacheRootsOf = (rt: Pick<WebgpuPagesRuntime, 'distanceFields' | 'layout'>) =>
-  rt.distanceFields?.scene.meshes.roots ?? rt.layout.selectionRoots
+  (rt.distanceFields?.scene.meshes.roots ?? rt.layout.selectionRoots) as readonly (TrackedRoot &
+    Pick<ClusterRoot<unknown>, 'worn'>)[]
 
-/** What the placements read of a root beyond what the distance fields' tracker does: the surface
- *  it wears, which says how it is captured. */
+/** What the placements read of a root beyond what the distance fields' tracker does. */
 export interface ImprintRoot extends TrackedRoot {
   /** Whether its primitive was cut at run time (`ClusterRoot.runtime`): it has no compiled imprints, and its box, `localBox`, makes them. */
   readonly runtime?: boolean
   readonly localBox?: Float64Array
-  readonly worn?: { readonly surface: Worn }
-}
-
-/** What a placement reads of a surface a root wears. */
-interface Worn {
-  readonly version: number
-  readonly transparent: boolean
-  readonly emissive: readonly number[]
-  readonly graph?: VisMaterial['graph']
+  /** How far its deformation moves a vertex this frame (`ClusterRoot.deformReach`): its imprints' box grows by it (`grownImprints.ts`). */
+  readonly deformReach?: number
+  /** Its ray tracing tree, which says whether a skeleton or a morph target may deform it. */
+  readonly rayTracing?: RayTracingTree
 }
 
 /** A placement held: its number, the root it follows, every root of the list that stands as it does (the roots of
  *  one mesh at one world, its root among them), the imprints of its mesh and what it was last told as. */
 interface Held {
   readonly id: number
+  /** Its place among the placements held, in the order they came (`createPolls`). */
+  slot: number
   root: ImprintRoot
   roots: readonly ImprintRoot[]
   readonly imprints: MeshImprints
@@ -91,12 +94,17 @@ interface Held {
   /** The list of surfaces it was last told it wears, by its share number (`shareOf`): none before, or for no number. */
   share: ShareNode | undefined
   surfaceVersion: number
+  /** Whether it was last told it lights the scene (`emitsLight`). */
+  emissive: boolean
   shown: number
   channels: number
 }
 
 /** The matrix of `root`, by column. */
 const worldOf = (root: ImprintRoot) => root.world.elements
+
+/** The renamed placements kept: a table further behind is made whole again. */
+const RENAMED_KEPT = 1 << 14
 
 /** What the placements of a scene keep between two syncs. */
 export interface PlacementState {
@@ -113,17 +121,30 @@ export interface PlacementState {
   shareCount: number
   surfaces: WeakMap<object, number>
   surfaceCount: number
-  /** The imprints made from the box of each run-time primitive, by that box (shared by all its placements), and whether the setting
-   *  `runtimeMeshImprints` asks for them as the roots were last read. */
-  fromBounds: WeakMap<Float64Array, MeshImprints>
-  runtimeCount: number
+  /** The imprints made from the box of each run-time primitive, and whether the setting `runtimeMeshImprints` asks for them as the
+   *  roots were last read. */
+  fromBounds: ReturnType<typeof createGrownImprints>
   runtimeImprints: boolean
   nextId: number
   /** Moves when the placements the cache holds or the roots they stand for may have changed. */
   version: number
+  /** The placements the cache holds or lets go, or whose roots are others, by number: what a table of them writes again alone
+   *  (`../reflections/hitImprints.ts`). */
+  readonly renamed: WriteRing
   /** A root a placement stands for was retired by a class move since the roots were last read: the
    *  next sync reads them again, the generation drawn now standing for it (`pollEntry`). */
   stale: boolean
+  /** The placements that no longer stand where their roots do: one of them retired, moved away from the others or moved
+   *  while hidden, or another placement met. The next read of the roots reads theirs again (`rereadPart.ts`). */
+  readonly strayed: Set<Held>
+  /** The least face an imprint took at the last sync (`surfaceAtlasMeshImprintsMinSize`). */
+  leastFace: number
+  /** The placements held by what they place and where; none where the roots are read as a whole alone. */
+  told?: ReturnType<typeof createToldIndex<Held>>
+  /** Whether the record of a surface is held on what it wore (`MaterialTable.holds`), and whether a
+   *  placement of the last poll wears one: polled again until its hold ends. */
+  holds: (surface: object) => boolean
+  holding: boolean
 }
 
 /** A number for each surface met, from 0. */
@@ -137,22 +158,12 @@ function surfaceId(state: PlacementState, surface: object) {
 /** @internal The imprints a root places: those made from the box of a run-time primitive where the
  *  setting asks, else its mesh's, or its cell's. */
 export function imprintsOf(state: PlacementState, root: ImprintRoot) {
-  if (root.runtime) return state.runtimeImprints ? boundsImprintsOf(state, root) : undefined
+  if (root.runtime) return state.runtimeImprints ? state.fromBounds(root) : undefined
   return root.field
     ? state.byCell.get(root.field.mesh)
     : root.mesh === undefined
       ? undefined
       : state.byMesh.get(root.mesh)
-}
-
-/** The imprints of a run-time primitive, made once from its box: its own number, below zero where no compiled mesh's is. */
-function boundsImprintsOf(state: PlacementState, root: ImprintRoot) {
-  const box = root.localBox
-  if (!box) return undefined
-  let imprints = state.fromBounds.get(box)
-  if (!imprints)
-    state.fromBounds.set(box, (imprints = meshImprintsFromBounds(-1 - state.runtimeCount++, box)))
-  return imprints
 }
 
 /** The ones of `roots` a capture draws. */
@@ -172,6 +183,15 @@ function surfacesVersion(roots: readonly ImprintRoot[]) {
   let version = 0
   for (let at = 0; at < roots.length; at++) version += roots[at].worn?.surface.version ?? 0
   return version
+}
+
+/** Whether `roots` wear a surface whose record is held: the captures would show it as it was. */
+function wearsHeld(state: PlacementState, roots: readonly ImprintRoot[]) {
+  for (let at = 0; at < roots.length; at++) {
+    const { worn } = roots[at]
+    if (worn && state.holds(worn.surface)) return true
+  }
+  return false
 }
 
 /** The share numbers of the placements of a mesh by the surfaces its shown primitives wear, in their order: a node a
@@ -224,7 +244,7 @@ function shareOf(
 /** `entry` is told the list that ends at `share` (none: no number), held while a placement held was last told it
  *  (`ShareNode.told`), and lets go of the one it was told before: a node no placement held was last told, and that
  *  none follows, leaves the one before it — or `shares` — and so on back. The lists held are those the placements
- *  held wear, however many came and went, where every run-time primitive's imprints (`boundsImprintsOf`) and every
+ *  held wear, however many came and went, where every run-time primitive's imprints (`grownImprints.ts`) and every
  *  surface a mesh was ever told it wears kept theirs for the session. A number let go is never given again: the
  *  cache's list of the imprints that may copy one another by it goes once their removals are taken in
  *  (`imprintSharing.ts`). Told the list it was told before, nothing is walked. */
@@ -298,25 +318,51 @@ function tell(
   const share = shareOf(state, entry.imprints, entry.roots, hardware)
   holdShare(state, entry, share)
   TOLD.shareId = share?.id ?? -1
-  TOLD.emissive = emitsLight(entry.roots, hardware)
+  // A held surface lights the scene as it did.
+  if (!entry.live || !wearsHeld(state, entry.roots))
+    entry.emissive = emitsLight(entry.roots, hardware)
+  TOLD.emissive = entry.emissive
   TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
   TOLD.lightGroups = channels
   const followed = setPlacement(cache, entry.id, TOLD)
-  if (!entry.live || followed !== entry.followed) state.version++
+  if (!entry.live || followed !== entry.followed) {
+    state.version++
+    state.renamed.write(entry.id)
+  }
   entry.followed = followed
   TOLD.world = NO_WORLD
   TOLD.imprints = NO_IMPRINTS
   entry.channels = channels
   entry.version = entry.root.worldAt ?? 0
-  entry.world.set(world)
+  if (!sameWorld(entry.world, world)) moveTold(state, entry, world)
   entry.live = true
+}
+
+/** `entry` told at `world`, another than before: found there from now, with those it met there. */
+function moveTold(state: PlacementState, entry: Held, world: ArrayLike<number>) {
+  const { told, strayed } = state
+  told?.drop(entry)
+  entry.world.set(world)
+  told?.each(entry.imprints, entry.root, (met) => strayed.add(met).add(entry))
+  told?.put(entry)
+}
+
+/** `entry` strayed where a root of it stands elsewhere than it was last told at. */
+function noteStrayed({ strayed }: PlacementState, entry: Held) {
+  const { roots, world } = entry
+  for (let at = 0; at < roots.length; at++) {
+    const stands = worldOf(roots[at])
+    if ((at === 0 || stands !== worldOf(roots[0])) && !sameWorld(stands, world)) strayed.add(entry)
+  }
 }
 
 /** @internal Forgets the placement `entry`: out of the cache, its share number let go, its number
  *  free. */
 export function release(state: PlacementState, cache: SurfaceAtlas, entry: Held) {
   removePlacement(cache, entry.id)
+  state.renamed.write(entry.id)
   holdShare(state, entry, undefined)
+  state.told?.drop(entry)
   state.held.delete(entry)
   state.ids.delete(entry.id)
   state.free.push(entry.id)
@@ -340,6 +386,7 @@ export function hold(
   const id = state.free.pop() ?? state.nextId++
   const entry: Held = {
     id,
+    slot: -1,
     root,
     roots: sharing,
     imprints,
@@ -350,14 +397,16 @@ export function hold(
     followed: false,
     share: undefined,
     surfaceVersion: surfacesVersion(sharing),
+    emissive: false,
     shown: shownOf(sharing, hardwareRayTracing()),
     channels: DEFAULT_LIGHT_GROUPS_MASK,
   }
   state.held.add(entry)
   state.ids.set(id, entry)
+  return entry
 }
 
-/** The whole reads of the roots `state`'s placements follow, each listing what the roots want in an
+/** The reads of the roots `state`'s placements follow, each listing what the roots want in an
  *  index of its own; the walk of the placements held takes one step made once, what a read reads
  *  held while it runs. */
 function createReread(state: PlacementState) {
@@ -370,32 +419,45 @@ function createReread(state: PlacementState) {
     if (same < 0 || wanted.placed[same] !== entry.imprints) return release(state, cache!, entry)
     wanted.claimed[same] = 1
     entry.root = wanted.roots[firstRank(wanted, same)]
-    entry.roots = rootsOfPlaced(wanted, same, entry.roots)
-    // What it is told comes of all its roots: told again.
-    entry.version = NaN
+    const own = rootsOfPlaced(wanted, same, entry.roots)
+    // What it is told comes of all its roots: told again where they are others, else as a poll finds them.
+    if (own !== entry.roots) {
+      entry.version = NaN
+      state.renamed.write(entry.id)
+    }
+    entry.roots = own
   }
-  /** Reads `roots` again as a whole: the placements gone forgotten, the new ones held. */
-  return (into: SurfaceAtlas, roots: readonly ImprintRoot[]) => {
+  /** What root `rank` places, listed. A generation a class move replaced places nothing: its live one, at the same world, does. */
+  const list = (rank: number) => {
+    const root = wanted.roots[rank]
+    const own = root.retired ? undefined : imprintsOf(state, root)
+    if (own) listPlaced(wanted, rank, own)
+  }
+  /** Reads `roots` again — as a whole, or those of `part` and the placements of `among` —: the placements gone forgotten, the new
+   *  ones held and handed to `held`. */
+  return (
+    into: SurfaceAtlas,
+    roots: readonly ImprintRoot[],
+    part?: ArrayLike<number>,
+    among: { forEach(step: (entry: Held) => void): void } = state.held,
+    held?: (entry: Held) => void,
+  ) => {
     state.version++
     beginRead(wanted, roots)
     cache = into
     try {
-      for (let rank = 0; rank < roots.length; rank++) {
-        const root = roots[rank]
-        // A generation a class move replaced: its live one, at the same world, places it.
-        if (root.retired) continue
-        const own = imprintsOf(state, root)
-        if (own) listPlaced(wanted, rank, own)
+      if (part) for (let at = 0; at < part.length; at++) list(part[at])
+      else for (let rank = 0; rank < roots.length; rank++) list(rank)
+      among.forEach(claim)
+      for (let listed = 0; listed < wanted.count; listed++) {
+        if (wanted.claimed[listed]) continue
+        const root = wanted.roots[firstRank(wanted, listed)]
+        const own = rootsOfPlaced(wanted, listed, NO_ROOTS)
+        const entry = hold(state, root, own, wanted.placed[listed]!)
+        state.told?.put(entry, wanted.hashes[listed])
+        held?.(entry)
       }
-      state.held.forEach(claim)
-      for (let listed = 0; listed < wanted.count; listed++)
-        if (!wanted.claimed[listed])
-          hold(
-            state,
-            wanted.roots[firstRank(wanted, listed)],
-            rootsOfPlaced(wanted, listed, NO_ROOTS),
-            wanted.placed[listed]!,
-          )
+      if (state.strayed.size) state.strayed.clear()
     } finally {
       endRead(wanted)
       cache = undefined
@@ -409,10 +471,17 @@ function anyRetired(roots: readonly ImprintRoot[]) {
   return false
 }
 
+/** Whether the deformation of a root of `entry` reaches out of the box its imprints were made of: those of a larger one are due. */
+function anyOutgrown(state: PlacementState, { roots, imprints }: Held) {
+  for (let at = 0; at < roots.length; at++)
+    if (roots[at].deformReach && imprintsOf(state, roots[at]) !== imprints) return true
+  return false
+}
+
 /** @internal Brings the placement `entry` to the state of its roots: moved, shown or hidden, its
  *  object's light groups changed (`channelsOf`, by the placement), its material written — told
  *  again what it wears, which a write in place may change (its emission, its alpha mode), and its
- *  pages captured again. A placement none of whose roots was written since it was last brought
+ *  pages captured again, once the write is drawn: never while its record is held. A placement none of whose roots was written since it was last brought
  *  there, its channels, the rays and the surfaces as they were, is left as it is. */
 export function pollEntry(
   state: PlacementState,
@@ -422,9 +491,10 @@ export function pollEntry(
   channelsOf: (rank: number) => number,
 ) {
   // Retired by a class move: the generation drawn now stands for it at the next read, the imprints
-  // kept meanwhile.
-  if (anyRetired(entry.roots)) {
+  // kept meanwhile. So do they where a pose reaches out of their box.
+  if (anyRetired(entry.roots) || anyOutgrown(state, entry)) {
     state.stale = true
+    state.strayed.add(entry)
     return
   }
   const shown = shownOf(entry.roots, hardware)
@@ -433,20 +503,28 @@ export function pollEntry(
       removePlacement(cache, entry.id)
       entry.live = false
       state.version++
+      state.renamed.write(entry.id)
     }
+    noteStrayed(state, entry)
     return
   }
   const version = entry.root.worldAt ?? 0
   const channels = channelsOf(entry.rank)
-  const surfaceVersion = surfacesVersion(entry.roots)
+  const held = wearsHeld(state, entry.roots)
+  state.holding ||= held
+  const surfaceVersion = held ? entry.surfaceVersion : surfacesVersion(entry.roots)
   const worn = surfaceVersion !== entry.surfaceVersion || shown !== entry.shown
   if (worn || !entry.live || version !== entry.version || channels !== entry.channels)
     tell(state, cache, entry, channels, hardware)
+  if (entry.roots.length > 1) noteStrayed(state, entry)
   if (!worn) return
   entry.surfaceVersion = surfaceVersion
   entry.shown = shown
   invalidatePlacement(cache, entry.id)
 }
+
+/** The holds of a sync told of none. */
+const NONE_HELD = () => false
 
 /** The masks of no object's light groups: what a poll of them all reads between two polls. */
 const NO_CHANNELS = () => DEFAULT_LIGHT_GROUPS_MASK
@@ -475,13 +553,14 @@ function createPollAll(state: PlacementState) {
 /** The placements held listed again after a whole read of the roots, in place, in the order a poll
  *  of them all takes, each ranked anew in the list read (`createRanker`): the walk takes one step
  *  made once. */
-function createHeldList(state: PlacementState, rankOfRoot: ReturnType<typeof createRanker>) {
+function createHeldList(state: PlacementState, rankOfRoot: RankOfRoot) {
   const entries: Held[] = []
   let roots: readonly TrackedRoot[] = [],
     listed = 0
   /** A placement held, ranked anew in the list read as a whole, listed again after the others. */
   const relisted = (entry: Held) => {
     entry.rank = rankOfRoot(entry.root, roots)
+    entry.slot = listed
     entries[listed++] = entry
   }
   return (list: readonly TrackedRoot[]) => {
@@ -497,42 +576,38 @@ function createHeldList(state: PlacementState, rankOfRoot: ReturnType<typeof cre
  * @internal The polls of the placements `reading` finds due: none, those the root writes since
  * the last poll name alone, in the order a poll of them all takes (`createWrittenItems`), or all of
  * them (`pollAll`). Each placement reads every root of its mesh at its world, a stand-in the world
- * root it stands for (`createRanker`). After a whole read of the roots (`stale`), the only one that
- * adds or forgets one, `listHeld` lists the placements held again, in that order.
+ * root it stands for (`createRanker`). After a whole read of the roots (`stale`) `listHeld` lists the placements held
+ * again, in that order; a read of a part of them (`patched`) keeps the list, those let go leaving their slot.
  */
 export function createPolls(
   state: PlacementState,
   reading: ReturnType<typeof createReading>,
-  rankOfRoot: ReturnType<typeof createRanker>,
+  rankOfRoot: RankOfRoot,
   pollAll: (cache: SurfaceAtlas, channelsOf: (rank: number) => number) => void,
-  listHeld: (roots: readonly TrackedRoot[]) => readonly Held[],
+  listHeld: (roots: readonly TrackedRoot[]) => Held[],
 ) {
-  const written = createWrittenItems()
-  let entries: readonly Held[] = [],
-    roots: readonly TrackedRoot[] = []
-  const owners = (visit: (item: number, owner: number) => void) => {
-    for (let at = 0; at < entries.length; at++)
-      for (const root of entries[at].roots) visit(at, rankOfRoot(root, roots))
-  }
-  /** Polls the placements the writes since the last poll name; false where too many, or one
+  const slots = createHeldSlots(state.held, rankOfRoot)
+  /** Polls the placements the writes since the last poll name, and those owed; false where too many, or one
    *  naming no root, leave the poll of them all due. */
   const pollWritten = (cache: SurfaceAtlas, channelsOf: (rank: number) => number) => {
-    if (!written.take(entries.length, owners, reading.since(), reading.seen.roots, writtenRank))
-      return false
+    const listed = slots.due(reading.since(), reading.seen.roots)
+    if (!listed) return false
     const hardware = hardwareRayTracing(),
-      { list, count } = written.listed
-    for (let k = 0; k < count; k++) pollEntry(state, cache, entries[list[k]], hardware, channelsOf)
+      { list, count } = listed
+    for (let k = 0; k < count; k++) {
+      const entry = slots.at(list[k])
+      if (entry) pollEntry(state, cache, entry, hardware, channelsOf)
+    }
     state.polled = count
     return true
   }
   return {
     /** The placements were read as a whole from `list`: listed again (`listHeld`) for the polls
      *  that follow. */
-    stale(list: readonly TrackedRoot[]) {
-      roots = list
-      entries = listHeld(list)
-      written.forget()
-    },
+    stale: (list: readonly TrackedRoot[]) => slots.relisted(list, listHeld(list)),
+    /** The placements the writes since the last poll name; none where they name too many or no root. */
+    named: () => slots.named(reading.since(), rootsRevision()),
+    patched: slots.patched,
     /** Polls what is due — `reread`: the list was read again —, then holds it polled at
      *  `channelsRevision`. */
     due(
@@ -542,50 +617,27 @@ export function createPolls(
       channelsRevision: number,
     ) {
       state.polled = 0
-      const due = reading.due(reread, channelsRevision)
-      if (due === POLL_NONE) return
+      const due = reading.due(reread || state.holding, channelsRevision)
+      state.holding = false
+      if (due === POLL_NONE && !slots.owed.size) return
       if (due === POLL_ALL || !pollWritten(cache, channelsOf)) pollAll(cache, channelsOf)
+      if (slots.owed.size) slots.owed.clear()
       reading.polled(channelsRevision)
     },
   }
 }
 
-/** The rank, in the cut's tables, each root of a list stands as: kept for the list it was last asked of, until the list
- *  is read as a whole again (`forget`). */
-function createRanker() {
-  /** The place of each root of the list the ranks were last asked of, its last where it stands
-   *  twice: written over in place when the list is read again, so a list of the same roots makes
-   *  nothing. */
-  const places = new Map<TrackedRoot, number>()
-  let ranked: readonly TrackedRoot[] | undefined
-  let rankedCount = -1
-  /** A root its list no longer holds where it was placed is out of it: let go. */
-  const sweep = (place: number, root: TrackedRoot) => {
-    if (ranked![place] !== root) places.delete(root)
-  }
-  /** The rank, in the cut's tables, `root` of `roots` stands as — its place, or the one it stands
-   *  for —, -1 for a root that is none of them. */
-  const rankOf = (root: TrackedRoot | undefined, roots: readonly TrackedRoot[]) => {
-    if (ranked !== roots || rankedCount !== roots.length) {
-      ranked = roots
-      rankedCount = roots.length
-      for (let place = 0; place < roots.length; place++) places.set(roots[place], place)
-      places.forEach(sweep)
-    }
-    const place = root && places.get(root)
-    return place === undefined ? -1 : (root!.standsFor ?? place)
-  }
-  /** The ranks read again at the next ask: the list was read as a whole again, its ranks naming other roots maybe — a
-   *  compaction of the ranks keeps the list and may keep its length. */
-  return Object.assign(rankOf, { forget: () => void (ranked = undefined) })
-}
+/** `imprints` by the compiled mesh they belong to, and those of the HLOD cells by their cell. */
+const imprintsByMesh = (imprints: readonly MeshImprints[]) => ({
+  byMesh: new Map(imprints.filter((c) => !c.hlodCell).map((c) => [c.mesh, c])),
+  byCell: new Map(imprints.filter((c) => c.hlodCell).map((c) => [c.mesh, c])),
+})
 
 /** @internal No placement held, for the meshes whose imprints are `imprints`. */
 export function emptyPlacementState(imprints: readonly MeshImprints[]): PlacementState {
   return {
     polled: 0,
-    byMesh: new Map(imprints.filter((c) => !c.hlodCell).map((c) => [c.mesh, c])),
-    byCell: new Map(imprints.filter((c) => c.hlodCell).map((c) => [c.mesh, c])),
+    ...imprintsByMesh(imprints),
     held: new Set<Held>(),
     ids: new Map<number, Held>(),
     free: [],
@@ -593,12 +645,16 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
     shareCount: 0,
     surfaces: new WeakMap<object, number>(),
     surfaceCount: 0,
-    fromBounds: new WeakMap(),
-    runtimeCount: 0,
+    fromBounds: createGrownImprints(),
     runtimeImprints: false,
     nextId: 0,
     version: 0,
+    renamed: createWriteRing(RENAMED_KEPT),
     stale: false,
+    strayed: new Set<Held>(),
+    leastFace: NaN,
+    holds: () => false,
+    holding: false,
   }
 }
 
@@ -606,7 +662,7 @@ export function emptyPlacementState(imprints: readonly MeshImprints[]): Placemen
 function distinctRanks(
   shown: ReturnType<typeof shownRoots>,
   roots: readonly TrackedRoot[],
-  rankOfRoot: ReturnType<typeof createRanker>,
+  rankOfRoot: RankOfRoot,
 ) {
   const ranks: number[] = []
   for (const root of shown) {
@@ -623,32 +679,37 @@ type Syncing = {
   polls: ReturnType<typeof createPolls>
   rankOfRoot: ReturnType<typeof createRanker>
   reread: ReturnType<typeof createReread>
+  part: ReturnType<typeof createPartRead>
 }
 
-/** The placements listed again from `roots` where a whole read is due — the roots or the scene's
- *  shape moved (`reading`), the run-time imprints switched, or a poll met a placement a class move
- *  retired (`stale`) —, each ranked anew; whether they were. */
+/** The placements listed again from `roots`: as a whole where the roots or the scene's shape are others (`reading`), the run-time
+ *  imprints switched or the imprints are others; the roots that changed alone (`rereadPart.ts`) where the list only grew, the stand-ins alone
+ *  joined or left it, or a poll met a placement a class move retired (`stale`). Whether they were read as a whole. */
 function relist(
-  { state, reading, polls, rankOfRoot, reread }: Syncing,
+  { state, reading, polls, rankOfRoot, reread, part }: Syncing,
   cache: SurfaceAtlas,
   roots: readonly TrackedRoot[],
   epoch: number,
   runtimeImprints: boolean,
 ) {
-  const due =
-    reading.changed(roots, epoch) || runtimeImprints !== state.runtimeImprints || state.stale
-  if (!due) return false
+  const grown = reading.grown(roots, epoch),
+    head = reading.shared(roots, epoch)
+  const changed = reading.changed(roots, epoch)
+  const switched = runtimeImprints !== state.runtimeImprints
+  if (!changed && !switched && !state.stale) return false
   state.runtimeImprints = runtimeImprints
   state.stale = false
+  if (!switched && (grown || head >= 0 || !changed) && part.read(cache, roots, head)) return false
   reread(cache, roots)
   rankOfRoot.forget()
   polls.stale(roots)
+  part.whole(roots)
   return true
 }
 
 /** @internal What the number of a placement held in `state` names: its roots, those of them a
  *  capture draws, and their ranks (`rankOfRoot`). */
-export function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof createRanker>) {
+export function lookupsOf(state: PlacementState, rankOfRoot: RankOfRoot) {
   const rootsOf = (id: number): readonly ImprintRoot[] => state.ids.get(id)?.roots ?? []
   return {
     /** The roots the placement `id` stands for, as the list was last read: the roots of its mesh at its world, one for
@@ -659,7 +720,7 @@ export function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof c
     /**
      * The ranks, in the cut's tables, the roots of placement `id` stand as, in `roots` — the list the
      * placements follow (`cacheRootsOf`): a root of the cut is its place in the list, a stand-in for an
-     * actor of the world DAG (`TrackedRoot.standsFor`) the world DAG's. One for each primitive of its mesh
+     * HLOD actor (`TrackedRoot.standsFor`) the actor's root. One for each primitive of its mesh
      * that is shown, so that a capture draws them all; none for a number that names none.
      */
     ranksOf: (id: number, roots: readonly TrackedRoot[]) =>
@@ -667,15 +728,39 @@ export function lookupsOf(state: PlacementState, rankOfRoot: ReturnType<typeof c
   }
 }
 
-/** The placements of the scene whose meshes' imprints are `imprints`. */
-export function createImprintPlacements(imprints: readonly MeshImprints[]) {
-  const state = emptyPlacementState(imprints)
+/** The meshes' imprints are `imprints` from the next sync on, which reads the roots again as a whole: a
+ *  placement that keeps its imprints stays as it stands, pages and all. */
+function setImprints(state: PlacementState, imprints: readonly MeshImprints[]) {
+  Object.assign(state, imprintsByMesh(imprints))
+  state.stale = true
+}
+
+/** Whether the least face an imprint takes is another than at the last sync: the placements the cache did not follow are told
+ *  again at the next poll. */
+function admitsOthers(state: PlacementState, { settings }: SurfaceAtlas) {
+  const least = settings.surfaceAtlasMeshImprintsMinSize
+  if (least === state.leastFace) return false
+  state.leastFace = least
+  for (const entry of state.held) if (!entry.followed) entry.version = NaN
+  return true
+}
+
+/** What syncs the placements of `state` (`Syncing`), found by where they stand from now (`createToldIndex`). */
+function syncingOf(state: PlacementState): Syncing {
   const reading = createReading()
   const rankOfRoot = createRanker()
-  const pollAll = createPollAll(state)
-  const polls = createPolls(state, reading, rankOfRoot, pollAll, createHeldList(state, rankOfRoot))
-  const syncing = { state, reading, polls, rankOfRoot, reread: createReread(state) }
+  const listHeld = createHeldList(state, rankOfRoot)
+  const polls = createPolls(state, reading, rankOfRoot, createPollAll(state), listHeld)
+  const reread = createReread(state)
+  state.told = createToldIndex<Held>(state.ids)
+  const part = createPartRead(state, (root) => imprintsOf(state, root), reread, polls, rankOfRoot)
+  return { state, reading, polls, rankOfRoot, reread, part }
+}
 
+/** The placements of the scene whose meshes' imprints are `imprints`. */
+export function createImprintPlacements(imprints: readonly MeshImprints[]) {
+  const syncing = syncingOf(emptyPlacementState(imprints))
+  const { state, reading, polls, rankOfRoot, part } = syncing
   return joined(
     {
       /** How many placements are held. */
@@ -692,6 +777,8 @@ export function createImprintPlacements(imprints: readonly MeshImprints[]) {
       get version() {
         return state.version
       },
+      /** The placements that moved it, by number (`PlacementState.renamed`). */
+      renamed: state.renamed,
       /** How many nodes the share numbers are held by (`holdShare`): what its tests read.
        *  @internal */
       get shareNodes() {
@@ -713,9 +800,15 @@ export function createImprintPlacements(imprints: readonly MeshImprints[]) {
         channelsOfRank: (rank: number) => number,
         runtimeImprints: boolean,
         channelsRevision: number,
+        holds: (surface: object) => boolean = NONE_HELD,
       ) {
+        state.holds = holds
         const reread = relist(syncing, cache, roots, epoch, runtimeImprints)
-        polls.due(cache, channelsOfRank, reread, channelsRevision)
+        polls.due(cache, channelsOfRank, admitsOthers(state, cache) || reread, channelsRevision)
+      },
+      setImprints(imprints: readonly MeshImprints[]) {
+        setImprints(state, imprints)
+        part.forget()
       },
       /** Stops hearing the surfaces' writes: these placements are gone. */
       dispose: reading.dispose,

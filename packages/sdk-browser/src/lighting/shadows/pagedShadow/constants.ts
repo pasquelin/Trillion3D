@@ -113,8 +113,10 @@ export const PAGED_SHADOW_OVERFLOW_VISIBLE_INSTANCES = 1 << 2
 export const PAGED_SHADOW_OVERFLOW_RECORDS = 1 << 3
 /** Set by the host's plan, not a pass: lights refused for want of map slots. */
 export const PAGED_SHADOW_OVERFLOW_MAP_SLOTS = 1 << 4
+/** The descent's list of pages past its room: no caster of the pages it dropped was ever found. */
+export const PAGED_SHADOW_OVERFLOW_LISTED_PAGES = 1 << 5
 /** The overflow kinds in the order of their bits. */
-export const PAGED_SHADOW_OVERFLOW_KINDS = 5
+export const PAGED_SHADOW_OVERFLOW_KINDS = 6
 /** Bits of a map's id in the records the cull emits, so the map slots a set holds: at most `1 << PAGED_SHADOW_RECORD_MAP_ID_BITS`. */
 const PAGED_SHADOW_RECORD_MAP_ID_BITS = 16
 /** The map ids a record names: the most maps a frame holds. */
@@ -180,9 +182,11 @@ const PAGED_SHADOW_META_STATIC_STALE = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 5)
 const PAGED_SHADOW_META_VIEW_UNCACHED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 6)
 const PAGED_SHADOW_META_UNSEEN = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 7)
 /** A page an offset is allowed on, considered by the raster's cull though cached whole (the next frame
- *  only), and a page whose invalidation waits for its budget. */
+ *  only), and a page a cluster was drawn into for want of its finer level: it waits for that level. */
 const PAGED_SHADOW_META_FORCE_CACHED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 8)
 const PAGED_SHADOW_META_DEFERRED = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 9)
+/** The finer level of a cluster over the page came in: a page that waited for one is drawn again. */
+const PAGED_SHADOW_META_FINER = 1 << (PAGED_SHADOW_PAGE_MARK_BITS + 11)
 /** A page this frame's occlusion pyramid was built over (`occlusion/occlusionWgsl.ts`): a later build
  *  of the frame lists it again only where the raster drew it since. The keep rule leaves it off the
  *  next frame's words, as it leaves the drawn bits. */
@@ -390,6 +394,7 @@ ${wgslConsts({
   PAGED_SHADOW_META_UNSEEN,
   PAGED_SHADOW_META_FORCE_CACHED,
   PAGED_SHADOW_META_DEFERRED,
+  PAGED_SHADOW_META_FINER,
   PAGED_SHADOW_META_PYRAMID_BUILT,
   PAGED_SHADOW_META_ANY_CLEARED,
   PAGED_SHADOW_META_ANY_STALE,

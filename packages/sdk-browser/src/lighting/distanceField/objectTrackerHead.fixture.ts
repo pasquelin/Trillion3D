@@ -1,6 +1,5 @@
 // An oracle: the distance fields' tracker as it read the roots as a whole by text keys, before
-// #983 — the key and the whole read —, over the engine's own table and sync, its polls with it,
-// which the change left as they were. Read by `placedIndex.test.ts` (the key) and
+// #983 — the key and the whole read —, over the engine's own table, at every image. Read by `placedIndex.test.ts` (the key) and
 // `../surfaceAtlas/rereadPlay.fixture.ts` (the tracker).
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { AtlasState } from './atlasState.ts'
@@ -15,7 +14,7 @@ import {
   type ObjectTable,
   type TrackedRoot,
 } from './objectTable.ts'
-import { createSync, type RuntimeField } from './objectTracker.ts'
+import type { RuntimeField } from './objectTracker.ts'
 
 type Placed = Pick<MeshField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
 
@@ -63,12 +62,12 @@ function resync(
     const entry = objects[at]
     const key = keyAt(entry.field, entry.root, entry.world)
     const same = wanted.get(key)
-    if (!same || same.field !== entry.field) removeObject(table, at)
+    if (!same || same.field !== entry.field) removeObject(table, at, roots)
     else {
       entry.root = same.root
       wanted.delete(key)
-      if (!updateObject(table, entry, at, same.rank, moving(same.rank), maxRadius))
-        removeObject(table, at)
+      if (!updateObject(table, entry, at, same.rank, moving(same.rank), maxRadius, roots))
+        removeObject(table, at, roots)
     }
   }
   for (const { rank, root, field } of wanted.values()) {
@@ -86,9 +85,9 @@ export function createHeadObjectTracker(
   const table = createObjectTable(atlas)
   return {
     objects: table.objects,
-    sync: createSync(table, (roots, moving, maxRadius) =>
+    /** The roots read again as a whole at every image. */
+    sync: (roots: readonly TrackedRoot[], moving: (rank: number) => boolean, maxRadius: number) =>
       resync(table, (root) => wantedOf(fields, runtime, root), roots, moving, maxRadius),
-    ),
     takeUpload: () => takeUpload(table),
     takeModified: () => takeModified(table),
   }

@@ -17,6 +17,8 @@ pub(crate) type Pipeline = wgpu::ComputePipeline;
 pub(crate) struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
+    /// The adapter's name where the processor emulates it (`software`).
+    software: Option<String>,
 }
 
 /// The work of one submission, recorded in order.
@@ -61,7 +63,9 @@ impl Gpu {
         let adapter = pollster::block_on(instance.request_adapter(&options))
             .map_err(|e| format!("no GPU adapter was found ({e})"))?;
         let offered = adapter.limits();
-        let name = adapter.get_info().name;
+        let wgpu::AdapterInfo {
+            name, device_type, ..
+        } = adapter.get_info();
         let compute = wgpu::DownlevelFlags::COMPUTE_SHADERS;
         if !adapter.get_downlevel_capabilities().flags.contains(compute) {
             return Err(format!("the adapter {name} runs no compute shader"));
@@ -84,7 +88,16 @@ impl Gpu {
         };
         let (device, queue) = pollster::block_on(adapter.request_device(&descriptor))
             .map_err(|e| format!("the adapter {name} opened no device ({e})"))?;
-        Ok(Self { device, queue })
+        Ok(Self {
+            device,
+            queue,
+            software: (device_type == wgpu::DeviceType::Cpu).then_some(name),
+        })
+    }
+
+    /// The name of the adapter where it is no GPU but a program of the processor.
+    pub(crate) fn software(&self) -> Option<&str> {
+        self.software.as_deref()
     }
 
     /// What the device was opened with.

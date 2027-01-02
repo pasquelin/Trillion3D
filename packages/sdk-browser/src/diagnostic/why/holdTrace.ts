@@ -1,5 +1,6 @@
 import { taaRuns } from '../../frame/backend/state/renderScale.ts'
 import { lobesHeld } from '../../frame/prepare/lobesTarget.ts'
+import { litProgramAwaitedWhy } from '../../frame/prepare/contractLight.ts'
 import { heldCompiles, pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { unsettledReasons } from '../../frame/loop/unsettled.ts'
 import { everyImageTerms } from '../../frame/loop/everyImage.ts'
@@ -125,6 +126,8 @@ export function traceHeldOnAnswer(rt: WebgpuPagesRuntime, verdict: number) {
       answer: nameAt(DEVICE_ANSWERS, rt.run.heldOn),
       compiles: heldCompiles(rt.gpu.device),
       retryInMs: retry >= 0 ? retry : null,
+      // Held on the lit program: which one, and why (`litProgramAwaitedWhy`).
+      litProgram: rt.run.heldOn === DEVICE_ANSWER['lit program'] ? litProgramAwaitedWhy(rt) : null,
     }
   })
 }

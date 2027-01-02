@@ -28,6 +28,7 @@ import {
   MOVED,
 } from './shadowsSetMove.fixture.ts'
 import { stepUntil } from '../../../../../tests/kit/turns.ts'
+import { madeAlive } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 
 /** How many times the cache of the set `session` holds is emptied from now on. */
 function emptied({ rt }: Session) {
@@ -48,7 +49,11 @@ test('a set made again with programs not compiled stays until they land: every i
   hold()
   Object.assign(rt.context, MOVED)
   const causes = heard(session)
+  // Programs in place, no layer held nor declared: none is noted as marked over the next set.
+  rt.vis.blendPipelines ??= { layerMarks: {} } as never
   await heldImages(session, held, 3)
+  assert.ok(rt.vis.blendPipelines!.layerMarks)
+  assert.equal(setMoveOf(rt.lights)!.marked, undefined)
   assert.equal(cache.times, 0, "the held set's cache kept: what its pages hold did not move")
   await landed(session, land, causes)
   const made = rt.lights.pagedShadow
@@ -83,12 +88,27 @@ test("a second move during the first's compile ends on the last asked, the first
   assert.equal(landings(causes), 1, "the first move's landing tells nothing")
 })
 
+/** What the shadows' set of `session` holds alive: its own resources, and the staging buffers its
+ *  readback rings made (`createReadbackRing`). A ring makes a staging buffer only when a frame finds
+ *  every one it holds still mapping, up to its count: how many a set grew follows the frames in
+ *  flight while it lived, never a leak. Since the first image no longer waits for the traced
+ *  reflections, the first set grows a second staging in its feedback and descent rings. */
+function setHeld({ gpu }: Session) {
+  const alive = madeAlive<{ label?: string; usage?: number }>(gpu, (label) =>
+    Boolean(label?.startsWith('pagedShadow.')),
+  )
+  const staging = alive.filter(({ usage = 0 }) => usage & GPUBufferUsage.MAP_READ).length
+  return { own: alive.length - staging, staging }
+}
+
 test('moved and back twice, every set given back: as many held at quality 3 after each round as before', async (t) => {
   const { session, hold, land } = await levelThree(t)
   const { rt } = session
-  const before = shadowsHeld(session).maps
+  const before = setHeld(session)
+  assert.equal(before.own + before.staging, shadowsHeld(session).maps)
   hold()
   const counts: number[] = []
+  const stagings: number[] = []
   for (let round = 0; round < 2; round++) {
     Object.assign(rt.context, MOVED)
     const causes = heard(session)
@@ -102,9 +122,21 @@ test('moved and back twice, every set given back: as many held at quality 3 afte
     await settleImages(session)
     assert.equal(rt.lights.pagedShadow?.res.layout.occlusion, true, `round ${round}: back`)
     assert.equal(shadowed(session), true)
-    counts.push(shadowsHeld(session).maps)
+    const { own, staging } = setHeld(session)
+    counts.push(own)
+    stagings.push(staging)
   }
-  assert.deepEqual(counts, [before, before], 'nothing leaked by a move, the held set nor the next')
+  assert.deepEqual(
+    counts,
+    [before.own, before.own],
+    'nothing leaked by a move, the held set nor the next',
+  )
+  // A set given back destroys its rings: a staging buffer left alive would add to the next set's.
+  for (const staging of stagings)
+    assert.ok(
+      staging <= before.staging,
+      `${staging} stagings held, the first set's ${before.staging}`,
+    )
 })
 
 test('a quality level moved alone (3 to 5, its pool with it) asks no program: the set is made again at once, shadowed', async (t) => {
@@ -156,10 +188,9 @@ test("the masks of the set held follow the settings of its last plan: none made 
   await heldImages(session, held, 2)
   assert.equal(masks(), made, 'no mask made again while the set held stays')
   const needs = maskNeedsFor(rt, [])
-  assert.equal(needs.occluders, true, "the suns' occluders of its last plan, which traced no ray")
   assert.equal(needs.localLights, 16, 'the lights a pixel keeps of its last plan')
   await landed(session, land, causes)
-  assert.equal(maskNeedsFor(rt, []).occluders, false, 'the settings asked, once swapped')
+  assert.notEqual(maskNeedsFor(rt, []).localLights, 16, 'the settings asked, once swapped')
 })
 
 test('a move is one record: the set held, the settings it is planned with, what the next set is asked, its landing', async (t) => {

@@ -117,7 +117,7 @@ fn a_part_is_cooked_once_however_many_nodes_place_it() {
                 "parts": [{"mesh": 1, "materialRemap": [0]}], "nodes": nodes,
             }});
         });
-        options.mesh_build = MeshBuildOptions::read(Some(&json!({"allowMeshAssemblies": true})));
+        options.mesh_build = mesh_build(json!({"allowMeshAssemblies": true}));
         // The levels above the instances exist where the build makes coarse levels, and the node
         // tables carry each instance's parent where the scene is published whole.
         options.simplification = "qem-endpoints".into();

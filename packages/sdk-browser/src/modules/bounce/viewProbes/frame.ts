@@ -3,7 +3,7 @@ import {
   meshTraceSettingsOf,
   wantsMeshStage,
 } from '../../../lighting/bounce/screen/meshStage.ts'
-import { isPending, isSwapped } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
+import { isPending, isStarted } from '../../../lighting/rays/sceneTrace/sceneMaskHold.ts'
 import { imagesSinceChange } from '../../../frame/render/noiseFrame.ts'
 import { skyLightReadOf } from '../../../frame/render/skyLightState.ts'
 import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
@@ -37,7 +37,7 @@ import type { ViewProbeStage } from './stage.ts'
 import type { MarkProbes } from '../../../lighting/bounce/pool/marks.ts'
 import { lightingPhase } from '../../../lighting/surfaceAtlas/lighting/phase.ts'
 import { bounceHitShadingOf } from '../../../frame/render/bounceHitShading.ts'
-import { preExposureOf } from '../../../post/exposure/pre.ts'
+import { exposureChange, preExposureOf } from '../../../post/exposure/pre.ts'
 import { mostClosures } from '../../../frame/prepare/closures.ts'
 import { singleBounceLightWord } from '../../../lighting/rays/hit/listPasses.ts'
 import { probeHitShadedOf, releaseProbeHitShaded } from './hitShadedStage.ts'
@@ -82,6 +82,7 @@ import {
   SCREEN_CLOSURES_GATHERED,
   type ViewProbeGeometry,
 } from '../../../lighting/bounce/screen/viewProbeLayout.ts'
+import { temporalActive } from '../../../post/taa/frameState.ts'
 import { admitYoungWords, ensureViewProbeView, imageGeometry, type ViewProbeView } from './view.ts'
 import { viewProbeVectors } from '../../../lighting/bounce/screen/vectorSource.ts'
 import { closureTilesOf } from '../../../visibility/closureTiles/closureTiles.ts'
@@ -225,8 +226,9 @@ function inputsOf(
 }
 
 /** The groups of the view for the kernels and the filter's passes asked: made again where either changed (each pass has a group of its own),
- *  the history dropped where the passes' parity did (the rays read the gathered texture the last passes wrote). The passes' uniforms are
- *  made again only where their count changed. */
+ *  the history dropped where the texture the next image reads is no longer the one the last wrote: the passes' parity (the rays read the
+ *  gathered texture the last passes wrote), or, where probes reuse the last image's light, from no pass to some and back (`gatheredFirst`: the composite
+ *  writes another texture). The passes' uniforms are made again only where their count changed. */
 function groupsOf(
   view: ViewProbeView,
   device: GPUDevice,
@@ -236,7 +238,12 @@ function groupsOf(
   const passes = settings.spatialFilterPasses
   let ranks = view.ranks
   if (!ranks || view.passes !== passes) {
-    if (view.passes !== undefined && (view.passes & 1) !== (passes & 1)) view.history = false
+    const { passes: last } = view
+    if (
+      last !== undefined &&
+      ((last & 1) !== (passes & 1) || (view.resources.unfiltered && !last !== !passes))
+    )
+      view.history = false
     view.passes = passes
     // The passes' uniforms of the groups it replaces may still be named by this image's commands: they go with the frame's retire list.
     if (ranks) retire(device, ranks)
@@ -301,7 +308,8 @@ interface PlacedProbes {
  *  the probe cache where it is on, and the thickness and depth settings. */
 function writeImageParameters(
   rt: WebgpuPagesRuntime,
-  state: Pick<ViewProbeView, 'write' | 'previousInverse'> & Partial<Pick<ViewProbeView, 'young'>>,
+  state: Pick<ViewProbeView, 'write' | 'previousInverse'> &
+    Partial<Pick<ViewProbeView, 'young' | 'frame'>>,
   geometry: ViewProbeGeometry,
   settings: ViewProbeSettings,
   reflection: Needed['reflection'],
@@ -316,6 +324,8 @@ function writeImageParameters(
   invertMatrix4(state.previousInverse, held.viewProjection)
   const image = IMAGE
   image.frame = phase
+  image.cast = state.frame ?? 0
+  image.sequence = rt.context.freezeTemporalSequences === true ? 0 : image.cast
   image.history = history
   image.screen = screen
   image.cache = !!cacheViews && settings.probeCache
@@ -335,9 +345,15 @@ function writeImageParameters(
   image.exactLight = settings.cache.light !== 'r11g11b10'
   image.rays = traced?.rays
   image.hitLight = traced?.hitShaded ? singleBounceLightWord(lobes.hit) : 0
-  image.exposure = preExposureOf(rt).exposure
+  const pre = preExposureOf(rt)
+  image.exposure = pre.exposure
+  // The light the probes keep is pre-exposed: what the last image kept is brought to this one's pre-exposure.
+  image.historyExposure = exposureChange(pre.now, pre.previous)
   image.historyView = rt.run.diagnostic === 'view-probe-history-frames'
   image.youngHistory = !!state.young
+  // The jitter's first phase, the one two worlds that reached one still view meet alike (`spStayingPixel`); every image where none turns.
+  const taa = rt.gpu.temporal?.frame
+  image.canonicalJitter = !temporalActive(taa) || taa!.sample === 0
   state.write(geometry, settings, image)
 }
 
@@ -345,6 +361,8 @@ function writeImageParameters(
  *  a session's close. */
 const IMAGE: ViewProbeImage = frameRecord({
   frame: 0,
+  cast: 0,
+  sequence: 0,
   history: false,
   screen: false,
   cache: false,
@@ -363,6 +381,7 @@ const IMAGE: ViewProbeImage = frameRecord({
   rays: undefined,
   hitLight: 0,
   exposure: 1,
+  historyExposure: 1,
   historyView: false,
   youngHistory: false,
 })
@@ -414,7 +433,7 @@ function tracedSceneOf(
     'screen bounce',
     kernels.tracedKeyOf(settings, light),
     kernels.tracedMakerFor(device, settings, light),
-    isSwapped,
+    isStarted,
     isPending,
   )?.kernel
   if (!kernel?.ready) return undefined
@@ -756,7 +775,7 @@ function stageOf(
   const added = rt.bounce.stage
   if (!added || !rt.bounce.probes?.cache) return undefined
   const started = viewProbeKernelsOf(store).stageFor(device, settings, kernels, added)
-  if (!started.swapped(rt.run.gate)) return undefined
+  if (!started.started(rt.run.gate)) return undefined
   const { stage } = imageOf(view)
   stage.pipeline = started.pipeline()
   stage.added = added
@@ -893,8 +912,12 @@ const cacheLightOf = (rt: WebgpuPagesRuntime, device: GPUDevice, settings: ViewP
  *  with the near occlusion's kernel where the diffuse grid or the reservoirs gather in their place, whose own
  *  are asked beside (`askGatherAhead`) —, so the image that wakes it casts them. Answers whether the kernels the image's
  *  gather reads have answered — made, or refused (`ViewProbeStore.reason`) —, or none is owed: what the waking waits
- *  for (`wakeBounce`). */
-export function askViewProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
+ *  for (`wakeBounce`). `closures`, whether for pixels of several closures: the record's, or a surface's to come. */
+export function askViewProbes(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  closures = (rt.gpu.surfaces?.closures ?? 1) > 1,
+) {
   const { waking } = rt.bounce
   if (!bounceLitAhead(rt)) return true
   const source = indirectSourceOf(rt)
@@ -904,7 +927,6 @@ export function askViewProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const settings = store.read(rt.context)
   const kernels = viewProbeKernelsOf(store)
   if (source === 'probes') {
-    const closures = (rt.gpu.surfaces?.closures ?? 1) > 1
     const made = kernels.kernelsFor(device, settings, cacheLightOf(rt, device, settings), closures)
     return !!made || store.reason !== null
   }
@@ -919,7 +941,8 @@ export function askViewProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  images were cast than the frames it holds at most — a quiet view is drawn again till then, not held on a history of one image —,
  *  or fewer than it takes the history to forget a change have passed since the view last changed (a texture tile landed, a light moved, a
  *  surface joined): the history follows the change by blending, it does not restart, and has taken it in only once the old light's share is
- *  under a display step (`imagesToForget`). */
+ *  under a display step (`imagesToForget`). Probes traced once in a period see the change over that many images: as many are waited for besides,
+ *  the last of them traced with it. */
 export function viewProbesSettling(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.viewProbes,
     read = rt.bounce.screenSettings
@@ -928,6 +951,7 @@ export function viewProbesSettling(rt: WebgpuPagesRuntime) {
   return (
     settings.values.viewProbeTemporal &&
     (view.frame < settings.maxFramesAccumulated ||
-      imagesSinceChange(rt.run) < imagesToForget(settings.maxFramesAccumulated))
+      imagesSinceChange(rt.run) <
+        imagesToForget(settings.maxFramesAccumulated) + settings.tracePeriod - 1)
   )
 }

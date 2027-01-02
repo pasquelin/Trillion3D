@@ -28,6 +28,7 @@ import { mirrorKernels } from '../../visibility/tessellation/ready.ts'
 import { tessellationPrograms } from '../../modules/displacement/engine.ts'
 import { shadowsCode } from '../../modules/shadows/engine.ts'
 import { hairWanted } from '../../modules/hair/engine.ts'
+import { waterTileVelocityWanted } from '../../modules/water/engine.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import { clippedAside } from '../render/clippedRelease.ts'
 import { isCancelled } from '../../session/engine/common.ts'
@@ -124,7 +125,7 @@ export function followGraphRasters(
 }
 
 /** Whether `rt`'s session closed, or `device` was lost: nothing is made again. */
-const ended = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
+export const ended = (rt: WebgpuPagesRuntime, device: GPUDevice) =>
   isCancelled(rt.signal) || deviceLost(device)
 
 /**
@@ -175,11 +176,13 @@ export function wornWhileJoining(rt: WebgpuPagesRuntime, pages: readonly PageRec
 }
 
 /** `surfaces`, and those the session's records wear — every one not let go for good
- *  (`PageRec.left`), opaque or blended, as at the open (`holdGraphRasters`) — and the records of its
- *  joins on their way (`wornWhileJoining`) wear, each once. */
+ *  (`PageRec.left`), opaque or blended, as at the open (`holdGraphRasters`) —, those the scene
+ *  declares and no page wears yet (`EngineContext.declared`), held from the open as well, and the
+ *  records of its joins on their way (`wornWhileJoining`) wear, each once. */
 function liveSurfaces(rt: WebgpuPagesRuntime, surfaces: Iterable<GraphSurface>) {
   const live = new Set<GraphSurface>(surfaces)
   for (const rec of rt.setup.allPages) if (!rec.left) live.add(rec.material)
+  for (const { surface } of rt.context.declared?.surfaces ?? []) live.add(surface)
   for (const { pages } of joining.get(rt) ?? []) for (const rec of pages) live.add(rec.material)
   return live
 }
@@ -419,10 +422,11 @@ async function trialOver(
 }
 
 /** What the velocity stage's programs are compiled for over a set made aside (`temporalAside`): the
- *  displaced images where the image may tessellate, the strands' where it may draw strands. */
+ *  displaced images where the image may tessellate, the strands' where it may draw strands, the water's tiles' where an image may dispatch it. */
 const stageReach = (rt: WebgpuPagesRuntime) => ({
   displaced: tessellationDrawable(rt),
   strands: hairWanted(rt),
+  water: waterTileVelocityWanted(rt),
 })
 
 /** The set aside the next round makes: the one put aside now, where it brings a program the set in

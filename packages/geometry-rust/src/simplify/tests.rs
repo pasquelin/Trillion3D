@@ -1,5 +1,7 @@
 #[cfg(test)]
 pub mod attributes;
+#[cfg(test)]
+mod golden;
 use super::*;
 
 /// What a simplification kept, in the source numbering: the tests' reading of `region::Region`.

@@ -1,5 +1,6 @@
 import type { CutListCaps } from '../lists/cutListCaps.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import type { DagSlots } from '../pack/packSlots.ts'
 import type { DagCutLinks } from '../types.ts'
 import type { DagReadTables } from '../shader/bindings.ts'
 import type { DagResources } from '../resources.ts'
@@ -25,14 +26,19 @@ export type CutTables = {
    *  (`GpuSelection.pageCount`). */
   pages: number
   treeRoot: number
+  /** The members the tree's list holds as last written (`TreeTable.alwaysWritten`): none without a
+   *  tree. */
+  always: number
   placements: number
   /** Each placement's first page and group links, the first placement of each share (a page array
-   *  on a node array, `PackedDag.shares`), its record shift, and the records the packing holds
-   *  room for: what names a page's shared record (`../layout.ts`, `recordOf`). */
+   *  on a node array, `PackedDag.shares`), and its record shift: what names a page's shared record
+   *  (`../layout.ts`, `recordOf`). */
   cutLinks: readonly DagCutLinks[]
   shares: readonly number[]
+  /** The slots the world's HLOD actors take in turn, shares of their own (`PackedDag.slots`): what a
+   *  reader that keeps what it read of the shares reads them again by, once `revision` moved. */
+  slots?: DagSlots
   recordShift: Uint32Array
-  recordCount: number
   /** What a page's index adds to reach its cluster record (`../info/clusterInfoLayout.ts`), and the
    *  records the packing holds room for. */
   infoShift: Uint32Array
@@ -89,11 +95,12 @@ function writeTables(resources: DagResources, block: Uint32Array, into: CutTable
   into.cold = cutTables.cold.view
   into.pages = resources.pageCount
   into.treeRoot = packed.placementTree ? 0 : NO_INDEX
+  into.always = treeTable.alwaysWritten
   into.placements = packed.live?.worlds ?? packed.worldCount
   into.cutLinks = packed.cutLinks
   into.shares = packed.shares
+  into.slots = packed.slots
   into.recordShift = packed.recordShift
-  into.recordCount = packed.recordCount
   into.infoShift = packed.infoShift
   into.infoCount = packed.infoCount
   descent.block = block

@@ -2,6 +2,7 @@
 // describes; the shipped WGSL, run in JavaScript, culls a placement by two tests — the primitive's
 // bounds then the instance's — which a twin written from their formulas states
 // independently, on chosen placements and on placements drawn at random.
+import { rootMark } from '../../../geometry/dag/placement/rootReach.ts'
 import test from 'node:test'
 import { declaredBindings } from '../../../gpu/core/wgslLayoutMatch.fixture.ts'
 import assert from 'node:assert/strict'
@@ -226,6 +227,45 @@ test('an object no traced ray meets is left out of every ray’s walk, whatever 
     assert.equal(kept(near, { ...DEFAULTS, mode }).word, SCENE_CULL_UNDRAWN, `mode ${mode}`)
   node.visibleInRayTracing = true
   assert.equal(kept({ ...near, mark: nodeCasting(node) }, DEFAULTS).word, 0, 'met again')
+})
+
+// Review of #1874, #3 (#1867): a character animated in place keeps its world, so the culling told it still, and the probes that keep only the
+// still world (`ST_SKIP_MOVING`) met it. Its pose's word says it moved (`POSE_MOVED`). Red before: the word 0.
+test('a placement whose pose moved in place is told moved beside its word; one whose pose stands, or a table with no poses, tells nothing', () => {
+  const still = cube(10, 1)
+  assert.equal(
+    kept({ ...still, pose: { box: [-1, -1, -1, 1, 1, 1] } }, DEFAULTS).word,
+    0,
+    'a pose that stands',
+  )
+  assert.equal(kept({ ...still, pose: { moved: true } }, DEFAULTS).word, SCENE_CULL_MOVED)
+  assert.equal(kept(still, DEFAULTS).word, 0, 'no poses')
+})
+
+// #1867: grown by the most any vertex could move, the box had a ray open four placements for each it met. Mutants, each red: the box of the rest
+// kept; the posed box not carried to the world; an unbounded reach leaving the box unknown.
+test('a posed placement is kept by the box of its posed mesh, out of its rest’s too, whatever its reach; its culling still goes by the reach', () => {
+  const box = [3, -1, -1, 6, 1, 1]
+  const holds = (mark: number) => {
+    const { word, low, high } = kept({ ...cube(100, 2), mark, pose: { box } }, DEFAULTS)
+    assert.equal(word, 0)
+    for (const [axis, [least, most]] of [
+      [3, 6],
+      [-1, 1],
+      [-101, -99],
+    ].entries()) {
+      assert.ok(low[axis] <= least && low[axis] > least - 0.01, `low ${axis}: ${low[axis]}`)
+      assert.ok(high[axis] >= most && high[axis] < most + 0.01, `high ${axis}: ${high[axis]}`)
+    }
+  }
+  holds(0)
+  holds(rootMark({ reach: 1e9 }))
+  // Far and small by its rest and reach: culled, though its posed box is large.
+  const far = { ...cube(1e4, 0.1), pose: { box: [-1e3, -1e3, -1e3, 1e3, 1e3, 1e3] } }
+  const culling = { ...DEFAULTS, mode: 2 },
+    left = shipped(cube(1e4, 0.1), culling)
+  assert.equal(left, true)
+  assert.equal(kept(far, culling).word, 1)
 })
 
 test('a placement the previous image drew elsewhere is told moved beside its word, kept or culled, whatever the mode; a still one keeps its word, one no ray meets and a parked one tell nothing', () => {

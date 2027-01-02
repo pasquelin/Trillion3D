@@ -8,7 +8,8 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
-import { moverListBuffer, releaseMoverList } from './moverList.ts'
+import { MOVER_LIST_BINDING } from './moverListWgsl.ts'
+import { moverListBuffer, moverListRun, releaseMoverList, startMoverList } from './moverList.ts'
 
 const LABELS = ['Trillion3D movers', 'Trillion3D movers parameters']
 
@@ -43,4 +44,40 @@ test('the list a runtime made on another device goes at once, no submit waited f
   assert.equal(held(now).length, 2, 'the device now holds its own')
   releaseMoverList(rt)
   destroyAllRetired(now.device)
+})
+
+// Review of #1874, #3 (#1867): the listing ran only where a world moved. Red before: no run where a character is animated in place alone.
+test('the listing runs where a pose moved in place alone, over the table of the trace made for the image, and not where nothing moved', async () => {
+  const { device, bindGroups } = fakeDevice()
+  startMoverList(device)
+  await new Promise((done) => setTimeout(done))
+  const table = device.createBuffer({ size: 16, usage: GPUBufferUsage.STORAGE })
+  const [nodes, frames, worlds, tree, previous] = Array.from({ length: 5 }, () =>
+    device.createTexture({ size: [4, 4], format: 'rgba32uint', usage: 4 }).createView(),
+  )
+  const views = { nodes, frames, worlds, tree }
+  const pose = { at: undefined as number | undefined }
+  const rays = { frame: 3, sceneTrace: { table, movingPoses: () => pose.at } }
+  const selection = { posesMoving: false, previous, cutTables: () => ({ views }) }
+  const rt = {
+    run: { frame: 3, gpuSelection: selection, gate: { cam: { eye: [0, 0, 0] } } },
+    layout: { selectionRoots: [{}] },
+    surfaceAtlas: { lighting: { rays } },
+  } as unknown as WebgpuPagesRuntime
+  const boundPoses = () => {
+    const entries = bindGroups.at(-1)!.entries as { binding: number; resource: GPUBufferBinding }[]
+    return entries.find(({ binding }) => binding === MOVER_LIST_BINDING.poses)!.resource.buffer
+  }
+  assert.equal(moverListRun(rt, device), undefined, 'nothing moved')
+  pose.at = 40
+  assert.ok(moverListRun(rt, device), 'a pose moved in place')
+  assert.equal(boundPoses(), table)
+  // The trace of another image: its marks are not this one's.
+  rays.frame = 2
+  assert.equal(moverListRun(rt, device), undefined)
+  selection.posesMoving = true
+  assert.ok(moverListRun(rt, device), 'a world moved')
+  assert.notEqual(boundPoses(), table, 'a stand-in no word of is read')
+  releaseMoverList(rt)
+  destroyAllRetired(device)
 })

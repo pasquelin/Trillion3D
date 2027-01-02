@@ -44,6 +44,10 @@ export function deformationRecords() {
     reach: new Float64Array(0),
     moving: new Uint8Array(0),
     dirty: new Uint8Array(0),
+    // Each record's mark, another at each frame that wrote it otherwise, never one another record had: what copied it reads
+    // whether it stands (`tracedPoses.ts`).
+    marks: new Float64Array(0),
+    marked: 0,
     // Each placement's `stale` answer once read this frame: 0 not yet, 1 fresh, 2 stale; noted
     // for frame `knownFor` alone, -1 for none.
     known: new Uint8Array(0),
@@ -69,6 +73,7 @@ export function appendRecords(r: Records, entries: readonly (Deformed | null)[])
   r.reach = resized(r.reach, count)
   r.moving = resized(r.moving, count)
   r.dirty = resized(r.dirty, count)
+  r.marks = resized(r.marks, count)
   r.known = resized(r.known, count)
   // A record's shape is fixed with the session: its layout is measured once.
   const added = entries.map((entry, k) => {
@@ -129,7 +134,8 @@ export function renumberRecords(r: Records, entries: Renumbering) {
   r.block.fill(0, floats, r.floats)
   r.floats = floats
   r.bases.fill(0, entries.kept, held)
-  for (const table of [r.reach, r.moving, r.dirty, r.known]) compactHeld(table, entries, held)
+  for (const table of [r.reach, r.moving, r.dirty, r.marks, r.known])
+    compactHeld(table, entries, held)
   compactList(r.placed, entries)
   compactList(r.layouts, entries)
   compactList(r.waveHeld, entries)

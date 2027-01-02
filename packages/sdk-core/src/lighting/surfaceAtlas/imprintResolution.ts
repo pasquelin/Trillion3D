@@ -106,6 +106,17 @@ export function imprintLimits(
   }
 }
 
+/**
+ * The least larger half side of an object the law keeps an imprint of in a perspective view: `perDistance` of its distance from the eye, and `side`, the same unit, whatever that
+ * distance; under either it holds none (`imprintResLevel`).
+ */
+export function leastImprintSize(settings: SurfaceAtlasSettings) {
+  const { minResolution, texelDensity, maxTexelDensity } = imprintLimits(settings, false, 0)
+  // The fewest texels whose next power of two is the least resolution.
+  const texels = minResolution > 1 ? nextPow2(minResolution) / 2 + 1 : 1
+  return { perDistance: texels / texelDensity, side: texels / maxTexelDensity }
+}
+
 /** The distance an imprint is taken to be at: the eye's distance from its box, at least a metre. */
 export const viewerDistance = (boxDistance: number) => Math.max(boxDistance, NEAREST_DISTANCE)
 

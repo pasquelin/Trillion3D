@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { REFLECTION_VIEW_AT, REFLECTION_VIEW_WORDS } from '../rays/view/viewLayout.ts'
 import { heldImage } from './heldImage.fixture.ts'
 import { viewDevice, stillView } from './viewWrite.fixture.ts'
+import { reflections } from './viewLanes.fixture.ts'
 import { screenRelativeThickness } from '../../visibility/hiz/gpu/screenSlab.ts'
 import { createReflectionViewWriter } from './viewWrite.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
@@ -140,6 +141,26 @@ test('the noise of the view turns with the engine’s frame index modulo eight, 
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 1], 0)
 })
 
+test('the noise of the view stands still where nothing averages the image, and turns under either average', () => {
+  // The reflections' accumulation, the front layer's, the temporal anti-aliasing.
+  for (const [temporal, frontTemporal, imageAveraged] of [
+    [true, false, false],
+    [false, true, false],
+    [false, false, true],
+    [false, false, false],
+  ] as const) {
+    const settings = { ...reflections({}), temporal, frontTemporal }
+    const { sent, write, held, frame } = stillView({ frameIndex: 3, imageAveraged, settings })
+    const words = [3, 4].map((image) => {
+      frame.frameIndex = image
+      write(frame, held)
+      return sent.bits[REFLECTION_VIEW_AT.temporal + 1]
+    })
+    const turns = temporal || frontTemporal || imageAveraged
+    assert.deepEqual(words, turns ? [3, 4] : [0, 0])
+  }
+})
+
 test('the tile jitter turns with the engine’s frame index itself, not the period of the ray directions', () => {
   const { sent, write, held, frame } = stillView({ turn: 0, frameIndex: 13 })
   write(frame, held)
@@ -185,6 +206,9 @@ test('the view says whether the movers’ list holds this image’s movers, its 
   frame.moversListed = undefined
   write(frame, held)
   assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 4, 'unsaid: none read')
+  frame.moversUnlisted = true
+  write(frame, held)
+  assert.equal(sent.bits[REFLECTION_VIEW_AT.temporal + 3], 36, 'moved, and in no list')
 })
 
 test('the view says whether a see-through surface moves by itself, a bit of its own: none, though something else moves, its third (#1598)', () => {

@@ -85,8 +85,8 @@ function holdSlotReaders(
  * Takes `world` as `parent`'s world and links `links` to it. `whole`: they are every row that
  * follows it, any other root it linked follows none any more — no link at all frees its slot —;
  * otherwise they are rows it holds, at a new local matrix. Every link is taken, whatever reads its
- * row (`linkedRanks`), but a parent's first while the kernels that compose them are not compiled
- * after the session's first image (`takesLinks`): false then, nothing taken, no frame held — the
+ * row (`linkedRanks`), but a parent's first while the kernels that compose them are not compiled,
+ * the session's first image included (`takesLinks`): false then, nothing taken, no frame held — the
  * rows are the caller's to write as any row, and a later call links them. A parent whose world
  * turns its winding has the draw bins of its rows made again from the world the GPU composes
  * (`remakeBins`).
@@ -101,8 +101,8 @@ export function composeWebgpuPlacements(
   const state = composeState(rt)
   const p = state.parentIds.get(parent)
   if (p === undefined && !links.length) return true
-  // A parent holding no slot takes one once the kernels landed, or while the first image waits for
-  // them; one holding a slot took it so. No device, nothing compiles: none to wait for.
+  // A parent holding no slot takes one once the kernels landed; one holding a slot took it so. No
+  // device, nothing compiles: none to wait for.
   const device = rt.gpu.device
   if (p === undefined && device && !takesLinks(device)) return false
   // A world alone — every slot, every frame (`geometry/partition/follow.ts`) —: no link read, nothing made.

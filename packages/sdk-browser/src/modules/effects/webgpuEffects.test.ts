@@ -4,7 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
+import type { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
 import { bloomTintScale } from './bloom/bloomFilter.ts'
+import { testKernel } from './bloom/kit.fixture.ts'
 import { BLUR_BYTES, BLUR_PARAMS } from '../../post/filters/gaussianWgsl.ts'
 import {
   DEFAULT_BLOOM,
@@ -107,6 +109,36 @@ test('a bloom with a threshold draws a setup and a chain of its own, under the i
   passes.length = 0
   effects.encode(encoder, [bloom], input, 64, 32, frame(encoder, 64, 32))
   assert.equal(passes.length, SCENE_PASSES + BLUR_PASSES, 'no threshold: the scene’s levels again')
+})
+
+/** What a chain of one bloom holds on the device once drawn by each of `methods` in turn: the size of
+ *  each of its buffers and textures left, what it retired gone. */
+async function heldAfter(...methods: Bloom['method'][]) {
+  const { gpu, effects, frame } = await loaded()
+  const { encoder } = recorder(gpu)
+  const bloom = effect.bloom({ threshold: 1, convolution: { kernel: testKernel() } })
+  for (const method of methods) {
+    bloom.method = method
+    // Drawn bare while its programs compile, then whole.
+    for (let k = 0; k < 3; k++) {
+      effects.encode(encoder, [bloom], input, 64, 32, frame(encoder, 64, 32))
+      await effects.settled()
+    }
+    assert.ok(effects.blend, `${method}: a glow drawn`)
+  }
+  destroyRetired(gpu.device)
+  const left = <T extends { label?: string }>(made: T[]) =>
+    made.filter((one) => one.label === 'Trillion3D bloom' && !gpu.destroyed.includes(one))
+  return {
+    buffers: left(gpu.buffers).map(({ size }) => size),
+    textures: left(gpu.textures).map(({ width, height }) => [width, height]),
+  }
+}
+
+test('a bloom that changes method holds what its method draws with, nothing of the other', async () => {
+  const [gaussian, convolution] = [await heldAfter('gaussian'), await heldAfter('convolution')]
+  assert.deepEqual(await heldAfter('gaussian', 'convolution'), convolution)
+  assert.deepEqual(await heldAfter('gaussian', 'convolution', 'gaussian'), gaussian)
 })
 
 test('a bloom another pass follows writes the target the next one reads', async () => {

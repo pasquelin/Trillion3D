@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LINE_DEPTH_LAYER, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
-import { flatFaces } from './flatFaces.ts'
+import { flatFaces, largest } from './flatFaces.ts'
 import { boxTriangles, placedWorld, quad, stackedQuads, type Placed } from './coplanar.fixture.ts'
 import { DEEPEST_PLACED_LAYER } from './coplanarLayers.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
@@ -248,4 +248,22 @@ test('renderOrder: a page’s write is heard by the readers of the rows, its row
     mesh.renderOrder = Number.NaN
   }, TypeError)
   assert.equal(mesh.renderOrder, 3)
+})
+
+// A curved mesh is as many planes as triangles: its million groups were sorted whole for the 64
+// kept (#1677). The bounded selection keeps the ones the sort kept, in its order, ties of area
+// included.
+test('the largest groups kept are those a whole sort keeps, in its order', () => {
+  let seed = 7
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const groups = Array.from({ length: 5000 }, (_, t) => ({
+    area: Math.floor(next() * 300) / 4,
+    tris: [t],
+  }))
+  for (let at = groups.length - 1; at > 0; at--) {
+    const k = Math.floor(next() * (at + 1))
+    ;[groups[at], groups[k]] = [groups[k], groups[at]]
+  }
+  const sorted = [...groups].sort((a, b) => b.area - a.area || a.tris[0] - b.tris[0])
+  for (const most of [1, 64, 6000]) assert.deepEqual(largest(groups, most), sorted.slice(0, most))
 })

@@ -4,6 +4,7 @@
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { bucketsOf, lastAtMostIn } from '../../../../math/src/scalar/search.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 
 /** What a reader takes of the roots, by rank: their worlds. */
 export type Placements = readonly { readonly world: MatrixElements; readonly reach?: number }[]
@@ -52,10 +53,16 @@ export function rootOfPacked(index: PlacementIndex, packed: number) {
 export const infoAt = (infoShift: ArrayLike<number>, w: number, page: number) =>
   (page + infoShift[w]) >>> 0
 
-/** The cluster record packed page `page` names (`infoAt`), -1 for a page no placement holds. */
+/** The shift of a placement that has no cluster record now — an HLOD actor in no slot
+ *  (`../dag/pack/packSlots.ts`) —: past every record, whatever the page, as no packing holds more
+ *  pages (`SPARSE_IDS`). A kernel that reads a record of a page it did not cut tests this bit. */
+export const UNSEATED = 0x80000000
+
+/** The cluster record packed page `page` names (`infoAt`), -1 for a page no placement holds, or
+ *  whose placement has none now (`UNSEATED`). */
 export function infoOfPacked(index: PlacementIndex, infoShift: ArrayLike<number>, page: number) {
   const w = rootOfPacked(index, page)
-  return w < 0 ? -1 : infoAt(infoShift, w, page)
+  return w < 0 || infoShift[w] === UNSEATED ? -1 : infoAt(infoShift, w, page)
 }
 
 /** Root `root` was based at `index.baseOfRoot[root]`, `from` ranks in, and `index.packedCount` now
@@ -71,6 +78,18 @@ export function openBuckets(index: PlacementIndex, root: number, from: number) {
     buckets = index.bucketRoot = grown
   }
   buckets.fill(root, first, end)
+}
+
+/** Roots joined `roots` behind rank `from`: their packed bases posted behind the others' in `index` (`postPackedBases`), whose
+ *  bases keep room for the next to join. */
+export function appendPackedBases(roots: readonly Ranked[], from: number, index: PlacementIndex) {
+  const room = resized(new Int32Array(index.baseOfRoot.buffer as ArrayBuffer), roots.length)
+  index.baseOfRoot = room.subarray(0, roots.length)
+  for (let rank = from; rank < roots.length; rank++) {
+    const base = (roots[rank].packedBase = room[rank] = index.packedCount)
+    index.packedCount += roots[rank].pages.length
+    if (index.bucketRoot) openBuckets(index, rank, base)
+  }
 }
 
 /**

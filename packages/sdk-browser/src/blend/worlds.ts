@@ -6,6 +6,10 @@ import { sameMatrixBits } from '../../../math/src/matrix/matrixElements.ts'
 import { resized } from '../../../math/src/sequence/resized.ts'
 import { readHostBox } from '../scene/host/world/bounds.ts'
 import type { BlendGpuItem, WebgpuBlendState } from './state.ts'
+import { spriteTurnBox } from '../geometry/dag/placement/rootReach.ts'
+import { neverCulled } from '../visibility/shader/spriteWgsl.ts'
+import { blendNodeOf } from '../placement/hidden.ts'
+import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 
 /** The local box an item's triangles lie in, six bounds into `out` from `at`: its pages' box
  *  (`pageBox`) when known, else its geometry's; false, `out` untouched, when it knows neither. */
@@ -26,19 +30,62 @@ export function readItemBox(
  * same function sets the first frame's box and the one that follows a move, so a box cannot
  * describe a placement other than the draw.
  *
+ * A sprite's box is grown first, axis by axis, to hold its quad however it turns (`spriteTurnBox`).
  * `worldBox` is allocated once per item and never per frame. An empty or non-finite box drops
  * `bounds`: without a box, the frustum never rejects the item — a transparent does not vanish
  * because its bounds are doubtful.
  */
-export function refreshBlendBounds(item: BlendGpuItem) {
+export function refreshBlendBounds(
+  item: Pick<
+    BlendGpuItem,
+    'worldBox' | 'pageBox' | 'sourceGeometry' | 'matrix' | 'surface' | 'bounds'
+  >,
+) {
   const box = item.worldBox
   if (!box) return
   if (!readItemBox(item, box, 0)) {
     item.bounds = undefined
     return
   }
+  // A sprite's quad turns past its box as far as its world's scale takes it: its box is grown, axis
+  // by axis, to hold it (`spriteTurnBox`). One kept on screen is never culled by it.
+  if (item.surface.sprite && !neverCulled(item.surface)) spriteTurnBox(item.matrix.elements, box)
   boxTransform(box, 0, box, 0, item.matrix.elements)
   item.bounds = !boxIsEmpty(box, 0) && allFinite(box) ? box : undefined
+}
+
+/** Whether more than its waves may move an item past its box at rest: bones, a morph, a soft body, vertices the page rewrites, or
+ *  its material's offset. The frustum rejects no such water by its box; its order is still measured to the box's centre. */
+export function outgrowsBox(item: Pick<BlendGpuItem, 'drawSource' | 'placement' | 'surface'>) {
+  const node = blendNodeOf(item) as
+    { skeleton?: object; morphTargetInfluences?: number[]; softSource?: object } | undefined
+  return (
+    !!item.drawSource?.dynamic ||
+    !!node?.skeleton ||
+    !!node?.morphTargetInfluences?.length ||
+    !!node?.softSource ||
+    item.surface?.graph?.outputs.worldPositionOffset !== undefined
+  )
+}
+
+/** The world box of an item where its waves may carry it (`mesh.waves`), six bounds into `out` from `at`: its box at rest grown by the
+ *  highest they reach up and down and the farthest they push a point aside, whatever their clock; false, `out` untouched, without a box. */
+export function readWavedBox(
+  item: Pick<BlendGpuItem, 'bounds' | 'drawSource' | 'placement'>,
+  out: Float64Array,
+  at: number,
+) {
+  const box = item.bounds
+  if (!box) return false
+  out.set(box, at)
+  const node = blendNodeOf(item) as { waves?: WaterSurface | null } | undefined,
+    waves = node?.waves?.waveModel
+  if (!waves) return true
+  for (let k = 0; k < 6; k++) {
+    const reach = k % 3 === 1 ? waves.crest : waves.aside
+    out[at + k] += k < 3 ? -reach : reach
+  }
+  return true
 }
 
 /**

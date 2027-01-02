@@ -12,7 +12,7 @@ import { Ray } from '../../../packages/sdk-core/src/world/math/volumes.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
-import { proofWorld, settleBy } from '../world/proofWorld.ts'
+import { proofWorld, SETTLE_FRAMES, settleBy } from '../world/proofWorld.ts'
 import { inTurn } from '../../kit/turns.ts'
 
 /** A world's case: its path, its sheets' cut, their orders (earlier, later), their tilt (radians about x, then y), and whether
@@ -64,18 +64,22 @@ async function held(world: ReturnType<typeof createWorld>) {
   return sessionOf(world).capture()
 }
 
-/** `world` drawn a frame at a time until it holds, each frame's image read (the held one last): a flicker lives in the frames
- *  between two held images. */
-async function framesTillHeld(world: ReturnType<typeof createWorld>) {
+/** `world` drawn a frame at a time until it holds, each frame's image read and handed to `each` (the held one last), kept by
+ *  none: a flicker lives in the frames between two held images. As many frames as a held world gets (`SETTLE_FRAMES`): after a
+ *  move the view draws on until its reflections' history forgot it (70 images at the defaults, `reflectionsSettling`) and the
+ *  surface atlas captured it. The count of frames drawn. */
+async function framesTillHeld(
+  world: ReturnType<typeof createWorld>,
+  each: (image: Uint8Array) => void,
+) {
   await world.awaitPages()
   const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
-  const images: Uint8Array[] = []
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < SETTLE_FRAMES; i++) {
     // One frame (no frame held asked for), drawn once the compiles in flight are done.
     const metrics = await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
     if (!metrics) throw new Error('the world drew no frame')
-    images.push(classes(await sessionOf(world).capture()))
-    if (metrics.frameHeld) return images
+    each(classes(await sessionOf(world).capture()))
+    if (metrics.frameHeld) return i + 1
   }
   throw new Error('the world did not hold')
 }
@@ -196,10 +200,9 @@ export async function mover(steps: number) {
     for (let k = 0; k <= steps; k++) {
       const at = -3 + (6 * k) / steps
       sheet.position.set(at, 0.3, -3)
-      const images = await framesTillHeld(world)
       const width = canvas.width
       let [fewest, most] = [Infinity, 0]
-      for (const shown of images) {
+      const frames = await framesTillHeld(world, (shown) => {
         let [x0, y0, x1, y1, mine] = [Infinity, Infinity, -1, -1, 0]
         shown.forEach((v, i) => {
           if (v !== 2) return
@@ -211,8 +214,8 @@ export async function mover(steps: number) {
         for (let y = y0 + 1; y < y1; y++)
           for (let x = x0 + 1; x < x1; x++) if (shown[y * width + x] !== 2) through++
         ;[fewest, most] = [Math.min(fewest, mine), Math.max(most, through)]
-      }
-      out.push({ at, frames: images.length, mover: fewest, through: most })
+      })
+      out.push({ at, frames, mover: fewest, through: most })
     }
     return out
   } finally {

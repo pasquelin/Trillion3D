@@ -3,6 +3,7 @@ import { updateTransparentSpan } from '../../blend/transparent/spans.ts'
 import { createResidencyFollower } from '../../geometry/residency/residencyFollow.ts'
 import { createClusterResidency } from '../../geometry/cluster/clusterResidency.ts'
 import { createInfoWriter } from '../../geometry/cluster/infoWrite.ts'
+import { stampsArrival } from '../render/arrivalDither.ts'
 import { createClusterMeasure } from '../../geometry/dag/info/measure.ts'
 import { placementSource } from '../render/placementTables.ts'
 import type { WebgpuResidencySets } from '../../geometry/residency/sets.ts'
@@ -20,7 +21,26 @@ import {
 } from '../../geometry/rows/page/pageSlots.ts'
 import { markWebgpuLost } from '../io/lost.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
+import type { CutSeats } from '../../geometry/dag/runtime/runtimeSeats.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+
+/** The residency follower of the clusters' table: a page whose words moved is flagged for the
+ *  clusters' pass and its transparent span; one whose primitives changed, for the rays. */
+function clusterFollower(rt: WebgpuPagesCore) {
+  const { gpu } = rt,
+    { clusters } = rt.layout
+  return createResidencyFollower({
+    table: clusters,
+    getCache: () => gpu.cache,
+    onOffsetChange(page, words) {
+      clusters.touchPage(page)
+      // A blended page draws from a span of each of its placements.
+      if (rt.layout.recordOf(page)?.transparent)
+        clusters.instances.placed(page, (packed) => updateTransparentSpan(rt, packed, words))
+      rt.rays?.moved(page)
+    },
+  })
+}
 
 /** The clusters' residency: the residency follower, the writer of cluster records and the pass
  *  that brings them level with the pool (`../../geometry/cluster/clusterResidency.ts`), each page
@@ -32,16 +52,7 @@ export function createClusterSyncFor(
 ) {
   const { run, gpu } = rt,
     { clusters, packedPages } = rt.layout
-  const follower = createResidencyFollower({
-    table: clusters,
-    getCache: () => gpu.cache,
-    onOffsetChange: (page, words) => (
-      clusters.touchPage(page),
-      updateTransparentSpan(rt, page, words)
-    ),
-    // A ray's record is one per primitive, shared by its placements: followed once.
-    onPrimitiveChange: (page) => rt.rays?.moved(page),
-  })
+  const follower = clusterFollower(rt)
   // The placements' records are made from the session, bound now that it exists.
   clusters.placementInfo.bind(placementSource(rt))
   /** Where the records go: the cut's buffers, none before the cut exists. */
@@ -50,12 +61,14 @@ export function createClusterSyncFor(
     buffer: undefined as unknown as GPUBuffer,
     infoShift: undefined as unknown as Uint32Array,
     placement: rt.layout.placement,
+    seats: undefined as CutSeats | undefined,
     /** The clusters never measured are listed for the GPU's measure of their longest edge. */
     measure(records: Uint32Array, count: number) {
       const measure = (rt.vis.clusterMeasure ??= createClusterMeasure(target.device))
       measure.ask()
       measure.queue(records, count)
     },
+    wrote: (first: number, count: number) => run.gpuSelection!.infoWritten?.(first, count),
   }
   // Written where the cut reads them, when its pass flags the page: no cluster waits for a row.
   // Off the visibility state, read at each record: the atlases exist from the textures'
@@ -72,6 +85,7 @@ export function createClusterSyncFor(
       target.device = gpu.device
       target.buffer = cut.info
       target.infoShift = cut.infoShift
+      target.seats = cut.seats
       return target
     },
     write: createInfoWriter(rt.vis),
@@ -84,6 +98,9 @@ export function createClusterSyncFor(
     onResidenceChange: () => run.gate.resourcesChanged(CAUSE.pageResidence),
     refused: residency.refused,
     onRefused: (page) => rt.rays?.moved(page),
+    // A root that arrives after the first image is dithered in (`../../visibility/arrival.ts`).
+    arrives: (rec) => stampsArrival(rt, rec),
+    clock: () => run.graphClocks.realTime,
   })
 }
 
@@ -92,7 +109,7 @@ export function createClusterSyncFor(
  *  rays (`createClusterSyncFor`); the next image reads it. */
 function refusalMoved(rt: WebgpuPagesCore, pages: readonly PageRec[]) {
   const { clusters } = rt.layout
-  for (const page of pages) clusters.instances.each(pageAddress(page), clusters.touchPage)
+  for (const page of pages) clusters.instances.eachPrimitive(pageAddress(page), clusters.touchPage)
   rt.run.gate.resourcesChanged(CAUSE.pageResidence)
 }
 

@@ -1,5 +1,5 @@
 import { basename, dirname, join, posix } from 'node:path'
-import { OWN_URL } from '../../build/bundle-fold.ts'
+import { OWN_URL } from '../../build/bundle-rewrite.ts'
 import { BUILT_RESOURCES } from '../../build/built-resources.ts'
 
 /** One emitted chunk: its path under the bundle's root, and its text. */

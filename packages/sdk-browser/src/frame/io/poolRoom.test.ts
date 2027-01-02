@@ -54,3 +54,33 @@ test('a budget lowered under the buffer a pool grew lays it out again, its slots
   assert.equal(cache.buffer.size, 120, 'back within the room')
   assert.equal(report.geometryPool.allocatedBytes, 120)
 })
+
+test('the growths waiting behind the pool’s funding lay its cache out once, for all their pages', async () => {
+  const { device } = fakeDevice({ limits: LIMITS })
+  const homes = pageHomes(new Map([['a', 40]]))
+  const read = { read: async () => new Uint8Array(40) }
+  const cache = createGpuPageCache(device, read, { pageBytes: 40, slots: 1, homes })
+  const poolFor = (budgetBytes: number) => geometryPoolFor({ budgetBytes, ...SHAPE })
+  const setup = { geometryPool: poolFor(4000), geometryPoolFor: poolFor }
+  let release!: () => void
+  const funding = { pending: new Promise<void>((done) => (release = done)) }
+  const rt = {
+    setup,
+    gpu: { device, cache },
+    vis: {},
+    run: { lost: false, funding, gate: { resourcesChanged() {} } },
+    diag: { engineDiagnostic() {} },
+  }
+  const resize = cache.resize.bind(cache),
+    laid: string[][] = []
+  cache.resize = (slots, grown, roots, most) => (
+    laid.push([...(grown?.widths.keys() ?? [])]),
+    resize(slots, grown, roots, most)
+  )
+  const b = growWebgpuPagePool(rt as never, { pageBytes: 40, widths: new Map([['b', 40]]) })
+  const c = growWebgpuPagePool(rt as never, { pageBytes: 40, widths: new Map([['c', 40]]) })
+  release()
+  assert.deepEqual(await Promise.all([b, c]), [true, true])
+  assert.deepEqual(laid, [['b', 'c']], 'one layout for both joins, never one a join')
+  assert.equal(cache.buffer.size >= 120, true, 'the homes of a, b and c')
+})

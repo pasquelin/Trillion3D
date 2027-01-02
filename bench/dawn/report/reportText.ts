@@ -7,11 +7,13 @@ import { MIB } from '../../../packages/math/src/constants.ts'
 import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { REFRESH_MS } from '../capture/frames.ts'
 import type { BenchReport } from './merge.ts'
+import type { BenchPlay } from '../runs/play.ts'
 import { insightsText, type Insights } from './insights.ts'
 import { segmentDetail } from './segmentText.ts'
 import type { Spread } from './summary.ts'
 import { truthRefusals, truthSection } from '../truth/truthText.ts'
 import { ghostSection } from './ghostText.ts'
+import { voidSection } from './voidPairs.ts'
 import type { GhostBlock } from './ghostRun.ts'
 
 /** A segment's census as its table cell: nodes · clusters · triangles · refused, `—` where none was
@@ -26,6 +28,20 @@ const drawnScene = (census: Record<string, number> | undefined) =>
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
 const range = (s: Spread | null) => (s ? `${ms(s.median)} (${ms(s.min)}–${ms(s.max)})` : '—')
+/** The section of a report's `errors`, its plays': the GPU's and a failed physics'. */
+export const errorLines = (errors: readonly string[]) => [
+  '## Errors',
+  '',
+  ...(errors.length ? [...new Set(errors)].map((error) => `- ${error}`) : ['None.']),
+  '',
+]
+/** The errors of an A/B's `plays`, each named by its side, said once a side. */
+export const sideErrors = (plays: Record<'a' | 'b', readonly Pick<BenchPlay, 'errors'>[]>) =>
+  (['a', 'b'] as const).flatMap((side) =>
+    [...new Set(plays[side].flatMap(({ errors }) => errors))].map(
+      (error) => `${side.toUpperCase()}: ${error}`,
+    ),
+  )
 /** Bytes as mebibytes, `digits` decimals. */
 export const mib = (bytes: number, digits = 0) => (bytes / MIB).toFixed(digits)
 export const percent = (share: number | null) =>
@@ -41,9 +57,11 @@ type Segment = BenchReport['segments'][number]
 export const sameImages = (segment: Segment) =>
   segment.sameImages.length === 0
     ? '—'
-    : segment.sameImages.every((d) => d && d.differentPixels === 0)
+    : segment.sameImages.every((d) => d && !('void' in d) && d.differentPixels === 0)
       ? 'identical'
-      : segment.sameImages.map((d) => (d ? `${d.differentPixels} px` : '?')).join(', ')
+      : segment.sameImages
+          .map((d) => (d ? ('void' in d ? 'void' : `${d.differentPixels} px`) : '?'))
+          .join(', ')
 
 /** A play's frames held empty (`heldEmpty`) in all, `0` with none, else with each answer's. */
 export function heldText(byAnswer: Readonly<Record<string, number>>) {
@@ -175,6 +193,7 @@ export function reportText(
     'Held empty: the frames, per play, that drew nothing while the device still owed an answer (`FrameMetrics.heldOn`), each paced at the display’s period as a browser calls frames; a segment with any is marked HELD EMPTY and its times are struck through: not to be read. Programs asked: the pipelines the engine asked the device during the segment, per play (their labels in the segment’s detail).',
     '',
     ...slowText(report),
+    ...voidSection(report.segments),
     ...truthRefusals(report.segments),
     ...truthSection(report.segments),
     ...ghostSection(report.ghost),
@@ -223,10 +242,7 @@ export function reportText(
         : s.images.filter(Boolean).map((path) => `- ${s.name}: ${path}`),
     ),
     '',
-    '## Errors',
-    '',
-    report.errors.length ? report.errors.map((error) => `- ${error}`).join('\n') : 'None.',
-    '',
+    ...errorLines(report.errors),
   ]
   return lines.join('\n')
 }

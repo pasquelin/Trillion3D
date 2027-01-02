@@ -1,6 +1,8 @@
 import { wantsContractLighting } from '../../frame/prepare/lit.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { imagesSinceChange, noiseFrame } from '../../frame/render/noiseFrame.ts'
+import { readViewProbeSetting } from '../../../../sdk-core/src/bounce/viewProbeOptions.ts'
+import { maxRayIntensity } from '../bounce/screen/viewProbeLayout.ts'
 import { imagesToForget } from '../bounce/screen/historyReady.ts'
 import { skyCode } from '../../modules/sky/engine.ts'
 import { skyDrawn } from '../../frame/render/skyRoots.ts'
@@ -11,9 +13,12 @@ import type { ScreenReflection } from './gpu.ts'
 import { reflectionLightView } from '../rays/view/group.ts'
 import { wants } from './wanted.ts'
 import { reflectionsCode } from '../../modules/reflections/engine.ts'
+import { cloudShadowOf } from '../../frame/render/encodeCloudShadow.ts'
+import { shiningSunSlot } from '../../frame/backend/state/lights.ts'
 import { mirrorRaysOf } from '../surfaceAtlas/lighting/surfaceLighting.ts'
 import { stageReflectionImage } from './image.ts'
 import { holdLitImage } from './litImage.ts'
+import { taaRuns } from '../../frame/backend/state/renderScale.ts'
 import { cameraSeen, previousCameraOf } from '../../frame/backend/state/previousCamera.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import { litFieldReach } from '../surfaceAtlas/frame.ts'
@@ -98,6 +103,55 @@ const firstPerson = new Float64Array(4)
 /** The global field's band over a surface, the scratch every image fills (`fieldBandOf`). */
 const fieldBand: [number, number] = [0, 0]
 
+/** The intensity the probes hold a ray to, told to a view that reflects its environment without a ray alone (`ReflectionFrame.maxRay`). */
+const maxRayOf = (rt: WebgpuPagesRuntime) =>
+  rt.views.active.overrides.environment
+    ? maxRayIntensity(readViewProbeSetting(rt, 'viewProbeMaxRayIntensity'))
+    : 0
+
+/** Whether the image has a forward sun the hits of the mirror rays cast a ray to: one that casts shadows, no light pattern on it (`reflectionFacesSun`, `reflectionCastsToSun`,
+ *  `../../modules/reflections/hitSunWgsl.ts`).
+ *  @internal */
+export function mirrorSunCasts(lights: Pick<WebgpuPagesRuntime['lights'], 'store' | 'lampsOn'>) {
+  const slot = shiningSunSlot(lights)
+  return slot >= 0 && lights.store.castsShadowOf(slot) && lights.store.lightPatternOf(slot) === 0
+}
+
+/** What the hits of rays through the scene's triangles read the imprints by, from the scene trace the lighting made for the image: the depth bias, and the least size an
+ *  object holds one at — none where clouds shade the sun: the stage that seeks it reads no cloud, and would light what they darken. */
+function writeImprintReads(rt: WebgpuPagesRuntime, { frame, traced }: ScreenReflection) {
+  const rays = mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)
+  frame.imprintDepthBias = rays?.depthBias
+  frame.imprintLeast = cloudShadowOf(rt) ? undefined : rays?.imprintLeast
+  traced.inputs.sunCast = frame.imprintLeast !== undefined && mirrorSunCasts(rt.lights)
+}
+
+/** The movers' list of an image that traces and accumulates (`moverListRun`: a pose moved, the list is made before the meshes' fields stage and the accumulation read it),
+ *  which the view tells them of; none elsewhere, and nothing of it is read. Where a pose moved all the same — no history is kept, the list's kernels compile —, the view
+ *  says so: what an earlier image met may stand elsewhere (`reflectionMoversMissed`).
+ *  @internal */
+export function listImageMovers(
+  rt: WebgpuPagesRuntime,
+  {
+    device,
+    frame,
+    traced: { inputs },
+  }: Pick<ScreenReflection, 'device'> & {
+    frame: Pick<ScreenReflection['frame'], 'moversListed' | 'moversUnlisted'>
+    traced: { inputs: Pick<ScreenReflection['traced']['inputs'], 'moverRun'> }
+  },
+  traced: boolean,
+  temporal: boolean,
+) {
+  inputs.moverRun = traced && temporal ? moverListRun(rt, device) : undefined
+  frame.moversListed = !!inputs.moverRun
+  // What deforms in place moves no pose of the cut's: the trace alone tells it (`SceneTrace.movingPoses`).
+  const deforms = () =>
+    mirrorRaysOf(rt.surfaceAtlas?.lighting, rt.run.frame)?.sceneTrace.movingPoses() !== undefined
+  frame.moversUnlisted =
+    traced && !frame.moversListed && (!!rt.run.gpuSelection?.posesMoving || deforms())
+}
+
 /** Stages the image's reflection view (`stageReflectionImage`), which the trace and the forward
  *  programs read: `traced`, whether the trace runs this image; unchanged, nothing is sent. */
 function writeFrame(
@@ -113,6 +167,7 @@ function writeFrame(
   frame.frameIndex = noiseFrame(rt)
   frame.eye = run.gate.cam.eye
   frame.preExposure = preExposureOf(rt).now
+  frame.maxRay = maxRayOf(rt)
   frame.exposure = preExposureOf(rt).exposure
   frame.firstPerson = firstPersonBoundsOf(rt, firstPerson)
   // The view was cut, or the image the lit image was drawn at is not the one before: nothing of it describes this image, the history starts again.
@@ -136,21 +191,17 @@ function writeFrame(
   // layers' motion the last image drew tells each pixel's (`layersOwnMotion`).
   frame.layerMovers = !velocity?.measured || velocity.layerMovers
   frame.layersOwn = layersOwnMotion(rt)
-  // The movers' list of the image where it traces and accumulates (`moverListRun`: a pose moved, the list is made before the meshes' fields
-  // stage and the accumulation read it), which the view tells them of; none elsewhere, and nothing of it is read.
-  reflection.traced.inputs.moverRun =
-    traced && settings.temporal ? moverListRun(rt, reflection.device) : undefined
-  frame.moversListed = !!reflection.traced.inputs.moverRun
+  listImageMovers(rt, reflection, traced, settings.temporal)
   // The transparents' front surface, answered where this very image's pass wrote it (`encodeFrontPass`).
   frame.front = traced && reflection.front.reflected === frontStamp(run.frame)
-  // The depth bias the hits of rays through the scene's triangles read the imprints with, from the scene trace the lighting made for the image.
-  frame.imprintDepthBias = mirrorRaysOf(rt.surfaceAtlas?.lighting, run.frame)?.depthBias
+  writeImprintReads(rt, reflection)
   frame.fieldReach = rt.surfaceAtlas ? litFieldReach(rt, rt.surfaceAtlas) / CM : 0
   frame.background = backgroundOf(rt)
   // The field's band over a surface, which the meshes' fields stage traces a ray through for a hit: where the scene stage marches the field — every
   // ray the stage is given, but those the triangles answer whole, which the meshes' fields stage never sees.
   frame.fieldBand = fieldBandOf(rt.distanceFields?.settings, settings.marchesField, fieldBand)
   frame.settings = settings
+  frame.imageAveraged = taaRuns(rt)
   frame.hitUnlit = false
   // Whether the triangles answer this image's sharp rays whole, and it casts its outlines' own rays: told by the trace once known (`traceReflections`).
   frame.sceneTriangles = false

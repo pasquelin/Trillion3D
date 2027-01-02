@@ -3,14 +3,17 @@
 // it already carried, and its light groups stored from `PLACEMENT_CHANNELS_SHIFT` (zero for the default).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { placementWords } from './placementInfo.fixture.ts'
-import { createPlacementInfo } from './placementInfo.ts'
+import { copySource, placementWords } from './placementInfo.fixture.ts'
+import { createPlacementInfo, type PlacementInfoSource } from './placementInfo.ts'
+import { renumberingOf } from '../../placement/ranks/rankMap.ts'
 import {
   PLACEMENT_CHANNELS_SHIFT,
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HLOD_SHIFT,
+  PLACEMENT_WORLD_SWITCHED,
   PLACEMENT_HOLDOUT,
+  PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
   PLACEMENT_LAYER_MASK,
@@ -98,6 +101,7 @@ test('a placement more in the room the records hold is sent at the next flush', 
     deformWord: () => 0,
     offsets: () => undefined,
     hlod: () => 0,
+    switched: () => false,
     infoShift: (rank) => rank,
     pageBase: (rank) => rank,
     outputs: () => undefined,
@@ -152,4 +156,100 @@ test('a placement carries its coplanar layer in bits of its switches, between th
     [0, 0, 0],
     'the HLOD index untouched',
   )
+})
+
+test('a placement a world’s switch draws carries its bit, under the HLOD index, the other switches as they were', () => {
+  const words = placementWords([undefined, undefined], 'switches', [], [], 0, [], [false, true])
+  const base = PLACEMENT_EVALUATE | PLACEMENT_VELOCITY
+  assert.deepEqual(words, [base, base | PLACEMENT_WORLD_SWITCHED])
+  assert.ok(PLACEMENT_WORLD_SWITCHED < 2 ** PLACEMENT_HLOD_SHIFT, 'under the HLOD index')
+  assert.ok(
+    PLACEMENT_WORLD_SWITCHED > PLACEMENT_LAYER_MASK << PLACEMENT_LAYER_SHIFT,
+    'above the coplanar layer',
+  )
+})
+
+test('a placement that joins thousands writes its record and its results alone, and a table made again after a compaction all of them', () => {
+  const COUNT = 5000
+  const made: number[] = [],
+    writes: number[][] = []
+  const deformed = [{ table: 1 }] as unknown as ReturnType<PlacementInfoSource['outputs']>
+  const info = createPlacementInfo()
+  info.bind(
+    copySource((rank) => (made.push(rank), undefined), {
+      outputs: (rank) => (rank === 3 || rank === COUNT ? deformed : undefined),
+      pageCount: () => 1,
+    }),
+  )
+  const device = {
+    queue: {
+      writeBuffer: (_: unknown, at: number, data: ArrayBufferView) =>
+        writes.push([at, data.byteLength]),
+    },
+  } as unknown as GPUDevice
+  const buffer = { size: 1 << 24 } as GPUBuffer
+  const flush = () => {
+    made.length = writes.length = 0
+    info.flush(device, buffer, buffer, false)
+  }
+  info.ensure(COUNT + 8)
+  info.markAll(COUNT)
+  flush()
+  assert.equal(info.outputWords, 2)
+  info.joined(COUNT + 1)
+  flush()
+  assert.deepEqual(made, [COUNT])
+  assert.deepEqual(writes, [
+    [COUNT * PLACEMENT_INFO_BYTES, PLACEMENT_INFO_BYTES],
+    [0, 16],
+  ])
+  // Past the room of its table, it is sent with the others, none of them made again.
+  info.joined(COUNT + 9)
+  flush()
+  assert.deepEqual(
+    made,
+    [1, 2, 3, 4, 5, 6, 7, 8].map((k) => COUNT + k),
+  )
+  assert.deepEqual(writes[0], [0, (COUNT + 9) * PLACEMENT_INFO_BYTES])
+  info.renumber(renumberingOf(COUNT + 9, (rank) => rank !== 7))
+  info.joined(COUNT + 9)
+  flush()
+  assert.equal(made.length, COUNT + 9)
+})
+
+test('a placement that starts to deform once laid out takes a place for its results, and takes it back after it stopped', () => {
+  const track = [{ table: 7 }] as unknown as ReturnType<PlacementInfoSource['outputs']>
+  let deforms = false
+  const info = createPlacementInfo()
+  info.bind(
+    copySource(() => undefined, {
+      outputs: (rank) => (rank === 1 && deforms ? track : undefined),
+      pageCount: () => 1,
+    }),
+  )
+  const buffer = { size: 1 << 20 } as GPUBuffer
+  const records: Uint32Array[] = []
+  const device = {
+    queue: {
+      writeBuffer: (_: unknown, at: number, data: Uint32Array) =>
+        data.length % PLACEMENT_INFO_WORDS === 0 && records.push(data.slice()),
+    },
+  } as unknown as GPUDevice
+  const base = () => {
+    records.length = 0
+    info.mark(1)
+    info.flush(device, buffer, buffer, false)
+    return records[0].at(PLACEMENT_INFO.at.outputs)
+  }
+  info.layOut(3)
+  const none = base()
+  deforms = true
+  const taken = base()
+  assert.notEqual(taken, none)
+  const words = info.outputWords
+  deforms = false
+  assert.equal(base(), none)
+  deforms = true
+  assert.equal(base(), taken)
+  assert.equal(info.outputWords, words, 'no place more')
 })

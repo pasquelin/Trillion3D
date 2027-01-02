@@ -1,6 +1,10 @@
 import { decomposeMatrix4 } from '../../../math/src/matrix/matrix4Trs.ts'
 import { copyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
-import { length3, transformDirectionRow } from '../../../math/src/vector/vector.ts'
+import {
+  length3,
+  transformDirectionRow,
+  writeNormalizedVector3,
+} from '../../../math/src/vector/vector.ts'
 import {
   autoOrthoPlanes,
   correctOrthoPlanes,
@@ -229,4 +233,20 @@ export function enginePose(cam: EngineCamera) {
     position: [cam.eye[0], cam.eye[1], cam.eye[2]],
     quaternion: [poseRotation[0], poseRotation[1], poseRotation[2], poseRotation[3]],
   }
+}
+/** The view a camera is, written into `view` — the partitions' streaming source (`../scene/drive/partitionFrame.ts`), the page workers' load order (`../geometry/work/host.ts`): where its eye stands in the world — the
+ *  source's location the grids' ranges are read from — and where it looks, unit, its `-z`: the
+ *  source's axis the cells are sorted by, weighed by their distance and their angle to it; and its
+ *  up, unit, its `y`: where a view looking straight down heads. */
+export function cameraView(
+  camera: ViewCamera,
+  view = { eye: new Float64Array(3), axis: new Float64Array(3), up: new Float64Array(3) },
+) {
+  const elements = resolveCameraWorld(camera).matrixWorld.elements
+  view.eye[0] = elements[12]
+  view.eye[1] = elements[13]
+  view.eye[2] = elements[14]
+  writeNormalizedVector3(view.axis, 0, -elements[8], -elements[9], -elements[10])
+  writeNormalizedVector3(view.up, 0, elements[4], elements[5], elements[6])
+  return view
 }

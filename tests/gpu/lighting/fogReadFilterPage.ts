@@ -14,6 +14,7 @@ import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { held } from '../frame/referenceWorld.ts'
+import { PROOF_QUALITY } from '../../kit/device/proofQuality.ts'
 
 /** The canvas: 24 × 16 cells of the `low` level. */
 const SIZE = { width: 384, height: 256 }
@@ -114,6 +115,7 @@ async function scene(angle: number, distance: number) {
   const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
   document.body.append(canvas)
   const world = createWorld(canvas, {
+    quality: PROOF_QUALITY,
     interactive: false,
     pixelRatio: 1,
     temporalAntialiasing: false,
@@ -125,6 +127,9 @@ async function scene(angle: number, distance: number) {
     world.exposure = exposure
     world.volumetricFog = { volumetricFogQuality: 'low' }
     build(world, angle, distance)
+    // The session opens on the scene once it holds something to draw: its first image waited for
+    // before `held` reads the session that draws it.
+    await world.awaitPages()
     const out: Record<string, unknown> = { angle, distance }
     for (const filter of ['default', 'trilinear'] as const) {
       if (filter !== 'default') world.volumetricFog = { volumetricFogReadFilter: filter }

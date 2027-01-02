@@ -27,6 +27,7 @@
  * a device.
  */
 import type { GpuSelection } from '../../gpu/core/selection.ts'
+import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { BlendCopy } from '../../geometry/cluster/blendCopyContract.ts'
 import type { RankMap } from '../ranks/rankMap.ts'
@@ -42,8 +43,10 @@ import {
 } from '../webgpuPlacements.ts'
 import { growRowItems, growRowRoots, rekeyRebound, type Rebound } from './growth.ts'
 import { pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
+import { lacksWorldRows } from '../../frame/prepare/worldRoot.ts'
 import { rebindDeformedWorlds } from '../../modules/deformation/engine.ts'
 import { type PlacementRows } from '../rows/rows.ts'
+import { wornRoots } from '../../geometry/hlod/worldRecords.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The rows the session follows and grows in place (`EngineSceneUpdates`). */
@@ -73,6 +76,8 @@ export type GrowthInFlight = {
   copies: BlendCopy[]
   appended: number
   asked: boolean
+  /** The sources let go while roots of theirs waited here (`leavingRoots.ts`). */
+  leaving?: Set<DrawSource>
   /** The running cut could not take a group above an instance's root — no node in its table, or
    *  leaves with no ball (`takesParents`): the cut asked is made over the roots it holds, at a
    *  grown capacity, though no root joins (`askNodeRoom`). */
@@ -91,6 +96,9 @@ export type GrowthInFlight = {
    *  (`makeCut`): none is asked again to let them go until `LEFT_ROOTS_MIN` more are
    *  (`compactionDue`); a cut the device makes since lifts the wait. */
   refusedLeft?: number
+  /** The pages of the smallest room the device refused a cut made beside (`makeCut`), and the bytes
+   *  it held then: no room as large is asked again while it holds about as many. */
+  refusedRoom?: { pages: number; bytes: number }
 }
 /** Whether the session grows the rows in place, asked before any is (`growth.ts`): while it takes
  *  content (`shut`), its first cut on its way included. */
@@ -115,13 +123,27 @@ function growWebgpuPlacements(rt: WebgpuPagesRuntime, from: PlacementRows, to: P
   growRowItems(setup.blendCopies, from, to, rebound)
   growRowItems(blendState.blendGpu, from, to, rebound)
   rebindComposedWorlds(rt)
-  const copies = pagedBlendCopiesOf(growth.roots.slice(rooted), setup.pagedBlendCopies)
+  const grown = growth.roots.slice(rooted),
+    // And one per surface the late actors of a new placement of the world's model may wear.
+    worn = wornRoots(grown, rt.context.worldRoots?.surfaces ?? [])
+  const copies = pagedBlendCopiesOf([...grown, ...worn], setup.pagedBlendCopies)
   // The paged copies held by the view of their root's row stand on the row's new view.
   rekeyRebound(setup.pagedBlendCopies, rebound)
   rebindDeformedWorlds(rt, rebound)
   appendAll(setup.blendCopies, copies)
   appendAll(growth.copies, copies)
-  if (growth.roots.length || copies.length) growth.asked = true
+  askCut(rt, growth)
+}
+
+/** Another cut is asked where `growth` holds roots or copies waiting to join it, or where the running
+ *  one lacks a row of the world (`lacksWorldRows`). */
+function askCut(rt: WebgpuPagesRuntime, growth: ReturnType<typeof growing>) {
+  if (
+    growth.roots.length ||
+    growth.copies.length ||
+    lacksWorldRows(rt.context, rt.run.gpuSelection)
+  )
+    growth.asked = true
 }
 
 /** Roots of a source added to the session in place wait beside those a growth brought, to be
@@ -135,7 +157,7 @@ export function joinGrownRoots(
   const growth = growing(rt)
   appendAll(growth.roots, roots)
   appendAll(growth.copies, copies)
-  if (growth.roots.length || growth.copies.length) growth.asked = true
+  askCut(rt, growth)
 }
 
 /** The blended copies waiting to join the pass, taken. */

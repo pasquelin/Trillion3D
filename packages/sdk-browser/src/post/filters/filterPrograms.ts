@@ -77,7 +77,7 @@ function filterTables(device: GPUDevice, layouts: ReturnType<typeof filterLayout
  * an unused slot reads.
  * Both the bloom (`../../modules/effects/webgpuBloom.ts`) and the local exposure (`../finish/local.ts`)
  * filter through them, asking, preparing and waiting for their pipelines by `FilterPairs`; the local
- * exposure and the particles' pictures swap theirs in (`ahead`, `swapped`).
+ * exposure, the particles' pictures and the bloom's dirt mask swap theirs in (`ahead`, `swapped`).
  */
 export const filterPrograms = oncePerDevice((device: GPUDevice) => {
   const layouts = filterLayouts(device)

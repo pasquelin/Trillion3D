@@ -78,11 +78,13 @@ const trackRecord = (banks: AnimationBanks, item: number): Deformed => ({
 })
 
 /** What the tracks hold: each one's banks, item, record's rank in the frame and the second it was
- *  posed at by the last image (`posed`, none before its first); the banks joined, where each one's
+ *  posed at by the last image (`posed`, none before its first), and its mark, one count for all the tracks (`marks`): two tracks
+ *  never share one, so that a root that plays another is told by it; the banks joined, where each one's
  *  floats start among all of them, and each item's track; the table the bank pass reads; whether
  *  the last image blended the keys. */
 type TrackTable = {
-  tracks: { banks: AnimationBanks; item: number; entry: number; posed: number }[]
+  tracks: { banks: AnimationBanks; item: number; entry: number; posed: number; poseMark: number }[]
+  marks: number
   joined: AnimationBanks[]
   starts: number[]
   firsts: Map<AnimationBanks, number[]>
@@ -92,6 +94,8 @@ type TrackTable = {
   table: Uint32Array<ArrayBuffer>
   tableFloats: Float32Array<ArrayBuffer>
   blendPosed: boolean
+  /** How many times what the played roots draw moved (`BankedRoot.moved`). */
+  poses: number
 }
 
 /** The rank of `track` among the tracks, -1 for one of banks no record holds. */
@@ -120,7 +124,7 @@ function joinBanks(t: TrackTable, frame: DeformationFrame, banks: AnimationBanks
     table[row + BANK_TRACK.keys] = t.floats + keysAt
     tableFloats[row + BANK_TRACK.rate] = rate
     ranks[item] = tracks.length
-    tracks.push({ banks, item, entry: first + item, posed: Number.NaN })
+    tracks.push({ banks, item, entry: first + item, posed: Number.NaN, poseMark: 0 })
   }
   t.joined.push(banks)
   t.starts.push(t.floats)
@@ -182,13 +186,15 @@ function posedOtherwise(t: TrackTable, rank: number) {
   return t.interpolate !== t.blendPosed || banks.clock.time[item] !== posed
 }
 
-/** This image's blend and each track's second kept as those it was posed at, once every root has
- *  played (`posedOtherwise` reads the last image's). */
+/** This image's blend and each track's second kept as those it was posed at, its mark another where
+ *  they are, once every root has played (`posedOtherwise` reads the last image's). */
 function keepPoses(t: TrackTable) {
   const { tracks } = t
-  t.blendPosed = t.interpolate
-  for (let i = 0; i < tracks.length; i++)
+  for (let i = 0; i < tracks.length; i++) {
+    if (posedOtherwise(t, i)) tracks[i].poseMark = ++t.marks
     tracks[i].posed = tracks[i].banks.clock.time[tracks[i].item]
+  }
+  t.blendPosed = t.interpolate
 }
 
 /** A view a banked root's state is decided for (`play`): its eye, the square of its projection's
@@ -269,17 +275,25 @@ function playRoot(
   root.deformationOutputs = outputs
 }
 
+/** Every bank's floats end to end, each from where its tracks' rows say. */
+function pooledFloats({ floats, joined, starts }: TrackTable) {
+  const all = new Float32Array(floats)
+  joined.forEach((banks, k) => all.set(banks.pool, starts[k]))
+  return all
+}
+
 /** The tracks of a session whose records are `frame`'s (the header). */
 export function createBankTracks(frame: DeformationFrame) {
   const t: TrackTable = {
     ...{ tracks: [], joined: [], starts: [], firsts: new Map() },
-    ...{ floats: 0, revision: 0, interpolate: true },
+    ...{ floats: 0, revision: 0, marks: 0, interpolate: true },
     ...{ table: new Uint32Array(0), tableFloats: new Float32Array(0) },
     blendPosed: true,
+    poses: 0,
   }
   const shared: SharedOutputs = new WeakMap()
   const banked = createBankedRoots(frame, t),
-    { add, rest, plays, named } = banked
+    { add, rest, plays, named, trackOf } = banked
   return {
     /** The result blocks the roots playing each track share (`assignDeformationOutputs`). */
     shared,
@@ -295,6 +309,10 @@ export function createBankTracks(frame: DeformationFrame) {
     get revision() {
       return t.revision
     },
+    /** Moves each time what a banked root draws does (`playRoots`): it stands while every track read stands. */
+    get poses() {
+      return t.poses
+    },
     /** The table the bank pass reads, `BANK_TRACK.words` words a track. */
     get table() {
       return t.table
@@ -308,14 +326,9 @@ export function createBankTracks(frame: DeformationFrame) {
      *  (`renumberTracks`): the result blocks let go. */
     renumber: (ranks: Renumbering, entries: Renumbering) =>
       renumberTracks(t, frame, banked, shared, { ranks, entries }),
-    ...{ add, rest, plays, named },
-    /** Every banks' floats end to end, each from where its tracks' rows say: what the bank pass
-     *  reads, made again when one joins (`revision`). */
-    pool() {
-      const all = new Float32Array(t.floats)
-      t.joined.forEach((banks, k) => all.set(banks.pool, t.starts[k]))
-      return all
-    },
+    ...{ add, rest, plays, named, trackOf },
+    /** The floats the bank pass reads, made again when a bank joins (`revision`). */
+    pool: () => pooledFloats(t),
     write: (timeScale: number, blend: boolean) => writeTrackTable(t, timeScale, blend),
     /** What each banked root a frame plays (`playing`: none a class move parked) reads this frame,
      *  decided for the views `voters` under the run-time setting `minScreenSize` (`playRoots`). */
@@ -347,6 +360,9 @@ function playRoots(
   voters: readonly BankVoter[],
   minScreenSize: number,
 ) {
-  for (let k = 0; k < roots.length; k++) playRoot(roots[k], t, frame, shared, voters, minScreenSize)
+  for (let k = 0; k < roots.length; k++) {
+    playRoot(roots[k], t, frame, shared, voters, minScreenSize)
+    if (roots[k].moved) t.poses++
+  }
   keepPoses(t)
 }

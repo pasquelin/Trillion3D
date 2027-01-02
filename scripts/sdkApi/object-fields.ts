@@ -1,7 +1,7 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
 // mesh, a physics body, the physics world, a page's streaming source, a sound and its settings, an
 // audio volume, the listener, a sound class's mix, the world's clock, a character's body, head and
-// arm camera, each effect pass —, read from their declarations: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
+// arm camera, a planar reflection, a cube capture, each effect pass —, read from their declarations: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
 // number, word, fixed list of numbers or set of switches (`lightGroups`), each as `DrawnField`
 // holds it. The objects' defaults (`../build/shared-rules/objectDefaults.ts`) publish a default and
 // a schema for each, held by `object-defaults.test.ts`; the fields a material, a light, a mesh and
@@ -46,6 +46,8 @@ export const OBJECT_DECLARATIONS = {
   HeadSettings: 'packages/sdk-browser/src/camera/controls/look.ts',
   CharacterArmSettings: 'packages/sdk-browser/src/camera/controls/characterArm.ts',
   ArmCameraSettings: 'packages/sdk-core/src/collision/armCameraSettings.ts',
+  PlanarReflectionSettings: 'packages/sdk-core/src/world/object/placedObjects.ts',
+  CubeCaptureSettings: 'packages/sdk-core/src/world/object/placedObjects.ts',
   Bloom: 'packages/sdk-core/src/world/effect/bloom.ts',
   DepthOfField: 'packages/sdk-core/src/world/effect/depthOfField.ts',
   MotionBlur: 'packages/sdk-core/src/world/effect/motionBlur.ts',
@@ -190,9 +192,12 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
   if (!kind) return null
   const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'defaultValue')
   const unit = unitOf(checker, symbol)
-  // A field its declaration lets hold nothing — `| null` or `| undefined` — may be unset.
+  // A field its declaration lets hold nothing — `| null` or `| undefined` — may be unset; an
+  // accessor by what its setter takes (`Object3D.loadPriority`, read a number, unset by `null`).
   const unset = ts.TypeFlags.Null | ts.TypeFlags.Undefined
-  const nullable = type.isUnion() && type.types.some((t) => t.flags & unset)
+  const setter = symbol.declarations?.find(ts.isSetAccessorDeclaration)?.parameters[0]
+  const written = setter ? checker.getTypeAtLocation(setter) : type
+  const nullable = written.isUnion() && written.types.some((t) => t.flags & unset)
   // A getter alone gives a value only read, but a colour it holds, set in place (`color.set`), is
   // written as a readonly colour field is (`light.sunDiskTint`, `light.color`).
   const getter = symbol.flags & ts.SymbolFlags.GetAccessor && kind.kind !== 'color'

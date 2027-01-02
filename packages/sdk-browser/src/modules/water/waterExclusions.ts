@@ -13,7 +13,7 @@ import {
   waterTableLayout,
   type WaterSessionTable,
 } from './waterExclusionTable.ts'
-import { waterShadeGroup, type WaterTargets } from './waterTargets.ts'
+import { waterShadeGroup, type WaterSceneGroups, type WaterTargets } from './waterTargets.ts'
 
 /** What an image holds of the exclusion volumes: the volumes of the worlds its water bodies belong to, and the ranks of the water items
  *  each node carries (`blendState.waterRanks`). */
@@ -146,21 +146,22 @@ const tableGroup = (device: GPUDevice, view: GPUTextureView) =>
 
 /**
  * The groups of the water for the variant with exclusion volumes: the session's table alone (`waterSessionTable`), which the depth pass
- * binds, and the shading's, made on `targets` and the table's view (again when either moves; the composite reads no table). The record
- * is the targets' own (`WaterTargets.exclusionShade`), written in place: made again only with the table's view.
+ * binds, and the shading's, made on `targets`, the image's `scene` and the table's view (again when one moves; the composite reads no table). The record
+ * is the scene's groups' own (`WaterSceneGroups.exclusionShade`), written in place: made again only with the table's view.
  */
 export function waterExclusionsOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   targets: WaterTargets,
+  scene: WaterSceneGroups,
 ) {
   const { view, group } = waterSessionTable(rt, device)
-  let held = targets.exclusionShade
+  let held = scene.exclusionShade
   if (held?.view !== view)
-    targets.exclusionShade = held = {
+    scene.exclusionShade = held = {
       view,
       table: group,
-      shade: waterShadeGroup(device, targets, view),
+      shade: waterShadeGroup(device, targets, scene, view),
     }
   held.table = group
   return held

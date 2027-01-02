@@ -15,10 +15,12 @@ import type { RecordTexture } from './recordTexture.ts'
 import type { Kept } from '../../geometry/dag/previousPoses.ts'
 import type { CutPyramid } from '../../geometry/dag/occlusion.ts'
 import type { DagRoot } from '../../geometry/dag/types.ts'
+import type { FinerPages } from '../../geometry/dag/finerPages.ts'
 import type { DrawDistance, RootParent } from '../../geometry/selection/types.ts'
 import type { CellLink, WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import type { PlacementBoxes } from '../../geometry/dag/placement/placementBoxes.ts'
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
+import type { CutSeats } from '../../geometry/dag/runtime/runtimeSeats.ts'
 import type { CutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import type { SelectionUniforms } from './selectionUniforms.ts'
 import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -27,13 +29,16 @@ import type { Renumbering } from '../../placement/ranks/rankMap.ts'
 export type { SelectionUniforms }
 
 /** Each packed page's residency flag as the host's cluster residency sets it, what the cut reads: at
- *  the pages a change names, every page at a rebuild (`../../geometry/cluster/pageState.ts`); and,
+ *  the pages a change names — once for the placements of a primitive (`placed`) —, every page at a rebuild (`../../geometry/cluster/pageState.ts`); and,
  *  beside it, whether the page was given up for good (`refused`): its bytes never come, so a root
  *  among them holds its sibling roots back no longer (`../../geometry/cut/readiness.ts`). */
 export type PageResidency = {
   readonly length: number
   flag(page: number): number
   refused?(page: number): number
+  /** Hands `visit` the page in each placement of its primitive, which one flag serves; none, a page
+   *  is its own. */
+  placed?(page: number, visit: (page: number) => void): void
 }
 /** The cut's requests, `count` of them, one per leaf it keeps and sees, in the order its threads
  *  asked them: the leaf's first packed page, how many pages it names from there — one group's,
@@ -114,19 +119,32 @@ export type GpuSelection = JoinedObject & {
   /** The records `visible` holds room for, followed as the cut's demand moves it
    *  (`../../geometry/dag/visible/visibleGrowth.ts`). */
   readonly visibleCap: number
+  /** Whether no readback of a cut over the roots in place was adopted yet: nothing says what they
+   *  ask of `visible`. */
+  readonly unread: boolean
+  /** The records `visible` is asked for or being made for beside the cut
+   *  (`../../geometry/dag/queueGrowth.ts`), 0 for none: past `visibleCap`, the cuts meanwhile draw
+   *  what fits. */
+  readonly visibleAsked: number
   /** The cluster records the cut reads (`../../geometry/dag/info/clusterInfoLayout.ts`), one for each
    *  page of each distinct page array its packing holds, and the longest edge of each cluster, one
    *  float a record, zero until measured (`../../geometry/dag/info/measureWgsl.ts`): the host writes
    *  the first as pages land (`../../geometry/cluster/clusterResidency.ts`), the GPU the second. */
   readonly info: GPUBuffer
   readonly edges: GPUBuffer
+  /** Told the cluster records the host wrote, `count` from `first` on: those the cut makes wider
+   *  meanwhile take them too (`../../geometry/dag/slotGrowth.ts`). */
+  infoWritten?(first: number, count: number): void
   /** What a packed page's index adds to reach its cluster record, by placement (`PackedDag.infoShift`). */
   readonly infoShift: Uint32Array
+  /** The world's HLOD actors in the slots its packing keeps for them, which the loaded cells' take
+   *  (`../../geometry/dag/runtime/runtimeSeats.ts`); none where it holds every actor, or no world. */
+  readonly seats?: CutSeats
   /** The pages its roots hold, the ones appended included (`appendRoots`). */
   readonly pageCount: number
   /** The placements its tables are laid out for: `updateWorlds` takes sixteen floats each. */
   readonly worldCapacity: number
-  /** The world's chain of HLOD cells, when it packs the world DAG (`../../geometry/dag/worlds/worldFollow.ts`): which
+  /** The world's chain of HLOD cells, when it follows one (`../../geometry/dag/worlds/worldFollow.ts`): which
    *  the partition shows, and what draws each now. */
   readonly world?: WorldCells
   /** Where the cut's cold words (`view`) hold the world's HLOD cell states (`CELL_DRAW`), `cells`
@@ -135,7 +153,7 @@ export type GpuSelection = JoinedObject & {
    *  item by its file and cell as the descent does (`../../blend/verdict/verdictWgsl.ts`), or every
    *  page by the descent's own gate from the word its placements' links start at, `links`
    *  (`../../geometry/dag/shader/worldGateWgsl.ts`: the shadow casters). `instances` is how many
-   *  instances of the world DAG the cut packs: a row of an instance past them has no state word. */
+   *  instances of the chain the cut follows: a row of an instance past them has no state word. */
   readonly cellStates?: Readonly<{
     view: GPUTextureView
     base: number
@@ -323,12 +341,18 @@ export type GpuSelection = JoinedObject & {
   switchedPages(visit: (world: number, rank: number) => void): void
   /** True when the cut's residency moved. */
   updateResidency(resident: PageResidency, changes?: ResidencyChanges): boolean
+  /** The clusters drawn for want of their finer group, once it came in
+   *  (`../../geometry/dag/finerPages.ts`). */
+  readonly finer: FinerPages
   /** The cut rule's `resident(c)` of `page`, then `resident(childGroup(c))` (`geometry/cut/rule.ts`). */
   isReady(page: number): boolean
   isChildReady(page: number): boolean
   /** The next dispatch reads its cut back: the main view's readback in hand stands on no residency
    *  any more. */
   recut(): void
+  /** The clusters' longest edges were measured into `edges` (`../../geometry/dag/info/measure.ts`):
+   *  a cut made before read others, and stands no more (`../../geometry/dag/cutStands.ts`). */
+  measured?(): void
   /** Encodes the selection. Given `shared`, the caller owns the command buffer and calls the
    *  settlement back, `true` once it is queued, `false` if dropped: no readback before `true`. A
    *  cut whose `uniforms.occlusion` runs two passes encodes its main pass alone: its post pass, the

@@ -31,10 +31,12 @@ test('asking the bounce program starts its compile with no probe grid, and the p
     started.filter((label) => label.startsWith('BOUNCE')).length > before,
     'the bounce variant compiles at once, with no grid',
   )
-  const asked = started.length
+  const bounces = () => started.filter((label) => label.startsWith('BOUNCE')).length
+  const asked = bounces()
+  // The frame a grid names waits for the program without the bounce, no image waiting for the bounce's (#1677).
   const pending = lighting.awaited({ ...direct, bounceGrid: {} as GPUBuffer })
   await turns(1)
-  assert.equal(started.length, asked, 'a grid asking the same program starts no second compile')
+  assert.equal(bounces(), asked, 'a grid asking the same program starts no second compile')
   h.finishCompilation()
   await pending
 })

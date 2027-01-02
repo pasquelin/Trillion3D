@@ -56,3 +56,17 @@ export async function finishScript(
     )
   return frames
 }
+
+/** Loads the page (`load`), then runs its script to its end (`finishScript`): what a script that took
+ *  frames added meanwhile is loaded as the page's own, before the play goes on (#1710). */
+export async function loadPage(
+  rig: FrameRig,
+  clock: BenchClock,
+  script: PageScript,
+  page: string,
+  load: () => Promise<void>,
+) {
+  await load()
+  rig.log?.segment('script')
+  if (await finishScript(rig, clock, script, page)) await load()
+}

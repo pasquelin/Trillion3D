@@ -22,7 +22,7 @@ walk leaves alone, and the placement's compose slot is the parent's.
   second multiply that is written back.
 - Models and partition rows link before their rows are written, so no matrix is written for them.
 - An instanced mesh holds a batch of its own, row `i` its placement `i` (`session/world/batches.ts`
-  `rowsOf`): the mesh's world times the placement's matrix (`poses/poseSeat.ts` `instanceWorld`),
+  `rowsOf`): the mesh's world times the placement's matrix (`poses/instanceWorld.ts`),
   live while among its `count`. Written whole, its rows are linked to its world at their
   placements' matrices, as a model's rows to the model's (`poses/poseInstances.ts`): a move sends
   its world alone; a write of placements names their runs (`SceneLink.instances`), written and
@@ -54,9 +54,9 @@ walk leaves alone, and the placement's compose slot is the parent's.
 - The two kernels that compose are started with what no frame waits for, in every session
   (`compose/gpuComposeFrame.ts`, `startComposeKernels`): the first parent that moves — at load, or
   brought after the first image — finds them made. A parent takes its first links only once both
-  landed, or before the session's first image, which waits for them (`takesLinks`); after it, a link
-  made while they compile is refused (`Engine.composePlacements` answers false), no frame held, and
-  its owner writes the rows as any row until a later write links them.
+  landed (`takesLinks`): a link made while they compile is refused (`Engine.composePlacements`
+  answers false), no frame held, the first image included, and its owner writes the rows as any row
+  until a later write links them.
 - Only the pose a session opens on, and the rows of a refused link, are written by an owner
   (`partition/follow.ts`, `world/models/models.ts`, `world/poses/poseLinks.ts`); every CPU product
   of a parent's world and a local matrix is the one `multiplyMatrix4`

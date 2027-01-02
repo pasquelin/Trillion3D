@@ -6,46 +6,15 @@
 // and how far a still pixel's history reaches past one as the pass tells it (`w`, `stillReach`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { TAA_VIEW } from './bindingsWgsl.ts'
-import { writeTaaView, type TaaLayerTerms } from './view.ts'
+import type { TaaLayerTerms } from './view.ts'
+import { writtenView } from './viewWords.fixture.ts'
 import { createTaaFrameState } from './frameState.ts'
-import { IDENTITY_MATRIX4 } from '../../../../math/src/matrix/matrix4.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
 
 /** The layers' word the uniform holds for an image under a camera that stood, with the layers'
  *  `terms`. */
 function layersWord(terms: TaaLayerTerms | undefined) {
-  const { device, writes } = fakeDevice()
-  const state = createTaaFrameState()
-  const camera = {
-    viewProjection: Float64Array.from(IDENTITY_MATRIX4),
-    eye: Float64Array.from([1, 2, 3]),
-    projection: IDENTITY_MATRIX4,
-  } as unknown as EngineCamera
-  writeTaaView(
-    device,
-    {} as GPUBuffer,
-    state,
-    camera,
-    [8, 8],
-    [8, 8],
-    [8, 8],
-    false,
-    false,
-    false,
-    null,
-    0,
-    undefined,
-    undefined,
-    1,
-    undefined,
-    1,
-    undefined,
-    undefined,
-    terms,
-  )
-  const u = writes.at(-1)!.data as Float32Array
+  const u = writtenView(createTaaFrameState(), undefined, 1, terms)
   return [...u.subarray(TAA_VIEW.at.layers, TAA_VIEW.at.layers + 4)]
 }
 

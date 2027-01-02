@@ -26,6 +26,7 @@ import type {
   PassSlotCode,
   PassSlotFamily,
   SlotMetricKey,
+  ViewHolds,
 } from './passSlot.ts'
 
 /** The code of `slot` once its family arrived; none before. Read by what the family holds
@@ -100,7 +101,9 @@ const telling = PASS_SLOTS.map(() => arrivalTelling())
  *  (`PassSlot.wanted`, read for this runtime), asked by that code (`PassSlotCode.ask`): at each
  *  frame's entry (`askPassSlots`), and once more at the preparation's end for a row that did not
  *  ask at its last entry's ask (`asked`, `slotsAsking`) — a code that arrived after it —, so its
- *  programs are made for the first image too. A row the image does not want asks nothing — a code
+ *  programs are made for the first image too. A row no image waits for (`PassSlot.ahead`) asks
+ *  nothing while the session prepares (`preparing`): prepare asks it last (`startSlotsAhead`). A
+ *  row the image does not want asks nothing — a code
  *  loaded by another session or an earlier view works for no view that does not draw it, a raw
  *  view rigs no probe —: what it gives back is its release's (`PassSlotCode.release`,
  *  `releaseView`). Whether a code asks any: none where none asked, so a preparation whose rows all
@@ -109,16 +112,49 @@ export function askSlotPrograms(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   asked?: readonly boolean[],
+  preparing = false,
 ) {
   let asks = false
   for (let at = 0; at < PASS_SLOTS.length; at++) {
     const slot = PASS_SLOTS[at],
       code = slotCode(slot)
-    if (asked?.[at] || !code?.ask || !slot.wanted(rt)) continue
+    if (asked?.[at] || (preparing && slot.ahead) || !code?.ask || !slot.wanted(rt)) continue
     code.ask(rt, device)
     asks = true
   }
   return asks
+}
+
+/** The programs of the rows no image waits for (`PassSlot.ahead`) whose code arrived and that the
+ *  image wants, asked by their code (`PassSlotCode.ask`) once every program the first image binds
+ *  landed (`finishPreparation`): they never share the compiler with those, and the first image is
+ *  drawn without the row until they land (#1677). A code that arrives later is asked by the frame
+ *  entry after its arrival (`askPassSlots`). */
+export function startSlotsAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  for (const slot of PASS_SLOTS) {
+    const code = slot.ahead ? slotCode(slot) : undefined
+    if (code?.ask && slot.wanted(rt)) code.ask(rt, device)
+  }
+}
+
+/** Whether each row the image wants ended compiling what it runs for pixels of several closures
+ *  (`PassSlotCode.closuresLanded`), every one asked whatever the first answers. */
+export function slotsClosuresLanded(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  let landed = true
+  for (const slot of PASS_SLOTS) {
+    const code = slotCode(slot)
+    if (code?.closuresLanded && slot.wanted(rt) && !code.closuresLanded(rt, device)) landed = false
+  }
+  return landed
+}
+
+/** The code of each row fetched as the preparation of the session `rt` starts (`PassSlot.early`)
+ *  that its first images would draw, asked: on its way beside the preparation's steps,
+ *  where it was asked only at their end (`askPassSlots`), a round trip after them (#1677). Asked
+ *  even once arrived, which costs nothing: each session that draws it asks it, as the frame census
+ *  records. Nothing awaited: the preparation's end waits for it where the image wants its row. */
+export function fetchSlotsEarly(rt: WebgpuPagesRuntime) {
+  for (const slot of PASS_SLOTS) if (slot.early?.(rt)) families[slot.family].get()
 }
 
 /** The rows whose code asks the programs the next image binds (`askSlotPrograms`), by rank, read
@@ -132,8 +168,9 @@ export const slotsAsking = (rt: WebgpuPagesRuntime) =>
  * (`PassSlotCode.ask`). At the preparation (`preparing`), what the world's options want is known ahead:
  * the round is tracked on the compile ledger as one the frames wait for (`track`, held), and
  * prepare's end waits for it, as for a program its first image binds; a round refused settles, the
- * refusal told on the world's error channel, and the first image is drawn without the row. After the
- * preparation no frame waits for a code: the image draws on without the row, the round tracked as a
+ * refusal told on the world's error channel, and the first image is drawn without the row — but for a
+ * row no image waits for (`PassSlot.ahead`), whose round is swapped in at the preparation too, as
+ * after it (#1677). After the preparation no frame waits for a code: the image draws on without the row, the round tracked as a
  * program swapped in (`trackSwapped`), which a page's read waits for (`swapsSettled`, a flush, a
  * capture's landings) so the image it reads is drawn with the row, and the code's arrival, whichever
  * round brings it, moves the view's resources (`telling`), so the frame after it takes the row
@@ -143,18 +180,43 @@ export const slotsAsking = (rt: WebgpuPagesRuntime) =>
  * last ask of a frame's entry (`askFramePipelines`).
  */
 export function askPassSlots(rt: WebgpuPagesRuntime, device: GPUDevice, preparing: boolean) {
-  askSlotPrograms(rt, device)
+  askSlotPrograms(rt, device, undefined, preparing)
   for (let at = 0; at < PASS_SLOTS.length; at++) {
     const slot = PASS_SLOTS[at]
     if (!wantedAbsent(slot, rt)) continue
-    const family = families[slot.family]
-    if (!preparing) telling[at](rt, family)
+    const family = families[slot.family],
+      held = preparing && !slot.ahead
+    if (!held) telling[at](rt, family)
     // Refused within its pause: no round asked, nothing waits; the first ask after it starts one.
     if (family.resting()) continue
     family.get()
-    if (preparing) track(device, family.settled(), true, CODE_LABELS[at])
+    if (held) track(device, family.settled(), true, CODE_LABELS[at])
     else trackSwapped(device, family.settled(), CODE_LABELS[at])
   }
+}
+
+/** Whether a row that says what it draws (`PassSlot.shows`), its code arrived, is wanted and may stand
+ *  in the boxes `holds` keeps: the session's first image waits for its programs (`../loop/firstImageWaits.ts`). */
+export function slotsInView(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
+  for (const slot of PASS_SLOTS)
+    if (families[slot.family].arrived && slot.shows?.(rt, holds) && slot.wanted(rt)) return true
+  return false
+}
+
+/** Whether the code of a row the image wants is on its way, but for a row no image waits for
+ *  (`PassSlot.ahead`), a round refused, within its pause, and a row that shows nothing in the boxes
+ *  `holds` keeps, or does not say (`PassSlot.shows`): what the session's first image waits for
+ *  (`../loop/firstImageWaits.ts`), the frames loading the rest meanwhile. Not read past it. */
+export function slotsArriving(rt: WebgpuPagesRuntime, holds?: ViewHolds) {
+  for (const slot of PASS_SLOTS)
+    if (
+      !slot.ahead &&
+      wantedAbsent(slot, rt) &&
+      !families[slot.family].resting() &&
+      slot.shows?.(rt, holds)
+    )
+      return true
+  return false
 }
 
 /** The code of each row the active view wants, asked, and what settles once every round asked has

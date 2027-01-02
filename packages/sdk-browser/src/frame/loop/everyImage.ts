@@ -37,7 +37,7 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * left (`surfaceAtlasBusy`); a path-traced view with samples left to gather or a denoiser to run
  * (its row of the pass slots, `slotDrawsAgain`); a hair debug view (`hairDebug`, their row of the
  * pass slots); the sun's light pattern drawn for the fog's volume while it waits or its graph reads a clock that moved
- * (`fogSunLightPattern`, the fog's row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
+ * (`fogSunLightPattern`, the fog's row of the pass slots); the water's fine ripples whose time moved (its row of the pass slots); a surface — opaque or translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
  * or the world's while it is not paused); a density volume that plays on while the world's time
  * moves (`densityVolumesPlaying`, its row of the pass slots); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
@@ -46,7 +46,8 @@ const graphsMoving = (rt: WebgpuPagesRuntime) => clockMoves(rt, rt.vis.graphsAni
  * follows the image's number (`finishAnimated`); a post-process material whose graph reads a
  * clock that moved; a decal whose textures are not read at full detail or whose graph reads a clock
  * that moved (`decalsWaiting`, their row of the pass slots; one whose program compiles is drawn
- * again by its landing, `DecalGpu.swapped`). The temporal pass running (`taaConverging`) and the
+ * again by its landing, `DecalGpu.swapped`); a row that arrived still dithered in on the image's own
+ * clock (`arrivalDither`, `../../visibility/arrival.ts`). The temporal pass running (`taaConverging`) and the
  * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
  * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
@@ -62,6 +63,7 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   particles: particlesMoved,
   lightPatterns: lightPatternsWaiting,
   fogSunLightPattern: (rt) => slotDrawsAgain(rt, 'fogSunLightPattern'),
+  waterRipples: (rt) => slotDrawsAgain(rt, 'waterRipples'),
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,
@@ -72,6 +74,8 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   decals: (rt) => slotDrawsAgain(rt, 'decals'),
   tyreMarks: (rt) => slotDrawsAgain(rt, 'tyreMarks'),
   grassBlades: (rt) => slotDrawsAgain(rt, 'grassBlades'),
+  // A row that arrived is dithered in on the image's own clock (`../../visibility/arrival.ts`).
+  arrivalDither: (rt) => rt.services.clustersArriving?.() === true,
   // The sky's code's: none while it is absent, which draws no cloud nor cube.
   clouds: (rt) => skyCode()?.cloudsMoved(rt) === true,
   skyCubemaps: (rt) => skyCode()?.skyCubemapsPending(rt) === true,

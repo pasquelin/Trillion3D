@@ -7,7 +7,7 @@
 import { rayTriangle } from '../../../../math/src/geometry/rayTriangle.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { origin, rayInto, through } from '../../session/world/rayInFrame.ts'
+import { origin, rayInto, sighted, through } from '../../session/world/rayInFrame.ts'
 import type { RagdollPick, RagdollPickKind } from './ragdollTypes.ts'
 
 /** What a pick reads of one part's guides: its capsule's mesh, half height and radius along its
@@ -67,7 +67,7 @@ function shown(node: Object3D, root: Object3D) {
 /** The ray parameter where the ray first meets `triangles` (nine numbers each), below `best`. */
 function trianglesAhead(triangles: Float64Array, best: number) {
   for (let at = 0; at < triangles.length; at += 9)
-    best = rayTriangle(origin, through, triangles, at, 0, best)
+    best = rayTriangle(sighted, triangles, at, 0, best)
   return best
 }
 

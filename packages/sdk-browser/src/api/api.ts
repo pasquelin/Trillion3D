@@ -18,6 +18,7 @@ import { createExplorerFogVolumeApi } from './fogVolumeApi.ts'
 import { createExplorerDecalApi } from './decalApi.ts'
 import { createExplorerDensityVolumeApi } from './densityVolumeApi.ts'
 import { createExplorerFogSphereApi } from './fogSphereApi.ts'
+import { cubeCapturesWanted } from '../modules/cubeCaptures/engine.ts'
 import { createExplorerCubeCaptureApi } from './cubeCaptureApi.ts'
 import { createExplorerPlanarReflectionApi } from './planarReflectionApi.ts'
 import { createExplorerMaterialApi } from './materialApi.ts'
@@ -66,6 +67,8 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
       check,
       engine,
       store: context.sceneCubeCapture,
+      wanted: () => cubeCapturesWanted(context),
+      onDispose,
     }),
     ...createExplorerPlanarReflectionApi({
       check,
@@ -82,7 +85,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
 
 export function createExplorerApi(inputs: Inputs) {
   const { options, camera, center, canvas, state } = inputs
-  const materialReleases: (() => void)[] = []
+  const releases: (() => void)[] = []
   return joined({
     ...{ capabilities: inputs.capabilities, preparationMs: inputs.preparationMs },
     ...{ camera, center, bounds: inputs.bounds, metadata: inputs.metadata, canvas },
@@ -102,17 +105,20 @@ export function createExplorerApi(inputs: Inputs) {
     /** What the next frame waits for: the families it draws with still on their way, a wait for
      *  pages drawing its images (`../session/familyUse.ts`). */
     frameWaits: inputs.frameWaits,
+    /** @internal What is on its way to its images, in words: what a world that has drawn no frame
+     *  is said to wait for (`../session/openWatch.ts`). */
+    onItsWay: inputs.onItsWay,
     capture: inputs.capture,
     /** The composed image at a size of its own, drawn offscreen, bottom row first. */
     captureView: inputs.captureView,
     /** The WebGPU device the session draws on: a world reopening keeps it. */
     gpuDevice: inputs.gpuDevice,
     dispose() {
-      releaseAll(materialReleases)
+      releaseAll(releases)
       inputs.dispose()
     },
     ...{ setPose: inputs.setPose, awaitPages: inputs.awaitPages, flush: inputs.flush },
-    ...engineApis(inputs, (release) => materialReleases.push(release)),
+    ...engineApis(inputs, (release) => releases.push(release)),
     ...createExplorerCameraApi({ options, camera, center }),
     get diagnostic() {
       return state.diagnostic

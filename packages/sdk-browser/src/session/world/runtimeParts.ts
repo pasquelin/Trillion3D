@@ -1,8 +1,11 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import { families } from '../host/families.ts'
-import { buildWorldSource } from './source.ts'
+import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
+import { warmPageWorkers } from '../../geometry/work/host.ts'
+import { blueNoiseBytes } from '../../gpu/noise/blueNoiseSource.ts'
+import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import type { createRequestLoop } from './requestLoop.ts'
-import type { createWorldContents } from './contents.ts'
+import type { WorldContents, worldContents } from './contentsAhead.ts'
 import type { createWorldLights } from './lights.ts'
 import type { createWorldVolumes } from './volumes.ts'
 import type { createWorldDecals } from './decals.ts'
@@ -12,8 +15,6 @@ import type { followPageCamera } from './camera.ts'
 import type { namedMove } from './sceneMethods.ts'
 import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
-import { DYNAMIC_UPLOAD_BUDGET_BYTES } from './dynamic/dynamic.ts'
-import { vertexUploads } from './dynamic/dynamicRanges.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import { pageHidden, pageShown } from './pageLeave.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
@@ -27,6 +28,7 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   seatWanted: false,
   rounds: 0,
   seats: 0,
+  prepared: 0,
   lightsChanged: true,
   picturesChanged: false,
   ending: new AbortController(),
@@ -36,6 +38,8 @@ export const startingRuntimeState = (): WorldRuntimeState => ({
   closed: 'the scene has not been read yet',
   asked: false,
   settingsRead: false,
+  openingWatched: false,
+  arriving: undefined,
 })
 
 /** What a world runtime holds between frames: its session, the mirror it was opened on, and what
@@ -47,6 +51,8 @@ export type WorldRuntimeState = {
    *  made (`seatContents`): what a session's first image counts its waits by (`contentsArriving`). */
   rounds: number
   seats: number
+  /** The meshes whose resource landed, over the world's life (`contents.resolve`, `counted`). */
+  prepared: number
   lightsChanged: boolean
   /** Only a picture the lights hold was written: handed again alone, the lights as they were. */
   picturesChanged: boolean
@@ -61,13 +67,20 @@ export type WorldRuntimeState = {
   /** A session read the world's settings: the one open, or one opening past its read
    *  (`openSession`); none once it closes or fails. What it read once is decided from then. */
   settingsRead: boolean
+  /** A session opens under its own watch (`../openWatch.ts`, `watchOpening`): from the first step
+   *  it notes till it opened or failed, the first-frame watch says nothing. */
+  openingWatched: boolean
+  /** The wait for the code of its contents under way (`contentsArrived`). */
+  arriving: Promise<boolean> | undefined
 }
 
 /** What the steps of a world runtime share (`runtime.ts`). */
 export type WorldRuntimeParts = {
   inputs: WorldRuntimeInputs
   state: WorldRuntimeState
-  contents: ReturnType<typeof createWorldContents>
+  contents: WorldContents
+  /** The code of its contents (`contentsAhead.ts`): there from the start where none is named. */
+  code?: ReturnType<typeof worldContents>['code']
   lights: ReturnType<typeof createWorldLights>
   volumes: ReturnType<typeof createWorldVolumes>
   decals: ReturnType<typeof createWorldDecals>
@@ -85,12 +98,13 @@ export type WorldRuntimeParts = {
 /** The loop of openings a world runs (`requestLoop.ts`). */
 export type WorldReopens = ReturnType<typeof createRequestLoop>
 
-/** The models a world not yet drawing asked for are in its scene, and resolved, before the plan
- *  is taken (`loader.ts`); a refused grant of the device is said below. */
-async function awaitResolved(parts: WorldRuntimeParts) {
-  const { inputs, state } = parts
+/** The device asked before the plan is taken; a refused grant is said below. The scene's
+ *  resolution is not waited for (#1677): the session opens on what landed, its preparation
+ *  choosing its programs by the meshes still on their way too (`contents.declared`), and each
+ *  joins it as its cut lands — the first image waiting for those its view's band 1 holds
+ *  (`contentsArriving`). */
+async function awaitDevice({ inputs }: WorldRuntimeParts) {
   await inputs.ready().catch(() => {})
-  while (parts.resolves.running && !state.disposed) await parts.resolves.running
 }
 
 /** The session in place closed, and the plan the next one opens on taken from what the scene holds. */
@@ -101,7 +115,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
   if (state.seatWanted) contents.seat()
   state.seatWanted = false
   const plan = contents.plan()
-  const built = buildWorldSource(plan)
+  const built = contents.opened.source(plan)
   track.closing(state.explorer)
   state.explorer?.dispose()
   state.explorer = null
@@ -118,7 +132,7 @@ function closeForPlan(parts: WorldRuntimeParts) {
 }
 
 /**
- * The page's lights, its environment and the lit view written into the store of a session about to
+ * The page's lights, its simple lights, its environment and the lit view written into the store of a session about to
  * prepare (`ExplorerSource.lights`), as the frame's apply writes them through the session: its
  * preparation compiles the programs the lit first image binds beside the others, never at the first
  * frames. The sync keeps what it stored, so the first frame's finds nothing to write again; the
@@ -126,45 +140,61 @@ function closeForPlan(parts: WorldRuntimeParts) {
  */
 function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightStore) {
   store.setView('lit')
-  const api = { addLight: store.add, setLight: store.set, removeLight: store.remove }
+  const { add, set, replace, remove } = store
+  const api = { addLight: add, setLight: set, replaceLight: replace, removeLight: remove }
   store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
+  store.setSimpleLights(inputs.simpleLights())
 }
 
-/**
- * Whether the world's scene still has content on its way to its session, as it stood when the
- * session first asked (`EngineContext.arriving`, read once the rest of its view loaded): the round
- * of its resolution then under way — a mesh's cut —, then the seat of what that round and the
- * changes before it landed (`seatWanted`), then what that seat and those before it handed to the
- * session and is not taken or refused yet (`contents.joining`): a batch whose classes still
- * compile, a model, a variant. A terrain made while the session opened, whose material's program
- * compiles seconds, is in its first image, never the sky's ground where it will stand. What is
- * asked after each step is not waited for: a scene that changes at every frame — a page writing a
- * mesh's geometry each frame, a resolution that never runs dry, joins that follow one another —
- * holds the first image one round, one seat and the joins then in flight, never forever. Never a
- * model still loading over the network: the indicator says that one, and the image the scene holds
- * is shown meanwhile. One answer per session: each opening asks its own.
- *  @internal */
-export function contentsArriving({ state, resolves, contents }: WorldRuntimeParts) {
-  let round = -1,
-    seat = -1,
-    joined: boolean | undefined
-  return () => {
-    if (round < 0) round = state.rounds + (resolves.running ? 1 : 0)
-    // The round under way ended, or its pass did, by a throw too.
-    if (state.rounds < round && resolves.running) return true
-    if (seat < 0) seat = state.seats + (state.seatWanted ? 1 : 0)
-    if (state.seats < seat) return true
-    if (joined === undefined) {
-      const joining = contents.joining
-      joined = !joining
-      void joining?.then(() => (joined = true))
+/** An opening, or what it needs first, failed: said, unless disposal cut it short. */
+function openingFailed({ inputs, state }: WorldRuntimeParts, error: unknown) {
+  state.closed = 'its session failed to open'
+  if (!state.disposed) inputs.diagnostic.failed(error)
+}
+
+/** The meshes a burst of changes brings cut at its end, the contents' code there or not
+ *  (`contentsHeld.ts`, `cutAhead`); none where no session can open. */
+export const cutsAhead = ({ inputs, state, code }: WorldRuntimeParts) =>
+  microtaskOnce(() => {
+    if (!state.disposed && !inputs.headless && offered(inputs)) code?.cut()
+  })
+
+/** The code of the world's contents on its way: what every opening loads is asked beside it, the
+ *  session's, never after, and the meshes are cut meanwhile, `counted` told of each. */
+export function askContents(
+  { inputs, state, code }: WorldRuntimeParts,
+  counted: (completed: number, total: number) => void,
+) {
+  if (state.disposed || !code || code.arrived) return
+  warmOpening(inputs.ownEngine)
+  code.cut(counted)
+}
+
+/** Whether the code of the world's contents is there (`WorldRuntimeParts.code`), asked and
+ *  waited for by one wait, whoever asks; false, said once as an opening's failure, when it cannot
+ *  be, or when the browser offers no device: it fetches none. */
+export function contentsArrived(parts: WorldRuntimeParts): boolean | Promise<boolean> {
+  const { inputs, state, code, track } = parts
+  if (!code || code.arrived) return true
+  const wait = async () => {
+    try {
+      if (!offered(inputs)) await inputs.ready()
+      await code.load()
+      return true
+    } catch (error) {
+      code.refused() // the fault stands: no count is said over it
+      openingFailed(parts, error)
+      track.none()
+      return false
+    } finally {
+      state.arriving = undefined
     }
-    return !joined
   }
+  return (state.arriving ??= wait())
 }
 
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
-async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
+async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof closeForPlan>) {
   const { inputs, state, placeCamera, moveNamed } = parts
   const { canvas } = inputs
   try {
@@ -176,6 +206,8 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       await pageShown(state.ending.signal)
       parts.track.shown()
     }
+    // A browser that offers no WebGPU is refused here, before the session's code is fetched for it.
+    if (!offered(inputs)) await inputs.ready()
     // The session's code is the `session` family, fetched here, at the open the world already awaits.
     const open = inputs.open ?? (await families.session.load()).openMeasuredWorld
     // The device last, the options read right after it: one lost while the code came is asked
@@ -184,12 +216,18 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     await inputs.ready()
     // Read here, once: a switch decided at the open is taken until this line, refused after.
     state.settingsRead = true
+    const asked = inputs.options()
     const options: MeasuredWorldOptions = {
-      ...inputs.options(),
+      ...asked,
       scope,
       onContentRefused: (what, reason) => noticeRefused(inputs.diagnostic.notices, what, reason),
       placedTargets: parts.contents.placed,
-      arriving: contentsArriving(parts),
+      arriving: parts.contents.opened.arriving(parts),
+      declared: parts.contents.declared,
+      onOpeningStep: (...step) => {
+        state.openingWatched = true
+        asked.onOpeningStep?.(...step)
+      },
       onPartitionOutgrown: () =>
         noticeRefused(
           inputs.diagnostic.notices,
@@ -207,9 +245,10 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
     return { explorer, options }
   } catch (error) {
     state.settingsRead = false // what it read opened nothing: the next opening reads it again
-    state.closed = 'its session failed to open'
-    if (!state.disposed) inputs.diagnostic.failed(error) // cut short by disposal, it failed nothing
+    openingFailed(parts, error)
     return undefined
+  } finally {
+    state.openingWatched = false
   }
 }
 
@@ -239,6 +278,42 @@ export function worldChain(
   }
 }
 
+/** Whether a device may be granted to the world (`WorldRuntimeInputs.offered`): none, nothing is
+ *  fetched nor cut for a session — a browser refused downloads none of it (`../prepare.ts`). */
+export const offered = (inputs: WorldRuntimeParts['inputs']) => inputs.offered?.() ?? true
+
+/** What every opening loads whatever the scene — the session's code, the renderer's and its page
+ *  install passes unless its sessions are handed their engine (`ownEngine`), the SDK module and the
+ *  page workers that cut its meshes (`warmPageWorkers`) —, asked as the world asks to open: read
+ *  and parsed beside its scene's resolve, where a clockwork's began only once its gears were cut,
+ *  its first image 0.7 s later. The install passes' code every renderer's page cache awaits before
+ *  its first step (`grantWebgpuPagesCache`) was asked only there, a round trip after the renderer's
+ *  (#1677). A failure is the opening's to say: each is asked again there. Only where a device may
+ *  be granted (`offered`): none of it serves a browser refused. */
+export function warmOpening(ownEngine: boolean | undefined) {
+  families.session.get()
+  if (!ownEngine) {
+    families.webgpu.get()
+    families.pageInstall.get()
+  }
+  void requireSdkWasm().catch(() => {})
+  warmPageWorkers()
+  warmBlueNoise()
+}
+
+/**
+ * The engine's blue noise file (`blueNoiseBytes`, 3 MB) fetched as the world asks to open: the lit
+ * first image waits for it (`lightInputsReady`), and a world's view is lit. Its read began at the
+ * session's first frame entry, after the session's code, its preparation and its compiles were
+ * asked: it now runs beside the scene's cuts, at its low priority, and the frame entry finds it read
+ * (#1677). Only where the page fetches it itself: a host that cannot — Node, which supplies the bytes
+ * (`ByteSource`) — is left to hand them at that entry.
+ * @internal Read by warmBlueNoise.test.ts.
+ */
+export function warmBlueNoise() {
+  if (typeof document !== 'undefined') void blueNoiseBytes().catch(() => {})
+}
+
 /** One opening: the session in place closed, the next one opened on what the scene holds — a
  *  scene of nothing too, whose session draws the background and the sky. */
 export function worldOpening(parts: WorldRuntimeParts) {
@@ -249,8 +324,12 @@ export function worldOpening(parts: WorldRuntimeParts) {
     if (inputs.headless) return // asked, and none opens: a frame asks no other (`firstOpening`)
     // Awaited only without a session: one in place closes in this very call, before any frame.
     if (!state.explorer) {
-      await awaitResolved(parts)
+      if (offered(inputs)) warmOpening(inputs.ownEngine)
+      await awaitDevice(parts)
       if (state.disposed) return
+      if (!(await contentsArrived(parts)) || state.disposed) return
+      // The pass that asked the code ended with its refusal: what it was to read is read now.
+      if (parts.code?.owes && !parts.resolves.running) parts.resolves.request()
     }
     const opened = await openSession(parts, closeForPlan(parts))
     if (!opened) return track.none()
@@ -306,17 +385,9 @@ function repaintContents(
 
 /** The change list, applied once before a frame: rows seated, poses written, lights stored. */
 export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
-  const { inputs, state, contents, lights, volumes, decals, background, invalidate } = parts
-  const { poses, cuts } = contents
-  const uploads = vertexUploads(
-    () => state.explorer,
-    () =>
-      noticeRefused(
-        inputs.diagnostic.notices,
-        'rewritten vertices',
-        'the engine cannot write them in place: they are not drawn',
-      ),
-  )
+  const { state, contents, invalidate } = parts
+  // The session's own writes, its code's (`sessionWrites.ts`), there once one opened.
+  let write: ReturnType<typeof contents.opened.writes> | undefined
   return () => {
     const session = state.explorer
     if (state.seatWanted) seatContents(parts, reopens, session)
@@ -328,37 +399,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
     // The merged cells step: one waiting on its pages to draw asks the next frame.
     if (contents.assemblies.step(session ?? undefined)) invalidate()
     if (!session || state.explorer !== session) return
-    cuts.dynamic.upload(DYNAMIC_UPLOAD_BUDGET_BYTES, uploads)
-    if (poses.pending)
-      poses.apply(
-        inputs.scene,
-        contents.seats,
-        contents.models,
-        (rows, pairs, runs) => session.updatePlacementRuns(rows, pairs, runs),
-        {
-          key: session,
-          epoch: contents.seatEpoch,
-          link: (parent, world, links, whole) =>
-            session.composePlacements(parent, world, links, whole),
-        },
-        (rows, moves, count, from) => session.followPlacements(rows, moves, count, from),
-      )
-    if (state.lightsChanged) {
-      session.setEnvironment({
-        ...inputs.display(),
-        irradiance: lights.sync(session),
-      })
-      // The rectangles' pictures their lights hold, handed to the session's atlas once each, again where written.
-      session.syncRectLightPictures(lights.pictures)
-      // The sky module's parts, after the lights its sun is: the engine takes a word it holds as
-      // none (`applySkyToRuntime`), the clouds, their shadow maps and the sky light's capture
-      // reading the lights themselves.
-      session.applySky(inputs.modules.sky.resolved)
-    } else if (state.picturesChanged) session.syncRectLightPictures(lights.pictures)
-    state.lightsChanged = state.picturesChanged = false
-    volumes.sync(session)
-    decals.sync(session)
-    session.syncPlacedObjects(contents.placedObjects, inputs.diagnostic.notices)
-    background.write(session)
+    write ??= contents.opened.writes(parts)
+    write(session)
   }
 }

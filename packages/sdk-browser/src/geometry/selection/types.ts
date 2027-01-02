@@ -1,3 +1,4 @@
+import type { LateActor } from '../dag/types.ts'
 import type { GeometryPageDescriptor } from '../../../../sdk-core/src/page/contracts.ts'
 import type { DrawSource } from './drawSource.ts'
 import type { PageSurface } from '../pages/surface.ts'
@@ -70,6 +71,8 @@ export type PageRec = {
    *  the pool and the residency read as its streaming page (`../rows/page/pageSlots.ts`,
    *  `pageUnit`), never its request key: each page is still asked by its own address. */
   rootUnit?: { readonly unit: string; readonly offset: number }
+  /** On a finer page of such a primitive: the STREAMING PAGE it is packed in, likewise. */
+  streamUnit?: { readonly unit: string; readonly offset: number }
   /** One record of each bundle its bundle is installed after, closed up to the root cover — a world
    *  page's up to its HLOD cell's root pages —, in the cook's order (`./bundleDependencies.ts`): a
    *  request for this record brings the missing ones with it. */
@@ -128,8 +131,6 @@ export type ClusterStructureIndex = {
   outputs: Int32Array
   sources: Int32Array
   owners: Int32Array
-  error: Float64Array
-  sphere: Float64Array
   roots: readonly number[]
 }
 /**
@@ -172,6 +173,8 @@ export type ClusterRoot<T> = {
   rayTracing?: import('../../../../sdk-core/src/lighting/rayTracingTree.ts').RayTracingTree
   /** Whether the material of its run-time primitive is double-sided (`Primitive.doubleSided`). */
   doubleSided?: boolean
+  /** The HLOD actor's cell and layer, for an actor's root (`DagRoot.hlod`), which names no mesh. */
+  hlod?: { readonly cell: number; readonly layer: number; readonly late?: LateActor }
   /** Its number in the mesh (`Primitive.primitive`): with `mesh`, the primitive the root places
    *  (`../../lighting/rays/sceneTrace/sceneTraceResources.ts`). */
   primitive?: number
@@ -182,7 +185,7 @@ export type ClusterRoot<T> = {
     stride: number
     links?: CullingLinks
   }
-  /** Root world box, six bounds flat (`packages/math/src/geometry/box.ts`), taken when read
+  /** Root world box, six bounds flat (`packages/math/src/geometry/box.ts`), made and taken when read
    *  (`rootWorldBox`, `rootWorld.ts`): read through it, never directly. */
   worldBox?: Float64Array
   /** The local box of which `worldBox` is the image. Shared by every placement of the primitive,
@@ -201,7 +204,7 @@ export type ClusterRoot<T> = {
    *  builds a page without a box declares nothing: that is the only contract that makes the
    *  omission visible. */
   boxes?: boolean
-  /** True on a root whose pages are opaque and blended both — the world DAG, whose merged
+  /** True on a root whose pages are opaque and blended both — an HLOD actor, whose merged
    *  layers' sections wear their sources' materials (`../hlod/worldRecords.ts`): an opaque
    *  root, its blended pages drawn by the transparent pass, one item per blended surface
    *  (`rootBlends`, `collectBlend.ts`). */
@@ -243,11 +246,13 @@ export type ClusterRoot<T> = {
    *  absent on one that does not deform (#357). */
   deformation?: { joints: number[]; targets: number[]; still?: number[]; softVertices?: number }
   /** How far its deformation moves a vertex this frame, in its units
-   *  (`../../modules/deformation/frame.ts`), and how far its surfaces' offsets may
-   *  (`../../frame/render/offsetReach.ts`): absent or zero at rest. Their sum is `reach`, which
-   *  every cut grows its bounds by (`holdReach`). */
+   *  (`../../modules/deformation/frame.ts`), how far its surfaces' offsets may
+   *  (`../../frame/render/offsetReach.ts`), and how far a sprite's quad turns past its bounds
+   *  (`turnReach`, `../dag/placement/rootReach.ts`): absent or zero at rest. Their sum is `reach`,
+   *  which every cut grows its bounds by (`holdReach`). */
   deformReach?: number
   offsetReach?: number
+  turnReach?: number
   reach?: number
   /** The surface its placement wears. */
   worn?: RootWorn

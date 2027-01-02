@@ -122,3 +122,13 @@ test('a canvas that hands its texture as a browser does: a new one at the first 
   assert.equal(context.current, second, 'a frame that takes none: the canvas shows the last')
   assert.equal(made.length, 2, 'and nothing is made')
 })
+
+test('the page’s document holds the location its window holds, as a browser gives them', () => {
+  installBrowser({ width: 4, height: 4, ratio: 1 }, 'file:///page/?capture', ['view'], [])
+  const { document, location } = globalThis as unknown as {
+    document: { location?: URL }
+    location: URL
+  }
+  assert.equal(document.location, location)
+  assert.equal(document.location?.search, '?capture')
+})

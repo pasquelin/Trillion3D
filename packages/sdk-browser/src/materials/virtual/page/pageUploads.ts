@@ -16,5 +16,7 @@ export function createPageUploads() {
       }
       changed.clear()
     },
+    /** The changes forgotten: a buffer made after them is sent every word whole. */
+    discard: () => changed.clear(),
   }
 }

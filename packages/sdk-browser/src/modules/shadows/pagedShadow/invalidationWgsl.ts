@@ -21,7 +21,9 @@ import {
 import {
   PAGED_SHADOW_BOX_CULL_WGSL,
   PAGED_SHADOW_OFFSET_GROWS_WGSL,
+  PAGED_SHADOW_VIEW_LENS_WGSL,
 } from './invalidation/boxCullWgsl.ts'
+import { DAG_EDGE_SCALES_WGSL } from '../../../geometry/dag/shader/error.ts'
 import { PAGED_SHADOW_CONSTANTS_WGSL } from '../../../lighting/shadows/pagedShadow/constants.ts'
 import {
   PAGED_SHADOW_HANDLE_WGSL,
@@ -43,9 +45,13 @@ import { wgslBlock, type WgslDecl } from '../../../../../math/src/wgsl/decl.ts'
 
 /** The instance flags: its box is cached as dynamic (its casters already moving), else as static; it
  *  is a mover's trail (\`CAST_TRAIL\`, \`../../../lighting/shadows/casters/castChanges.ts\`), staled for the pages that kept their
- *  dynamic layer as the mover passed. */
+ *  dynamic layer as the mover passed; it is a cluster's whose finer group came in (\`CAST_FINER\`), told to
+ *  the pages it touches at the mips that ask that group: those that wait for one are drawn again, the others
+ *  keep their cache (\`pagedShadowCarryPages\`); or its finer shapes' (\`CAST_REACH\`), told as waiting. */
 const PAGED_SHADOW_BOX_MOVING = 1,
-  PAGED_SHADOW_BOX_TRAIL = 2
+  PAGED_SHADOW_BOX_TRAIL = 2,
+  PAGED_SHADOW_BOX_FINER = 4,
+  PAGED_SHADOW_BOX_REACH = 8
 
 /** Group 0: the previous frame's paged shadow map state */
 export const PAGED_SHADOW_INVALIDATION_SPECS: readonly PagedShadowBindingSpec[] = [
@@ -67,8 +73,8 @@ const PAGED_SHADOW_INVALIDATION_INSTANCE_WGSL = wgslBlock(
   'PAGED_SHADOW_INVALIDATION_INSTANCE_WGSL',
   [],
   `
-struct PagedShadowInvalidationInstance{centre:vec3f,flags:u32,axisX:vec3f,views:u32,axisY:vec3f,offsetBits:u32,axisZ:vec3f,offsetDisableSq:f32,}
-${wgslConsts({ PAGED_SHADOW_BOX_MOVING, PAGED_SHADOW_BOX_TRAIL, MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES })}
+struct PagedShadowInvalidationInstance{centre:vec3f,flags:u32,axisX:vec3f,views:u32,axisY:vec3f,offsetBits:u32,axisZ:vec3f,offsetDisableSq:f32,finerRadius:f32,finerError:f32,}
+${wgslConsts({ PAGED_SHADOW_BOX_MOVING, PAGED_SHADOW_BOX_TRAIL, PAGED_SHADOW_BOX_FINER, PAGED_SHADOW_BOX_REACH, MOBILITY_OFFSET_ALWAYS, MOBILITY_OFFSET_INVALIDATES })}
 `,
 )
 
@@ -80,6 +86,8 @@ const PAGED_SHADOW_STALE_PAGES_WGSL = wgslBlock(
   [
     PAGED_SHADOW_INVALIDATION_INSTANCE_WGSL,
     PAGED_SHADOW_BOX_CULL_WGSL,
+    PAGED_SHADOW_VIEW_LENS_WGSL,
+    DAG_EDGE_SCALES_WGSL,
     PAGED_SHADOW_OFFSET_GROWS_WGSL,
     PAGED_SHADOW_PROJECTION_DATA_READ_WGSL,
   ],
@@ -109,13 +117,22 @@ fn pagedShadowMarkStale(o:PagedShadowTableCell,flags:u32){
  let i=pagedShadowTableIndex(o.tableXY);
  if(i<arrayLength(&pagedShadowPageRequests)){atomicOr(&pagedShadowPageRequests[i],flags);}
 }
+/** Whether a map's mip shows an error \`error\`, over the maps' tolerance, judged in a ball of clip centre \`clip\` and radius
+ *  \`radius\`: as the render cull judges a cluster behind (\`pagedShadowRenderLodAt\`), the ball holding the cluster's own. */
+fn pagedShadowAsksFiner(pd:PagedShadowProjectionData,clip:vec4f,radius:f32,error:f32,mip:u32)->bool{
+ let lens=pagedShadowViewLens(pd.lightViewToClip,mip);
+ let v=vec3f(clip.x/pd.lightViewToClip[0][0],clip.y/pd.lightViewToClip[1][1],-clip.w);
+ return edgeScalesAt(v,radius,lens.near,lens.perspective).x<=lens.focal*error;
+}
 /** Invalidates the pages of one instance. */
 fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalidationInstance){
  // A box staled in some views' maps alone (an instance whose cache state turned there).
  if(((inst.views>>pd.viewSlot)&1u)==0u){return;}
  // A map over a receiver cover draws its dynamic layer again each frame: a box cached as dynamic in it stales nothing.
  let staticBox=pagedShadowCachesAsStatic(inst,pd);
- if(pd.useCover&&!staticBox){return;}
+ // The coarse pages of such a map keep theirs, a finer level missing there too.
+ let finer=(inst.flags&PAGED_SHADOW_BOX_FINER)!=0u;
+ if(pd.useCover&&!staticBox&&!finer){return;}
  let sunMap=pd.lightKind==LIGHT_KIND_DIRECTIONAL;
  // The box's centre in the shadow view's shifted space (the origin shift split high and low).
  let translation=(inst.centre+pd.originShiftHigh)+pd.originShiftLow;
@@ -149,6 +166,8 @@ fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalid
  // is done. Over a receiver cover only a box cached as static reaches here (a dynamic one returned
  // above); without a cover a box of either layer does.
  if(pd.distant){
+  // Its turn in the schedule draws the finer level, no stale.
+  if(finer){return;}
   let lastMip=PAGED_SHADOW_MIPS-1u;
   pagedShadowMarkStale(pagedShadowTableEntryAt(pagedShadowTableLevelOrigin(pd.handle,lastMip),lastMip,vec2u(0u,0u)),PAGED_SHADOW_META_STATIC_STALE);
   return;
@@ -159,9 +178,13 @@ fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalid
  if(trail&&!pd.coarseDynamicCached){return;}
  let staleBits=select(PAGED_SHADOW_META_DYNAMIC_STALE,PAGED_SHADOW_META_STATIC_STALE,staticBox);
  let staleStatic=(staleBits&PAGED_SHADOW_META_STATIC_STALE)!=0u;
+ // A page the finer shapes reach out to lacks them whether a coarser cluster was drawn in it or not: it is told it waits.
+ let finerBits=PAGED_SHADOW_META_FINER|select(0u,PAGED_SHADOW_META_DEFERRED,(inst.flags&PAGED_SHADOW_BOX_REACH)!=0u);
  let mipCount=select(1,i32(PAGED_SHADOW_MIPS),pd.levelsLeft<=0);
  for(var mipLevel=i32(pd.finestMip);mipLevel<mipCount;mipLevel++){
   let mip=u32(mipLevel);
+  // A mip that leaves the coarser cluster's error drew it as it asks: it lacks no finer level.
+  if(finer&&!pagedShadowAsksFiner(pd,toClip*vec4f(shiftedCenter,1.0),inst.finerRadius,inst.finerError,mip)){continue;}
   let mapTexels=i32(PAGED_SHADOW_LEVEL0_TEXELS>>mip);
   let pixels=pagedShadowRectPixels(vec4i(0,0,mapTexels,mapTexels),cull);
   // All allocated pages, cached or not, referenced this frame or not.
@@ -169,13 +192,14 @@ fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalid
   // A fine caster is looked for in fine pages alone, in the rect's hierarchical test; then any
   // allocated page of the rect is staled, but for the coarse pages of a map whose coarse pages keep
   // their dynamic layer, which a mover's box leaves.
-  let fineRect=pagedShadowIsFineCaster(staleStatic,pixelRadius);
+  // A cluster's box says nothing of its object's size: the pages that lack a finer level are all looked for.
+  let fineRect=!finer&&pagedShadowIsFineCaster(staleStatic,pixelRadius);
   pixelRadius*=0.5;
   // Hierarchical test: skip areas without any allocated page.
   if(pagedShadowTouchesMappedPage(pd.handle,mip,pagesRect,PAGED_SHADOW_PAGE_WANTED,fineRect)){
    let hzbRect=pagedShadowHzbRectOf(cull,mapTexels);
    let levelOffset=pagedShadowTableLevelOrigin(pd.handle,mip);
-   let wantedBits=PAGED_SHADOW_PAGE_WANTED|select(0u,PAGED_SHADOW_PAGE_FINE,pd.coarseDynamicCached&&!staleStatic);
+   let wantedBits=PAGED_SHADOW_PAGE_WANTED|select(0u,PAGED_SHADOW_PAGE_FINE,pd.coarseDynamicCached&&!staleStatic&&!finer);
    // The marks a page is told by: a trail's leaves out the fine pages.
    let told=wantedBits|select(0u,PAGED_SHADOW_PAGE_FINE,trail);
    for(var y=pagesRect.y;y<=pagesRect.w;y++){
@@ -187,7 +211,7 @@ fn pagedShadowStaleBoxPages(pd:PagedShadowProjectionData,inst:PagedShadowInvalid
      if((pageMarks&told)==wantedBits&&pagedShadowHzbPageSeen(pd.handle,mip,hzbRect,x,y)){
       // Not through the page table: pages not requested last frame are not in it, but still
       // hold cached data. The next page address remap picks the bits up.
-      pagedShadowMarkStale(markCell,staleBits);
+      pagedShadowMarkStale(markCell,select(staleBits,finerBits,finer));
      }
     }
    }

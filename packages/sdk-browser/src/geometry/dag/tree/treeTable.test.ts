@@ -81,9 +81,10 @@ test('a join writes the nodes it rewrote and the member slots it took, a word ap
   table.writeMembers(...added.tree.members)
   const writes = gpu.textureWrites.slice(before),
     texels = writes.reduce((sum, { size }) => sum + (size as number[])[0], 0)
-  // A new group of twenty members: its node, then its twenty slots — none of the eighty before.
+  // A new group of twenty members: its node, the top's — a ray walks one child more —, then its
+  // twenty slots — none of the eighty before, nor the groups between, whose boxes the refit wrote.
   assert.deepEqual(added.tree.members, [128, 148])
-  assert.equal(texels, DAG_NODE_FLOATS + 20, 'the node and the slots, a word apiece')
+  assert.equal(texels, 2 * DAG_NODE_FLOATS + 20, 'the nodes and the slots, a word apiece')
   const words = held(table, treeNodeCount(tree))
   for (let k = 128; k < 148; k++)
     assert.equal(words.get('Members', Math.floor(k / TREE_SPAN))[k % TREE_SPAN], tree.order[k])
@@ -98,11 +99,14 @@ test('a mark that moves the list writes the places it moved alone', () => {
     before = gpu.textureWrites.length
   table.writeAlways()
   assert.equal(gpu.textureWrites.length, before, 'a still list writes nothing')
+  assert.equal(table.alwaysWritten, 0, 'none listed as written')
   mirrorKey(tree.always, 70, true)
   mirrorKey(tree.always, 900, true)
+  assert.equal(table.alwaysWritten, 0, 'what the table holds, not the list it follows')
   table.writeAlways()
   const words = held(table, treeNodeCount(tree)).get('Always', 0)
   assert.deepEqual(Array.from(words.subarray(0, 2)), [70, 900])
+  assert.equal(table.alwaysWritten, 2, 'the count written with them, which a ray reads')
 })
 
 // A node of the table means what its kind says: a group of the tree holds its box, its links, the

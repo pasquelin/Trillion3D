@@ -1,11 +1,12 @@
 /**
  * ONE MODEL'S JOIN OF THE RUNNING SESSION (`modelJoin.ts`, `reconcile`): a placement of a record
  * the session holds adds its rows and its cells alone; any other hands the session its record's
- * content — its cells first, then each source one after the other, then its world DAG —, what the
+ * content — its cells first, then its sources all at once, then its world DAG —, what the
  * session does not take of it said by name and left out (`leftOut`), the model refused whole
  * where it takes none of its sources or nothing can be handed, its primed cells owed back
  * (`ModelFates.ended`).
  */
+import { followFiles } from './modelJoinFiles.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { modelPartitions, type LoadedModel } from './loadedModel.ts'
@@ -48,8 +49,9 @@ export async function join(
     refuse(String(error))
   } finally {
     // Refused by the session that holds it once its cells were primed: its join owes them back.
-    const owes = entry.state === 'refused' && entry.primed === true && ctx.held.get(model) === entry
-    ctx.fates.ended(model, owes)
+    const refused = entry.state === 'refused' && ctx.held.get(model) === entry
+    if (refused) followFiles(ctx, members, session)
+    ctx.fates.ended(model, refused && entry.primed === true)
   }
 }
 
@@ -132,10 +134,11 @@ export const placeSource = (
 
 type Drawn = ReturnType<WorldModels['drawsOf']>
 
-/** `joining`'s sources `draws` handed to `session` one after the other, each by its primitive
- *  (`find`): whether its join goes on. None taken, the model is refused whole (`refuse`); else each
- *  one refused is said by name and left out (`leftOut`). A session closed meanwhile takes nothing
- *  more: the next opening takes the model whole. */
+/** `joining`'s sources `draws` handed to `session` all at once, each by its primitive (`find`),
+ *  their answers read in their order: whether its join goes on. None waits for another to land: one
+ *  after the other, a city's objects read their cover one at a time. None taken, the model is
+ *  refused whole (`refuse`); else each one refused is said by name and left out (`leftOut`). A
+ *  session closed meanwhile answers each its close: the next opening takes the model whole. */
 async function joinSources(
   ctx: JoinContext,
   joining: readonly [LoadedModel, Held],
@@ -145,8 +148,9 @@ async function joinSources(
 ) {
   const url = joining[0].record.manifestUrl
   const refusals: [what: string, reason: string][] = []
-  for (const source of draws) {
-    const reason = await placeSource(session, find, source)
+  const reasons = await Promise.all(draws.map((source) => placeSource(session, find, source)))
+  for (const [at, source] of draws.entries()) {
+    const reason = reasons[at]
     if (!reason) continue
     if (!refusalOf(session, reason)) return false
     refusals.push([`the mesh ${source.mesh}/${source.primitives ?? 0} of ${url}`, reason])

@@ -13,7 +13,7 @@ import {
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
 import { createGivenIds } from '../../geometry/residency/givenIds.ts'
 import { arenaList, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
-import { rootCoverOf, rootRegionOf } from './rootCover.ts'
+import { createRootTally, rootCoverOf, rootRegionOf } from './rootCover.ts'
 import { catalogueRefusal, growCatalogue } from './catalogueGrowth.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { giveBackRequests } from '../../placement/ranks/compactKeys.ts'
@@ -69,12 +69,16 @@ function session(held: number) {
     sourceBytes: new Map<string, Uint8Array>(),
     pageBytes: census.pageBytes,
     rootRegion: rootRegionOf(census, cover.coverUrls, cover.rootUrls),
+    rootTally: createRootTally(census, cover.coverUrls, cover.rootUrls),
     geometryShape: {
       ...{ uniquePages: census.unitWidths.size, homeBytes: 0, rootPages: 0, pageBytes: 0 },
     },
   }
-  // No census yet: the records the growth brings are counted by none (`ShadeCensus.count`).
-  return { setup, rt: { setup, vis: {}, gpu: {} } as unknown as WebgpuPagesRuntime, reads }
+  // No census yet: the records the growth brings are counted by none (`ShadeCensus.count`). No page
+  // was given up.
+  const services = { residency: { refused: () => false } }
+  const rt = { setup, services, vis: {}, gpu: {} } as unknown as WebgpuPagesRuntime
+  return { setup, rt, reads }
 }
 
 for (const held of [100, 20_000]) {

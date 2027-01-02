@@ -7,14 +7,15 @@
 use super::partition::{cells, grid};
 use super::scene_tables::with_bounds;
 use super::*;
-use crate::hlod::chain::tests::decoded::table;
+use crate::hlod::chain::tests::decoded::world_in;
 use crate::hlod::chain::{WORLD_ROOTS_BIN, WORLD_ROOTS_FILE};
 
 /// The fixture triangle placed `side` × `side` times, wearing `materials` — its first, if any —,
 /// compiled whole and simplified: its result and its cache's directory. Each placement is scaled
 /// twice.
 fn grid_world(side: usize, materials: Value) -> (Scratch, Value, PathBuf) {
-    grid_world_with(side, materials, crate::tests::fixtures::hlod_chain())
+    let hlod = crate::tests::fixtures::hlod_chain();
+    grid_world_with(side, materials, |options| options.hlod = Ok(hlod))
 }
 
 /// The fixture's glTF of `options`, its triangle placed `side` × `side` times (`grid`), every
@@ -27,11 +28,11 @@ pub(super) fn grid_gltf(options: &Options, side: usize) -> Value {
     gltf
 }
 
-/// `grid_world` under the HLOD `hlod`.
+/// `grid_world` under the options `edit` leaves, which names its HLOD.
 pub(super) fn grid_world_with(
     side: usize,
     materials: Value,
-    hlod: crate::Hlod,
+    edit: impl FnOnce(&mut Options),
 ) -> (Scratch, Value, PathBuf) {
     let (root, mut options) = fixture();
     let mut gltf = grid_gltf(&options, side);
@@ -42,7 +43,7 @@ pub(super) fn grid_world_with(
     write_gltf(&options, &gltf, None);
     options.scope = "full".into();
     options.simplification = "qem-endpoints".into();
-    options.hlod = Ok(hlod);
+    edit(&mut options);
     let (result, directory) = compiled_folder(&options);
     (root, result, directory)
 }
@@ -53,7 +54,7 @@ fn a_partitioned_world_publishes_its_hlod_cell_by_cell() {
     let (_root, result, directory) = grid_world(side, json!([]));
     // The table as a load reads it (`hlod/chain/tests/decoded.rs`): its header, then each
     // HLOD cell's bundles, its parent, layer and bounds.
-    let table = table(&fs::read(directory.join(WORLD_ROOTS_FILE)).expect("table"));
+    let table = world_in(&directory);
     let report = &result["worldRoots"];
     let partition = cells(&directory);
     assert!(partition.len() > 1, "the world is split");

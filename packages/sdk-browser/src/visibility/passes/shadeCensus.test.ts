@@ -116,3 +116,40 @@ test('records that left are counted out of the census, those that join in, and a
   census.retake()
   assert.deepEqual(census.keys, [], 'a walk counts none that left')
 })
+
+// The surfaces a scene declares before any page of theirs is cut (#1677): a session that opens
+// without waiting for the cuts chooses its programs by them — the classes they will draw under
+// started ahead, the layers and the volume they will need —, never holding an image on them, and
+// lets them go once they joined.
+test('the surfaces the scene declares are counted ahead of their pages, until they joined', () => {
+  const { census: worn, rowClass, allPages, cutout } = opened()
+  const blend = allPages.find((rec) => rec.transparent)!.material
+  const geometry = { hasUv: false, hasNormal: true, hasTangent: false, hasColor: false }
+  const declared = {
+    revision: 0,
+    surfaces: [
+      { surface: cutout, geometry, blended: false, deforms: false },
+      { surface: blend, geometry, blended: true, deforms: false },
+    ],
+  }
+  const layers = { mapLayer: new Map(), dataLayer: new Map() }
+  const census = createShadeCensus([], new Map(), layers, undefined, declared)
+  assert.deepEqual(census.keys, [], 'no page wears them: the first image holds on none')
+  assert.deepEqual(census.ahead, worn.keys, 'the classes their pages will carry, started ahead')
+  assert.deepEqual(census.ahead, [rowClass()])
+  assert.equal(census.blended, true, 'one blends: the translucent volume is asked ahead')
+  assert.equal(census.emits, false)
+  cutout.emissive = [0.5, 0, 0]
+  surfaceWritten(cutout)
+  census.moved()
+  census.retake()
+  assert.equal(census.emits, true, 'a declared surface that emits asks the layer at prepare')
+  // They joined: the scene declares none any more.
+  declared.surfaces = []
+  declared.revision++
+  assert.equal(census.retake(), true, 'a move of what the scene declares takes the census again')
+  assert.deepEqual([census.ahead, census.blended, census.emits], [[], false, false])
+  assert.equal(census.retake(), false, 'once')
+  cutout.emissive = [0, 0, 0]
+  surfaceWritten(cutout)
+})

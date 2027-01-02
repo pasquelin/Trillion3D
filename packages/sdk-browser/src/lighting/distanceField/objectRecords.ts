@@ -4,8 +4,9 @@ import { normalMatrix3 } from '../../../../math/src/matrix/matrix3.ts'
 import { BOX_VALUES, boxTransform } from '../../../../math/src/geometry/box.ts'
 import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../../../sdk-core/src/contracts/distanceFieldAbi.ts'
 import type { MeshField } from '../../../../sdk-core/src/lighting/distanceFieldFile.ts'
-import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK } from './layout.ts'
+import { OBJECT_BOUNDS_STRIDE, OBJECT_DATA_STRIDE, UNIQUE_BRICK, surfaceShareOf } from './layout.ts'
 import { halfExtent } from './objectBoxes.ts'
+import { rowFadeGroup, type PlacementOf } from '../../placement/rows/rows.ts'
 
 /**
  * A PLACEMENT OF A MESH THAT HAS A DISTANCE FIELD, as the GPU's two records of it: its bounds — its
@@ -112,6 +113,13 @@ function centreOn(box: Float64Array, centre: ArrayLike<number>) {
   }
 }
 
+/** The radius the bounds hold for a placement of world box `box`, as the GPU reads it, or more: a copy that fades, whose bounds
+ *  are grown about another centre (`ObjectSource.cullCentre`), is taken as larger than any. */
+export const placedRadius = (box: Float64Array, placement: PlacementOf | undefined) =>
+  rowFadeGroup(placement)
+    ? Infinity
+    : Math.fround(length3(halfExtent(box, 0), halfExtent(box, 1), halfExtent(box, 2)))
+
 /** Its bounds at word `b`: the centre of its world box as a pair of floats, the high part first, the
  *  radius of its sphere, the half-extent of its box, its flags; for a copy that fades, centred on
  *  the point it is culled at, the box grown about it to hold the world box (`ObjectSource.cullCentre`). */
@@ -183,8 +191,9 @@ function writeTransforms(f32: Float32Array, d: number, { min, max }: MeshField) 
 
 /** The volume's extent at word `at`, then how far a surface is expanded when a distance is taken: a
  *  share of the finest mip's voxel. */
-function writeExtent(f32: Float32Array, at: number, field: MeshField, share: number) {
+function writeExtent(f32: Float32Array, at: number, field: MeshField, expand: number) {
   const bricks = field.mips[0].indirectionSize
+  const share = surfaceShareOf(expand)
   const size = length3(
     (share * extent[0]) / (bricks[0] * UNIQUE_BRICK),
     (share * extent[1]) / (bricks[1] * UNIQUE_BRICK),

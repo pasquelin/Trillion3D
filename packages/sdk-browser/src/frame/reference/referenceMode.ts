@@ -1,5 +1,8 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
-import { REFERENCE_DEFAULTS } from '../../../../sdk-core/src/contracts/referenceDefaults.ts'
+import {
+  LEAST_HOLD_FRAMES,
+  REFERENCE_DEFAULTS,
+} from '../../../../sdk-core/src/contracts/referenceDefaults.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
 
@@ -19,7 +22,10 @@ import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
  * - `wallClock`: the clock the image reads is the world's, which stands while the capture draws.
  * The lighting's histories (bounced light, reflections, filtered shadows) and the exposure are the
  * view's own, converged before the first sample and kept through them; each sample is a new image of
- * the still view, its noise one image on; the effect chain is drawn. The capture is of a held view,
+ * the still view, its noise one image on; the effect chain is drawn. What fades in on the image's own
+ * clock — a mesh that arrives, the light shapes — is whole at once in every image of the session
+ * (`EngineContext.reference`): that clock stands while a capture draws, and would hold the fade. No
+ * loading mist stands in them either. The capture is of a held view,
  * refused while it does not hold.
  */
 
@@ -30,7 +36,8 @@ export type ReferenceOptions =
       /** Samples per pixel and axis, a power of two: the image is the mean of `factor²` frames.
        *  @defaultValue 8 */
       factor?: number
-      /** The most frames a capture draws waiting for the view to hold. @defaultValue 600 */
+      /** The most frames a capture draws waiting for the view to hold, two at least: it holds once two
+       *  running say so. @defaultValue 600 */
       holdFrames?: number
       /** The most seconds a capture waits for the view to hold. @defaultValue 60 */
       holdSeconds?: number
@@ -73,14 +80,19 @@ export interface ExactModeKeep {
   keep(record: NonNullable<ExactMode['last']>): void
 }
 
-/** A whole number from 1 up (a power of two when `twos`), the default where none is asked; any
+/** A whole number from `least` up (a power of two when `twos`), the default where none is asked; any
  *  other is refused by name. */
-function count(asked: number | undefined, fallback: number, name: string, twos = false) {
+function count(
+  asked: number | undefined,
+  fallback: number,
+  name: string,
+  { least = 1, twos = false } = {},
+) {
   if (asked === undefined) return fallback
-  if (!Number.isInteger(asked) || asked < 1 || (twos && (asked & (asked - 1)) !== 0))
+  if (!Number.isInteger(asked) || asked < least || (twos && (asked & (asked - 1)) !== 0))
     throw new EngineError(
       'INVALID_REFERENCE',
-      `The reference's ${name} is a whole number from 1 up${twos ? ', a power of two' : ''}`,
+      `The reference's ${name} is a whole number from ${least} up${twos ? ', a power of two' : ''}`,
     )
   return asked
 }
@@ -96,12 +108,14 @@ function seconds(asked: number | undefined, fallback: number, name: string) {
 /** The mode `asked` describes, read only, and the keep its captures record by. */
 function createExactMode(asked: Exclude<ReferenceOptions, false>): ExactModeKeep {
   const given = typeof asked === 'object' ? asked : {}
-  const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', true)
+  const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', { twos: true })
   let last: ExactMode['last'] = null
   const mode: ExactMode = Object.freeze({
     factor,
     samples: factor * factor,
-    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames'),
+    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames', {
+      least: LEAST_HOLD_FRAMES,
+    }),
     holdSeconds: seconds(given.holdSeconds, REFERENCE_DEFAULTS.holdSeconds, 'holdSeconds'),
     samplesSeconds: seconds(
       given.samplesSeconds,

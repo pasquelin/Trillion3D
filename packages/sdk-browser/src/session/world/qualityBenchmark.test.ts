@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
-import { asRead, quality } from './quality.fixture.ts'
+import { asRead, quality, settle } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/modules/benchmark/engine.ts'
 import { benchmarkResult, levelsOf } from '../../modules/benchmark/kit.fixture.ts'
 import type { QualityBenchmark } from '../../modules/benchmark/engine.ts'
@@ -33,7 +33,6 @@ const benchmark = (kept: HardwareBenchmarkResult | null, ran = result(30), holds
   }
   return source
 }
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 test('a named preset runs nothing; auto, the default, with nothing kept opens at once at balanced, its run beside, never waited for', async () => {
   for (const options of [{ preset: 'fine' as const }, undefined, { preset: 'auto' as const }]) {
@@ -181,4 +180,23 @@ test('auto on a hidden page decides its levels at once: the opening’s CPU work
   assert.equal(settled, true, 'decided while hidden: the meshes pass starts')
   assert.equal(source.runs, 1, 'its run asked, to measure once shown')
   assert.deepEqual(levelsOf(q), new Set(['balanced']))
+})
+
+// Under load the late run found a processor index below the shadows' first threshold: `shadowQuality`
+// fell to 0 at the first image, and the sun cast nothing for the whole session, without a word.
+test('auto’s run landing after the one the page asked leaves the page’s levels: the shadows stay (#1720)', async () => {
+  const late = createDeferred<HardwareBenchmarkResult>()
+  const source: QualityBenchmark = {
+    saved: async () => null,
+    run: (_options, found) => (found ? late.promise : Promise.resolve(benchmarkResult(60, 200))),
+  }
+  const { settings, quality: q, decided } = quality(undefined, undefined, source)
+  await decided()
+  await q.benchmark()
+  assert.equal(settings.get('shadowQuality'), 5)
+  late.resolve(benchmarkResult(5, 200))
+  await settle()
+  assert.equal(q.get('shadows'), 'fine')
+  assert.equal(settings.get('shadowQuality'), 5, 'the sun still casts')
+  assert.equal(q.hardware?.cpuIndex, 60)
 })

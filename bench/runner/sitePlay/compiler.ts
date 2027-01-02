@@ -11,17 +11,16 @@
 // (`caches.ts`) is told the engine's own the same way (`nativeCompilerOf`).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { PHYSICS_LIBRARY, REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { errorText } from '../../../packages/sdk-core/src/runtime/errorText.ts'
-import { gitSays } from '../../dawn/page/engineRoot.ts'
+import { gitSays, JOLT, repositoryRoot, submodulesOf } from '../../dawn/page/engineRoot.ts'
 import { moduleIdentity, programIdentity } from './compilerIdentity.ts'
 
-/** The compiler's crate, which its inputs are named from, and the physics engine whose commit
- *  enters its hash, both from an engine's root. */
+/** The compiler's crate, which its inputs are named from, from an engine's root. The commit of the
+ *  physics engine (`JOLT`) enters its hash too. */
 const CRATE = 'packages/asset-compiler-rust'
-const JOLT = 'packages/physics-jolt-wasm/JoltPhysics'
 
 /** An engine's sources as the compiler's build reads them: each file by its path from the engine's
  *  root (null where it has none), the physics engine's commit, and where they are read. */
@@ -29,13 +28,6 @@ export interface EngineSources {
   where: string
   read(paths: readonly string[]): (Buffer | null)[]
   jolt: string | null
-}
-
-/** Whether `dir` is the root of its own git repository, not a folder inside another. */
-function repositoryRoot(dir: string) {
-  if (!existsSync(dir)) return false
-  const top = gitSays(dir, 'rev-parse', '--show-toplevel')
-  return top !== null && realpathSync(top) === realpathSync(dir)
 }
 
 /** The blobs of `paths` at `commit` in `repository`, in one `git cat-file --batch`: null for a
@@ -65,6 +57,35 @@ function blobsAt(repository: string, commit: string, paths: readonly string[]) {
   return blobs
 }
 
+/** The physics library `commit` pins in `repository` (`submodulesOf`), or none for an engine whose
+ *  own tree holds those files, from before they were a submodule's. */
+const libraryAt = (repository: string, commit: string) =>
+  submodulesOf(repository, commit, [PHYSICS_LIBRARY]).find(({ path }) => path === PHYSICS_LIBRARY)
+type Library = ReturnType<typeof libraryAt>
+
+/** The blobs of `paths` at `commit` in `repository`, those of the physics `library` read in its own
+ *  repository at the commit pinned: null where no checkout here holds it. */
+function sourcesAt(repository: string, commit: string, library: Library, paths: readonly string[]) {
+  const blobs = blobsAt(repository, commit, paths)
+  if (!library?.folder) return blobs
+  const inner = `${PHYSICS_LIBRARY}/`
+  const held = paths.flatMap((path, at) => (path.startsWith(inner) ? [at] : []))
+  const theirs = blobsAt(
+    library.folder,
+    library.pin,
+    held.map((at) => paths[at]!.slice(inner.length)),
+  )
+  held.forEach((at, n) => (blobs[at] = theirs[n]!))
+  return blobs
+}
+
+/** The physics engine's commit that `commit` pins in `repository`, through the physics `library`. */
+function joltAt(repository: string, commit: string, library: Library) {
+  if (!library) return gitSays(repository, 'rev-parse', `${commit}:${JOLT}`)
+  if (!library.folder) return null
+  return gitSays(library.folder, 'rev-parse', `${library.pin}:JoltPhysics`)
+}
+
 const fileOrNull = (path: string) => (existsSync(path) ? readFileSync(path) : null)
 
 /**
@@ -85,15 +106,17 @@ export function engineSources(
       read: (paths) => paths.map((path) => fileOrNull(join(root, path))),
       jolt: repositoryRoot(jolt)
         ? gitSays(jolt, 'rev-parse', 'HEAD')
-        : gitSays(root, 'rev-parse', `HEAD:${JOLT}`),
+        : joltAt(root, 'HEAD', libraryAt(root, 'HEAD')),
     }
   }
-  if (commit)
+  if (commit) {
+    const library = libraryAt(repository, commit)
     return {
       where: `${repository} at ${commit}`,
-      read: (paths) => blobsAt(repository, commit, paths),
-      jolt: gitSays(repository, 'rev-parse', `${commit}:${JOLT}`),
+      read: (paths) => sourcesAt(repository, commit, library, paths),
+      jolt: joltAt(repository, commit, library),
     }
+  }
   return {
     where: `${root}, which git cannot read`,
     read: (paths) => paths.map(() => null),

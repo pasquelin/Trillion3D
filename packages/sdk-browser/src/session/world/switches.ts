@@ -1,6 +1,7 @@
 import type { MeasuredWorld } from '../explorer.ts'
 import type { MeasuredWorldOptions } from '../options.ts'
 import type { WorldOptions } from './options.ts'
+import { shadowsRun } from '../../modules/shadows/world/engine.ts'
 import type { Guides } from '../../modules/guides/engine.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { joined, type UnionToIntersection } from '../../../../sdk-core/src/runtime/joined.ts'
@@ -19,6 +20,7 @@ import {
   pageAccessors,
   qualityScale,
   sessionAccessors,
+  simpleLightsWriter,
   type Held,
   type SwitchedRuntime,
 } from './heldSwitches.ts'
@@ -37,6 +39,8 @@ type WorldBase = {
   /** Settled once the levels of the first image are written (`createWorldQuality`) — never after
    *  a benchmark run: the world's first session opens after it. */
   decided(): Promise<void>
+  /** Told each turn of the shadows module: started under levels without shadows, it is said. */
+  shadowsTurned(): void
   apply(opened: MeasuredWorld, given: MeasuredWorldOptions): void
   /** Every family by rule resolved over the page and the preset, by field: what a session is
    *  opened with, so a switch it reads once at its opening (`reflectionStatistics`) is the page's. */
@@ -84,12 +88,27 @@ function applyHeld(
   if (held.renderScale !== given.renderScale) opened.setRenderScale(held.renderScale)
   if (held.maxFrameRate !== given.maxFrameRate) opened.setMaxFrameRate(held.maxFrameRate)
   if (held.drawing !== given.drawing) opened.setDrawing(held.drawing)
+  // An empty list too: the session's store took the one held as it opened (`declareLights`).
+  opened.setSimpleLights(held.simpleLights)
 }
 
 /** `base` with the accessors of `parts`, as written (`joined`): a getter stays a getter, so the
  *  object reads and writes its sources at every call, never a copy. */
 const composed = <T extends object, P extends object[]>(base: T, ...parts: P) =>
   joined(base, ...parts) as T & UnionToIntersection<P[number]>
+
+/** The world's quality (`createWorldQuality`) as `options` ask it, over the `held` switches: its
+ *  shadows module read off its gate. */
+const qualityOf = (
+  options: WorldOptions,
+  held: Held,
+  settings: WorldSettings,
+  scale: ReturnType<typeof qualityScale>,
+  benchmark: QualityBenchmark | undefined,
+) =>
+  createWorldQuality(settings, scale, options.quality, QUALITY_LEVELS, benchmark, () =>
+    shadowsRun(held),
+  )
 
 /**
  * The world's render switches — bounced light, temporal antialiasing, the cut's screen error, the
@@ -138,14 +157,7 @@ export function worldSwitches(
   const held = heldSwitches(options, settings, invalidate)
   const scale = qualityScale(held, runtime, invalidate, frames)
   const stop = new AbortController()
-  const made = benchmark?.(stop.signal)
-  const { quality, decided } = createWorldQuality(
-    settings,
-    scale,
-    options.quality,
-    QUALITY_LEVELS,
-    made,
-  )
+  const leveled = qualityOf(options, held, settings, scale, benchmark?.(stop.signal))
   watchSettings(settings, runtime, invalidate)
   for (const family of Object.values(families))
     family.watch(
@@ -157,8 +169,7 @@ export function worldSwitches(
     held,
     settings,
     families,
-    quality,
-    decided,
+    ...leveled,
     apply(opened, given) {
       applyHeld(held, families, opened, given)
     },
@@ -177,6 +188,7 @@ export function worldSwitches(
     ruledAccessors(families),
     ambientCubemapAccessors(held, families, runtime, invalidate),
     sessionAccessors(held, runtime, invalidate, drawn),
+    simpleLightsWriter(held, runtime, invalidate),
   )
 }
 /** What `worldSwitches` builds, named part by part, so the types that hold it refer to its parts
@@ -186,4 +198,5 @@ export type WorldSwitches = WorldBase &
   ReturnType<typeof rasterAccessors> &
   ReturnType<typeof ruledAccessors> &
   ReturnType<typeof ambientCubemapAccessors> &
-  ReturnType<typeof sessionAccessors>
+  ReturnType<typeof sessionAccessors> &
+  ReturnType<typeof simpleLightsWriter>

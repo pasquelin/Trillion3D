@@ -106,7 +106,21 @@ test('a refusal names the address as its caller wrote it: resolved for its reque
   t.after(pageLocation({ protocol: 'http:', origin: 'http://page', href: 'http://page/app/' }))
   const { asked } = server(t, [404], 0)
   const error = await checked('x.bin').catch((error: unknown) => error)
-  assert.match(String(error), /^EngineError: x\.bin: HTTP 404/)
+  assert.match(String(error), /^EngineError [A-Z_]+: x\.bin: HTTP 404/)
   assert.equal((error as { details: { url: string } }).details.url, 'x.bin')
   assert.equal(asked[0]?.url, 'http://page/app/x.bin', 'asked at its resolved address')
+})
+
+test("a ranged read bypasses the browser's HTTP cache, whose lock on an address sends its ranges one at a time; a whole file keeps it", async (t) => {
+  const asked: (RequestCache | undefined)[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    asked.push(init.cache)
+    return new Response(new Uint8Array(4), {
+      status: new Headers(init.headers).has('range') ? 206 : 200,
+    })
+  })
+  await checked('http://cache/a.bin', undefined, { headers: { Range: 'bytes=0-3' } })
+  await checked('http://cache/a.bin', undefined, { headers: { range: 'bytes=4-7' } })
+  await checked('http://cache/a.bin')
+  assert.deepEqual(asked, ['no-store', 'no-store', undefined])
 })

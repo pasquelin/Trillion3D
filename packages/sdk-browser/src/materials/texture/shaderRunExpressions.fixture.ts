@@ -26,6 +26,8 @@ import {
   typeOf,
 } from './shaderRunTypes.fixture.ts'
 
+/** No function waits: a run from its call to its end. */
+const NONE: ReadonlySet<string> = new Set()
 /** The bit searches: a search of an `i32` that finds no bit is −1. */
 const BIT_SEARCH = /^first(?:Leading|Trailing)Bit$/
 /** Each integer kind's reading of 32 bits: an `i32` signed, a `u32` unsigned. */
@@ -55,9 +57,12 @@ export class ExpressionTranslator {
   protected readonly types: ProgramTypes
   /** The function's names' types, a block's own innermost. */
   protected readonly scopes: Map<string, Type>[] = [new Map()]
-  constructor(t: string[], types: ProgramTypes = NO_TYPES) {
+  /** The functions a call may wait in (`waitingFunctions`), each a generator its callers run. */
+  protected readonly waiting: ReadonlySet<string>
+  constructor(t: string[], types: ProgramTypes = NO_TYPES, waiting: ReadonlySet<string> = NONE) {
     this.t = t
     this.types = types
+    this.waiting = waiting
   }
   peek = () => this.t[this.at]
   next = () => this.t[this.at++]
@@ -157,7 +162,8 @@ export class ExpressionTranslator {
         )
     if (token.startsWith('bitcast_') && ['i', 'u'].includes(kindOf(type)))
       return wordCast(token, args[0], type)
-    const js = `${token}(${args.map((arg) => arg.js)})`
+    const called = `${token}(${args.map((arg) => arg.js)})`
+    const js = this.waiting.has(token) ? `(yield* ${called})` : called
     // A bit search answers all ones when it finds none: −1 when it searches an `i32`.
     return BIT_SEARCH.test(token) ? asType({ js, type }) : { js, type }
   }

@@ -270,7 +270,7 @@ const CLIPMAP_AND_MARKING_RULES = /* @__PURE__ */ (() =>
     shadowPageDilationBorderSizeLocal: nonNegative('shadowPageDilationBorderSizeLocal', 0.05),
     /** Whether the pixels of the view mark the shadow pages they need (true, the default). false
      *  marks only the coarse pages: no page is asked for the view, neither from the pixels nor from
-     *  the froxels (the translucent front layer's and the water surface's marks included), so the
+     *  the froxels (the marks of the translucent surfaces and of the water included), so the
      *  shadows lose the pages the view needs; for finding what the marking costs, or whether it is
      *  the cause of an artefact. @defaultValue true */
     shadowMarkPixelPages: flag('shadowMarkPixelPages', true),
@@ -392,20 +392,20 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
      *  the default): its bounds are tested page by page against the previous frame's depth pyramid,
      *  and a page it is fully occluded on keeps its cache. @defaultValue true */
     shadowCacheInvalidateUseHzb: flag('shadowCacheInvalidateUseHzb', true),
-    /** Most shadow pages a frame whose deferred invalidation (see shadowInvalidateOnLodDelta) is
-     *  carried out: -1 (the default) all of them, 0 none; the pages over the budget keep their mark
-     *  and are invalidated in the frames after. Takes a whole number from -1 to 2147483647.
-     *  @defaultValue -1 */
+    /** Most shadow pages drawn again a frame because a finer level they waited for came in (see
+     *  shadowInvalidateOnLodDelta): -1 (the default) all of them, 0 none; the pages over the budget
+     *  keep their mark and are drawn again in the frames after. Takes a whole number from -1 to
+     *  2147483647. @defaultValue -1 */
     shadowDeferredInvalidationBudget: integer('shadowDeferredInvalidationBudget', -1, [
       -1,
       INT32_RANGE[1],
     ]),
-    /** Whether the shadow pages a cluster is drawn into are invalidated when it is drawn at a
-     *  coarser level than the shadow view asks because the finer level is not resident yet (false,
-     *  the default), so that they are drawn again when it is; pairs with
-     *  shadowDeferredInvalidationBudget, which spreads the invalidations over frames. @defaultValue
-     *  false */
-    shadowInvalidateOnLodDelta: flag('shadowInvalidateOnLodDelta', false),
+    /** Whether a shadow page is drawn again when the finer level it lacks is resident (true, the
+     *  default): a cluster drawn at a coarser level than the shadow view asks, because the finer
+     *  one is not resident yet, marks the pages it is drawn into; each arrival of a level draws
+     *  again the pages it touches that lack it, those alone; pairs with
+     *  shadowDeferredInvalidationBudget, which spreads them over frames. @defaultValue true */
+    shadowInvalidateOnLodDelta: flag('shadowInvalidateOnLodDelta', true),
     /** Frames (100, the default) a placement that moved must go without moving or being invalidated
      *  before its shadows are cached as static again, in the layer a still object is drawn into.
      *  Takes a whole number of at least 0. @defaultValue 100 */
@@ -558,16 +558,16 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
     /** Rays a pixel's shadow trace takes across a directional light's disk, from 0 to 16 (0, the
      *  default: no ray, the shadow map read through a soft filter over its 4 by 4 texels around the
-     *  pixel, steady, the same every image, its edge then spread in the screen by the light's disk
-     *  in proportion to the occluder's distance, hard at the contact; 1 or more trace jittered rays
-     *  a pixel a frame, which the spatial denoise and the temporal antialiasing integrate, and
-     *  which a still capture, a view without temporal antialiasing or a translucent fragment's own
-     *  trace raises to at least 8): rays widen the penumbra with the light's size, in proportion to
-     *  the cost. Takes a whole number from 0 to 16. @defaultValue 0 */
+     *  pixel, then, where a penumbra reaches it, over the light's disk: an edge softens in
+     *  proportion to the occluder's distance, hard at the contact; 1 or more trace jittered rays a
+     *  pixel a frame, which the spatial denoise and the temporal antialiasing integrate, and which
+     *  a still capture, a view without temporal antialiasing or a translucent fragment's own trace
+     *  raises to at least 8): rays widen the penumbra with the light's size, in proportion to the
+     *  cost. Takes a whole number from 0 to 16. @defaultValue 0 */
     shadowRayCountDirectional: integer('shadowRayCountDirectional', 0, [0, SHADOW_RAY_COUNT_MAX]),
     /** Steps each ray of a directional light's trace takes, from 0 to 64 (4, the default): more
-     *  catch thinner occluders, in proportion to the cost; 0, one sample. Takes a whole number from
-     *  0 to 64. @defaultValue 4 */
+     *  catch thinner occluders, in proportion to the cost; 0, one sample; with no ray, its disk's 4
+     *  to 8 lines, 7 texels at most. Takes a whole number from 0 to 64. @defaultValue 4 */
     shadowSamplesPerRayDirectional: integer('shadowSamplesPerRayDirectional', 4, [0, 64]),
     /** Rays a pixel's shadow trace takes across a point, spot or rectangle light's source, from 0
      *  to 16 (0, the default: no ray, the shadow map read through a soft filter over its 4 by 4
@@ -774,9 +774,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
      *  writes it): 0 takes one sample of the light's shadow map at the surface's point, cheap
      *  enough for every layer of a blend; 1 runs the full trace the opaque surfaces get — rays
      *  across the light's disk, a screen ray for contact — for every translucent pixel, at a high
-     *  cost, and also asks the sun's shadow pages for the nearest translucent surface the image
-     *  before drew in front of each pixel, which the opaque pixels' pages do not cover. Takes a
-     *  whole number from 0 to 1. @defaultValue 0 */
+     *  cost. Takes a whole number from 0 to 1. @defaultValue 0 */
     shadowTranslucentQuality: atOpen(integer('shadowTranslucentQuality', 0, [0, 1])),
     /** Whether the shadow of a point, spot or rectangle light reaches a translucent surface (false,
      *  the default; decided when the world opens — a write after it is refused by name, the value
@@ -879,7 +877,7 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * | `shadowDynamicDeallocationMode` | 0 | |
  * | `shadowCacheInvalidateUseHzb` | true | |
  * | `shadowDeferredInvalidationBudget` | -1 | |
- * | `shadowInvalidateOnLodDelta` | false | |
+ * | `shadowInvalidateOnLodDelta` | true | |
  * | `shadowCacheFramesStaticThreshold` | 100 | |
  * | `shadowCacheMaxPageAgeSinceLastRequest` | 1000 | |
  * | `shadowCacheMaxLightAgeSinceLastRequest` | 10 | |
@@ -986,12 +984,12 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * odd ones (fewer duplicated instances, a harsher fall-off between mips).
  *
  * `shadowMarkPixelPages` marks the pages the view's pixels ask; off, only the coarse pages are marked, the pixels' and
- * the froxels' marks (the translucent front layer's and the water's surface included) all skipped, for finding what the
+ * the froxels' marks (the translucent surfaces' and the water's included) all skipped, for finding what the
  * marking costs or whether it is the cause of an artefact.
  *
  * `shadowMarkPagesUseFroxels` marks the pages from the froxels of the depth (screen tiles of 8 pixels by depth
  * slices as deep as they are wide, one per slice a tile holds) in place of pixel by pixel: fewer marks for the
- * same pages, no per-pixel back-face cull and no translucent front-layer marks.
+ * same pages, no per-pixel back-face cull. The translucent surfaces and the water mark pixel by pixel still.
  *
  * `shadowPageDilationBorderSizeDirectional` and `...Local` are the share of a page, from its border, within
  * which a marked point also marks the neighbouring page; `shadowCullBackfacingPixels` leaves the pixels that face
@@ -1034,13 +1032,13 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * feature off, and with no depth of field there is none).
  * `shadowCacheInvalidateUseHzb` tests the pages a changed placement overlaps against the previous frame's depth pyramid
  * (the occlusion's, `shadowOcclusionCulling`): a page whose rect the placement is fully hidden behind is not invalidated.
- * `shadowInvalidateOnLodDelta` invalidates the pages a cluster is drawn into when it is drawn coarser than the view
- * asks because the finer level is not resident yet, so that they are drawn again once it is; the pages so marked are
- * invalidated at most `shadowDeferredInvalidationBudget` a frame (-1 unbounded, 0 none; the rest keep their mark and
- * retry the next frame). It is the one channel of streaming: with it off (the default) a cluster
- * that enters or leaves residency, or a colour tile that arrives, invalidates no page, and the pages show what they were
- * drawn with until a placement, a surface or a cell changes them (a node moved, a surface whose alpha moved, a cell that
- * switched between its placements and its HLOD actor).
+ * `shadowInvalidateOnLodDelta` (the default) marks the pages a cluster is drawn into when it is drawn coarser than
+ * the view asks because the finer level is not resident yet; each arrival of a level draws again the pages it touches
+ * that lack it, one draw an arrival, at most `shadowDeferredInvalidationBudget` a frame (-1 unbounded,
+ * 0 none; the rest keep their mark and retry the next frame). It is the one channel of streaming: a cluster that
+ * leaves residency, or a colour tile that arrives, invalidates no page. Off, the pages show what they were drawn with
+ * until a placement, a surface or a cell changes them (a node moved, a surface whose alpha moved, a cell that switched
+ * between its placements and its HLOD actor).
  * `shadowCacheMovedVertexPrimitives` keeps the shadows of an object whose surfaces wear a world position offset or a
  * displacement in the static layer when it arrives, as any still object; off (the default) it arrives in the dynamic
  * layer, as an often-moving object (`mobility`) does, whatever its `shadowCacheInvalidation` but `'static'`, which
@@ -1156,10 +1154,9 @@ const RAY_AND_RESOLUTION_RULES = /* @__PURE__ */ (() =>
  * world opens (`atOpen`: they change the translucent programs, as a switch compiled into a shader
  * does; a write after the open is refused by name, the value left) and written by no quality level.
  * `shadowTranslucentQuality` is 0, a single sample of the light's map at the surface's point, or 1,
- * the receiver's full trace the opaque projection runs and a dither on the share in a penumbra, and
- * the sun's pages marked as well for the nearest translucent surface the image before drew in front of
- * each pixel (the pages the opaque pixels ask do not hold a translucent surface's place); any value
- * past 1 is refused.
+ * the receiver's full trace the opaque projection runs and a dither on the share in a penumbra; at
+ * either, the pages of the lights it reads are marked for every translucent surface (the pages the
+ * opaque pixels ask do not hold a translucent surface's place); any value past 1 is refused.
  * `shadowTranslucentLocalLights` says whether a point, spot or rectangle light's shadow reaches a
  * translucent surface at all: off, a shadowed local light lights it unshadowed and the programs hold
  * none of the local lights' shadow code; the sun's shadow always reaches it.

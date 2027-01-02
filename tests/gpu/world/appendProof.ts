@@ -86,7 +86,8 @@ export async function frame(world: World, look = LOOK_DOWN) {
     world.render()
     return lastFrameOf(world)
   })
-  if (!held) throw new Error('the world was never held')
+  if (!held)
+    throw new Error(`the world was never held, drawn for ${lastFrameOf(world)?.drawnBecause}`)
   const pixels = await sessionOf(world).capture()
   return createHash('sha256').update(pixels).digest('hex')
 }
@@ -94,10 +95,10 @@ export async function frame(world: World, look = LOOK_DOWN) {
 /** A world on the proofs' canvas and lights (none where not `lit`), at an exposure of one: the subject is the session a
  *  source joins, not the meter — an automatic exposure settles within 1/256 of a stop of the image's
  *  mean, so two worlds that reach the same mean from two sides keep exposures a hair apart and every
- *  pixel one or two steps apart. */
-export function open(lit = true) {
+ *  pixel one or two steps apart. `settings` beside, over the proofs' own. */
+export function open(lit = true, settings: WorldSettings = {}) {
   // A fixed time step: the world lives a sixtieth of a second a frame, whatever the wall clock.
-  const { world, close } = proofWorld({ fixedTimeStep: 1000 / 60 })
+  const { world, close } = proofWorld({ fixedTimeStep: 1000 / 60, ...settings })
   world.exposure = 1
   if (lit)
     world.scene.add(
@@ -123,12 +124,12 @@ export async function changed(world: World, before: string, look = LOOK_DOWN) {
 }
 
 /** `world` drawn until the compiles its device was asked landed and its image settled, seen from
- *  `look`. */
+ *  `look`: no change is waited for after them, the image told being the settled one already. */
 export async function settled(world: World, device: GPUDevice, image: string, look: Look) {
-  image = await changed(world, image, look)
+  await changed(world, image, look)
   for (let landing = pipelinesSettled(device); landing; landing = pipelinesSettled(device))
     await landing
-  return changed(world, image, look)
+  return changed(world, '', look)
 }
 
 /** A lit world's settings that hold its image as the shadow proofs' do: its sequences frozen, its
@@ -145,9 +146,13 @@ export const HELD_LIGHT = {
  *  no temporal pass, at a scale of one, and nothing of the display chain that would change a flat
  *  colour — exposure of one, no film curve, vignette, local exposure nor bloom —, set once `ready`
  *  resolves, which the caller awaits in the `try` whose `finally` disposes of the world and removes
- *  the canvas. `settings` are the world's besides. */
-export function flatWorld(background: string, settings: WorldSettings = {}) {
-  const { world, canvas } = proofWorld(settings)
+ *  the canvas. `settings` are the world's besides, `size` the canvas's where it is another. */
+export function flatWorld(
+  background: string,
+  settings: WorldSettings = {},
+  size?: readonly [number, number],
+) {
+  const { world, canvas } = proofWorld(settings, size)
   const ready = world.ready.then(() => {
     flat(world)
     world.scene.background = math.color(background)
@@ -210,8 +215,9 @@ export const apartOf = async (grown: World, opened: World) =>
 
 /** A world opened on `held`, then `added` joining it while it runs, against a world opened on
  *  both — their models loaded in one burst, one session opened on them all —: the images, how far
- *  apart the two settled images lie (`apartOfImages`), and the sessions the first was opened with, before
- *  and after. The two worlds live different numbers of frames, so different times: their scenes hold
+ *  apart the two settled images lie (`apartOfImages`), how far from the fresh open's the first lay
+ *  before `added` joined it (`gone`: what a source that joined and drew nothing would give), and the
+ *  sessions the first was opened with, before and after. The two worlds live different numbers of frames, so different times: their scenes hold
  *  nothing that moves with time — no clip, no material driven by time, waves whose clock stands (no
  *  physics water sets it), the exposure fixed —: what they draw is one image whatever its time. */
 export async function joined(
@@ -224,7 +230,9 @@ export async function joined(
   try {
     await grown.world.ready
     await held(grown.world)
-    const before = await frame(grown.world)
+    // Settled as the images it is held against are.
+    const before = await changed(grown.world, ''),
+      bare = await imageOf(grown.world)
     const sessions = grown.world.diagnostic.sessions
     await added(grown.world)
     const after = await changed(grown.world, before)
@@ -232,15 +240,15 @@ export async function joined(
     try {
       await reference.world.ready
       await Promise.all([held(reference.world), added(reference.world)])
-      const opened = await changed(reference.world, '')
+      await changed(reference.world, '')
       const images = [await imageOf(grown.world), await imageOf(reference.world)] as const
       seen?.(...images)
       const apart = apartOfImages(...images)
       return {
         before,
         after,
-        opened,
         apart,
+        gone: apartOfImages(bare, images[1]),
         sessions: [sessions, grown.world.diagnostic.sessions],
         clusters: [lastFrameOf(grown.world)?.clusters, lastFrameOf(reference.world)?.clusters],
       }

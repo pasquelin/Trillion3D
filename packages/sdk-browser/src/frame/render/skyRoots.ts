@@ -14,7 +14,7 @@ import { appendNodeRoots, placedRevision } from './targetRoots.ts'
  * THE SKY OBJECTS OF THE SCENE: the roots whose surface is a sky material (`VisMaterial.sky`) and the scene nodes that draw them. A view has
  * a sky material (`sceneHasSkyMaterial`, the view's own relevance, `viewSky`) while it draws a sky surface: one of those roots, not hidden by its host
  * nor left out by the view (`Camera.hidden`, `Camera.showOnly`, `Camera.owner`, read as the cut reads them), or a sky surface that no node
- * stands for (`skyOpen`: an actor of an HLOD cell, the world DAG's) that the host draws and the view does not restrict to named objects. The
+ * stands for (`skyOpen`: an actor of an HLOD cell) that the host draws and the view does not restrict to named objects. The
  * sky meshes a capture of the sky draws alone are drawn by the plan's sky view; their views are cut to the nodes (`skyNodes`, the
  * `Camera.showOnly` of the capture's views) while every sky surface has one, to no list else. The roots are listed once for as long as the
  * roots, their index by node and the surface records stand; the nodes again when the scene moves or a sky root is hidden, parked or shown
@@ -79,10 +79,15 @@ function skyHeld(rt: WebgpuPagesRuntime): Held {
     )
   let moved = at.scene !== scene
   if (at.roots !== roots.length || at.index !== rootIndex.revision || at.records !== records) {
-    at.ranks = []
-    roots.forEach((root, rank) => {
-      if (root.worn?.surface.sky === true) at!.ranks.push(rank)
-    })
+    // Roots that joined alone: the others read as they did.
+    const joined =
+      at.roots >= 0 &&
+      at.roots < roots.length &&
+      at.index === rootIndex.revision &&
+      at.records === records
+    if (!joined) at.ranks = []
+    for (let rank = joined ? at.roots : 0; rank < roots.length; rank++)
+      if (roots[rank].worn?.surface.sky === true) at.ranks.push(rank)
     at.shown = new Uint8Array(at.ranks.length)
     at.roots = roots.length
     at.index = rootIndex.revision
@@ -132,7 +137,7 @@ const views = new WeakMap<object, ViewHeld>()
  * The sky surfaces of the plan the view of `set` draws, the one relevance of the view: the sky pass draws these and no other
  * (`cutSkyItems`), the sky meshes' faces are cut to them, and the atmosphere leaves its pixels alone only where they were drawn. A
  * surface of a node is drawn when its root is not hidden by its host nor left out by the view (`Camera.hidden`, `Camera.showOnly`,
- * `Camera.owner`, read as the cut reads them, but for the occlusion test's); one no node stands for (an HLOD actor, the world DAG's) when
+ * `Camera.owner`, read as the cut reads them, but for the occlusion test's); one no node stands for (an HLOD actor) when
  * the host draws it and the view names no object to show only. `main`: the view is the main one, which takes the stand-ins of
  * first-person objects for its owner's.
  */

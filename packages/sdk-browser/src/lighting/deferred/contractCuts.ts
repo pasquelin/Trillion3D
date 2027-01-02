@@ -38,6 +38,9 @@ export type ContractKey = {
   /** The image holds the shadows the density volumes cast (`densityVolumesShadows` on, a volume in the scene): the opaque lit
    *  passes read them (`beerShadowReadWgsl.ts`) and bind their buffer. Left out, false: no read, no binding. */
   volumeShadow?: boolean
+  /** The image may draw water whose waves gather the sun's light on the floor (`thinWaterCaustics`): the sun's pass multiplies its sun by them
+   *  (`causticsReadWgsl.ts`) and binds their map. Left out, false: no read, no binding. */
+  caustics?: boolean
   /** The view's pixels hold several closures (`supportsMultipleClosures`): the opaque lit passes loop over a pixel's closures and sum them by coverage
    *  (`closureTail`, `litSurfaceWgsl.ts`). Left out, false: the passes light the one closure, their text unchanged. Kept by the twin, as `sampled` is. */
   closures?: boolean
@@ -69,8 +72,8 @@ export const CUTS: readonly Cut[] = [
   'volumeShadow',
   'captureless',
   'closures',
+  'caustics',
 ]
-export const CUT_COUNT = CUTS.length
 /** The bit of cut `name` in a set, read off `CUTS`'s order. */
 const cutBit = (name: Cut) => 1 << CUTS.indexOf(name)
 const UNSHADOWED = cutBit('unshadowed'),
@@ -110,6 +113,7 @@ export const FULL_CONTRACT: Readonly<ContractKey> = {
   sampledSun: false,
   volumeShadow: false,
   closures: false,
+  caustics: false,
 }
 
 /** The set of cuts `key` makes; `lobed`, when given, says the lobe cut in its place. Read by every
@@ -136,6 +140,14 @@ export function keyOf(narrow: boolean, set: number) {
  *  light leaves out of its own, bound to the stand-in atlas where the frame has none; and the ambient cubemap's code, bound
  *  to the stand-in cube and a black colour where the image sets none. */
 export const twinOf = (set: number) => set & (LOBELESS | CONTACTLESS | SAMPLED | CLOSURES)
+
+/** Writes `key` as its twin's (`twinOf`): the program that lights the same frame whatever lights and
+ *  objects it holds by the time it landed. */
+export function widen(key: Partial<ContractKey>) {
+  const set = twinOf(cutsIn(key))
+  key.narrow = false
+  for (let bit = 0; bit < CUTS.length; bit++) key[CUTS[bit]] = !!(set & (1 << bit))
+}
 
 /** Whether `key` is a twin's: it leaves out no code but, maybe, the lobes' and the contact shadows'. */
 export const isTwin = (key: Partial<ContractKey>) =>

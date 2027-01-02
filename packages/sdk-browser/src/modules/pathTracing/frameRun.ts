@@ -1,3 +1,4 @@
+import { followOwnWaves } from './ownRays.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { skyLightStateOf } from '../../frame/render/skyLightState.ts'
@@ -57,6 +58,8 @@ export function followRun(
   inputs.settings = settings
   inputs.size = size
   inputs.scene = rt.run.gate.revisions.scene
+  inputs.poses = rays.sceneTrace.poseRevision()
+  inputs.stirs = rays.sceneTrace.stirRevision()
   inputs.lights = store.epoch
   inputs.camera.set(cam.world, 0)
   inputs.camera.set(cam.projection, 16)
@@ -67,6 +70,14 @@ export function followRun(
   inputs.cutoutRevision = rays.sceneTrace.cutoutRevision()
   inputs.exposure = preExposureOf(rt).now
   const reason = restartReason(state.run, inputs)
+  // A pose hides what else changed: asked again without it. The waves alone stand still, and only where the samples then add up.
+  followOwnWaves(
+    rt,
+    !reason ||
+      (reason === 'poses' &&
+        state.run!.stirs === inputs.stirs &&
+        !restartReason({ ...state.run!, poses: inputs.poses }, inputs)),
+  )
   if (reason) {
     state.run = runOf(inputs)
     // The denoised history outlives a restart only where the temporal denoiser is set to run at every image, and not a change of the view's size.

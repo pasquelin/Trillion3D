@@ -17,7 +17,7 @@ import { zeroImage } from '../../gpu/core/standIns.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
 import { preparedFullscreen } from '../../lighting/deferred/fullscreen.ts'
 import { POST_MATERIAL_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import { CANVAS_FORMAT } from '../../gpu/core/canvasFormat.ts'
+import { canvasFormat } from '../../gpu/core/canvasFormat.ts'
 import { DEPTH_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { fullscreenDraw } from '../filters/fullscreenDraw.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
@@ -107,7 +107,7 @@ const deviceKit = oncePerDevice((device: GPUDevice) => {
     copy: preparedFullscreen(device, 'copy', copyModule, copyLayout, 'copy', targets),
     copyPresent: preparedFullscreen(device, 'copy present', copyModule, copyLayout, 'copyPresent', [
       ...targets,
-      { format: CANVAS_FORMAT },
+      { format: canvasFormat() },
     ]),
   }
 })

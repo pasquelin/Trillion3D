@@ -15,6 +15,7 @@ import type { EngineFactory } from './engine/factory.ts'
 import type { DiagnosticGpuVariant } from '../diagnostic/experiments/gpuVariant.ts'
 import type { WorldModuleGates } from './moduleGates.ts'
 import type { GuideSet } from '../modules/guides/engine.ts'
+import type { DeclaredSurfaces } from '../visibility/passes/shadeCensus.ts'
 
 /** A named view of a scene a page can jump to. */
 export type PointOfInterest = {
@@ -40,7 +41,9 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   onPartitionOutgrown?: () => void
   /** Asked when the session running cannot take content it was handed after its opening, in a
    *  step that ends after the hand-over (a cut the device refuses): `what` the content, `reason`
-   *  the limit. The session goes on with the cut it runs; the owner says it by name. */
+   *  the limit. The session goes on with the cut it runs; the owner says it by name. What it throws
+   *  stops no step of the engine: it is said on the console and reported to the page as an uncaught
+   *  error is (`reportError`). */
   onContentRefused?: (what: string, reason: string) => void
   /** @internal The nodes a page names as the engine's roots name them, a loaded model one
    *  placement at a time (`PlacedTargets`): set by the world. */
@@ -48,8 +51,14 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
   /** @internal Whether the world still has content on its way to the session: a change of its
    *  scene not seated yet, a pass of its resolution, a batch, a model or a variant handed to the
    *  session and not taken or refused yet. Set by the world; the session's first image waits while
-   *  it answers `true` (`EngineContext.arriving`). */
-  arriving?: () => boolean
+   *  it answers `true` (`EngineContext.arriving`); given the view's test `holds`, only for what
+   *  stands in the view's band 1 or has no box known (`readingHolds`). */
+  arriving?: (holds?: (box: ArrayLike<number>) => boolean) => boolean
+  /** @internal The surfaces of the meshes the world's scene declares that the session does not
+   *  draw yet, read live (`DeclaredSurfaces`): the session opens without waiting for their cuts,
+   *  and its preparation chooses its programs by them as by its pages (`EngineContext.declared`).
+   *  Set by the world. */
+  declared?: DeclaredSurfaces
   /** Draws the views beside the main one, after each frame's main image (`world.addView`). */
   drawViews?: (refreshMs: number | null) => void
   /** @internal The world's streaming sources and what hears its cells (`world.partition()`), the
@@ -205,6 +214,9 @@ export interface MeasuredWorldOptions extends SettingOptions, WorldModuleGates {
    *  frame to split its duration, and therefore renders an image different from production.
    *  Absent by default; refused outside `diagnosticDetail: 'trace'`. */
   diagnosticGpuVariant?: DiagnosticGpuVariant
+  /** Test setting: the clusters a cut keeps slots for at least (`../frame/prepare/worldSeats.ts`), so a
+   *  small world's HLOD actors take slots too. Never a page's (`sessionOptions`). Unset by default. */
+  slotFloor?: number
   /** Declare the lights the source file carried, read from the cache. On by default: an
    *  imported scene arrives with its lights. `false` opens the scene with none of them. */
   importedLights?: boolean

@@ -1,11 +1,11 @@
 // The writer of the lighting's indirect words swapped in (`writeIndirectWords`): started at the
-// first image that writes, asked for the session's first image, which waits for it; after it no
-// frame does — the lighting takes the sky light's irradiance until it lands —, a page's read waits
-// for it and its landing draws the view again.
+// first image that writes, no frame waiting for it, the session's first one included (#1677) — the
+// lighting takes the sky light's irradiance until it lands —, a page's read waits for it and its
+// landing draws the view again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice, tellingGate } from '../../deferred/gatedDevice.fixture.ts'
-import { firstImageWaits, swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
+import { swappedAfterFirstImage } from '../../deferred/swapIn.fixture.ts'
 import { noteFirstImage } from '../../deferred/compileLedger.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { writeIndirectWords, type IndirectSource } from './indirectWords.ts'
@@ -30,9 +30,9 @@ test("the words' writer made after the session's first image holds no frame: the
   await swappedAfterFirstImage(device, told, land, 1)
 })
 
-test("the session's first image waits for the words' writer", async () => {
+test("the session's first image does not wait for the words' writer either: swapped in the same way", async () => {
   const { device, land } = gatedDevice()
   const { image, told } = writer(device)
-  assert.equal(image(), false)
-  await firstImageWaits(device, told, land)
+  assert.equal(image(), false, 'compiling: no words written')
+  await swappedAfterFirstImage(device, told, land, 1)
 })
